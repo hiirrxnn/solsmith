@@ -1,0 +1,188 @@
+[
+  {
+    "id": "gas.unchecked_increment",
+    "family": "GAS",
+    "name": "Unchecked loop increment",
+    "description": "Wrap a provably-bounded loop counter increment in `unchecked{}` to skip the compiler's overflow check (~30-40 gas per iteration on solc >=0.8.0).",
+    "equivalence_mode": "STRICT",
+    "solc_min": "0.8.0",
+    "requires": [
+      "solc_gte_0_8_0",
+      "has_bounded_loop_counter"
+    ],
+    "may_violate": [
+      {
+        "property": "overflow_checked",
+        "when": []
+      }
+    ],
+    "conflicts_with": [
+      "vuln.explicit_overflow_check"
+    ],
+    "rewrite_hint": "for (uint i; i < n;) { ...; unchecked { ++i; } }  -- only when the bound n is an array length or a constant, never when the counter is attacker-influenced.",
+    "tags": [
+      "loop",
+      "arithmetic"
+    ]
+  },
+  {
+    "id": "gas.cached_array_length",
+    "family": "GAS",
+    "name": "Cache array length outside loop",
+    "description": "Hoist `arr.length` into a local so the loop condition does not re-issue an SLOAD (storage arrays) or MLOAD each iteration.",
+    "equivalence_mode": "STRICT",
+    "requires": [
+      "loop_reads_array_length"
+    ],
+    "may_violate": [],
+    "conflicts_with": [],
+    "enables": [
+      "gas.unchecked_increment"
+    ],
+    "rewrite_hint": "uint len = arr.length; for (uint i; i < len; ++i) { ... }  -- invalid if the loop body mutates arr.length.",
+    "tags": [
+      "loop",
+      "storage"
+    ]
+  },
+  {
+    "id": "gas.storage_to_memory_cache",
+    "family": "GAS",
+    "name": "Cache storage read in memory",
+    "description": "Read a repeatedly-accessed state variable once into a stack/memory local (SLOAD 2100 cold / 100 warm vs MLOAD 3).",
+    "equivalence_mode": "STRICT",
+    "requires": [
+      "repeated_state_read"
+    ],
+    "may_violate": [
+      {
+        "property": "reentrancy_safe",
+        "when": [
+          "has_external_call"
+        ]
+      },
+      {
+        "property": "cei_compliant",
+        "when": [
+          "has_external_call"
+        ]
+      }
+    ],
+    "conflicts_with": [
+      "vuln.cei_reorder"
+    ],
+    "rewrite_hint": "Hoist the SLOAD only when no external call sits between the reads. If an external call intervenes, the cached value can go stale under re-entry and the rewrite is NOT equivalent.",
+    "tags": [
+      "storage",
+      "caching"
+    ]
+  },
+  {
+    "id": "gas.calldata_over_memory",
+    "family": "GAS",
+    "name": "calldata instead of memory for external params",
+    "description": "Declare read-only reference-type parameters of external functions as `calldata` to avoid the memory copy.",
+    "equivalence_mode": "STRICT",
+    "requires": [
+      "function_is_external",
+      "param_not_mutated"
+    ],
+    "may_violate": [],
+    "conflicts_with": [],
+    "rewrite_hint": "function f(uint[] calldata xs) external -- only valid when xs is never written in the body and never passed to a function expecting memory.",
+    "tags": [
+      "calldata",
+      "abi"
+    ]
+  },
+  {
+    "id": "gas.immutable_or_constant",
+    "family": "GAS",
+    "name": "Promote write-once state to immutable/constant",
+    "description": "State variables assigned only in the constructor become `immutable`; compile-time literals become `constant`. Both move the value into bytecode, replacing SLOAD with PUSH.",
+    "equivalence_mode": "STRICT",
+    "requires": [
+      "statevar_write_once"
+    ],
+    "may_violate": [],
+    "conflicts_with": [],
+    "rewrite_hint": "Breaks any upgradeability pattern that expects the slot to be settable post-deploy; check for proxy/initializer usage first.",
+    "tags": [
+      "storage",
+      "deployment"
+    ],
+    "scope": "CONTRACT"
+  },
+  {
+    "id": "gas.struct_packing",
+    "family": "GAS",
+    "name": "Struct field packing",
+    "description": "Reorder and narrow struct fields so multiple fields share one 32-byte slot.",
+    "equivalence_mode": "STRICT",
+    "requires": [
+      "struct_fields_packable",
+      "struct_fields_co_accessed"
+    ],
+    "may_violate": [],
+    "conflicts_with": [],
+    "rewrite_hint": "Only a win when the packed fields are accessed together. If accessed on separate transactions the masking/shifting overhead can make runtime gas WORSE while deployment gas improves -- measure both.",
+    "tags": [
+      "storage",
+      "layout"
+    ],
+    "scope": "CONTRACT"
+  },
+  {
+    "id": "gas.bitmap_role_packing",
+    "family": "GAS",
+    "name": "Bitmap role management",
+    "description": "Collapse several parallel mapping(address=>bool) role registries into one mapping(address=>uint256) with bit flags.",
+    "equivalence_mode": "STRICT",
+    "requires": [
+      "multiple_bool_mappings"
+    ],
+    "may_violate": [],
+    "conflicts_with": [],
+    "rewrite_hint": "uint256 constant ADMIN = 1<<0; mapping(address=>uint256) private _roles;  -- changes public getter ABI, so external consumers must be checked.",
+    "tags": [
+      "storage",
+      "access-control"
+    ],
+    "provenance": "Reported as an 'original' newly-discovered pattern by GasAgent (Zheng et al., 2025), Listing 1.",
+    "scope": "CONTRACT"
+  },
+  {
+    "id": "gas.custom_errors",
+    "family": "GAS",
+    "name": "Custom errors instead of revert strings",
+    "description": "Replace require(cond, \"msg\") with a custom error, removing the string from bytecode and shrinking revert data.",
+    "equivalence_mode": "STRICT",
+    "solc_min": "0.8.4",
+    "requires": [
+      "solc_gte_0_8_4",
+      "has_revert_string",
+      "no_offchain_revert_consumer"
+    ],
+    "may_violate": [],
+    "conflicts_with": [],
+    "rewrite_hint": "Observably changes returndata on the revert path. Strictly equivalent only modulo revert payload -- the differential harness must be configured to compare revert *status* rather than revert *data* for this pattern.",
+    "tags": [
+      "errors",
+      "bytecode-size"
+    ]
+  },
+  {
+    "id": "gas.short_circuit_ordering",
+    "family": "GAS",
+    "name": "Short-circuit operand reordering",
+    "description": "Order && / || operands so the cheapest and most-likely-decisive term is evaluated first.",
+    "equivalence_mode": "STRICT",
+    "requires": [],
+    "may_violate": [],
+    "conflicts_with": [],
+    "rewrite_hint": "Valid only when no operand has a side effect and none can revert; otherwise reordering changes observable behaviour.",
+    "tags": [
+      "control-flow"
+    ]
+  }
+]

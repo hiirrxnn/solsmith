@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "solsmith"
+version = "0.1.0"
+description = "KG-guided, dual-loop verified joint gas optimization and security repair for Solidity"
+requires-python = ">=3.10"
+dependencies = [
+  "slither-analyzer>=0.10.0",
+  "solc-select>=1.0.4",
+  "neo4j>=5.20.0",
+  "networkx>=3.2",
+  "langgraph>=0.2.0",
+  "openai>=1.30",
+  "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+# CodeBERT is SCPatcher's encoder and roughly 2.5 GB of wheels plus a 500 MB
+# checkpoint. The default TF-IDF encoder in kg/embed.py emits the same 768 dimensions,
+# so the pipeline runs without this extra and `--encoder codebert` opts into it.
+codebert = ["torch>=2.2", "transformers>=4.40"]
+dev = ["pytest>=8.0", "ruff>=0.5", "mypy>=1.10"]
+
+[project.scripts]
+solsmith = "solsmith.cli:app"
+
+# Explicit: the repo root also holds scripts/, tests/, tools/, patterns/ and fixtures/,
+# which setuptools' flat-layout auto-discovery refuses to disambiguate.
+[tool.setuptools.packages.find]
+include = ["solsmith*"]
+
+[tool.ruff]
+line-length = 100

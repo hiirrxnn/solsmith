@@ -1,0 +1,396 @@
+"""SolSmith command line.
+
+    solsmith analyse  <file.sol>            per-function facts, candidates, exclusions, plan
+    solsmith frontier <file.sol> --fn NAME  sweep alpha and show how the plan shifts
+    solsmith patterns                       dump the pattern library and its edges
+    solsmith index    --corpus DIR          build the code KG + vector index (KG-RAG)
+    solsmith retrieve <file.sol> --fn NAME  retrieve repair exemplars for a function
+
+`analyse` needs only Slither and a solc. No database, no LLM, no API key. That is
+deliberate: constrained retrieval is a static, deterministic, inspectable step, and being
+able to demonstrate it in isolation is what lets the applicability filter be evaluated on
+its own before any model is involved.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+# ─────────────────────────────────────────────────────────────── output helpers
+
+_COLOR = sys.stdout.isatty() and os.environ.get("NO_COLOR") is None
+
+
+def _c(text: str, code: str) -> str:
+    return f"\033[{code}m{text}\033[0m" if _COLOR else text
+
+
+BOLD = lambda s: _c(s, "1")
+DIM = lambda s: _c(s, "2")
+RED = lambda s: _c(s, "31")
+GREEN = lambda s: _c(s, "32")
+YELLOW = lambda s: _c(s, "33")
+CYAN = lambda s: _c(s, "36")
+
+
+def rule(title: str = "", width: int = 78) -> None:
+    if title:
+        pad = max(0, width - len(title) - 3)
+        print(f"{DIM('─' * 2)} {BOLD(title)} {DIM('─' * pad)}")
+    else:
+        print(DIM("─" * width))
+
+
+# ─────────────────────────────────────────────────────────────── analyse
+
+def _load_engine():
+    from solsmith.kg.patterns import load_patterns, load_preconditions
+    from solsmith.retrieval.planner import PatchPlanner
+    from solsmith.retrieval.retriever import ConstrainedRetriever
+    return load_patterns(), load_preconditions(), ConstrainedRetriever, PatchPlanner
+
+
+def cmd_analyse(args) -> int:
+    from solsmith.kg.facts import extract_facts
+
+    patterns, preconds, Retriever, Planner = _load_engine()
+    store = None
+    if args.neo4j:
+        from solsmith.kg.store import GraphStore
+        store = GraphStore()
+
+
+    result = extract_facts(args.target, args.solc,
+                           manifest_flags=args.manifest_flag or ())
+    retriever = Retriever(store, patterns, preconds)
+    planner = Planner(alpha=args.alpha, beta=args.beta)
+
+    report: dict = {"target": str(args.target), "solc": result.solc_version,
+                    "contracts": result.contracts, "functions": {}}
+
+    print()
+    rule(f"{Path(args.target).name}   solc {result.solc_version}   "
+         f"{len(result.findings)} findings   α={args.alpha} β={args.beta}")
+
+    # ---- contract-scoped patterns: declaration rewrites, planned once -------------
+    for contract in result.contracts:
+        scoped = result.for_contract(contract)
+        if not scoped:
+            continue
+        cr = retriever.retrieve_contract(scoped, top_k=args.top_k)
+        cplan = planner.plan(cr)
+        print(f"\n{BOLD(contract)} {DIM('(contract scope — declaration rewrites)')}")
+        if cr.candidates:
+            for c in cr.candidates:
+                fam = c.pattern.family.value
+                tag = CYAN(fam) if fam == "GAS" else YELLOW(fam)
+                print(f"      {c.score:+.3f}  {tag:<14} {c.pattern.id:<34} {DIM(c.rationale)}")
+            print(f"  {BOLD('plan')}      objective={cplan.objective:+.3f}  "
+                  f"oracle={cplan.equivalence_mode.value}")
+            for pid in cplan.pattern_ids:
+                print(f"      → {pid}")
+        else:
+            print(f"      {DIM('(none applicable)')}")
+        if args.verbose and cr.excluded:
+            for pid, why in sorted(cr.excluded.items()):
+                print(f"      {DIM('excluded')}  {pid:<34} {DIM(why)}")
+        report["functions"][f"{contract} <contract>"] = {
+            "candidates": [{"id": c.pattern.id, "score": round(c.score, 4)}
+                           for c in cr.candidates],
+            "excluded": cr.excluded,
+            "plan": {"patterns": cplan.pattern_ids,
+                     "objective": round(cplan.objective, 4),
+                     "equivalence_mode": cplan.equivalence_mode.value},
+        }
+
+    # ---- function-scoped patterns --------------------------------------------------
+    for key, facts in result.facts.items():
+        if args.fn and args.fn not in key:
+            continue
+        retrieval = retriever.retrieve(facts, top_k=args.top_k)
+        plan = planner.plan(retrieval)
+
+        print(f"\n{BOLD(key)}   {DIM(f'{facts.visibility}')}")
+
+        interesting = {k: v for k, v in facts.__dict__.items()
+                       if k not in ("fid", "signature", "visibility", "solc_version",
+                                    "holds_properties", "manifest_flags")
+                       and v not in (None, [], {}, 0, False, "")}
+        if interesting:
+            print(f"  {DIM('facts')}     " + ", ".join(f"{k}={v}" for k, v in interesting.items()))
+        print(f"  {DIM('holds')}     " + (", ".join(sorted(facts.holds_properties)) or DIM("(none)")))
+
+        if retrieval.candidates:
+            print(f"  {GREEN('candidates')}")
+            for c in retrieval.candidates:
+                fam = c.pattern.family.value
+                tag = CYAN(fam) if fam == "GAS" else YELLOW(fam)
+                print(f"      {c.score:+.3f}  {tag:<14} {c.pattern.id:<34} {DIM(c.rationale)}")
+        else:
+            print(f"  {DIM('candidates  (none applicable)')}")
+
+        if args.verbose and retrieval.excluded:
+            print(f"  {RED('excluded')}")
+            for pid, why in sorted(retrieval.excluded.items()):
+                mark = RED("safety ") if "endanger" in why else DIM("precond")
+                print(f"      {mark}  {pid:<34} {DIM(why)}")
+
+        if plan.patches:
+            mode = plan.equivalence_mode.value
+            mode_str = YELLOW(mode) if mode == "CONDITIONAL" else CYAN(mode)
+            print(f"  {BOLD('plan')}      objective={plan.objective:+.3f}  oracle={mode_str}")
+            for pid in plan.pattern_ids:
+                print(f"      → {pid}")
+            for note in plan.notes:
+                print(f"      {DIM(note)}")
+        else:
+            print(f"  {DIM('plan        (empty)')}")
+
+        report["functions"][key] = {
+            "facts": {k: (sorted(v) if isinstance(v, set) else v)
+                      for k, v in facts.__dict__.items()},
+            "candidates": [{"id": c.pattern.id, "family": c.pattern.family.value,
+                            "score": round(c.score, 4)} for c in retrieval.candidates],
+            "excluded": retrieval.excluded,
+            "plan": {"patterns": plan.pattern_ids,
+                     "objective": round(plan.objective, 4),
+                     "equivalence_mode": plan.equivalence_mode.value},
+        }
+
+    print()
+    if args.json:
+        Path(args.json).write_text(json.dumps(report, indent=2, default=str))
+        print(DIM(f"wrote {args.json}"))
+    if store:
+        store.close()
+    return 0
+
+
+# ─────────────────────────────────────────────────────────────── frontier
+
+def cmd_frontier(args) -> int:
+    from solsmith.kg.facts import extract_facts
+
+    patterns, preconds, Retriever, Planner = _load_engine()
+    result = extract_facts(args.target, args.solc)
+    retriever = Retriever(None, patterns, preconds)
+
+    matches = [k for k in result.facts if args.fn in k] if args.fn else list(result.facts)
+    if not matches:
+        print(f"no function matching {args.fn!r}", file=sys.stderr)
+        return 1
+
+    for key in matches:
+        retrieval = retriever.retrieve(result.facts[key], top_k=args.top_k)
+        if not retrieval.candidates:
+            continue
+        print()
+        rule(f"{key}   gas ↔ security frontier")
+        print(f"  {DIM('α (gas weight)   objective   oracle        plan')}")
+        for alpha, plan in Planner().pareto_frontier(retrieval, steps=args.steps):
+            ids = ", ".join(p.split(".", 1)[1] for p in plan.pattern_ids) or DIM("(empty)")
+            mode = plan.equivalence_mode.value
+            print(f"  {alpha:>4.1f}             {plan.objective:+.3f}     {mode:<12}  {ids}")
+    print()
+    return 0
+
+
+# ─────────────────────────────────────────────────────────────── patterns
+
+def cmd_patterns(args) -> int:
+    from solsmith.kg.patterns import (
+        load_patterns,
+        load_preconditions,
+        load_security_properties,
+        validate,
+    )
+
+    patterns = load_patterns()
+    preconds = load_preconditions()
+    props = load_security_properties()
+
+    errs = validate(patterns, preconds, props)
+    print()
+    rule(f"pattern library — {len(patterns)} patterns, {len(preconds)} preconditions, "
+         f"{len(props)} properties")
+    if errs:
+        print(RED("  VALIDATION ERRORS"))
+        for e in errs:
+            print(f"    - {e}")
+        return 1
+    print(GREEN("  referential integrity OK"))
+
+    for fam in ("GAS", "VULN"):
+        print(f"\n{BOLD(fam)}")
+        for p in patterns:
+            if p.family.value != fam:
+                continue
+            print(f"  {p.id:<34} {DIM(p.equivalence_mode.value)} {DIM(p.scope.value.lower())}")
+            if p.requires:
+                print(f"      requires      {', '.join(p.requires)}")
+            for gv in p.may_violate:
+                guard = f" when {', '.join(gv.when)}" if gv.when else " (always)"
+                print(f"      {RED('may violate')}   {gv.property}{DIM(guard)}")
+            if p.establishes:
+                print(f"      {GREEN('establishes')}   {', '.join(p.establishes)}")
+            if p.conflicts_with:
+                print(f"      {RED('conflicts')}     {', '.join(p.conflicts_with)}")
+            if p.enables:
+                print(f"      {GREEN('enables')}       {', '.join(p.enables)}")
+            if p.subsumes:
+                print(f"      subsumes      {', '.join(p.subsumes)}")
+    print()
+    return 0
+
+
+# ─────────────────────────────────────────────────────────────── code KG / RAG
+
+def cmd_index(args) -> int:
+    """Build the code layer: Slither triples, clone groups, GUF, embeddings.
+
+    Follows SCPatcher sec 3.1. Neo4j is optional -- the on-disk index is sufficient for
+    retrieval, and requiring a database to answer a k-NN query would make the component
+    impossible to evaluate on its own.
+    """
+    from solsmith.kg.corpus import ingest_corpus
+    from solsmith.retrieval.rag import CodeIndex
+
+    rule(f"ingest {args.corpus}")
+    docs, failures = ingest_corpus(args.corpus, args.solc, limit=args.limit)
+    if not docs:
+        print(RED("no functions extracted -- is the corpus path right?"), file=sys.stderr)
+        return 1
+
+    n_files = len({d.file for d in docs})
+    clones = {d.clone for d in docs}
+    print(f"  {len(docs)} functions from {n_files} files "
+          f"({len(failures)} files skipped)")
+    print(f"  {len(clones)} clone groups, "
+          f"max GUF {max(d.guf for d in docs)}")
+    if failures and args.verbose:
+        for path, err in failures[:20]:
+            print(DIM(f"    skip {path}: {err}"))
+
+    rule(f"encode [{args.encoder}]")
+    index = CodeIndex.build(docs, encoder=args.encoder)
+    out = index.save(args.out)
+    print(f"  {index.vectors.shape[0]} x {index.vectors.shape[1]} vectors → {out}")
+    print(f"  trust cut points: High >= {index.guf_thresholds[0]}, "
+          f"Med >= {index.guf_thresholds[1]}")
+
+    if args.neo4j:
+        from solsmith.kg.store import GraphStore
+        rule("neo4j")
+        store = GraphStore()
+        store.upsert_code_graph([d.to_node() for d in docs], [])
+        store.close()
+        print(f"  wrote {len(docs)} Function nodes")
+    print()
+    return 0
+
+
+def cmd_retrieve(args) -> int:
+    """KG-RAG: retrieve repair exemplars for each function of a target contract."""
+    from solsmith.kg.corpus import ingest_file
+    from solsmith.retrieval.rag import CodeIndex, render_references
+
+    index = CodeIndex.load(args.index)
+    targets = ingest_file(args.target, args.solc)
+    if args.fn:
+        targets = [d for d in targets if args.fn in d.signature]
+    if not targets:
+        print(RED("no matching implemented function in target"), file=sys.stderr)
+        return 1
+
+    for doc in targets:
+        rule(f"{doc.contract}.{doc.signature}")
+        refs = index.search(doc.source, doc.signature, initial_k=args.initial_k,
+                            final_k=args.top_k, exclude_ids=[doc.id])
+        if not refs:
+            print(DIM("  no references"))
+            continue
+        for i, r in enumerate(refs, 1):
+            colour = GREEN if r.trust == "High" else YELLOW if r.trust == "Med" else DIM
+            print(f"  {i}. {colour(r.trust):<6} freq={r.doc.guf:<3} "
+                  f"d={r.s_sem:.3f} → {r.s_final:.3f}   "
+                  f"{CYAN(r.doc.contract + '.' + r.doc.signature)}")
+            print(DIM(f"     {r.doc.file}"))
+        if args.show_prompt:
+            print()
+            print(render_references(refs))
+    print()
+    return 0
+
+
+# ─────────────────────────────────────────────────────────────── entry
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(
+        prog="solsmith",
+        description="KG-guided joint gas optimization and security repair for Solidity",
+    )
+    sub = ap.add_subparsers(dest="command", required=True)
+
+    a = sub.add_parser("analyse", help="extract facts, retrieve patterns, plan a patch set")
+    a.add_argument("target", type=Path)
+    a.add_argument("--solc", default=None, help="pin the compiler version")
+    a.add_argument("--fn", default=None, help="only functions whose key contains this")
+    a.add_argument("--alpha", type=float, default=0.5, help="weight on gas saving")
+    a.add_argument("--beta", type=float, default=0.5, help="weight on security gain")
+    a.add_argument("--top-k", type=int, default=8)
+    a.add_argument("-v", "--verbose", action="store_true", help="show exclusions and why")
+    a.add_argument("--json", default=None, help="also write a JSON report here")
+    a.add_argument("--neo4j", action="store_true",
+                   help="use the graph for evidence scoring (needs a running Neo4j)")
+    a.add_argument("--manifest-flag", action="append",
+                   help="project assertion, e.g. revert_strings_not_consumed")
+    a.set_defaults(func=cmd_analyse)
+
+    f = sub.add_parser("frontier", help="sweep alpha and show how the chosen plan shifts")
+    f.add_argument("target", type=Path)
+    f.add_argument("--fn", default=None)
+    f.add_argument("--solc", default=None)
+    f.add_argument("--steps", type=int, default=6)
+    f.add_argument("--top-k", type=int, default=8)
+    f.set_defaults(func=cmd_frontier)
+
+    p = sub.add_parser("patterns", help="dump the pattern library and validate it")
+    p.set_defaults(func=cmd_patterns)
+
+    i = sub.add_parser("index", help="build the code KG + vector index from a corpus")
+    i.add_argument("--corpus", type=Path, required=True, help="directory of .sol files")
+    i.add_argument("--out", type=Path, default=Path(".kgindex"))
+    i.add_argument("--encoder", choices=["tfidf", "codebert"], default="tfidf")
+    i.add_argument("--solc", default=None)
+    i.add_argument("--limit", type=int, default=0, help="only the first N files")
+    i.add_argument("-v", "--verbose", action="store_true", help="list skipped files")
+    i.add_argument("--neo4j", action="store_true", help="also write Function nodes to Neo4j")
+    i.set_defaults(func=cmd_index)
+
+    r = sub.add_parser("retrieve", help="KG-RAG: retrieve repair exemplars for a function")
+    r.add_argument("target", type=Path)
+    r.add_argument("--index", type=Path, default=Path(".kgindex"))
+    r.add_argument("--fn", default=None, help="only functions whose signature contains this")
+    r.add_argument("--solc", default=None)
+    r.add_argument("--top-k", type=int, default=3, help="final references (paper: K=3)")
+    r.add_argument("--initial-k", type=int, default=50, help="candidates before reranking")
+    r.add_argument("--show-prompt", action="store_true",
+                   help="render the reference block as the patcher would receive it")
+    r.set_defaults(func=cmd_retrieve)
+    return ap
+
+
+def app(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        return args.func(args)
+    except RuntimeError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(app())

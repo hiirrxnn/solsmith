@@ -1,0 +1,192 @@
+"""Inner loop: compile, test, and measure with Foundry."""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from ..config import CONFIG
+
+# Sentinel: "forge had no estimate to give", as distinct from "the estimate is unbounded".
+_MISSING = object()
+
+
+@dataclass
+class ForgeFeedback:
+    compiled: bool = False
+    compile_errors: list[str] = field(default_factory=list)
+    tests_total: int = 0
+    tests_passed: int = 0
+    failures: list[dict] = field(default_factory=list)      # {test, reason, trace}
+    gas_per_function: dict[str, int] = field(default_factory=dict)
+    deploy_gas: int | None = None
+
+    @property
+    def pass_rate(self) -> float:
+        return self.tests_passed / self.tests_total if self.tests_total else 0.0
+
+    def digest(self) -> str:
+        """Compact string used for the oscillation check (SolAgent sec 3.3.4)."""
+        parts = [f"compiled={self.compiled}", f"pass={self.tests_passed}/{self.tests_total}"]
+        parts += sorted(e[:120] for e in self.compile_errors)
+        parts += sorted(f"{f.get('test')}:{str(f.get('reason'))[:80]}" for f in self.failures)
+        return "|".join(parts)
+
+
+class ForgeRunner:
+    # Generated differential harnesses live here. They deploy the original and patched
+    # contract side by side, so they are excluded from the inner loop: the inner loop
+    # asks "do the author's tests still pass", and the equivalence harness is neither
+    # the author's nor a pass/fail signal about the patch alone.
+    HARNESS_GLOB = "test/solsmith/*"
+
+    def __init__(self, project_root: Path, bin_path: str | None = None,
+                 contract_source: str | Path | None = None):
+        # Resolved, because every subprocess here runs with cwd=self.root: a relative
+        # root would be re-resolved against itself for any path handed to forge.
+        self.root = Path(project_root).resolve()
+        self.bin = bin_path or CONFIG.tools.forge
+        # Path of the contract under test, relative to the root. The harness deploys
+        # copies of that contract under its own name, so a bare name is ambiguous and
+        # `forge inspect` refuses it.
+        self.contract_source = str(contract_source) if contract_source else None
+
+    def _qualify(self, contract: str) -> str:
+        if self.contract_source and ":" not in contract:
+            return f"{self.contract_source}:{contract}"
+        return contract
+
+    def _run(self, args: list[str], timeout: int = 600) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [self.bin, *args], cwd=self.root, capture_output=True,
+            text=True, timeout=timeout,
+        )
+
+    def build(self) -> tuple[bool, list[str]]:
+        p = self._run(["build", "--json"])
+        if p.returncode == 0:
+            return True, []
+        errs = re.findall(r"Error \(\d+\):[^\n]*(?:\n\s+[^\n]*)*", p.stdout + p.stderr)
+        return False, errs or [(p.stderr or p.stdout)[-4000:]]
+
+    def test(self) -> ForgeFeedback:
+        fb = ForgeFeedback()
+        fb.compiled, fb.compile_errors = self.build()
+        if not fb.compiled:
+            return fb
+
+        p = self._run(["test", "--json", "--no-match-path", self.HARNESS_GLOB])
+        try:
+            results = json.loads(p.stdout)
+        except json.JSONDecodeError:
+            fb.failures.append({"test": "<parse>", "reason": (p.stderr or p.stdout)[-2000:]})
+            return fb
+
+        for _suite, payload in results.items():
+            for name, r in payload.get("test_results", {}).items():
+                fb.tests_total += 1
+                if r.get("status") == "Success":
+                    fb.tests_passed += 1
+                else:
+                    fb.failures.append({
+                        "test": name,
+                        "reason": r.get("reason"),
+                        "trace": (r.get("decoded_logs") or [])[:5],
+                    })
+        return fb
+
+    # Deterministic tests report a single figure; fuzz tests report a distribution.
+    #   VaultTest:test_x() (gas: 63173)
+    #   VaultTest:testFuzz_y(uint96) (runs: 256, μ: 67235, ~: 66970)
+    _SNAP_FIXED = re.compile(r"^(\S+)\s+\(gas:\s*(\d+)\)")
+    _SNAP_FUZZ = re.compile(r"^(\S+)\s+\(runs:\s*\d+,\s*μ:\s*(\d+),\s*~:\s*(\d+)\)")
+
+    def snapshot(self) -> dict[str, int]:
+        """Per-test gas from `forge snapshot`. The ground truth behind every ESS value.
+
+        Deliberately not an LLM estimate and not a static heuristic -- GasAgent's own
+        results show 11% of contracts get *worse* when suggested edits are trusted
+        without measurement.
+
+        Fuzz tests are recorded at their **median**, not their mean. The mean is dragged
+        by the tail of expensive branches, and the tail moves between runs as the seed
+        changes; comparing two means across a patch measures the sampler as much as the
+        patch. The median is what a `--fuzz-seed`-free re-run reproduces.
+        """
+        # The harness must be excluded here for the same reason as in `test()`, and it
+        # is easy to miss: `snapshot` accepts the same filters but applies none by
+        # default, so a generated harness left on disk silently adds its own tests to
+        # the gas column and every delta is then computed over a different denominator.
+        out_file = self.root / ".gas-snapshot"
+        proc = self._run(["snapshot", "--snap", str(out_file),
+                          "--no-match-path", self.HARNESS_GLOB])
+        if not out_file.exists():
+            raise RuntimeError(
+                f"forge snapshot wrote no file at {out_file}: "
+                f"{(proc.stderr or proc.stdout)[-500:]}"
+            )
+
+        gas: dict[str, int] = {}
+        for line in out_file.read_text().splitlines():
+            m = self._SNAP_FIXED.match(line)
+            if m:
+                gas[m.group(1)] = int(m.group(2))
+                continue
+            m = self._SNAP_FUZZ.match(line)
+            if m:
+                gas[m.group(1)] = int(m.group(3))
+        return gas
+
+    def deploy_gas(self, contract: str) -> int | None:
+        """Creation cost from solc's own estimate.
+
+        `None` means the estimate is genuinely unavailable -- solc reports `infinite` for
+        constructors whose cost is unbounded, and `null` for artifacts it cannot analyse.
+        A *failed* invocation raises instead of returning `None`: the two were previously
+        indistinguishable, and since `measure_delta` renders a missing value as
+        `deploy=n/a`, a broken toolchain read exactly like a patch that changed nothing.
+
+        Forge answers `inspect` from the build cache, and an **incremental** rebuild
+        writes an artifact without solc's `evm.gasEstimates` section -- `inspect` then
+        prints a bare `null` for a contract that compiled perfectly well. Only a forced
+        full recompile restores the field, so a `null` triggers one and a retry rather
+        than being reported as "no estimate". Paying `--force` unconditionally would add
+        a full recompile to every measured round; paying it on the miss does not.
+        """
+        ident = self._qualify(contract)
+        val = self._inspect_creation_cost(ident)
+        if val is _MISSING:
+            self._run(["build", "--force"])
+            val = self._inspect_creation_cost(ident)
+        return None if val is _MISSING else val
+
+    def _inspect_creation_cost(self, contract: str) -> int | None | object:
+        """Creation cost, `None` if genuinely unbounded, `_MISSING` if absent."""
+        p = self._run(["inspect", contract, "gasEstimates"])
+        if p.returncode != 0:
+            raise RuntimeError(
+                f"forge inspect {contract} failed: {(p.stderr or p.stdout)[-500:]}")
+        try:
+            data = json.loads(p.stdout)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(
+                f"forge inspect {contract} returned non-JSON: {p.stdout[:300]}") from exc
+
+        if not isinstance(data, dict):
+            return _MISSING                      # solc emitted `null`
+        val = (data.get("creation") or {}).get("totalCost")
+        if val is None:
+            return _MISSING
+        if val == "infinite":
+            return None                          # unbounded, and that is a real answer
+        return int(val)
+
+    def measure(self, contract: str | None = None) -> ForgeFeedback:
+        fb = self.test()
+        if fb.compiled:
+            fb.gas_per_function = self.snapshot()
+            if contract:
+                fb.deploy_gas = self.deploy_gas(contract)
+        return fb

@@ -1,0 +1,309 @@
+"""Corpus ingestion for the code layer of the knowledge graph.
+
+Follows SCPatcher (Li et al., 2026) sec 3.1: walk a corpus of verified contracts with
+Slither, extract function-level entities, and enrich them with code clones and usage
+frequency. Their corpus is 5,000 contracts scraped from Etherscan; ours is any local
+directory of `.sol` files, because an Etherscan scrape is a network dependency and not
+the interesting part of the method.
+
+Two things this module computes that `extract.py` does not, both needed by retrieval:
+
+  * **Function source text.** `extract.py` records structural properties for
+    precondition evaluation. RAG needs the code itself -- the retrieved exemplar is what
+    gets pasted into the patcher prompt.
+
+  * **Clone groups and Global Usage Frequency.** SCPatcher's trust signal is GUF, the
+    premise being that a construction repeated across many independent contracts is
+    community-validated and therefore safer to imitate. GUF and the clone group are two
+    readings of one computation: normalise each function to a token stream, hash it, and
+    the size of the resulting bucket *is* the frequency.
+
+Note the division of labour with the pattern layer. GUF ranks **code exemplars**, where
+popularity is the only available evidence. It does not rank **patterns** -- those are
+ranked by measured gas deltas from `Instance` nodes, which is the substitution
+`kg/schema.py` describes. Prior-art trust and measured evidence answer different
+questions, so both live in the graph.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+from collections import Counter
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from pathlib import Path
+
+try:
+    from slither import Slither
+except ImportError:      # keeps the module importable without the toolchain
+    Slither = None       # type: ignore
+
+
+# --------------------------------------------------------------------------------------
+# Normalisation for Type-2 clone detection
+# --------------------------------------------------------------------------------------
+
+# Preserved verbatim: these carry the semantics a clone group is supposed to share.
+# Everything else -- user identifiers, literals -- is abstracted away, which is what
+# makes `transfer(address to, uint256 amt)` and `send(address dst, uint256 value)`
+# land in the same bucket.
+SOLIDITY_KEYWORDS: frozenset[str] = frozenset({
+    "abstract", "address", "anonymous", "as", "assembly", "bool", "break", "bytes",
+    "bytes1", "bytes2", "bytes4", "bytes8", "bytes16", "bytes32", "calldata", "catch",
+    "constant", "constructor", "continue", "contract", "delete", "do", "else", "emit",
+    "enum", "error", "event", "external", "fallback", "false", "for", "function", "if",
+    "immutable", "import", "indexed", "int", "int8", "int16", "int32", "int64",
+    "int128", "int256", "interface", "internal", "is", "library", "mapping", "memory",
+    "modifier", "new", "override", "payable", "pragma", "private", "public", "pure",
+    "receive", "return", "returns", "revert", "storage", "string", "struct", "super",
+    "this", "throw", "true", "try", "type", "uint", "uint8", "uint16", "uint32",
+    "uint64", "uint128", "uint256", "unchecked", "using", "var", "view", "virtual",
+    "while",
+})
+
+_COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
+_TOKEN = re.compile(
+    r"""(?P<str>"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')
+      | (?P<num>\b0[xX][0-9a-fA-F]+\b|\b\d+(?:_\d+)*(?:\.\d+)?(?:[eE][+-]?\d+)?\b)
+      | (?P<id>[A-Za-z_$][A-Za-z0-9_$]*)
+      | (?P<op>[^\s])""",
+    re.VERBOSE,
+)
+
+
+def strip_comments(src: str) -> str:
+    return _COMMENT.sub(" ", src)
+
+
+def tokenize(src: str) -> list[str]:
+    """Token stream with literals and user identifiers abstracted.
+
+    Keywords and elementary types survive; identifiers become `ID`, numbers `NUM`,
+    strings `STR`. Operators are kept because control-flow shape is exactly what
+    distinguishes a checks-effects-interactions body from a vulnerable one.
+    """
+    out: list[str] = []
+    for m in _TOKEN.finditer(strip_comments(src)):
+        kind = m.lastgroup
+        text = m.group()
+        if kind == "id":
+            out.append(text if text in SOLIDITY_KEYWORDS else "ID")
+        elif kind == "num":
+            out.append("NUM")
+        elif kind == "str":
+            out.append("STR")
+        else:
+            out.append(text)
+    return out
+
+
+def normalize(src: str) -> str:
+    return " ".join(tokenize(src))
+
+
+def clone_id(src: str) -> str:
+    return hashlib.sha1(normalize(src).encode()).hexdigest()[:16]
+
+
+# --------------------------------------------------------------------------------------
+# Documents
+# --------------------------------------------------------------------------------------
+
+@dataclass
+class FunctionDoc:
+    """One retrievable unit: a single implemented function, with its trust metadata."""
+
+    id: str
+    file: str
+    contract: str
+    name: str
+    signature: str                  # e.g. "transfer(address,uint256)"
+    visibility: str
+    source: str                     # verbatim text; this is what reaches the prompt
+    solc: str | None = None
+    modifiers: list[str] = field(default_factory=list)
+    is_payable: bool = False
+    n_external_calls: int = 0
+    has_loop: bool = False
+    n_state_reads: int = 0
+    n_state_writes: int = 0
+    state_write_after_call: bool = False
+
+    # assigned by a corpus-wide pass, not at extraction time
+    clone: str = ""
+    guf: int = 1
+
+    @property
+    def param_types(self) -> tuple[str, ...]:
+        """Parameter type list parsed out of the signature.
+
+        SCPatcher Algorithm 1 stage 1 filters candidates on signature compatibility;
+        this is the field that check reads.
+        """
+        inner = self.signature[self.signature.find("(") + 1: self.signature.rfind(")")]
+        return tuple(p.strip() for p in inner.split(",") if p.strip())
+
+    @property
+    def n_tokens(self) -> int:
+        return len(tokenize(self.source))
+
+    def to_node(self) -> dict:
+        """Shape expected by GraphStore.upsert_code_graph."""
+        return {
+            "__label": "Function", "id": self.id, "signature": self.signature,
+            "name": self.name, "visibility": self.visibility, "contract": self.contract,
+            "file": self.file, "solc": self.solc, "modifiers": self.modifiers,
+            "is_payable": self.is_payable, "n_external_calls": self.n_external_calls,
+            "has_loop": self.has_loop, "n_state_reads": self.n_state_reads,
+            "n_state_writes": self.n_state_writes,
+            "state_write_after_call": self.state_write_after_call,
+            "clone": self.clone, "guf": self.guf, "source": self.source,
+        }
+
+
+def _fid(*parts: str) -> str:
+    return hashlib.sha1("::".join(parts).encode()).hexdigest()[:16]
+
+
+def compiler_version(sl) -> str | None:
+    """Solc version behind a Slither run, across crytic-compile layouts.
+
+    crytic-compile moved `compiler_version` from the top-level object onto each
+    compilation unit; reading the old location raises AttributeError on >= 0.4.
+    """
+    cc = getattr(sl, "crytic_compile", None)
+    if cc is None:
+        return None
+    for unit in (getattr(cc, "compilation_units", None) or {}).values():
+        version = getattr(getattr(unit, "compiler_version", None), "version", None)
+        if version:
+            return str(version)
+    version = getattr(getattr(cc, "compiler_version", None), "version", None)
+    return str(version) if version else None
+
+
+def count_external_calls(fn) -> int:
+    """Number of external calls made by a function.
+
+    Counted per CFG node as low-level plus high-level calls, matching `kg/facts.py`.
+    Slither's `Function.external_calls_as_expressions` looks like the obvious API and
+    silently returns an empty list on slither 0.11 -- it reports zero external calls for
+    a function whose body is plainly `msg.sender.call{value: amt}("")`. Nothing raises,
+    so the only symptom is a fact that is quietly false.
+    """
+    return sum(len(n.low_level_calls) + len(n.high_level_calls) for n in fn.nodes)
+
+
+def _writes_after_call(fn) -> bool:
+    """Whether any state write follows an external call in CFG order.
+
+    The reentrancy shape. Slither's reentrancy detectors report at contract granularity;
+    retrieval needs it per function, so walk the nodes directly.
+
+    Writes are tested *before* the current node is marked as a caller, so a single node
+    that both calls out and writes -- `balance = target.call(...)` -- is not counted:
+    that write is part of the call statement, not a state change left exposed after it.
+    """
+    seen_call = False
+    for node in fn.nodes:
+        if seen_call and node.state_variables_written:
+            return True
+        if node.low_level_calls or node.high_level_calls:
+            seen_call = True
+    return False
+
+
+def ingest_file(path: Path | str, solc_version: str | None = None) -> list[FunctionDoc]:
+    """Extract every implemented function in one file as a FunctionDoc.
+
+    Interfaces and bodiless declarations are skipped: an unimplemented signature is not
+    a repair exemplar.
+    """
+    if Slither is None:
+        raise RuntimeError("slither-analyzer is not installed")
+
+    path = Path(path)
+    sl = Slither(str(path), solc=solc_version) if solc_version else Slither(str(path))
+    compiler = compiler_version(sl)
+
+    # Slither returns every contract in the compilation unit, imports included. Without
+    # this filter a widely-imported base like `Context` is re-ingested once per importing
+    # file, which both multiplies the corpus and destroys GUF: the frequency signal would
+    # be measuring import fan-out rather than independent reuse across contracts.
+    here = path.resolve()
+
+    docs: list[FunctionDoc] = []
+    for contract in sl.contracts:
+        if contract.is_interface:
+            continue
+        declared_in = getattr(contract.source_mapping, "filename", None)
+        if declared_in and Path(declared_in.absolute).resolve() != here:
+            continue
+        for fn in contract.functions_declared:
+            src = getattr(fn.source_mapping, "content", None)
+            if not src or not fn.nodes:
+                continue                      # declaration only, no body to learn from
+            docs.append(FunctionDoc(
+                id=_fid(str(path), contract.name, fn.full_name),
+                file=str(path),
+                contract=contract.name,
+                name=fn.name,
+                signature=fn.full_name,
+                visibility=fn.visibility,
+                source=src,
+                solc=compiler,
+                modifiers=[m.name for m in fn.modifiers],
+                is_payable=bool(fn.payable),
+                n_external_calls=count_external_calls(fn),
+                has_loop=any("LOOP" in n.type.name for n in fn.nodes),
+                n_state_reads=len(fn.state_variables_read),
+                n_state_writes=len(fn.state_variables_written),
+                state_write_after_call=_writes_after_call(fn),
+            ))
+    return docs
+
+
+def assign_trust(docs: list[FunctionDoc]) -> list[FunctionDoc]:
+    """Populate `clone` and `guf` across the whole corpus.
+
+    Must run over the complete corpus, not per file -- frequency is *global* usage
+    frequency, and a construction appearing once per file in fifty files is precisely
+    the high-trust case the signal is meant to reward.
+    """
+    ids = [clone_id(d.source) for d in docs]
+    freq = Counter(ids)
+    for doc, cid in zip(docs, ids):
+        doc.clone = cid
+        doc.guf = freq[cid]
+    return docs
+
+
+def walk_corpus(root: Path | str, limit: int = 0) -> list[Path]:
+    files = sorted(Path(root).rglob("*.sol"))
+    return files[:limit] if limit else files
+
+
+def ingest_corpus(root: Path | str, solc_version: str | None = None, limit: int = 0,
+                  on_error: str = "skip") -> tuple[list[FunctionDoc], list[tuple[Path, str]]]:
+    """Ingest every `.sol` under `root`.
+
+    Returns the documents and the list of (file, error) pairs that failed to compile.
+    Failures are expected and reported rather than raised: a real corpus always contains
+    files that need a solc version or a remapping we do not have, and losing the whole
+    run to one of them is useless.
+    """
+    docs: list[FunctionDoc] = []
+    failures: list[tuple[Path, str]] = []
+    for path in walk_corpus(root, limit):
+        try:
+            docs.extend(ingest_file(path, solc_version))
+        except Exception as exc:
+            if on_error == "raise":
+                raise
+            failures.append((path, f"{type(exc).__name__}: {exc}"[:200]))
+    return assign_trust(docs), failures
+
+
+def iter_batches(docs: list[FunctionDoc], size: int) -> Iterator[list[FunctionDoc]]:
+    for i in range(0, len(docs), size):
+        yield docs[i:i + size]

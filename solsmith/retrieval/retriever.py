@@ -1,0 +1,238 @@
+"""Constrained retrieval over the SolSmith KG.
+
+Four stages, replacing SCPatcher's (syntactic filter -> GUF rescore -> clone dedup):
+
+  S1  HARD APPLICABILITY   every `REQUIRES` precondition must hold on the target
+                           function. A graph filter, not a similarity threshold.
+
+  S2  SAFETY EXCLUSION     drop any GAS pattern whose `MAY_VIOLATE` names a
+                           SecurityProperty the function currently HOLDS. This is the
+                           step that has no analogue in prior work: GasAgent discovers
+                           such damage only after the Executor's post-hoc Slither audit,
+                           by which point a whole refactor round has been spent.
+
+  S3  EVIDENCE RANKING     score by measured effect, not popularity.
+                             GAS  : Empirical Saving Score from `Instance` deltas
+                             VULN : Repair Efficacy Score, severity-weighted and
+                                    discounted by the fix's own measured gas cost
+                           Both multiplied by a contextual failure penalty.
+
+  S4  DEDUPLICATION        collapse `SUBSUMES` chains, keeping the general pattern.
+                           Structural, whereas SCPatcher relies on clone-id heuristics
+                           and GasAgent needs a manual sub-pattern/original triage.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+from ..config import CONFIG
+from ..kg.schema import Pattern, PatternFamily, PatternScope, Precondition, Severity
+from ..kg.store import GraphStore
+from .constraints import FunctionFacts, active_preconditions
+
+SEVERITY_WEIGHT = {
+    Severity.HIGH: 1.0,
+    Severity.MEDIUM: 0.55,
+    Severity.LOW: 0.25,
+    Severity.INFORMATIONAL: 0.05,
+}
+
+
+@dataclass
+class ScoredPattern:
+    pattern: Pattern
+    score: float
+    gas_component: float = 0.0
+    security_component: float = 0.0
+    n_evidence: int = 0
+    rationale: str = ""
+
+
+@dataclass
+class RetrievalResult:
+    facts: FunctionFacts
+    candidates: list[ScoredPattern] = field(default_factory=list)
+    excluded: dict[str, str] = field(default_factory=dict)   # pattern_id -> reason
+    active_preconditions: set[str] = field(default_factory=set)
+
+
+class ConstrainedRetriever:
+    def __init__(self, store: GraphStore | None, patterns: list[Pattern],
+                 preconditions: list[Precondition]):
+        self.store = store
+        self.patterns = patterns
+        self.preconds = {c.id: c for c in preconditions}
+
+    # ------------------------------------------------------------------ scoring
+    def empirical_saving_score(self, pattern_id: str, solc: str) -> tuple[float, int]:
+        """Median measured runtime gas delta, damped by evidence count.
+
+        Signed so that a saving is positive. Version-matched evidence is weighted
+        double, since a rewrite's payoff is compiler-version sensitive (a point neither
+        SCPatcher's GUF nor GasAgent's flat library captures at all).
+        """
+        if self.store is None:
+            return 0.0, 0
+        with self.store.session() as s:
+            rows = s.run(
+                """MATCH (i:Instance)-[e:EVIDENCE_FOR]->(p:Pattern {id:$pid})
+                   WHERE i.equivalence_verified = true
+                   RETURN e.runtime_delta AS d, e.solc_version AS v""",
+                pid=pattern_id,
+            ).data()
+        if not rows:
+            return 0.0, 0
+        weighted: list[float] = []
+        for r in rows:
+            if r["d"] is None:
+                continue
+            w = 2.0 if r["v"] and r["v"].startswith(solc.rsplit(".", 1)[0]) else 1.0
+            weighted.extend([-float(r["d"])] * int(w))
+        if not weighted:
+            return 0.0, 0
+        weighted.sort()
+        median = weighted[len(weighted) // 2]
+        return median * math.log1p(len(rows)), len(rows)
+
+    def repair_efficacy_score(self, p: Pattern, solc: str) -> float:
+        """Severity-weighted expected security gain, discounted by the repair's gas cost.
+
+        Repairs are not free: `vuln.nonreentrant_guard` costs roughly a cold SSTORE pair.
+        Carrying that cost in the score is what lets the planner trade gas against
+        security on a single axis instead of running two disconnected pipelines.
+        """
+        base = SEVERITY_WEIGHT.get(p.severity, 0.3) if p.severity else 0.3
+        cost, _ = self.empirical_saving_score(p.id, solc)   # negative for gas-costly fixes
+        return base + CONFIG.loop.alpha_gas * _normalise_gas(cost) * 0.25
+
+    # ------------------------------------------------------------------ pipeline
+    def retrieve(self, facts: FunctionFacts, top_k: int = 8,
+                 scope: PatternScope = PatternScope.FUNCTION) -> RetrievalResult:
+        """Retrieve for one function.
+
+        `scope` selects which half of the library is in play. Contract-scoped patterns
+        (declaration rewrites like immutable promotion or struct packing) are retrieved
+        once per contract via `retrieve_contract`, not once per function -- otherwise the
+        same edit is proposed as many times as the contract has functions.
+        """
+        res = RetrievalResult(facts=facts)
+        res.active_preconditions = active_preconditions(self.preconds.values(), facts)
+        survivors: list[Pattern] = []
+
+        # --- S1: hard applicability -------------------------------------------------
+        for p in self.patterns:
+            if p.scope is not scope:
+                continue
+            missing = [r for r in p.requires if r not in res.active_preconditions]
+            if missing:
+                res.excluded[p.id] = f"unmet preconditions: {', '.join(missing)}"
+                continue
+            survivors.append(p)
+
+        # --- S2: safety exclusion ---------------------------------------------------
+        # A MAY_VIOLATE edge fires only when its `when` guard is satisfied by the
+        # function's active preconditions. Without the guard this stage refused storage
+        # caching on every pure view function -- correct in form, useless in practice.
+        kept: list[Pattern] = []
+        for p in survivors:
+            endangered = [
+                gv.property for gv in p.may_violate
+                if gv.property in facts.holds_properties
+                and gv.fires(res.active_preconditions)
+            ]
+            if p.family is PatternFamily.GAS and endangered:
+                res.excluded[p.id] = (
+                    f"would endanger currently-held property/ies: {', '.join(endangered)}"
+                )
+                continue
+            kept.append(p)
+
+        # --- S3: evidence ranking ---------------------------------------------------
+        scored: list[ScoredPattern] = []
+        for p in kept:
+            penalty = (self.store.failure_penalty(p.id, res.active_preconditions)
+                       if self.store is not None else 1.0)
+            if p.family is PatternFamily.GAS:
+                raw, n = self.empirical_saving_score(p.id, facts.solc_version)
+                g = _normalise_gas(raw)
+                sp = ScoredPattern(p, g * penalty, gas_component=g, n_evidence=n,
+                                   rationale=f"median measured saving over {n} instances")
+            else:
+                sec = self.repair_efficacy_score(p, facts.solc_version)
+                sp = ScoredPattern(p, sec * penalty, security_component=sec,
+                                   rationale=f"severity={p.severity.value if p.severity else '?'}")
+            scored.append(sp)
+
+        # --- S4: SUBSUMES dedup -----------------------------------------------------
+        subsumed = {t for sp in scored for t in sp.pattern.subsumes}
+        scored = [sp for sp in scored if sp.pattern.id not in subsumed]
+
+        scored.sort(key=lambda s: s.score, reverse=True)
+        res.candidates = scored[:top_k]
+        return res
+
+
+    def retrieve_contract(self, facts_by_function: dict[str, FunctionFacts],
+                          top_k: int = 8) -> RetrievalResult:
+        """Retrieve contract-scoped patterns once, using the union of function facts.
+
+        A declaration-level rewrite is applicable if ANY function witnesses its
+        precondition (a struct is packable regardless of which function touches it), but
+        it is unsafe if ANY function would lose a property it currently holds -- so the
+        union is taken over preconditions and the intersection over held properties.
+        """
+        if not facts_by_function:
+            return RetrievalResult(facts=None)  # type: ignore[arg-type]
+
+        merged = next(iter(facts_by_function.values()))
+        union: set[str] = set()
+        held: set[str] | None = None
+        for f in facts_by_function.values():
+            union |= active_preconditions(self.preconds.values(), f)
+            held = set(f.holds_properties) if held is None else (held & f.holds_properties)
+
+        res = RetrievalResult(facts=merged)
+        res.active_preconditions = union
+        held = held or set()
+
+        survivors = []
+        for p in self.patterns:
+            if p.scope is not PatternScope.CONTRACT:
+                continue
+            missing = [r for r in p.requires if r not in union]
+            if missing:
+                res.excluded[p.id] = f"unmet preconditions: {', '.join(missing)}"
+                continue
+            endangered = [gv.property for gv in p.may_violate
+                          if gv.property in held and gv.fires(union)]
+            if p.family is PatternFamily.GAS and endangered:
+                res.excluded[p.id] = (
+                    f"would endanger currently-held property/ies: {', '.join(endangered)}"
+                )
+                continue
+            survivors.append(p)
+
+        scored = []
+        for p in survivors:
+            penalty = (self.store.failure_penalty(p.id, union)
+                       if self.store is not None else 1.0)
+            if p.family is PatternFamily.GAS:
+                raw, n = self.empirical_saving_score(p.id, merged.solc_version)
+                g = _normalise_gas(raw)
+                scored.append(ScoredPattern(p, g * penalty, gas_component=g, n_evidence=n,
+                                            rationale=f"contract-scoped; {n} measured instances"))
+            else:
+                sec = self.repair_efficacy_score(p, merged.solc_version)
+                scored.append(ScoredPattern(p, sec * penalty, security_component=sec,
+                                            rationale="contract-scoped repair"))
+        subsumed = {t for sp in scored for t in sp.pattern.subsumes}
+        scored = [sp for sp in scored if sp.pattern.id not in subsumed]
+        scored.sort(key=lambda s: s.score, reverse=True)
+        res.candidates = scored[:top_k]
+        return res
+
+
+def _normalise_gas(raw: float) -> float:
+    """Squash an unbounded gas figure into [-1, 1] so it is commensurate with severity."""
+    return math.tanh(raw / 5000.0)

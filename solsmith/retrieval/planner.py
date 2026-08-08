@@ -1,0 +1,153 @@
+"""Joint patch planning as constrained subset selection.
+
+Prior work applies patches greedily and in a fixed order: GasAgent runs Seeker patterns
+first, then Innovator patterns on top; SCPatcher runs one knowledge-guided pass then a
+CoT pass. Neither reasons about whether two patches can coexist.
+
+Once gas patterns and repair patterns live in one graph, coexistence stops being a
+detail and becomes the problem. Concrete antagonisms in the seed library alone:
+
+    gas.storage_to_memory_cache  <-> vuln.cei_reorder
+        the repair moves state writes ahead of the external call, which invalidates
+        the cached read the optimization introduced
+
+    gas.unchecked_increment      <-> vuln.explicit_overflow_check
+        directly contradictory instructions on the same expression
+
+    gas.immutable_or_constant    <-> vuln.unguarded_initializer
+        a slot written by an initializer cannot be `immutable`
+
+    vuln.access_control_modifier  --ENABLES-->  gas.bitmap_role_packing
+        the repair introduces the role registry that the optimization then compacts;
+        selecting the pair is worth more than the sum of its parts
+
+So planning is a maximum-weight independent-set problem on the conflict graph, with a
+synergy bonus along ENABLES edges:
+
+    maximise   sum_p [ alpha * g(p) + beta * s(p) ]  +  sum_{(p,q) in ENABLES} gamma
+    subject to no two selected patterns joined by CONFLICTS_WITH
+
+MWIS is NP-hard, but candidate sets after constrained retrieval are small (<= ~10), so
+exact search is affordable up to a threshold and beam search covers the tail.
+
+Sweeping (alpha, beta) traces a gas-vs-security Pareto frontier -- an artefact none of
+the four source systems can produce, because none optimises both objectives at once.
+"""
+from __future__ import annotations
+
+import itertools
+from dataclasses import dataclass, field
+
+from ..config import CONFIG
+from ..kg.schema import EquivalenceMode, PatternFamily
+from .retriever import RetrievalResult, ScoredPattern
+
+SYNERGY_BONUS = 0.15
+EXACT_SEARCH_LIMIT = 14      # 2^14 subsets is still trivial; beyond this, beam search
+
+
+@dataclass
+class Plan:
+    patches: list[ScoredPattern] = field(default_factory=list)
+    objective: float = 0.0
+    equivalence_mode: EquivalenceMode = EquivalenceMode.STRICT
+    notes: list[str] = field(default_factory=list)
+
+    @property
+    def pattern_ids(self) -> list[str]:
+        return [p.pattern.id for p in self.patches]
+
+    def required_mode(self) -> EquivalenceMode:
+        """A plan containing any repair must be checked under CONDITIONAL equivalence.
+
+        A pure optimization plan must be indistinguishable from the original on every
+        input. Mix in a repair and that requirement is not merely relaxed, it inverts on
+        the exploit path: the patched contract MUST differ there, or nothing was
+        repaired. The verifier reads this field to pick its oracle.
+        """
+        if any(p.pattern.family is PatternFamily.VULN for p in self.patches):
+            return EquivalenceMode.CONDITIONAL
+        return EquivalenceMode.STRICT
+
+
+class PatchPlanner:
+    def __init__(self, alpha: float | None = None, beta: float | None = None,
+                 gamma: float = SYNERGY_BONUS):
+        self.alpha = CONFIG.loop.alpha_gas if alpha is None else alpha
+        self.beta = CONFIG.loop.beta_security if beta is None else beta
+        self.gamma = gamma
+
+    # ------------------------------------------------------------------ objective
+    def _value(self, subset: tuple[ScoredPattern, ...]) -> float:
+        ids = {sp.pattern.id for sp in subset}
+        total = sum(self.alpha * sp.gas_component + self.beta * sp.security_component
+                    for sp in subset)
+        for sp in subset:
+            total += self.gamma * len(set(sp.pattern.enables) & ids)
+        return total
+
+    @staticmethod
+    def _feasible(subset: tuple[ScoredPattern, ...]) -> bool:
+        ids = {sp.pattern.id for sp in subset}
+        for sp in subset:
+            if ids & set(sp.pattern.conflicts_with):
+                return False
+        return True
+
+    # ------------------------------------------------------------------ search
+    def plan(self, retrieval: RetrievalResult) -> Plan:
+        cands = retrieval.candidates
+        if not cands:
+            return Plan(notes=["no applicable patterns after constrained retrieval"])
+
+        best: tuple[float, tuple[ScoredPattern, ...]] = (float("-inf"), ())
+        if len(cands) <= EXACT_SEARCH_LIMIT:
+            for r in range(1, len(cands) + 1):
+                for subset in itertools.combinations(cands, r):
+                    if not self._feasible(subset):
+                        continue
+                    v = self._value(subset)
+                    if v > best[0]:
+                        best = (v, subset)
+        else:
+            best = self._beam(cands, width=16)
+
+        plan = Plan(patches=list(best[1]), objective=best[0])
+        plan.equivalence_mode = plan.required_mode()
+
+        for sp in plan.patches:
+            blocked = set(sp.pattern.conflicts_with) & set(
+                c.pattern.id for c in cands)
+            if blocked:
+                plan.notes.append(
+                    f"{sp.pattern.id} selected; mutually exclusive with {sorted(blocked)} "
+                    f"which were therefore dropped from this round"
+                )
+        return plan
+
+    def _beam(self, cands: list[ScoredPattern], width: int):
+        beam: list[tuple[float, tuple[ScoredPattern, ...]]] = [(0.0, ())]
+        for sp in sorted(cands, key=lambda c: c.score, reverse=True):
+            nxt = list(beam)
+            for _, subset in beam:
+                trial = subset + (sp,)
+                if self._feasible(trial):
+                    nxt.append((self._value(trial), trial))
+            nxt.sort(key=lambda x: x[0], reverse=True)
+            beam = nxt[:width]
+        return beam[0]
+
+    # ------------------------------------------------------------------ frontier
+    def pareto_frontier(self, retrieval: RetrievalResult,
+                        steps: int = 11) -> list[tuple[float, Plan]]:
+        """Sweep alpha from 0 (security-only) to 1 (gas-only).
+
+        Produces the headline results figure: for each weighting, the plan the system
+        would choose and the gas/security position it lands on.
+        """
+        out = []
+        for i in range(steps):
+            a = i / (steps - 1)
+            sub = PatchPlanner(alpha=a, beta=1.0 - a, gamma=self.gamma)
+            out.append((a, sub.plan(retrieval)))
+        return out

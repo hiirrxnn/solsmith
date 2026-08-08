@@ -1,0 +1,152 @@
+[
+  {
+    "id": "vuln.cei_reorder",
+    "family": "VULN",
+    "name": "Checks-Effects-Interactions reordering",
+    "description": "Move all state writes ahead of every external call so re-entry observes finalised state.",
+    "equivalence_mode": "CONDITIONAL",
+    "severity": "HIGH",
+    "requires": [
+      "write_after_external_call"
+    ],
+    "establishes": [
+      "reentrancy_safe",
+      "cei_compliant"
+    ],
+    "conflicts_with": [
+      "gas.storage_to_memory_cache"
+    ],
+    "subsumes": [
+      "vuln.nonreentrant_guard"
+    ],
+    "rewrite_hint": "Preferred over a guard modifier because it costs no additional gas. Must remain equivalent on all benign call orderings and differ only under re-entrant ones.",
+    "tags": [
+      "reentrancy"
+    ]
+  },
+  {
+    "id": "vuln.nonreentrant_guard",
+    "family": "VULN",
+    "name": "Reentrancy guard modifier",
+    "description": "Apply a nonReentrant mutex to the vulnerable entrypoint.",
+    "equivalence_mode": "CONDITIONAL",
+    "severity": "HIGH",
+    "requires": [
+      "has_external_call"
+    ],
+    "establishes": [
+      "reentrancy_safe"
+    ],
+    "conflicts_with": [],
+    "rewrite_hint": "Costs a cold SSTORE pair per call (~2.1k gas, or ~200 with EIP-1153 transient storage). Apply only where CEI reordering is not structurally possible -- this is a repair that INCREASES gas, and the planner must account for that in the joint objective.",
+    "tags": [
+      "reentrancy",
+      "gas-negative"
+    ]
+  },
+  {
+    "id": "vuln.explicit_overflow_check",
+    "family": "VULN",
+    "name": "Explicit overflow protection",
+    "description": "Introduce SafeMath (solc <0.8) or remove an unsound `unchecked` block so arithmetic reverts on overflow.",
+    "equivalence_mode": "CONDITIONAL",
+    "severity": "HIGH",
+    "requires": [
+      "solc_lt_0_8_0"
+    ],
+    "establishes": [
+      "overflow_checked"
+    ],
+    "conflicts_with": [
+      "gas.unchecked_increment"
+    ],
+    "rewrite_hint": "Direct antagonist of the unchecked-increment optimization; the planner must never select both for the same expression.",
+    "tags": [
+      "arithmetic"
+    ]
+  },
+  {
+    "id": "vuln.access_control_modifier",
+    "family": "VULN",
+    "name": "Add authorisation gate",
+    "description": "Gate an unprotected state-mutating entrypoint behind an ownership/role check.",
+    "equivalence_mode": "CONDITIONAL",
+    "severity": "HIGH",
+    "requires": [
+      "unprotected_state_mutation"
+    ],
+    "establishes": [
+      "access_controlled"
+    ],
+    "conflicts_with": [],
+    "enables": [
+      "gas.bitmap_role_packing"
+    ],
+    "rewrite_hint": "Adds an SLOAD plus comparison. Where several roles are introduced, the bitmap packing pattern recovers most of the cost -- an ENABLES edge, not a conflict.",
+    "tags": [
+      "access-control"
+    ]
+  },
+  {
+    "id": "vuln.unguarded_initializer",
+    "family": "VULN",
+    "name": "Initializer hijack guard",
+    "description": "Make a public initializer callable exactly once by the deployer.",
+    "equivalence_mode": "CONDITIONAL",
+    "severity": "HIGH",
+    "requires": [
+      "public_initializer"
+    ],
+    "establishes": [
+      "access_controlled"
+    ],
+    "conflicts_with": [
+      "gas.immutable_or_constant"
+    ],
+    "rewrite_hint": "Conflicts with immutable promotion: a variable set in an initializer cannot be immutable, so the planner must choose between the repair and the optimization.",
+    "tags": [
+      "access-control",
+      "proxy"
+    ],
+    "scope": "FUNCTION"
+  },
+  {
+    "id": "vuln.check_return_value",
+    "family": "VULN",
+    "name": "Check low-level call return",
+    "description": "Inspect and revert on the boolean returned by call/send/delegatecall or a non-standard ERC20 transfer.",
+    "equivalence_mode": "CONDITIONAL",
+    "severity": "MEDIUM",
+    "requires": [
+      "unchecked_lowlevel_call"
+    ],
+    "establishes": [
+      "return_checked"
+    ],
+    "conflicts_with": [],
+    "rewrite_hint": "(bool ok, ) = target.call{value: v}(\"\"); if (!ok) revert TransferFailed();",
+    "tags": [
+      "external-call"
+    ]
+  },
+  {
+    "id": "vuln.replace_weak_randomness",
+    "family": "VULN",
+    "name": "Remove miner-influenced randomness",
+    "description": "Replace block.timestamp / blockhash seeded randomness with a commit-reveal scheme or an external VRF.",
+    "equivalence_mode": "CONDITIONAL",
+    "severity": "MEDIUM",
+    "requires": [
+      "timestamp_in_branch"
+    ],
+    "establishes": [
+      "no_weak_randomness"
+    ],
+    "conflicts_with": [],
+    "rewrite_hint": "The largest-footprint repair in the library: it changes the contract interface. Flag for human review rather than auto-applying when the joint objective is gas-weighted.",
+    "tags": [
+      "randomness",
+      "high-footprint"
+    ]
+  }
+]

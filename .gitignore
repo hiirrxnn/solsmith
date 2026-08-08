@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+corpus/
+.kgindex*/
+.env
+.neo4j/
+workdir/
+out/
+cache/
+artifacts/
+*.snap
+bench/*/out/
+bench/*/cache/
+bench/*/lib/
+bench/*/.gas-snapshot
+results.json

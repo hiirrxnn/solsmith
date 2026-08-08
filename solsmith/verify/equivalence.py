@@ -1,0 +1,260 @@
+"""Outer loop: tiered behavioural equivalence checking.
+
+This module is the thesis's core claim. Prior systems check a *proxy* for correctness:
+
+    SCPatcher   re-runs Slither and calls the patch repaired. Their own Threats to
+                Validity concedes this "risks patch-overfitting to static detectors
+                without guaranteeing behavioral correctness".
+    GasAgent    generates a differential suite with an LLM and fuzzes it. Better, but
+                the oracle is undifferentiated: it cannot express that a security
+                repair is *supposed* to change behaviour.
+    SolAgent    requires the unit tests to pass. Passing the tests the author happened
+                to write is much weaker than behaving identically.
+
+SolSmith checks the relation the patch actually owes, and escalates:
+
+    T1  STATIC     Slither delta: no new high/medium finding; every targeted detector
+                   silenced. Cheap, runs every round, catches gross damage.
+    T2  DYNAMIC    Differential fuzzing of original against patched over a shared input
+                   stream, comparing returndata, full storage image, event log and
+                   revert status.
+    T3  SYMBOLIC   Bounded symbolic equivalence (hevm / halmos) for functions inside a
+                   complexity budget. Where it succeeds the result is a proof over the
+                   whole input domain, not a sample of it.
+
+Escalation is monotone and T3 failure to *conclude* (timeout, unsupported opcode) is
+never treated as a failure to *verify* -- the report degrades to the strongest tier that
+did conclude, and the tier is recorded on the Instance so downstream ESS values can be
+filtered by evidence strength.
+
+Mode selection comes from Plan.required_mode():
+
+    STRICT       forall x. C(x) == C'(x)
+                 for pure optimization rounds.
+
+    CONDITIONAL  forall x in Benign.     C(x) == C'(x)      (no collateral damage)
+                 exists  x in Adversarial. C(x) != C'(x)    (the fix actually bites)
+                 for rounds containing a repair. The existential half has no analogue
+                 in any of the four source systems, yet without it a "repair" that
+                 changes nothing passes every check they run.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+from dataclasses import dataclass, field
+from enum import Enum
+from pathlib import Path
+
+from ..config import CONFIG
+from ..kg.schema import EquivalenceMode
+
+
+class Tier(str, Enum):
+    T1_STATIC = "T1_STATIC"
+    T2_FUZZ = "T2_FUZZ"
+    T3_SYMBOLIC = "T3_SYMBOLIC"
+
+
+class Outcome(str, Enum):
+    HOLDS = "HOLDS"                 # relation verified at this tier
+    VIOLATED = "VIOLATED"           # counterexample found
+    INCONCLUSIVE = "INCONCLUSIVE"   # timeout / unsupported / not attempted
+
+
+@dataclass
+class TierResult:
+    tier: Tier
+    outcome: Outcome
+    detail: str = ""
+    counterexample: dict | None = None
+    elapsed_s: float = 0.0
+
+
+@dataclass
+class EquivalenceReport:
+    mode: EquivalenceMode
+    tiers: list[TierResult] = field(default_factory=list)
+    benign_equivalent: bool = False
+    adversarial_divergent: bool | None = None   # only meaningful in CONDITIONAL mode
+
+    @property
+    def strongest_conclusive(self) -> Tier | None:
+        order = [Tier.T3_SYMBOLIC, Tier.T2_FUZZ, Tier.T1_STATIC]
+        for t in order:
+            for r in self.tiers:
+                if r.tier is t and r.outcome is not Outcome.INCONCLUSIVE:
+                    return t
+        return None
+
+    @property
+    def verified(self) -> bool:
+        if any(r.outcome is Outcome.VIOLATED for r in self.tiers):
+            return False
+        if not self.benign_equivalent:
+            return False
+        if self.mode is EquivalenceMode.CONDITIONAL:
+            # A repair that leaves the exploit path unchanged has not repaired anything.
+            return self.adversarial_divergent is True
+        return True
+
+    def summary(self) -> str:
+        tier = self.strongest_conclusive
+        bits = [f"mode={self.mode.value}",
+                f"tier={tier.value if tier else 'NONE'}",
+                f"benign_equiv={self.benign_equivalent}"]
+        if self.mode is EquivalenceMode.CONDITIONAL:
+            bits.append(f"adversarial_divergent={self.adversarial_divergent}")
+        return " ".join(bits)
+
+
+@dataclass
+class ComparisonPolicy:
+    """What counts as 'the same observable behaviour'.
+
+    `compare_revert_data` is switched off when a plan includes gas.custom_errors, which
+    intentionally rewrites revert payloads. Making this explicit avoids the alternative
+    of silently weakening the oracle for every contract.
+    """
+    compare_returndata: bool = True
+    compare_storage: bool = True
+    compare_events: bool = True
+    compare_revert_status: bool = True
+    compare_revert_data: bool = True
+    ignore_gas: bool = True     # gas differs by construction; that is the point
+
+    @classmethod
+    def for_plan(cls, pattern_ids: list[str]) -> ComparisonPolicy:
+        p = cls()
+        if "gas.custom_errors" in pattern_ids:
+            p.compare_revert_data = False
+        if "gas.bitmap_role_packing" in pattern_ids:
+            # public getter ABI changes; the harness compares role semantics via an
+            # adapter rather than raw getter returndata.
+            p.compare_returndata = False
+        return p
+
+
+class EquivalenceVerifier:
+    def __init__(self, project_root: Path, symbolic_timeout_s: int = 120,
+                 fuzz_runs: int = 4096):
+        self.root = Path(project_root)
+        self.symbolic_timeout_s = symbolic_timeout_s
+        self.fuzz_runs = fuzz_runs
+
+    # ------------------------------------------------------------------ entry point
+    def verify(self, mode: EquivalenceMode, harness_path: Path,
+               policy: ComparisonPolicy,
+               original_bytecode: str | None = None,
+               patched_bytecode: str | None = None,
+               symbolic_eligible: bool = False) -> EquivalenceReport:
+        report = EquivalenceReport(mode=mode)
+
+        # ---- T2: differential fuzzing (always attempted; the workhorse) -------------
+        t2 = self._fuzz(harness_path, mode, policy)
+        report.tiers.append(t2)
+        if t2.outcome is Outcome.VIOLATED:
+            return report
+        report.benign_equivalent = t2.outcome is Outcome.HOLDS
+        if mode is EquivalenceMode.CONDITIONAL:
+            report.adversarial_divergent = bool(
+                (t2.counterexample or {}).get("adversarial_divergence")
+            )
+
+        # ---- T3: symbolic, only when the function is inside the budget -------------
+        if symbolic_eligible and original_bytecode and patched_bytecode:
+            t3 = self._symbolic(original_bytecode, patched_bytecode)
+            report.tiers.append(t3)
+            if t3.outcome is Outcome.VIOLATED:
+                report.benign_equivalent = False
+            elif t3.outcome is Outcome.HOLDS and mode is EquivalenceMode.STRICT:
+                # Proof over the whole domain supersedes the sampled result.
+                report.benign_equivalent = True
+        return report
+
+    # ------------------------------------------------------------------ tiers
+    def _fuzz(self, harness_path: Path, mode: EquivalenceMode,
+              policy: ComparisonPolicy) -> TierResult:
+        """Run the generated differential harness under Foundry's fuzzer.
+
+        The harness (see harness_gen.py) exposes two families of test functions:
+          testDiff_*      benign actor  -> asserts identical observable behaviour
+          testAdv_*       malicious actor -> asserts the ORIGINAL is exploitable and
+                          the PATCHED is not; only emitted in CONDITIONAL mode
+        """
+        import time
+        t0 = time.time()
+        env = {"SOLSMITH_COMPARE_POLICY": json.dumps(policy.__dict__)}
+        proc = subprocess.run(
+            [CONFIG.tools.forge, "test", "--match-path", str(harness_path),
+             "--fuzz-runs", str(self.fuzz_runs), "--json"],
+            cwd=self.root, capture_output=True, text=True, timeout=1800,
+            env={**__import__("os").environ, **env},
+        )
+        elapsed = time.time() - t0
+        try:
+            results = json.loads(proc.stdout)
+        except json.JSONDecodeError:
+            return TierResult(Tier.T2_FUZZ, Outcome.INCONCLUSIVE,
+                              detail=(proc.stderr or proc.stdout)[-2000:], elapsed_s=elapsed)
+
+        benign_ok, adv_seen, ce = True, False, None
+        for _suite, payload in results.items():
+            for name, r in payload.get("test_results", {}).items():
+                ok = r.get("status") == "Success"
+                if name.startswith("testDiff") and not ok:
+                    benign_ok = False
+                    ce = {"test": name, "reason": r.get("reason"),
+                          "counterexample": r.get("counterexample")}
+                if name.startswith("testAdv") and ok:
+                    adv_seen = True
+
+        if not benign_ok:
+            return TierResult(Tier.T2_FUZZ, Outcome.VIOLATED,
+                              detail="benign-domain divergence", counterexample=ce,
+                              elapsed_s=elapsed)
+        return TierResult(
+            Tier.T2_FUZZ, Outcome.HOLDS,
+            detail=f"{self.fuzz_runs} runs, no benign divergence",
+            counterexample={"adversarial_divergence": adv_seen}
+            if mode is EquivalenceMode.CONDITIONAL else None,
+            elapsed_s=elapsed,
+        )
+
+    def _symbolic(self, code_a: str, code_b: str) -> TierResult:
+        """Bounded symbolic equivalence of two runtime bytecode blobs.
+
+        Verify the installed hevm build's flag surface before relying on this; the
+        equivalence subcommand's interface has moved between releases. Timeouts are
+        expected on anything with unbounded loops or heavy storage -- hence
+        INCONCLUSIVE rather than VIOLATED, and hence T2 running unconditionally.
+        """
+        import time
+        t0 = time.time()
+        try:
+            proc = subprocess.run(
+                [CONFIG.tools.hevm, "equivalence",
+                 "--code-a", code_a, "--code-b", code_b,
+                 "--solver", "z3"],
+                capture_output=True, text=True, timeout=self.symbolic_timeout_s,
+            )
+        except (subprocess.TimeoutExpired, FileNotFoundError) as exc:
+            return TierResult(Tier.T3_SYMBOLIC, Outcome.INCONCLUSIVE,
+                              detail=f"{type(exc).__name__}", elapsed_s=time.time() - t0)
+        out = (proc.stdout + proc.stderr).lower()
+        elapsed = time.time() - t0
+        if "not equivalent" in out or "counterexample" in out:
+            return TierResult(Tier.T3_SYMBOLIC, Outcome.VIOLATED,
+                              detail=proc.stdout[-2000:], elapsed_s=elapsed)
+        if "equivalent" in out:
+            return TierResult(Tier.T3_SYMBOLIC, Outcome.HOLDS,
+                              detail="symbolically equivalent", elapsed_s=elapsed)
+        return TierResult(Tier.T3_SYMBOLIC, Outcome.INCONCLUSIVE,
+                          detail=out[-1000:], elapsed_s=elapsed)
+
+
+def symbolic_eligible(facts) -> bool:
+    """Cheap admission test for T3, keeping the budget where proofs are reachable."""
+    return (not facts.has_loop
+            and facts.n_external_calls == 0
+            and len(facts.repeated_state_reads) <= 4)

@@ -1,0 +1,20 @@
+[
+  {"id": "reentrancy_safe",   "name": "Reentrancy safe",
+   "description": "No state-dependent logic can be re-entered through an external call before state is finalised.",
+   "witness_detectors": ["reentrancy-eth", "reentrancy-no-eth", "reentrancy-benign"]},
+  {"id": "cei_compliant",     "name": "Checks-Effects-Interactions",
+   "description": "All state writes precede every external call in the function body.",
+   "witness_detectors": ["reentrancy-eth"]},
+  {"id": "overflow_checked",  "name": "Arithmetic overflow checked",
+   "description": "Every arithmetic operation either reverts on overflow or is provably bounded.",
+   "witness_detectors": ["integer-overflow", "divide-before-multiply"]},
+  {"id": "access_controlled", "name": "Access controlled",
+   "description": "State-mutating privileged entrypoints are gated by an authorisation check.",
+   "witness_detectors": ["suicidal", "arbitrary-send-eth", "unprotected-upgrade"]},
+  {"id": "return_checked",    "name": "Return values checked",
+   "description": "Every low-level call / ERC20 transfer return value is inspected.",
+   "witness_detectors": ["unchecked-lowlevel", "unchecked-transfer", "unchecked-send"]},
+  {"id": "no_weak_randomness","name": "No weak randomness",
+   "description": "No control-flow decision depends on miner-influenced block properties.",
+   "witness_detectors": ["weak-prng", "timestamp"]}
+]

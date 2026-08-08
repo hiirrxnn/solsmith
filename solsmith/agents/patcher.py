@@ -1,0 +1,183 @@
+"""LLM-backed patch application."""
+from __future__ import annotations
+
+import re
+from collections import Counter
+from dataclasses import dataclass
+
+from openai import OpenAI
+
+from ..config import CONFIG
+from ..retrieval.constraints import FunctionFacts
+from ..retrieval.planner import Plan
+from . import prompts
+
+
+@dataclass
+class PatchResult:
+    source: str
+    applied: list[str]
+    notes: str
+    raw: str
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+
+
+def _extract_solidity(text: str) -> str:
+    m = re.search(r"```(?:solidity)?\s*\n(.*?)```", text, re.DOTALL)
+    return (m.group(1) if m else text).strip()
+
+
+class PatcherAgent:
+    def __init__(self, client: OpenAI | None = None):
+        cfg = CONFIG.llm
+        self.client = client or OpenAI(base_url=cfg.base_url, api_key=cfg.api_key)
+        self.model = cfg.model
+
+    def _chat(self, system: str, user: str) -> tuple[str, int, int]:
+        r = self.client.chat.completions.create(
+            model=self.model,
+            temperature=CONFIG.llm.temperature,
+            max_tokens=CONFIG.llm.max_tokens,
+            messages=[{"role": "system", "content": system},
+                      {"role": "user", "content": user}],
+        )
+        u = r.usage
+        return (r.choices[0].message.content or "",
+                getattr(u, "prompt_tokens", 0), getattr(u, "completion_tokens", 0))
+
+    def apply(self, plan: Plan, facts: FunctionFacts, source: str,
+              contract: str, holds: set[str]) -> PatchResult:
+        plan_block = "\n".join(
+            prompts.PLAN_ENTRY.format(
+                pid=sp.pattern.id, family=sp.pattern.family.value, score=sp.score,
+                name=sp.pattern.name, description=sp.pattern.description,
+                hint=sp.pattern.rewrite_hint or "-")
+            for sp in plan.patches
+        )
+        facts_block = "\n".join(
+            f"- {k}: {v}" for k, v in facts.__dict__.items()
+            if k not in ("fid", "holds_properties") and v not in (None, [], {}, 0, False, "")
+        )
+        user = prompts.PATCHER_USER.format(
+            contract=contract, signature=facts.signature, solc=facts.solc_version,
+            objective=plan.objective, mode=plan.equivalence_mode.value,
+            plan_block=plan_block, facts_block=facts_block,
+            properties_block=", ".join(sorted(holds)) or "(none established)",
+            source=source,
+        )
+        raw, pt, ct = self._chat(prompts.PATCHER_SYSTEM, user)
+        return PatchResult(source=_extract_solidity(raw), applied=plan.pattern_ids,
+                           notes=raw, raw=raw, prompt_tokens=pt, completion_tokens=ct)
+
+    def refine(self, category: str, detail: str, previous: str, source: str,
+               counterexample: dict | None = None) -> PatchResult:
+        ce_block = ""
+        if counterexample:
+            ce_block = f"## Counterexample\n```json\n{counterexample}\n```"
+        user = prompts.REFINER_USER.format(
+            category=category, detail=detail, previous=previous, source=source,
+            counterexample_block=ce_block,
+        )
+        raw, pt, ct = self._chat(prompts.REFINER_SYSTEM, user)
+        return PatchResult(source=_extract_solidity(raw), applied=[], notes=raw,
+                           raw=raw, prompt_tokens=pt, completion_tokens=ct)
+
+
+# --------------------------------------------------------------------------------------
+# Test double
+# --------------------------------------------------------------------------------------
+
+class DeterministicPatcher:
+    """A rule-based stand-in for the LLM, used to exercise the loop without an API key.
+
+    This is **not** a contribution and must not appear in results: it implements two
+    rewrites by pattern-matching source text, and it will not generalise past the shapes
+    it knows. Its purpose is to make the dual loop's mechanics -- planning, verification,
+    rejection, stopping, evidence feedback -- testable and debuggable independently of
+    model availability, cost and nondeterminism.
+
+    Anything it cannot rewrite it returns unchanged, which the loop correctly treats as
+    a vacuous round.
+    """
+
+    name = "deterministic"
+
+    def __init__(self):
+        self.rules = {
+            "gas.storage_to_memory_cache": self._cache_repeated_reads,
+            "vuln.cei_reorder": self._reorder_to_cei,
+        }
+
+    # ---- rules ---------------------------------------------------------------------
+    @staticmethod
+    def _cache_repeated_reads(source: str, fn_name: str) -> str:
+        """Hoist a state variable read more than once in a function into a local."""
+        body = re.search(rf"(function\s+{re.escape(fn_name)}\s*\([^)]*\)[^{{]*{{)(.*?)(\n    }})",
+                         source, re.DOTALL)
+        if not body:
+            return source
+        head, inner, tail = body.groups()
+        counts = Counter(re.findall(r"\b([a-z_][A-Za-z0-9_]*)\b", inner))
+        for var, n in counts.most_common():
+            # `f"{var} =" in inner` looks like an assignment test and is not: it also
+            # matches the `==` of a comparison, so every variable the function merely
+            # reads in a conditional was skipped -- which is exactly the population this
+            # rule exists to cache.
+            assigned = re.search(rf"\b{re.escape(var)}\s*(=(?!=)|[-+*/]=)", inner)
+            if n < 2 or assigned or var in ("uint256", "return", "if"):
+                continue
+            if not re.search(rf"^\s*(uint256|address|bool)\s+public\s+{var}\b", source, re.MULTILINE):
+                continue
+            local = f"_{var}"
+            cached = re.sub(rf"\b{var}\b", local, inner)
+            decl = f"\n        uint256 {local} = {var};"
+            return source.replace(head + inner + tail, head + decl + cached + tail)
+        return source
+
+    @staticmethod
+    def _reorder_to_cei(source: str, fn_name: str) -> str:
+        """Move state writes that follow an external call ahead of it."""
+        body = re.search(rf"(function\s+{re.escape(fn_name)}\s*\([^)]*\)[^{{]*{{)(.*?)(\n    }})",
+                         source, re.DOTALL)
+        if not body:
+            return source
+        head, inner, tail = body.groups()
+        lines = inner.split("\n")
+        call_at = next((i for i, ln in enumerate(lines) if ".call{" in ln), None)
+        if call_at is None:
+            return source
+        # the require() guarding the call's return value must travel with it
+        end = call_at + 1
+        while end < len(lines) and "require(ok" in lines[end]:
+            end += 1
+        writes = [i for i in range(end, len(lines))
+                  if re.match(r"\s*[A-Za-z_][A-Za-z0-9_\[\]\.]*\s*(=|[-+]=)", lines[i])]
+        if not writes:
+            return source
+        moved = [lines[i] for i in writes]
+        rest = [ln for i, ln in enumerate(lines) if i not in writes]
+        new_inner = "\n".join(rest[:call_at] + moved + rest[call_at:])
+        return source.replace(head + inner + tail, head + new_inner + tail)
+
+    # ---- agent interface -----------------------------------------------------------
+    def apply(self, plan, facts, source: str, contract: str, holds) -> PatchResult:
+        out = source
+        applied: list[str] = []
+        fn_name = facts.signature.split("(")[0].split(".")[-1]
+        for pid in plan.pattern_ids:
+            rule = self.rules.get(pid)
+            if rule is None:
+                continue
+            rewritten = rule(out, fn_name)
+            if rewritten != out:
+                out, _ = rewritten, applied.append(pid)
+        note = (f"deterministic: applied {applied}" if applied
+                else f"deterministic: no rule matched {plan.pattern_ids}")
+        return PatchResult(source=out, applied=applied, notes=note, raw=note)
+
+    def refine(self, category: str, detail: str, previous: str, source: str,
+               counterexample: dict | None = None) -> PatchResult:
+        """No refinement strategy: reverting is the honest response to a rejection."""
+        note = f"deterministic: cannot refine after {category}, reverting"
+        return PatchResult(source=source, applied=[], notes=note, raw=note)

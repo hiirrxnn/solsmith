@@ -1,0 +1,56 @@
+"""Central configuration, loaded from environment with sane defaults."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+
+
+def _env(key: str, default: str) -> str:
+    return os.environ.get(key, default)
+
+
+@dataclass(frozen=True)
+class LLMConfig:
+    base_url: str = field(default_factory=lambda: _env("SOLSMITH_LLM_BASE_URL", "https://api.deepseek.com/v1"))
+    api_key: str = field(default_factory=lambda: _env("SOLSMITH_LLM_API_KEY", ""))
+    model: str = field(default_factory=lambda: _env("SOLSMITH_LLM_MODEL", "deepseek-chat"))
+    temperature: float = 0.2
+    max_tokens: int = 8192
+
+
+@dataclass(frozen=True)
+class Neo4jConfig:
+    uri: str = field(default_factory=lambda: _env("NEO4J_URI", "bolt://localhost:7687"))
+    user: str = field(default_factory=lambda: _env("NEO4J_USER", "neo4j"))
+    password: str = field(default_factory=lambda: _env("NEO4J_PASSWORD", "solsmith-dev"))
+
+
+@dataclass(frozen=True)
+class ToolConfig:
+    forge: str = field(default_factory=lambda: _env("SOLSMITH_FOUNDRY_BIN", "forge"))
+    hevm: str = field(default_factory=lambda: _env("SOLSMITH_HEVM_BIN", "hevm"))
+    halmos: str = field(default_factory=lambda: _env("SOLSMITH_HALMOS_BIN", "halmos"))
+    solc_default: str = field(default_factory=lambda: _env("SOLSMITH_SOLC_DEFAULT", "0.8.20"))
+
+
+@dataclass(frozen=True)
+class LoopConfig:
+    """Dual-loop budget. Stopping rules follow SolAgent (Chen et al., 2026) sec 3.3.4."""
+    max_rounds: int = field(default_factory=lambda: int(_env("SOLSMITH_MAX_ROUNDS", "6")))
+    stagnation_n: int = field(default_factory=lambda: int(_env("SOLSMITH_STAGNATION_N", "2")))
+    oscillation_tau: float = field(default_factory=lambda: float(_env("SOLSMITH_OSCILLATION_TAU", "0.92")))
+    # Joint objective weights: alpha on gas saving, beta on security gain.
+    # Sweeping these traces the gas/security Pareto frontier (see docs/EXPERIMENTS.md).
+    alpha_gas: float = 0.5
+    beta_security: float = 0.5
+
+
+@dataclass(frozen=True)
+class Config:
+    llm: LLMConfig = field(default_factory=LLMConfig)
+    neo4j: Neo4jConfig = field(default_factory=Neo4jConfig)
+    tools: ToolConfig = field(default_factory=ToolConfig)
+    loop: LoopConfig = field(default_factory=LoopConfig)
+
+
+CONFIG = Config()

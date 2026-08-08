@@ -1,0 +1,7 @@
+{
+  "name": "solsmith-solc-shim",
+  "private": true,
+  "version": "0.1.0",
+  "description": "solc-js backed shim exposing the solc CLI surface Slither requires",
+  "dependencies": { "solc": "0.8.20" }
+}

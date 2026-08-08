@@ -1,0 +1,24 @@
+[
+  {"id": "solc_gte_0_8_0", "description": "Compiler >= 0.8.0 (built-in overflow checks)", "evaluator": "solc_version_range", "params": {"min": "0.8.0"}},
+  {"id": "solc_lt_0_8_0",  "description": "Compiler < 0.8.0 (no built-in overflow checks)", "evaluator": "solc_version_range", "params": {"max": "0.8.0"}},
+  {"id": "solc_gte_0_8_4", "description": "Compiler >= 0.8.4 (custom errors available)", "evaluator": "solc_version_range", "params": {"min": "0.8.4"}},
+
+  {"id": "has_bounded_loop_counter", "description": "Function contains a loop whose counter is provably bounded by an array length or constant", "evaluator": "bounded_loop_counter"},
+  {"id": "loop_reads_array_length",  "description": "A loop condition re-reads .length on each iteration", "evaluator": "loop_rereads_length"},
+  {"id": "function_is_external",     "description": "Function visibility is external", "evaluator": "visibility_is", "params": {"visibility": "external"}},
+  {"id": "param_not_mutated",        "description": "Reference-type parameter is never written inside the body", "evaluator": "param_readonly"},
+  {"id": "has_external_call",        "description": "Function performs at least one external call", "evaluator": "external_call_count", "params": {"min": 1}},
+  {"id": "no_external_call",         "description": "Function performs no external call", "evaluator": "external_call_count", "params": {"max": 0}},
+  {"id": "repeated_state_read",      "description": "Same state variable is read more than once on a single path", "evaluator": "repeated_state_read", "params": {"min": 2}},
+  {"id": "statevar_write_once",      "description": "State variable is written only in the constructor", "evaluator": "statevar_written_only_in_constructor"},
+  {"id": "struct_fields_packable",   "description": "Struct has >=2 fields whose declared widths sum to <= 256 bits", "evaluator": "struct_packable"},
+  {"id": "struct_fields_co_accessed","description": "Packable fields are read/written together in every accessing function", "evaluator": "struct_fields_co_accessed"},
+  {"id": "multiple_bool_mappings",   "description": ">=2 mapping(address=>bool) keyed identically", "evaluator": "parallel_bool_mappings", "params": {"min": 2}},
+  {"id": "write_after_external_call","description": "A state write occurs after an external call (CEI violation)", "evaluator": "state_write_after_call"},
+  {"id": "unprotected_state_mutation","description": "Public/external state-mutating function with no authorisation modifier or msg.sender check", "evaluator": "unprotected_mutation"},
+  {"id": "unchecked_lowlevel_call",  "description": "Return value of call/send/delegatecall is discarded", "evaluator": "unchecked_lowlevel"},
+  {"id": "timestamp_in_branch",      "description": "block.timestamp or blockhash influences a branch or value assignment", "evaluator": "timestamp_dependence"},
+  {"id": "has_revert_string",        "description": "Function contains require/revert with a string reason", "evaluator": "revert_string_count", "params": {"min": 1}},
+  {"id": "no_offchain_revert_consumer", "description": "Project declares no dependency on literal revert strings (manifest flag)", "evaluator": "manifest_flag", "params": {"flag": "revert_strings_not_consumed"}},
+  {"id": "public_initializer",       "description": "An initializer-like function is callable more than once or by anyone", "evaluator": "unguarded_initializer"}
+]

@@ -1,0 +1,217 @@
+"""Gas measurement and harness synthesis.
+
+These pin the behaviours that were wrong in ways nothing raised an exception about --
+the failure mode that matters most here, because a measurement that is quietly wrong
+produces a number the thesis would report.
+"""
+from __future__ import annotations
+
+from solsmith.kg.schema import EquivalenceMode
+from solsmith.measure.gas import measure_delta
+from solsmith.verify.forge import ForgeFeedback, ForgeRunner
+from solsmith.verify.harness_gen import (
+    Entrypoint,
+    entrypoints,
+    generate,
+    is_fuzzable,
+    render_seed_calls,
+    select_attacker,
+)
+
+
+def _fb(gas: dict[str, int], deploy: int | None = None) -> ForgeFeedback:
+    fb = ForgeFeedback(compiled=True, tests_total=len(gas), tests_passed=len(gas))
+    fb.gas_per_function = gas
+    fb.deploy_gas = deploy
+    return fb
+
+
+# ─────────────────────────────────────────────────────── snapshot parsing
+
+def test_snapshot_regex_reads_fixed_gas_lines():
+    m = ForgeRunner._SNAP_FIXED.match("VaultTest:test_deposit() (gas: 63173)")
+    assert m and m.group(1) == "VaultTest:test_deposit()" and m.group(2) == "63173"
+
+
+def test_snapshot_regex_reads_fuzz_lines_at_the_median():
+    """Fuzz tests report `(runs, μ, ~)` and were silently dropped by the fixed-gas
+    pattern -- exactly the tests whose gas you most want to track."""
+    line = "VaultTest:testFuzz_ratio(uint96,uint96) (runs: 256, μ: 67235, ~: 66970)"
+    assert ForgeRunner._SNAP_FIXED.match(line) is None
+    m = ForgeRunner._SNAP_FUZZ.match(line)
+    assert m and m.group(3) == "66970"      # median, not mean
+
+
+def test_harness_tests_are_excluded_from_the_inner_loop():
+    assert ForgeRunner.HARNESS_GLOB == "test/solsmith/*"
+
+
+def test_root_is_resolved_so_relative_paths_do_not_double_up(tmp_path):
+    import os
+    cwd = os.getcwd()
+    os.chdir(tmp_path)
+    try:
+        (tmp_path / "proj").mkdir()
+        assert ForgeRunner("proj").root == (tmp_path / "proj").resolve()
+    finally:
+        os.chdir(cwd)
+
+
+def test_contract_identifier_is_qualified_when_source_is_known():
+    r = ForgeRunner("/tmp/p", contract_source="src/Vault.sol")
+    assert r._qualify("Vault") == "src/Vault.sol:Vault"
+    assert r._qualify("src/Other.sol:Vault") == "src/Other.sol:Vault"
+
+
+# ─────────────────────────────────────────────────────── measure_delta
+
+def test_runtime_delta_ignores_tests_the_patch_never_touched():
+    """The bug that made every measurement read as zero.
+
+    Reproduces the Vault numbers: caching a repeated SLOAD moved three of eight tests
+    and left five untouched. A median over all eight is 0 whatever the patch did.
+    """
+    before = _fb({"t1": 66209, "t2": 67158, "t3": 8382, "t4": 100, "t5": 200,
+                  "t6": 300, "t7": 400, "t8": 500})
+    after = _fb({"t1": 66021, "t2": 66970, "t3": 8394, "t4": 100, "t5": 200,
+                 "t6": 300, "t7": 400, "t8": 500})
+    d = measure_delta(before, after)
+    assert d.runtime_delta == -188
+    assert d.n_affected == 3
+    assert d.total_delta == -364
+    assert d.improved
+
+
+def test_unchanged_suite_reports_zero_not_none():
+    d = measure_delta(_fb({"t1": 100}), _fb({"t1": 100}))
+    assert d.runtime_delta == 0 and d.n_affected == 0 and not d.improved
+
+
+def test_deploy_and_runtime_can_disagree():
+    """Storage caching lowers runtime and raises deployment. GasAgent reports
+    deployment only and would score this patch as a regression."""
+    d = measure_delta(_fb({"t1": 1000}, deploy=371249),
+                      _fb({"t1": 812}, deploy=371649))
+    assert d.deploy_delta == +400
+    assert d.runtime_delta == -188
+    assert d.improved
+
+
+def test_regressions_are_listed_even_when_the_patch_helps_overall():
+    d = measure_delta(_fb({"hot": 1000, "cold": 100}),
+                      _fb({"hot": 812, "cold": 112}))
+    assert d.regressions == {"cold": 12}
+    assert d.improved
+
+
+def test_only_tests_present_in_both_runs_are_compared():
+    d = measure_delta(_fb({"a": 100, "gone": 50}), _fb({"a": 90, "new": 70}))
+    assert set(d.per_function) == {"a"}
+
+
+# ─────────────────────────────────────────────────────── entrypoint enumeration
+
+def test_value_types_are_fuzzable():
+    for t in ("uint256", "address", "bool", "bytes32", "string", "uint8", "bytes"):
+        assert is_fuzzable(t), t
+
+
+def test_arrays_of_value_types_are_fuzzable():
+    assert is_fuzzable("uint256[]")
+    assert is_fuzzable("address[]")
+
+
+def test_structs_and_nested_arrays_are_not_fuzzable():
+    for t in ("Checkpoints.Checkpoint208[]", "MyStruct", "uint256[][]", "IERC20"):
+        assert not is_fuzzable(t), t
+
+
+def test_address_payable_encodes_as_address():
+    e = Entrypoint(name="f", sig="f(address)", params=[("address payable", "a0")])
+    assert "address payable a0" in e.decl
+    assert e.call_args == ", a0"
+
+
+# ─────────────────────────────────────────────────────── harness rendering
+
+def _eps():
+    return [Entrypoint(name="deposit", sig="deposit()", params=[], is_payable=True),
+            Entrypoint(name="ratio", sig="ratio(uint256)", params=[("uint256", "a0")])]
+
+
+def test_strict_harness_defines_and_calls_the_storage_check():
+    """`_assertStorageEq` used to be defined and never invoked -- the storage half of
+    the comparison policy was dead code."""
+    src = generate("H", EquivalenceMode.STRICT, "V", "V", "./o/V.sol", "./p/V.sol", _eps())
+    assert "function _assertStorageEq()" in src
+    assert src.count("_assertStorageEq();") == len(_eps())
+
+
+def test_conditional_harness_also_gets_the_storage_check():
+    src = generate("H", EquivalenceMode.CONDITIONAL, "V", "V", "./o/V.sol", "./p/V.sol",
+                   _eps(), findings=[{"detector": "reentrancy-eth", "fn": "withdraw"}])
+    assert "function _assertStorageEq()" in src
+    assert "testAdv_withdraw" in src
+
+
+def test_conditional_harness_uses_one_attacker_per_target():
+    """Sharing an attacker lets the first run's residue decide the second."""
+    src = generate("H", EquivalenceMode.CONDITIONAL, "V", "V", "./o/V.sol", "./p/V.sol",
+                   _eps(), findings=[{"detector": "reentrancy-eth", "fn": "w"}])
+    assert "atkA" in src and "atkB" in src
+
+
+def test_seed_calls_fund_through_the_contracts_own_entrypoint():
+    """vm.deal moves balance without touching accounting; a vault that tracks deposits
+    then underflows on unwind and the exploit reverts itself."""
+    seed = render_seed_calls(_eps())
+    assert 'abi.encodeWithSignature("deposit()")' in seed
+    assert "vm.prank(BENIGN)" in seed
+
+
+def test_seed_falls_back_to_deal_without_a_payable_entrypoint():
+    seed = render_seed_calls([Entrypoint(name="ratio", sig="ratio(uint256)")])
+    assert "vm.deal(address(a)" in seed
+
+
+def test_strict_harness_has_no_attacker():
+    src = generate("H", EquivalenceMode.STRICT, "V", "V", "./o/V.sol", "./p/V.sol", _eps())
+    assert "Attacker" not in src
+
+
+# ─────────────────────────────────────────────────────── attacker selection
+
+def test_detector_selects_the_matching_attacker():
+    assert "depth" in select_attacker([{"detector": "reentrancy-eth"}])
+    assert "initialize(address)" in select_attacker([{"detector": "suicidal"}])
+    assert "refuse" in select_attacker([{"detector": "unchecked-lowlevel"}])
+    assert "prevrandao" in select_attacker([{"detector": "weak-prng"}])
+
+
+def test_unknown_detector_falls_back_to_reentrancy():
+    assert "depth" in select_attacker([{"detector": "something-new"}])
+    assert "depth" in select_attacker([])
+
+
+def test_every_attacker_exposes_the_same_entry_point():
+    for det in ("reentrancy-eth", "suicidal", "unchecked-lowlevel", "weak-prng"):
+        src = select_attacker([{"detector": det}])
+        assert "function attack(address t) external payable returns (bool)" in src
+        assert "contract Attacker {" in src
+
+
+# ─────────────────────────────────────────────────────── slither-backed enumeration
+
+def test_entrypoints_come_from_the_real_abi():
+    from slither import Slither
+
+    sl = Slither("fixtures/Vault.sol")
+    vault = next(c for c in sl.contracts if c.name == "Vault")
+    names = {e.name for e in entrypoints(vault)}
+    assert {"deposit", "withdraw", "ratio"} <= names
+    assert "constructor" not in names
+
+    deposit = next(e for e in entrypoints(vault) if e.name == "deposit")
+    assert deposit.is_payable
+    ratio = next(e for e in entrypoints(vault) if e.name == "ratio")
+    assert ratio.sig == "ratio(uint256)" and ratio.params == [("uint256", "a0")]
