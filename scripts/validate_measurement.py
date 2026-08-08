@@ -19,6 +19,7 @@ All three are directional predictions made before measuring, which is the point.
 """
 from __future__ import annotations
 
+import shutil
 import sys
 from pathlib import Path
 
@@ -42,7 +43,11 @@ CACHED = """        uint256 total = totalDeposits;
 def main() -> int:
     root = Path(sys.argv[1] if len(sys.argv) > 1 else "bench/vault")
     src = root / "src" / "Vault.sol"
-    runner = ForgeRunner(root)
+    # A generated harness defines two more contracts called `Vault`, so the runner is
+    # told which source is the subject; a leftover harness would otherwise make
+    # `forge inspect Vault` ambiguous and fail the run for an unrelated reason.
+    shutil.rmtree(root / "test" / "solsmith", ignore_errors=True)
+    runner = ForgeRunner(root, contract_source=Path("src") / "Vault.sol")
     original = src.read_text()
 
     try:
