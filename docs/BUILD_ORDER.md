@@ -9,7 +9,12 @@ Etherscan verified contracts or Smart Contract Sanctuary for the KG code layer.
 `solc-select` for multi-version compilation. Pin one solc line (0.8.20) for the primary
 experiments and treat cross-version behaviour as a secondary study.
 
-### 2. Measurement harness  *(week 3–5)*  ← **NEXT, and the load-bearing step**
+### 2. Measurement harness  *(week 3–5)*  — **DONE, validated**
+`scripts/validate_measurement.py` reproduces a hand-applied storage-caching saving on
+`bench/vault` (runtime −188, deployment +400) and asserts each directional prediction.
+Four silent measurement bugs found in the process are recorded in the README. The
+original text follows.
+
 `forge snapshot` wrappers, deployment **and** runtime gas, on a corpus that already ships
 Foundry tests. Validate by reproducing a known optimization's saving by hand before
 trusting any automated number.
@@ -36,14 +41,15 @@ Load the seed library, run constrained retrieval over the corpus, and inspect th
 exclusion reasons by hand on ~50 functions. Precision of the `REQUIRES` filter is
 measurable here on its own, before any LLM is involved — a good early result.
 
-### 5. Harness synthesis  *(week 10–13)*  ← BUILD-OUT #2
-ABI-driven enumeration of fuzzable entrypoints; attacker-subclass selection keyed off the
-Slither detector. Start with reentrancy only, then add access-control and unchecked-call
-variants.
+### 5. Harness synthesis  *(week 10–13)*  — **DONE**
+ABI-driven enumeration of fuzzable entrypoints and attacker-subclass selection keyed off
+the Slither detector, in `verify/harness_gen.py`. All four actor classes are present
+(reentrancy, access control, unchecked call, weak randomness); only reentrancy has been
+exercised against a real exploit so far.
 
-### 6. Dual loop end to end  *(week 13–16)*
-Wire `build_dual_loop`. Run single-pattern plans first; enable the planner once
-single-pattern rounds are stable.
+### 6. Dual loop end to end  *(week 13–16)*  — **DONE with a stub patcher**
+`build_dual_loop` runs over `bench/vault`, single-pattern plans, JOR 1.0. Still to do:
+run it with the real LLM patcher (needs a key), and enable multi-pattern rounds.
 
 ### 7. Evidence feedback  *(week 16–18)*
 Turn on `feed_evidence` and `record_failure`. Measure whether ESS values converge and

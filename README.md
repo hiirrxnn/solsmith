@@ -70,7 +70,15 @@ cd tools && npm install && export PATH="$PWD:$PATH" && cd ..   # solc-js shim, s
 python -m solsmith.cli analyse fixtures/Vault.sol -v
 python -m solsmith.cli frontier fixtures/Roles.sol --fn sweep
 python -m solsmith.cli patterns
-pytest -q                                                       # 64 tests
+pytest -q                                                       # 88 tests
+```
+
+The measured loop needs Foundry (`brew install foundry`):
+
+```bash
+python scripts/validate_measurement.py bench/vault               # step 2 acceptance check
+python scripts/run_pipeline.py --project bench/vault --contract Vault \
+       --patcher deterministic -v                                # full dual loop, no API key
 ```
 
 The code layer (KG-RAG) needs a corpus but still no database:
@@ -131,7 +139,7 @@ taken has to be explicit.
 
 ## Status
 
-**Working end to end on real Solidity** (64 tests):
+**Working end to end on real Solidity** (88 tests):
 
 - solc-js shim so Slither runs without network access to the official binaries
 - `FunctionFacts` extraction from the Slither IR — hybrid: detector-backed where Slither
@@ -142,14 +150,98 @@ taken has to be explicit.
   k-NN + three-stage reranking, and an intrinsic retrieval evaluation
 - `solsmith analyse` / `frontier` / `patterns` / `index` / `retrieve` CLI
 
-**Not yet built:** the measurement harness (needs Foundry), differential harness
-synthesis, and the LLM patcher loop. `scripts/run_pipeline.py` still raises
-`NotImplementedError` in `build_harness`. See `docs/BUILD_ORDER.md`.
+- the measurement harness, validated against real Foundry (below)
+- ABI-driven differential harness synthesis with four adversarial actor classes
+- the dual loop running end to end on `bench/vault`
 
-**Written but never executed:** everything touching Foundry (`verify/forge.py`,
-`EquivalenceVerifier._fuzz`, `measure/gas.py`, the generated harness Solidity) and
-everything touching Neo4j (`kg/store.py`, `index --neo4j`). No `forge` and no running
-database has yet been pointed at this code, so treat those paths as unverified.
+**Not yet exercised:** the LLM patcher (`PatcherAgent` needs a key in `.env`; the loop
+is demonstrated with `--patcher deterministic`, a test double that is not a
+contribution), and everything touching Neo4j (`kg/store.py`, `index --neo4j`,
+`run_pipeline --neo4j`). No running database has been pointed at this code.
+
+## Measurement, validated
+
+`docs/BUILD_ORDER.md` step 2 forbids trusting any automated gas number until a
+hand-applied optimization with a predictable effect reproduces. `scripts/validate_measurement.py`
+is that check. Caching `Vault.ratio`'s repeated `totalDeposits` read:
+
+```
+tests   8/8 -> 8/8
+deploy  371249 -> 371649
+delta   deploy=+400 runtime=-188 total=-364 affected=3/8 regressions=1
+    -188  VaultTest:testFuzz_ratio_depends_only_on_x_and_total(uint96,uint96)
+    -188  VaultTest:test_ratio_matches_formula()
+     +12  VaultTest:test_ratio_is_zero_on_empty_vault()
+```
+
+Two warm SLOADs saved on the path that reaches the cache, ~12 paid on the early return
+that loads a value it never reuses. **Deployment cost rose while runtime fell** — on the
+very first optimization measured. GasAgent reports deployment only and would score this
+as a regression; that divergence is no longer a claim in this README, it is a number.
+
+### Four bugs the first real measurement found
+
+None of them raised an exception, which is the point: each produces a plausible-looking
+number that is wrong.
+
+1. **`forge snapshot` wrote nothing.** The output path was passed relative while the
+   subprocess ran with `cwd=root`, so forge resolved it against itself. `snapshot()`
+   returned `{}` and every gas delta was empty.
+2. **Fuzz tests were silently dropped.** They report `(runs, μ, ~)`, not `(gas: N)`. The
+   regex matched only the latter — discarding exactly the tests whose gas you most want.
+   They are now recorded at the **median**, not the mean, because the mean's tail moves
+   with the fuzz seed.
+3. **`runtime_delta` was a median over the whole suite.** A patch touches one function
+   and leaves most of the author's tests untouched, so the median is structurally 0. The
+   Vault optimization above measured `+0` and `improved == False` — the dual loop
+   rejected a correct optimization as `GAS_REGRESSION`. It now medians over *affected*
+   tests and reports `total_delta` alongside.
+4. **`deploy_gas` swallowed every failure into `None`.** Forge answers `inspect` from the
+   build cache, and an incremental rebuild omits `evm.gasEstimates` entirely — `null` for
+   a contract that compiles fine. Since a missing value renders as `deploy=n/a`, a broken
+   toolchain read exactly like a patch that changed nothing.
+
+Two more surfaced in code that had never run: `Function.external_calls_as_expressions`
+returns an empty list on Slither 0.11, so `extract.py` reported **zero external calls for
+a function whose body is `msg.sender.call{value: amt}("")`**; and
+`crytic_compile.compiler_version` moved onto compilation units in 0.4.
+
+## The dual loop, running
+
+```
+Vault.deposit():      plan=['gas.short_circuit_ordering']    mode=STRICT
+    round 1: PATCH_VACUOUS
+Vault.withdraw():     plan=['vuln.cei_reorder']              mode=CONDITIONAL
+    round 1: ACCEPTED | mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True
+                        adversarial_divergent=True
+Vault.ratio(uint256): plan=['gas.storage_to_memory_cache']   mode=STRICT
+    round 1: ACCEPTED | deploy=+400 runtime=-188 total=-364 affected=3/8
+                      | mode=STRICT tier=T2_FUZZ benign_equiv=True
+→ sepr=0.0  cepr=1.0  jor=1.0
+```
+
+`adversarial_divergent=True` is the existential half of CONDITIONAL equivalence holding
+on real EVM execution: the original Vault falls to the generated reentrancy attacker and
+the CEI-reordered one survives it. No prior system asserts this.
+
+Three findings from getting there.
+
+**A STRICT round that changes nothing was banked as a success.** `REPAIR_VACUOUS` existed
+for repairs; optimizations had no analogue, so a patcher returning the source unchanged
+passed every check — trivially equivalent, no new finding, no gas regression. Now
+`PATCH_VACUOUS`.
+
+**The inner loop tested the unpatched contract.** Nothing wrote the candidate source to
+disk before `n_inner` compiled and ran the tests, so every round passed its build and
+tests for the trivial reason that the patch was never applied. Patch persistence is now
+an explicit `persist` collaborator invoked between PATCH and the inner loop.
+
+**A reentrancy repair cannot be shown non-vacuous unless the harness models a victim
+with funds at risk.** Seeding the target with `vm.deal` moves balance without touching
+accounting; re-entering against a balance the attacker funded alone makes
+`totalDeposits -= amount` underflow, the outer frame reverts, and the exploit unwinds
+itself. The harness reported *"original was not exploitable"* and the loop rejected a
+correct CEI reorder. Seeding now goes through the contract's own payable entrypoint.
 
 ### Two design bugs that only appeared once it ran on real code
 
