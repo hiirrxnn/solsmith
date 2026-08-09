@@ -32,7 +32,12 @@ class PatternPrior:
     pattern_id: str
     runtime_deltas: list[int] = field(default_factory=list)   # signed; negative == saved
     deploy_deltas: list[int] = field(default_factory=list)
-    solc_version: str = ""
+    # One compiler version *per observation*, mirroring `Instance.solc_version` on the
+    # graph. A single version for the whole prior would make the version weighting below
+    # unreachable: it duplicates matched observations, and duplicating all of them
+    # equally never moves the median.
+    solc_versions: list[str] = field(default_factory=list)
+    solc_version: str = ""                                    # most recent, for display
     source: str = ""                                          # corpus this came from
 
     @property
@@ -46,25 +51,37 @@ class PatternPrior:
         return float(xs[len(xs) // 2])
 
     def score(self, solc: str) -> tuple[float, int]:
-        """Same shape as `ConstrainedRetriever.empirical_saving_score`.
+        """Must reproduce `ConstrainedRetriever.empirical_saving_score` exactly.
 
         Sign-flipped so a saving is positive, damped by `log1p(n)` so one lucky
-        measurement does not outrank a pattern with a consistent record, and weighted
-        double on a compiler-line match for the reason the graph query does it: a
-        rewrite's payoff is version sensitive.
+        measurement does not outrank a pattern with a consistent record, and
+        version-matched evidence weighted double.
+
+        The weighting is a *weighted median*: matching observations are duplicated
+        before the median is taken, which is what the graph query does. Multiplying the
+        finished score by 2 instead is a different and wrong operation -- it inflates the
+        magnitude of the estimate rather than shifting which observation sits in the
+        middle, and it made the same evidence score 260.6 through this path and 130.3
+        through the graph. Where all evidence shares one compiler line the weighting is
+        correctly a no-op.
         """
         if not self.runtime_deltas:
             return 0.0, 0
-        weight = 2.0 if (self.solc_version and solc
-                         and self.solc_version.startswith(solc.rsplit(".", 1)[0])) else 1.0
-        return -self.median_runtime() * math.log1p(self.n) * weight, self.n
+        line = solc.rsplit(".", 1)[0] if solc else ""
+        versions = self.solc_versions or [self.solc_version] * self.n
+        weighted: list[float] = []
+        for delta, version in zip(self.runtime_deltas, versions):
+            weight = 2 if (line and version and version.startswith(line)) else 1
+            weighted.extend([-float(delta)] * weight)
+        weighted.sort()
+        return weighted[len(weighted) // 2] * math.log1p(self.n), self.n
 
 
 class PriorSet(dict):
     """`pattern_id -> PatternPrior`, with JSON round-tripping."""
 
     @classmethod
-    def load(cls, path: Path | str = DEFAULT_PATH) -> "PriorSet":
+    def load(cls, path: Path | str = DEFAULT_PATH) -> PriorSet:
         path = Path(path)
         if not path.exists():
             return cls()
@@ -81,6 +98,7 @@ class PriorSet(dict):
         prior = self.setdefault(pattern_id, PatternPrior(pattern_id=pattern_id))
         if runtime_delta is not None:
             prior.runtime_deltas.append(int(runtime_delta))
+            prior.solc_versions.append(solc or "")
         if deploy_delta is not None:
             prior.deploy_deltas.append(int(deploy_delta))
         prior.solc_version = solc or prior.solc_version

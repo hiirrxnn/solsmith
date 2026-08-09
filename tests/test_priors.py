@@ -38,9 +38,33 @@ def test_more_evidence_ranks_above_less_at_equal_median():
     assert many.score("0.8.20")[0] > few.score("0.8.20")[0]
 
 
-def test_matching_compiler_line_is_weighted_double():
+def test_version_weighting_is_a_weighted_median_not_a_multiplier():
+    """Duplicating matched observations shifts *which* one sits in the middle; it does
+    not scale the estimate. On single-version evidence that is correctly a no-op, and
+    the score must equal what the graph query returns for the same evidence."""
     p = PatternPrior(pattern_id="p", runtime_deltas=[-200], solc_version="0.8.35")
-    assert p.score("0.8.31")[0] == 2 * p.score("0.7.6")[0]
+    assert p.score("0.8.31")[0] == p.score("0.7.6")[0]
+
+
+def test_version_weighting_bites_when_evidence_spans_compiler_lines():
+    """Doubling the 0.8-line observations pulls the median toward them."""
+    mixed = PatternPrior(pattern_id="p", runtime_deltas=[-300, -100, -100],
+                         solc_versions=["0.8.35", "0.7.6", "0.7.6"])
+    assert mixed.score("0.8.31")[0] != mixed.score("0.7.6")[0]
+
+
+def test_versions_are_recorded_per_observation():
+    s = PriorSet()
+    s.record("gas.cache", -188, None, "0.8.35")
+    s.record("gas.cache", -204, None, "0.7.6")
+    assert s["gas.cache"].solc_versions == ["0.8.35", "0.7.6"]
+
+
+def test_prior_score_matches_the_graph_query_formula():
+    """Both paths must agree; they disagreed by 2x until the weighting was fixed."""
+    import math
+    p = PatternPrior(pattern_id="p", runtime_deltas=[-188], solc_version="0.8.35")
+    assert p.score("0.8.35")[0] == 188.0 * math.log1p(1)
 
 
 def test_record_accumulates_across_projects():

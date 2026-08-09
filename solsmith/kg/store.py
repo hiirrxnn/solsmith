@@ -156,17 +156,43 @@ class GraphStore:
         return 1.0 / (1.0 + float(n))
 
     # ---------------------------------------------------------------- code layer
-    def upsert_code_graph(self, nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> None:
-        """Bulk-load the Slither-derived dependency graph for one project."""
+    def upsert_code_graph(self, nodes: list[dict[str, Any]], edges: list[dict[str, Any]],
+                          batch_size: int = 1000) -> None:
+        """Bulk-load the Slither-derived dependency graph.
+
+        Batched with UNWIND, grouped by label and relationship type. The obvious
+        one-statement-per-row loop costs a network round trip per node: loading the
+        1,819-function OpenZeppelin corpus that way takes minutes, and SCPatcher's
+        5,000-contract graph would be worse than linear in wall clock for no reason.
+        Labels and relationship types cannot be parameterised in Cypher, which is why
+        they are grouped and interpolated rather than passed as arguments -- both come
+        from our own vocabulary in `schema.RELATIONSHIPS`, never from scraped input.
+        """
+        by_label: dict[str, list[dict]] = {}
+        for n in nodes:
+            row = dict(n)
+            by_label.setdefault(row.pop("__label"), []).append(row)
+
+        by_rel: dict[str, list[dict]] = {}
+        for e in edges:
+            by_rel.setdefault(e["rel"], []).append(
+                {"src": e["src"], "dst": e["dst"], "props": e.get("props", {})})
+
         with self.session() as s:
-            for n in nodes:
-                label = n.pop("__label")
-                s.run(f"MERGE (x:{label} {{id:$id}}) SET x += $props", id=n["id"], props=n)
-            for e in edges:
-                rel = e["rel"]
-                s.run(
-                    f"""MATCH (a {{id:$src}}), (b {{id:$dst}})
-                        MERGE (a)-[r:{rel}]->(b)
-                        SET r += $props""",
-                    src=e["src"], dst=e["dst"], props=e.get("props", {}),
-                )
+            for label, rows in by_label.items():
+                for i in range(0, len(rows), batch_size):
+                    s.run(
+                        f"""UNWIND $rows AS row
+                            MERGE (x:{label} {{id: row.id}})
+                            SET x += row""",
+                        rows=rows[i:i + batch_size],
+                    )
+            for rel, rows in by_rel.items():
+                for i in range(0, len(rows), batch_size):
+                    s.run(
+                        f"""UNWIND $rows AS row
+                            MATCH (a {{id: row.src}}), (b {{id: row.dst}})
+                            MERGE (a)-[r:{rel}]->(b)
+                            SET r += row.props""",
+                        rows=rows[i:i + batch_size],
+                    )

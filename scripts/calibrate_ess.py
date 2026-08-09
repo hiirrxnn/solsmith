@@ -28,14 +28,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from solsmith.agents.patcher import DeterministicPatcher, PatcherAgent  # noqa: E402
-from solsmith.kg.facts import extract_facts  # noqa: E402
-from solsmith.kg.patterns import load_patterns, load_preconditions  # noqa: E402
-from solsmith.kg.priors import PriorSet  # noqa: E402
-from solsmith.kg.schema import PatternFamily  # noqa: E402
-from solsmith.measure.gas import measure_delta  # noqa: E402
-from solsmith.retrieval.constraints import evaluate  # noqa: E402
-from solsmith.verify.forge import ForgeRunner  # noqa: E402
+from solsmith.agents.patcher import DeterministicPatcher, PatcherAgent
+from solsmith.kg.facts import extract_facts
+from solsmith.kg.patterns import load_patterns, load_preconditions
+from solsmith.kg.priors import PriorSet
+from solsmith.kg.schema import PatternFamily
+from solsmith.measure.gas import feed_evidence, measure_delta
+from solsmith.retrieval.constraints import evaluate
+from solsmith.verify.forge import ForgeRunner
 
 
 def contract_path(project: Path, contract: str) -> Path:
@@ -62,8 +62,38 @@ def applicable(pattern, facts, preconds) -> bool:
     return True
 
 
+def verify_equivalence(work: Path, contract: str, original: str, patched: str,
+                       pattern_id: str, solc: str | None):
+    """STRICT differential check on an isolated calibration round.
+
+    STRICT because calibration only ever applies gas patterns, which owe full
+    observational equivalence. Returns None if the harness could not be built or run --
+    distinct from a harness that ran and found a divergence.
+    """
+    from slither import Slither
+
+    from solsmith.kg.schema import EquivalenceMode
+    from solsmith.verify import harness_gen
+    from solsmith.verify.equivalence import ComparisonPolicy, EquivalenceVerifier
+
+    harness_dir = work / "test" / "solsmith"
+    shutil.rmtree(harness_dir, ignore_errors=True)
+    try:
+        sl = Slither(str(contract_path(work, contract)), **({"solc": solc} if solc else {}))
+        target = next((c for c in sl.contracts if c.name == contract), None)
+        harness = harness_gen.synthesise(
+            harness_dir, contract, EquivalenceMode.STRICT, original, patched, target, [])
+        return EquivalenceVerifier(work).verify(
+            mode=EquivalenceMode.STRICT,
+            harness_path=harness.relative_to(work),
+            policy=ComparisonPolicy.for_plan([pattern_id]),
+        )
+    except Exception:                                  # noqa: BLE001
+        return None
+
+
 def calibrate_project(project: Path, contract: str, patcher, patterns, preconds,
-                      priors: PriorSet, solc: str | None, verbose: bool) -> int:
+                      priors: PriorSet, solc: str | None, verbose: bool, store=None) -> int:
     """Measure every applicable gas pattern in isolation. Returns rounds recorded."""
     recorded = 0
     work_root = Path(tempfile.mkdtemp(prefix="solsmith-cal-"))
@@ -105,13 +135,35 @@ def calibrate_project(project: Path, contract: str, patcher, patterns, preconds,
                             print(f"    {key} :: {pattern.id}: REJECTED "
                                   f"({'compile' if not after.compiled else 'tests'})")
                         continue
+
+                    # Same bar as the main loop. Passing the author's tests is not
+                    # equivalence -- it is passing the tests the author happened to
+                    # write, which is precisely the weaker guarantee SolAgent settles
+                    # for and this project exists to improve on.
+                    report = verify_equivalence(work, contract, original, result.source,
+                                                pattern.id, solc)
+                    if report is None or not report.verified:
+                        if verbose:
+                            detail = report.summary() if report else "harness failed"
+                            print(f"    {key} :: {pattern.id}: NOT EQUIVALENT ({detail})")
+                        continue
+
                     delta = measure_delta(baseline, after)
                     priors.record(pattern.id, delta.runtime_delta, delta.deploy_delta,
                                   extraction.solc_version, source=str(project))
                     recorded += 1
-                    print(f"    {key} :: {pattern.id}: {delta.summary()}")
+                    tier = (report.strongest_conclusive.value
+                            if report.strongest_conclusive else None)
+                    print(f"    {key} :: {pattern.id}: {delta.summary()} | tier={tier}")
+
+                    if store is not None:
+                        feed_evidence(store, [pattern.id], delta, original,
+                                      result.source, extraction.solc_version,
+                                      equivalence_verified=True, equivalence_tier=tier,
+                                      source_repo=str(project))
                 finally:
                     src.write_text(original)
+                    shutil.rmtree(work / "test" / "solsmith", ignore_errors=True)
         forge.build()
     finally:
         shutil.rmtree(work_root, ignore_errors=True)
@@ -126,6 +178,8 @@ def main() -> int:
     ap.add_argument("--solc", default=None)
     ap.add_argument("--patcher", choices=["llm", "deterministic"], default="deterministic")
     ap.add_argument("--out", type=Path, default=Path(".ess-priors.json"))
+    ap.add_argument("--neo4j", action="store_true",
+                    help="also write measurements as Instance nodes")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args()
 
@@ -139,12 +193,19 @@ def main() -> int:
     preconds = {c.id: c for c in load_preconditions()}
     priors = PriorSet.load(args.out)
 
+    store = None
+    if args.neo4j:
+        from solsmith.kg.store import GraphStore
+        store = GraphStore()
+
     total = 0
     for project, contract in projects:
         print(f"{project} :: {contract}")
         total += calibrate_project(project, contract, patcher, patterns, preconds,
-                                   priors, args.solc, args.verbose)
+                                   priors, args.solc, args.verbose, store)
 
+    if store:
+        store.close()
     priors.save(args.out)
     print(f"\nrecorded {total} isolated measurements over {len(projects)} project(s)")
     for pid, prior in sorted(priors.items()):

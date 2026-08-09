@@ -7,6 +7,9 @@
     "deploy_deltas": [
       400
     ],
+    "solc_versions": [
+      "0.8.35"
+    ],
     "solc_version": "0.8.35",
     "source": "bench/vault"
   }

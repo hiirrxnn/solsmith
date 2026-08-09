@@ -185,10 +185,47 @@ taken has to be explicit.
 - ABI-driven differential harness synthesis with four adversarial actor classes
 - the dual loop running end to end on `bench/vault`
 
-**Not yet exercised:** the LLM patcher (`PatcherAgent` needs a key in `.env`; the loop
-is demonstrated with `--patcher deterministic`, a test double that is not a
-contribution), and everything touching Neo4j (`kg/store.py`, `index --neo4j`,
-`run_pipeline --neo4j`). No running database has been pointed at this code.
+- the Neo4j layer, populated and queried: 16 patterns, 21 preconditions, 6 properties,
+  1,819 `Function` nodes, and measured `Instance` evidence
+
+**Not yet exercised:** the LLM patcher. `PatcherAgent` needs a key in `.env`; the loop is
+demonstrated with `--patcher deterministic`, a test double that is explicitly not a
+contribution.
+
+### The graph, live
+
+```
+Function 1819 | Precondition 21 | Pattern 16 | SecurityProperty 6
+REQUIRES 20 | ESTABLISHES 8 | CONFLICTS_WITH 5 | MAY_VIOLATE 3 | ENABLES 2 | SUBSUMES 1
+
+gas.storage_to_memory_cache -MAY_VIOLATE-> reentrancy_safe  when ['has_external_call']
+gas.storage_to_memory_cache -MAY_VIOLATE-> cei_compliant    when ['has_external_call']
+Instance -EVIDENCE_FOR-> gas.storage_to_memory_cache: runtime=-188 deploy=+400 tier=T2_FUZZ
+```
+
+**Contextual blacklisting, measured.** Two `PATCH_VACUOUS` rounds on
+`gas.short_circuit_ordering` wrote a `FAILED_IN` edge with count 2. `failure_penalty`
+then returns **0.333 in that precondition context and 1.0 in a different one** — the
+failure is attached to the structural context it occurred in, not to the pattern
+globally. That is the distinction from GasAgent's flat blacklist, and it is the
+self-improvement mechanism working rather than described.
+
+Three bugs found by pointing a real database at this code:
+
+1. **`GuardedViolation` dataclasses were passed straight to Cypher.** `upsert_pattern`
+   fed `may_violate` in as an edge target; the driver takes primitives and lists of
+   primitives and nothing else, so the pattern layer could never load at all. The guard
+   is now an edge property, which is also what makes the `when` clause queryable.
+2. **`upsert_code_graph` did one round trip per node.** Loading 1,819 functions took
+   minutes; SCPatcher's 5,000-contract graph would be far worse. Batched with `UNWIND`,
+   grouped by label and relationship type: **1,819 nodes in 2.9 s**.
+3. **The two ESS paths disagreed by 2x** — 260.6 from the priors file against 130.3 from
+   the graph, for the same evidence. Version weighting is a *weighted median*: matched
+   observations are duplicated before the median is taken. Multiplying the finished score
+   instead inflates the estimate rather than shifting which observation sits in the
+   middle. Priors also had to record a compiler version **per observation**, as
+   `Instance` does — one version for the whole prior makes the weighting unreachable,
+   since duplicating every observation equally never moves a median.
 
 ## Measurement, validated
 
