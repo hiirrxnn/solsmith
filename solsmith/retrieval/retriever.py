@@ -59,10 +59,14 @@ class RetrievalResult:
 
 class ConstrainedRetriever:
     def __init__(self, store: GraphStore | None, patterns: list[Pattern],
-                 preconditions: list[Precondition]):
+                 preconditions: list[Precondition], priors=None):
         self.store = store
         self.patterns = patterns
         self.preconds = {c.id: c for c in preconditions}
+        # Measured seed priors, used when no graph is attached. Same numbers, same
+        # equivalence gate -- see kg/priors.py. Without either source every gas pattern
+        # scores 0 and the planner picks repairs at every alpha.
+        self.priors = priors
 
     # ------------------------------------------------------------------ scoring
     def empirical_saving_score(self, pattern_id: str, solc: str) -> tuple[float, int]:
@@ -73,7 +77,7 @@ class ConstrainedRetriever:
         SCPatcher's GUF nor GasAgent's flat library captures at all).
         """
         if self.store is None:
-            return 0.0, 0
+            return self.priors.score(pattern_id, solc) if self.priors else (0.0, 0)
         with self.store.session() as s:
             rows = s.run(
                 """MATCH (i:Instance)-[e:EVIDENCE_FOR]->(p:Pattern {id:$pid})

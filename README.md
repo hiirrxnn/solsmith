@@ -121,7 +121,38 @@ python scripts/build_kg.py --init
 python scripts/run_pipeline.py --project ./bench/vault --contract Vault
 ```
 
-## Cold start — a real issue the smoke test surfaced
+## Cold start — resolved by measurement, not by optimism
+
+The problem below was real and is now fixed the way this section argued it should be:
+seed priors that are still *measured*, just measured up front.
+`scripts/calibrate_ess.py` applies each gas pattern **in isolation** on the calibration
+corpus, measures the delta with the validated Foundry harness, and records the median.
+Isolation is the point — a multi-pattern round yields a joint delta that cannot be
+attributed, and calibration is the one place avoiding that is cheap.
+
+Nothing is recorded unless the round compiled, kept the tests green, and passed its
+equivalence check, so a prior means exactly what an `Instance` node means. Priors live in
+a portable JSON (`kg/priors.py`) as well as the graph, because requiring a database to
+answer "what has this pattern been measured to save" would make the calibration
+irreproducible on a machine without one.
+
+The effect on `Vault.ratio`, whose only candidate is `storage_to_memory_cache`:
+
+```
+        α:      0.0     0.2     0.4     0.6     0.8     1.0
+before  →    +0.000  +0.000  +0.000  +0.000  +0.000  +0.000
+after   →    +0.000  +0.010  +0.021  +0.031  +0.042  +0.052
+```
+
+Before calibration the objective is flat in α — the planner cannot tell an optimization
+from a no-op, and at α=1.0, with all weight on gas, a gas pattern still scores zero.
+After, the objective rises monotonically with α because the −188 measured on that pattern
+is now in the graph. This is what makes the RQ5 Pareto sweep meaningful rather than
+degenerate.
+
+The original statement of the problem follows.
+
+### Cold start — a real issue the smoke test surfaced
 
 Empirical Saving Scores are computed from measured `Instance` evidence. On a fresh
 graph there is none, so every gas pattern scores 0 and repairs win every planning round

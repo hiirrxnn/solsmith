@@ -31,7 +31,11 @@ Slither IR. Most map to summary properties already collected in `kg/extract.py`.
 need CFG-order inspection: `bounded_loop_counter`, `state_write_after_call`,
 `packable_structs`. Test each evaluator against hand-labelled fixtures.
 
-### 3b. ESS calibration  *(week 7)*
+### 3b. ESS calibration  *(week 7)*  — **DONE**
+`scripts/calibrate_ess.py` measures each gas pattern in isolation and writes priors to
+`.ess-priors.json` (and to the graph with `--neo4j`). On `Vault.ratio` the planner's
+objective goes from flat in alpha to rising monotonically with it. Original note follows.
+
 Cold start is real: with no evidence, every gas pattern scores zero and the planner picks
 repairs at every α. Run each pattern in isolation over a small calibration corpus and load
 the measured medians as seed priors before the main experiments.
@@ -51,10 +55,12 @@ exercised against a real exploit so far.
 `build_dual_loop` runs over `bench/vault`, single-pattern plans, JOR 1.0. Still to do:
 run it with the real LLM patcher (needs a key), and enable multi-pattern rounds.
 
-### 7. Evidence feedback  *(week 16–18)*
-Turn on `feed_evidence` and `record_failure`. Measure whether ESS values converge and
-whether contextual blacklisting reduces wasted rounds — this is the self-improvement
-result.
+### 7. Evidence feedback  *(week 16–18)*  — **mechanism working, not yet measured**
+`record_failure` runs live: two `PATCH_VACUOUS` rounds on `gas.short_circuit_ordering`
+produced a `FAILED_IN` edge with count 2, and `failure_penalty` returns 0.333 in that
+precondition context while returning 1.0 in a different one — contextual, not global,
+which is the distinction from GasAgent's flat blacklist. Still to measure: whether ESS
+values converge and whether the penalty reduces wasted rounds across a real corpus.
 
 ### 8. Baselines and ablations  *(week 18–22)*
 Reproduce the five baselines. Build `sequential` carefully; it carries the argument.

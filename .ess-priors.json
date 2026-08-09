@@ -1,0 +1,13 @@
+{
+  "gas.storage_to_memory_cache": {
+    "pattern_id": "gas.storage_to_memory_cache",
+    "runtime_deltas": [
+      -188
+    ],
+    "deploy_deltas": [
+      400
+    ],
+    "solc_version": "0.8.35",
+    "source": "bench/vault"
+  }
+}

@@ -1,0 +1,94 @@
+"""ESS seed priors — the portable half of the cold-start fix.
+
+The pathology these exist to remove is concrete: on a fresh graph every gas pattern
+scores exactly 0, so the planner's objective is flat in alpha and repairs win even at
+alpha=1.0, where all weight is meant to be on gas.
+"""
+from __future__ import annotations
+
+from solsmith.kg.priors import PatternPrior, PriorSet
+
+
+def test_no_evidence_scores_zero():
+    """The cold start itself: absent measurement, a pattern must not be ranked."""
+    assert PriorSet().score("gas.anything", "0.8.20") == (0.0, 0)
+    assert PatternPrior(pattern_id="p").score("0.8.20") == (0.0, 0)
+
+
+def test_a_saving_scores_positive():
+    """Deltas are signed negative for a saving; the score flips that."""
+    p = PatternPrior(pattern_id="p", runtime_deltas=[-188], solc_version="0.8.35")
+    score, n = p.score("0.8.35")
+    assert score > 0 and n == 1
+
+
+def test_a_regression_scores_negative():
+    p = PatternPrior(pattern_id="p", runtime_deltas=[+120], solc_version="0.8.35")
+    assert p.score("0.8.35")[0] < 0
+
+
+def test_median_resists_a_single_outlier():
+    p = PatternPrior(pattern_id="p", runtime_deltas=[-100, -110, -105, -9000])
+    assert p.median_runtime() == -105
+
+
+def test_more_evidence_ranks_above_less_at_equal_median():
+    few = PatternPrior(pattern_id="a", runtime_deltas=[-200])
+    many = PatternPrior(pattern_id="b", runtime_deltas=[-200] * 8)
+    assert many.score("0.8.20")[0] > few.score("0.8.20")[0]
+
+
+def test_matching_compiler_line_is_weighted_double():
+    p = PatternPrior(pattern_id="p", runtime_deltas=[-200], solc_version="0.8.35")
+    assert p.score("0.8.31")[0] == 2 * p.score("0.7.6")[0]
+
+
+def test_record_accumulates_across_projects():
+    s = PriorSet()
+    s.record("gas.cache", -188, +400, "0.8.35", source="bench/vault")
+    s.record("gas.cache", -204, +388, "0.8.35", source="bench/other")
+    assert s["gas.cache"].n == 2
+    assert s["gas.cache"].median_runtime() in (-188, -204)
+
+
+def test_missing_deltas_are_not_recorded_as_zero():
+    """`deploy_gas` legitimately returns None for an unbounded constructor; counting
+    that as a measured 0 would invent evidence."""
+    s = PriorSet()
+    s.record("gas.cache", -188, None, "0.8.35")
+    assert s["gas.cache"].deploy_deltas == []
+    assert s["gas.cache"].runtime_deltas == [-188]
+
+
+def test_priors_round_trip_through_json(tmp_path):
+    s = PriorSet()
+    s.record("gas.cache", -188, +400, "0.8.35", source="bench/vault")
+    path = s.save(tmp_path / "p.json")
+    back = PriorSet.load(path)
+    assert back["gas.cache"].runtime_deltas == [-188]
+    assert back.score("gas.cache", "0.8.35") == s.score("gas.cache", "0.8.35")
+
+
+def test_loading_a_missing_file_is_empty_not_an_error():
+    assert PriorSet.load("/nonexistent/priors.json") == {}
+
+
+def test_retriever_uses_priors_when_there_is_no_graph():
+    from solsmith.kg.patterns import load_patterns, load_preconditions
+    from solsmith.retrieval.retriever import ConstrainedRetriever
+
+    priors = PriorSet()
+    priors.record("gas.storage_to_memory_cache", -188, +400, "0.8.35")
+    r = ConstrainedRetriever(None, load_patterns(), load_preconditions(), priors=priors)
+
+    scored, n = r.empirical_saving_score("gas.storage_to_memory_cache", "0.8.35")
+    assert scored > 0 and n == 1
+    assert r.empirical_saving_score("gas.unchecked_increment", "0.8.35") == (0.0, 0)
+
+
+def test_retriever_without_priors_still_scores_zero():
+    from solsmith.kg.patterns import load_patterns, load_preconditions
+    from solsmith.retrieval.retriever import ConstrainedRetriever
+
+    r = ConstrainedRetriever(None, load_patterns(), load_preconditions())
+    assert r.empirical_saving_score("gas.storage_to_memory_cache", "0.8.35") == (0.0, 0)

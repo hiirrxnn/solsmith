@@ -75,7 +75,6 @@ class GraphStore:
             )
             edges = [
                 ("REQUIRES", "Precondition", p.requires),
-                ("MAY_VIOLATE", "SecurityProperty", p.may_violate),
                 ("ESTABLISHES", "SecurityProperty", p.establishes),
                 ("CONFLICTS_WITH", "Pattern", p.conflicts_with),
                 ("ENABLES", "Pattern", p.enables),
@@ -89,6 +88,19 @@ class GraphStore:
                             MERGE (a)-[:{rel}]->(b)""",
                         src=p.id, dst=t,
                     )
+
+            # MAY_VIOLATE carries its guard, so the target is the *property* named by the
+            # GuardedViolation and the `when` list becomes an edge property. Passing the
+            # dataclass itself as a parameter is what the driver refuses -- Cypher takes
+            # primitives and lists of primitives, nothing else.
+            for gv in p.may_violate:
+                s.run(
+                    """MATCH (a:Pattern {id:$src})
+                       MERGE (b:SecurityProperty {id:$dst})
+                       MERGE (a)-[r:MAY_VIOLATE]->(b)
+                       SET r.when = $when""",
+                    src=p.id, dst=gv.property, when=list(gv.when),
+                )
 
     def add_instance(self, inst: Instance) -> None:
         """Attach a measured before/after pair as evidence for a pattern.

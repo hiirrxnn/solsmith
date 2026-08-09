@@ -46,6 +46,18 @@ def rule(title: str = "", width: int = 78) -> None:
 
 # ─────────────────────────────────────────────────────────────── analyse
 
+def _load_priors(args):
+    """Measured ESS seed priors, if a calibration file is available.
+
+    Without them every gas pattern scores 0 on a fresh graph and the planner picks
+    repairs at every alpha -- see scripts/calibrate_ess.py.
+    """
+    from solsmith.kg.priors import DEFAULT_PATH, PriorSet
+
+    path = Path(getattr(args, "priors", None) or DEFAULT_PATH)
+    return PriorSet.load(path) if path.exists() else None
+
+
 def _load_engine():
     from solsmith.kg.patterns import load_patterns, load_preconditions
     from solsmith.retrieval.planner import PatchPlanner
@@ -65,7 +77,7 @@ def cmd_analyse(args) -> int:
 
     result = extract_facts(args.target, args.solc,
                            manifest_flags=args.manifest_flag or ())
-    retriever = Retriever(store, patterns, preconds)
+    retriever = Retriever(store, patterns, preconds, priors=_load_priors(args))
     planner = Planner(alpha=args.alpha, beta=args.beta)
 
     report: dict = {"target": str(args.target), "solc": result.solc_version,
@@ -176,7 +188,7 @@ def cmd_frontier(args) -> int:
 
     patterns, preconds, Retriever, Planner = _load_engine()
     result = extract_facts(args.target, args.solc)
-    retriever = Retriever(None, patterns, preconds)
+    retriever = Retriever(None, patterns, preconds, priors=_load_priors(args))
 
     matches = [k for k in result.facts if args.fn in k] if args.fn else list(result.facts)
     if not matches:
@@ -345,6 +357,7 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--json", default=None, help="also write a JSON report here")
     a.add_argument("--neo4j", action="store_true",
                    help="use the graph for evidence scoring (needs a running Neo4j)")
+    a.add_argument("--priors", default=None, help="measured ESS priors JSON")
     a.add_argument("--manifest-flag", action="append",
                    help="project assertion, e.g. revert_strings_not_consumed")
     a.set_defaults(func=cmd_analyse)
@@ -355,6 +368,7 @@ def build_parser() -> argparse.ArgumentParser:
     f.add_argument("--solc", default=None)
     f.add_argument("--steps", type=int, default=6)
     f.add_argument("--top-k", type=int, default=8)
+    f.add_argument("--priors", default=None, help="measured ESS priors JSON")
     f.set_defaults(func=cmd_frontier)
 
     p = sub.add_parser("patterns", help="dump the pattern library and validate it")
