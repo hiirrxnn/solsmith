@@ -71,7 +71,7 @@ cd tools && npm install && export PATH="$PWD:$PATH" && cd ..   # solc-js shim, s
 python -m solsmith.cli analyse fixtures/Vault.sol -v
 python -m solsmith.cli frontier fixtures/Roles.sol --fn sweep
 python -m solsmith.cli patterns
-pytest -q                                                       # 110 tests
+pytest -q                                                       # 116 tests
 ```
 
 The measured loop needs Foundry (`brew install foundry`):
@@ -82,6 +82,7 @@ python scripts/run_pipeline.py --project bench/vault --contract Vault \
        --patcher deterministic -v                                # full dual loop, no API key
 python scripts/calibrate_ess.py --project bench/vault --contract Vault
 python scripts/run_baseline.py --project bench/staking --contract Staking   # RQ2
+pip install halmos                                               # tier 3 symbolic
 ```
 
 The code layer (KG-RAG) needs a corpus but still no database:
@@ -173,7 +174,7 @@ taken has to be explicit.
 
 ## Status
 
-**Working end to end on real Solidity** (110 tests):
+**Working end to end on real Solidity** (116 tests):
 
 - solc-js shim so Slither runs without network access to the official binaries
 - `FunctionFacts` extraction from the Slither IR — hybrid: detector-backed where Slither
@@ -229,6 +230,48 @@ Three bugs found by pointing a real database at this code:
    middle. Priors also had to record a compiler version **per observation**, as
    `Instance` does — one version for the whole prior makes the weighting unreachable,
    since duplicating every observation equally never moves a median.
+
+## Tier 3 is live: proofs, not just samples
+
+`halmos` runs the differential harness's `check_*` functions symbolically, so a pass is a
+proof over the whole input domain rather than a sample of it. On the storage-caching
+patch to `Vault.ratio`: **3 obligations proved in 7.8 s**, and `t3_share = 1.0` in the
+pipeline. None of SCPatcher, GasAgent, SolAgent or Heimdallr does symbolic verification
+at all — T2 alone already exceeds them.
+
+This replaced the bytecode-equivalence framing the module was first written around.
+Proving the *same obligation the fuzzer samples*, on the same deployed pair, means a T3
+pass strictly strengthens T2; comparing two whole runtime blobs instead conflates
+constructor layout, immutables and storage packing with the behaviour under test.
+
+### Two silent holes in the oracle, found by testing it against a known-bad patch
+
+A verifier that only ever says HOLDS is worthless, so the oracle was pointed at a patch
+already proven wrong by the author's own test suite. It passed. Twice.
+
+**1. `compare_events` was declared and never implemented.** `ComparisonPolicy` defaults it
+to `True`; no generated test looked at a log. This is not an edge case — caching a state
+variable that is written later in the same function leaves storage *and* returndata
+identical and changes only what is emitted. That is precisely the antagonistic pair this
+project is about, and both the fuzzer and the symbolic tier waved it through.
+
+**2. STRICT harnesses never seeded state.** Seeding was wired into the CONDITIONAL
+template only. On any contract whose entrypoints guard on prior state, every call
+reverted identically in both variants and the harness reported equivalence **without ever
+reaching a divergent path**. A vacuous pass is indistinguishable from a real one in the
+report, so this silently weakened every STRICT result.
+
+With both fixed, the oracle separates them:
+
+```
+Staking.claim (KNOWN BAD)   verified=False  T2_FUZZ=VIOLATED
+                            counterexample: event data divergence
+Vault.ratio   (KNOWN GOOD)  verified=True   T2_FUZZ=HOLDS | T3_SYMBOLIC=HOLDS
+```
+
+The lesson generalises past this codebase: an equivalence oracle should be validated on
+patches known to be wrong, not only on patches known to be right. Every check here passed
+the positive case throughout.
 
 ## RQ2 answered: sequential composition is lossy
 

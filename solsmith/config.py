@@ -2,11 +2,31 @@
 from __future__ import annotations
 
 import os
+import shutil
+import sys
 from dataclasses import dataclass, field
+from pathlib import Path
 
 
 def _env(key: str, default: str) -> str:
     return os.environ.get(key, default)
+
+
+def _tool(key: str, default: str) -> str:
+    """Resolve a helper executable, preferring the one beside the running interpreter.
+
+    `slither` and `halmos` are installed into the project virtualenv, whose `bin/` is on
+    PATH only while the venv is activated. Every script here is documented as
+    `.venv/bin/python scripts/foo.py`, which does *not* activate it, so a bare name
+    resolves only by luck. An explicit environment variable still wins.
+    """
+    override = os.environ.get(key)
+    if override:
+        return override
+    local = Path(sys.executable).parent / default
+    if local.exists():
+        return str(local)
+    return shutil.which(default) or default
 
 
 @dataclass(frozen=True)
@@ -27,9 +47,9 @@ class Neo4jConfig:
 
 @dataclass(frozen=True)
 class ToolConfig:
-    forge: str = field(default_factory=lambda: _env("SOLSMITH_FOUNDRY_BIN", "forge"))
-    hevm: str = field(default_factory=lambda: _env("SOLSMITH_HEVM_BIN", "hevm"))
-    halmos: str = field(default_factory=lambda: _env("SOLSMITH_HALMOS_BIN", "halmos"))
+    forge: str = field(default_factory=lambda: _tool("SOLSMITH_FOUNDRY_BIN", "forge"))
+    hevm: str = field(default_factory=lambda: _tool("SOLSMITH_HEVM_BIN", "hevm"))
+    halmos: str = field(default_factory=lambda: _tool("SOLSMITH_HALMOS_BIN", "halmos"))
     solc_default: str = field(default_factory=lambda: _env("SOLSMITH_SOLC_DEFAULT", "0.8.20"))
 
 

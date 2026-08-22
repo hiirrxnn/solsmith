@@ -41,6 +41,7 @@ Mode selection comes from Plan.required_mode():
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from dataclasses import dataclass, field
 from enum import Enum
@@ -162,8 +163,10 @@ class EquivalenceVerifier:
             )
 
         # ---- T3: symbolic, only when the function is inside the budget -------------
-        if symbolic_eligible and original_bytecode and patched_bytecode:
-            t3 = self._symbolic(original_bytecode, patched_bytecode)
+        if symbolic_eligible:
+            t3 = (self._symbolic(original_bytecode, patched_bytecode)
+                  if original_bytecode and patched_bytecode
+                  else self._symbolic_halmos(harness_path))
             report.tiers.append(t3)
             if t3.outcome is Outcome.VIOLATED:
                 report.benign_equivalent = False
@@ -220,6 +223,62 @@ class EquivalenceVerifier:
             if mode is EquivalenceMode.CONDITIONAL else None,
             elapsed_s=elapsed,
         )
+
+    def _symbolic_halmos(self, harness_path: Path) -> TierResult:
+        """Tier 3 via halmos, running the harness's `check_*` functions symbolically.
+
+        This replaces the bytecode-equivalence framing the module was first written
+        around. Two reasons it is the better fit:
+
+          * It proves the *same obligation the fuzzer samples* -- the very functions the
+            T2 run just exercised, on the same deployed pair -- so a T3 pass strictly
+            strengthens T2 rather than answering a differently-shaped question.
+          * Bytecode equivalence over two whole runtime blobs conflates constructor
+            layout, immutables and storage packing with the behaviour under test, and
+            times out on almost anything with storage.
+
+        A halmos PASS is a proof over the whole input domain of that function, not a
+        sample of it. Failure to *conclude* stays INCONCLUSIVE: unsupported opcodes and
+        solver timeouts are routine, and treating them as counterexamples would silently
+        reject correct patches.
+        """
+        import time
+        t0 = time.time()
+        try:
+            proc = subprocess.run(
+                # `.stem` leaves the `.t` of `Foo.t.sol`, and halmos matches on the
+                # *contract* name -- so it would silently find no tests to run.
+                [CONFIG.tools.halmos,
+                 "--match-contract", harness_path.name.split(".")[0],
+                 "--solver-timeout-assertion", str(self.symbolic_timeout_s * 1000)],
+                cwd=self.root, capture_output=True, text=True,
+                timeout=self.symbolic_timeout_s * 4,
+            )
+        except (subprocess.TimeoutExpired, FileNotFoundError) as exc:
+            return TierResult(Tier.T3_SYMBOLIC, Outcome.INCONCLUSIVE,
+                              detail=f"{type(exc).__name__}", elapsed_s=time.time() - t0)
+
+        out = proc.stdout + proc.stderr
+        elapsed = time.time() - t0
+        # halmos prints a per-function verdict and a trailing summary line:
+        #   Symbolic test result: N passed; M failed; time: ...
+        m = re.search(r"Symbolic test result:\s*(\d+)\s*passed;\s*(\d+)\s*failed", out)
+        if not m:
+            return TierResult(Tier.T3_SYMBOLIC, Outcome.INCONCLUSIVE,
+                              detail=out[-1000:], elapsed_s=elapsed)
+        passed, failed = int(m.group(1)), int(m.group(2))
+        if failed:
+            ce = re.search(r"Counterexample:\s*\n(.*?)\n", out, re.DOTALL)
+            return TierResult(Tier.T3_SYMBOLIC, Outcome.VIOLATED,
+                              detail=f"{failed} symbolic obligation(s) refuted",
+                              counterexample={"halmos": ce.group(1).strip()} if ce else None,
+                              elapsed_s=elapsed)
+        if passed:
+            return TierResult(Tier.T3_SYMBOLIC, Outcome.HOLDS,
+                              detail=f"{passed} obligation(s) proved over the whole domain",
+                              elapsed_s=elapsed)
+        return TierResult(Tier.T3_SYMBOLIC, Outcome.INCONCLUSIVE,
+                          detail="no symbolic obligations found", elapsed_s=elapsed)
 
     def _symbolic(self, code_a: str, code_b: str) -> TierResult:
         """Bounded symbolic equivalence of two runtime bytecode blobs.

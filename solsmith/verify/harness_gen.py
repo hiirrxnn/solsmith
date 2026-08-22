@@ -133,6 +133,30 @@ import {{{orig} as Orig}} from "{orig_path}";
 import {{{patched} as Patched}} from "{patched_path}";
 """
 
+_LOG_HELPER = """
+    /// Event-log comparison.
+    ///
+    /// `ComparisonPolicy.compare_events` defaulted to True while nothing in the harness
+    /// looked at a log, so the oracle silently under-approximated. It matters for exactly
+    /// the case this project is about: caching a state variable that is written later in
+    /// the same function leaves storage and returndata identical and changes only what
+    /// gets emitted. Both fuzzing and the symbolic tier passed such a patch until this
+    /// existed.
+    ///
+    /// `emitter` is deliberately not compared -- the two contracts are deployed at
+    /// different addresses, so it differs by construction.
+    function _assertLogsEq(Vm.Log[] memory la, Vm.Log[] memory lb) internal pure {
+        assertEq(la.length, lb.length, "event count divergence");
+        for (uint256 i = 0; i < la.length; ++i) {
+            assertEq(la[i].topics.length, lb[i].topics.length, "topic count divergence");
+            for (uint256 j = 0; j < la[i].topics.length; ++j) {
+                assertEq(la[i].topics[j], lb[i].topics[j], "event topic divergence");
+            }
+            assertEq(keccak256(la[i].data), keccak256(lb[i].data), "event data divergence");
+        }
+    }
+"""
+
 _STORAGE_HELPER = """
     /// Full storage image comparison. Slot count is bounded because an unbounded sweep
     /// over a mapping-heavy contract costs more than the fuzz run it is checking.
@@ -161,9 +185,16 @@ contract {name} is Test {{
         a = new Orig({ctor_args});
         b = new Patched({ctor_args});
         vm.deal(BENIGN, 100 ether);
-    }}
+        // STRICT harnesses seed for the same reason CONDITIONAL ones do, and the
+        // omission here was worse than a missing feature: on a contract whose
+        // entrypoints guard on prior state, every call reverted identically in both
+        // variants and the harness reported equivalence without ever reaching a
+        // divergent path. A vacuous pass is indistinguishable from a real one in the
+        // report, so this silently weakened every STRICT result.
+{seed_calls}    }}
 
 {diff_tests}
+{check_tests}
 {storage_helper}}}
 """
 
@@ -202,16 +233,24 @@ contract {name} is Test {{
 
 _DIFF_TEST = """    function testDiff_{fn}({decl}) public {{
         vm.startPrank(BENIGN);
+
+        vm.recordLogs();
         (bool okA, bytes memory retA) = address(a).call(
             abi.encodeWithSignature("{sig}"{args}));
+        Vm.Log[] memory logsA = vm.getRecordedLogs();
+
+        vm.recordLogs();
         (bool okB, bytes memory retB) = address(b).call(
             abi.encodeWithSignature("{sig}"{args}));
+        Vm.Log[] memory logsB = vm.getRecordedLogs();
+
         vm.stopPrank();
 
         assertEq(okA, okB, "revert status divergence");
         if (okA) {{
             assertEq(keccak256(retA), keccak256(retB), "returndata divergence");
         }}
+        _assertLogsEq(logsA, logsB);
         _assertStorageEq();
     }}
 """
@@ -226,6 +265,35 @@ _ADV_TEST = """    /// The original must fall to the exploit; the patched must s
         assertFalse(exploitedPatched, "patched contract remains exploitable");
     }}
 """
+
+
+_CHECK_TEST = """    /// Symbolic twin of testDiff_{fn}, for tier 3. `halmos` runs functions named
+    /// `check_*`; forge runs functions named `test*`. The two prefixes let one harness
+    /// carry both obligations without either tool running the other's.
+    ///
+    /// The storage sweep is deliberately absent: `vm.load` over a concrete slot range is
+    /// a cheatcode loop, and forcing a symbolic engine through it buys nothing that the
+    /// returndata and revert-status comparison does not already imply for these patterns.
+    function check_Diff_{fn}({decl}) public {{
+        (bool okA, bytes memory retA) = address(a).call(
+            abi.encodeWithSignature("{sig}"{args}));
+        (bool okB, bytes memory retB) = address(b).call(
+            abi.encodeWithSignature("{sig}"{args}));
+
+        assertEq(okA, okB);
+        if (okA) {{
+            assertEq(keccak256(retA), keccak256(retB));
+        }}
+    }}
+"""
+
+
+def render_check_tests(eps: list[Entrypoint]) -> str:
+    """Symbolic obligations, one per fuzzable entrypoint."""
+    return "\n".join(
+        _CHECK_TEST.format(fn=e.name, decl=e.decl, sig=e.sig, args=e.call_args)
+        for e in eps
+    )
 
 
 def render_diff_tests(eps: list[Entrypoint]) -> str:
@@ -284,12 +352,16 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
     common = dict(pragma=pragma, orig=orig, patched=patched, orig_path=orig_path,
                   patched_path=patched_path, name=name, ctor_args=ctor_args,
                   diff_tests=render_diff_tests(eps),
-                  storage_helper=_STORAGE_HELPER.format(n_slots=n_slots))
-
-    if mode is EquivalenceMode.STRICT:
-        return _STRICT_TEMPLATE.format(**common)
+                  storage_helper=_LOG_HELPER + _STORAGE_HELPER.format(n_slots=n_slots))
 
     common["seed_calls"] = render_seed_calls(eps)
+
+    if mode is EquivalenceMode.STRICT:
+        # Only STRICT carries symbolic twins. CONDITIONAL's obligation is existential
+        # ("some adversarial input diverges"), and a symbolic engine proving a universal
+        # says nothing about it.
+        return _STRICT_TEMPLATE.format(**common, check_tests=render_check_tests(eps))
+
     adv = "\n".join(
         _ADV_TEST.format(fn=f.get("fn", f"case{i}"), detector=f.get("detector", "?"),
                          target=f.get("target", "?"))

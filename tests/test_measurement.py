@@ -215,3 +215,59 @@ def test_entrypoints_come_from_the_real_abi():
     assert deposit.is_payable
     ratio = next(e for e in entrypoints(vault) if e.name == "ratio")
     assert ratio.sig == "ratio(uint256)" and ratio.params == [("uint256", "a0")]
+
+
+# ─────────────────────────────────────────────────── oracle completeness
+
+def test_diff_tests_compare_event_logs():
+    """`ComparisonPolicy.compare_events` defaulted True while no generated test looked
+    at a log. Caching a state variable written later in the same function leaves storage
+    and returndata identical and changes only what is emitted -- both the fuzzer and the
+    symbolic tier passed such a patch until this existed."""
+    src = generate("H", EquivalenceMode.STRICT, "V", "V", "./o/V.sol", "./p/V.sol", _eps())
+    assert "vm.recordLogs()" in src
+    assert "vm.getRecordedLogs()" in src
+    assert "function _assertLogsEq(" in src
+    assert src.count("_assertLogsEq(logsA, logsB);") == len(_eps())
+
+
+def test_log_comparison_ignores_the_emitter():
+    """The two contracts are deployed at different addresses, so `emitter` differs by
+    construction and comparing it would fail every patch."""
+    src = generate("H", EquivalenceMode.STRICT, "V", "V", "./o/V.sol", "./p/V.sol", _eps())
+    helper = src.split("function _assertLogsEq(")[1].split("\n    }")[0]
+    assert "emitter" not in helper
+    assert "topics" in helper and "data" in helper
+
+
+def test_strict_harness_seeds_state_too():
+    """Without seeding, every entrypoint guarded on prior state reverts identically in
+    both variants and the harness reports equivalence without reaching a divergent path.
+    A vacuous pass is indistinguishable from a real one in the report."""
+    src = generate("H", EquivalenceMode.STRICT, "V", "V", "./o/V.sol", "./p/V.sol", _eps())
+    assert 'abi.encodeWithSignature("deposit()")' in src
+    assert "vm.prank(BENIGN)" in src
+
+
+def test_both_modes_seed_from_the_same_renderer():
+    strict = generate("H", EquivalenceMode.STRICT, "V", "V", "./o/V.sol", "./p/V.sol", _eps())
+    cond = generate("H", EquivalenceMode.CONDITIONAL, "V", "V", "./o/V.sol", "./p/V.sol",
+                    _eps(), findings=[{"detector": "reentrancy-eth", "fn": "w"}])
+    for src in (strict, cond):
+        assert "seed divergence" in src
+
+
+def test_symbolic_twins_only_exist_for_strict():
+    """CONDITIONAL's obligation is existential; proving a universal says nothing about it."""
+    strict = generate("H", EquivalenceMode.STRICT, "V", "V", "./o/V.sol", "./p/V.sol", _eps())
+    cond = generate("H", EquivalenceMode.CONDITIONAL, "V", "V", "./o/V.sol", "./p/V.sol",
+                    _eps(), findings=[{"detector": "reentrancy-eth", "fn": "w"}])
+    assert "check_Diff_deposit" in strict
+    assert "check_Diff_" not in cond
+
+
+def test_halmos_matches_on_the_contract_name_not_the_file_stem():
+    """`Path('Foo.t.sol').stem` is `Foo.t`, and halmos matches on the contract name --
+    so it silently found no tests to run and every T3 came back INCONCLUSIVE."""
+    from pathlib import Path as P
+    assert P("SolSmithVaultDiff.t.sol").name.split(".")[0] == "SolSmithVaultDiff"
