@@ -51,6 +51,7 @@ solsmith/
   retrieval/   precondition evaluators, 4-stage constrained retriever, MWIS planner
                rag.py     SCPatcher k-NN + three-stage rerank over the code layer
   agents/      prompts, patcher/refiner, LangGraph dual loop
+  optimise.py  end-to-end entry point;  scaffold.py  throwaway Foundry projects
   verify/      Forge runner, Slither delta, tiered equivalence, harness generator
   measure/     gas deltas, evidence feedback into the KG
   eval/        metrics (CPR/ERR/ORR + SEPR/CEPR/JOR), ablation + baseline registry
@@ -71,7 +72,7 @@ cd tools && npm install && export PATH="$PWD:$PATH" && cd ..   # solc-js shim, s
 python -m solsmith.cli analyse fixtures/Vault.sol -v
 python -m solsmith.cli frontier fixtures/Roles.sol --fn sweep
 python -m solsmith.cli patterns
-pytest -q                                                       # 116 tests
+pytest -q                                                       # 131 tests
 ```
 
 The measured loop needs Foundry (`brew install foundry`):
@@ -174,7 +175,7 @@ taken has to be explicit.
 
 ## Status
 
-**Working end to end on real Solidity** (116 tests):
+**Working end to end on real Solidity** (131 tests):
 
 - solc-js shim so Slither runs without network access to the official binaries
 - `FunctionFacts` extraction from the Slither IR — hybrid: detector-backed where Slither
@@ -230,6 +231,74 @@ Three bugs found by pointing a real database at this code:
    middle. Priors also had to record a compiler version **per observation**, as
    `Instance` does — one version for the whole prior makes the weighting unreachable,
    since duplicating every observation equally never moves a median.
+
+## The tool: any contract in, a verified contract out
+
+```bash
+solsmith optimise MyContract.sol -o MyContract.optimised.sol
+```
+
+One `.sol` file. No project, no tests, no configuration. On a contract the system had
+never seen:
+
+```
+── optimise Treasury.sol ──────────────────────────────────────────────────────
+  rejected  Treasury.deposit()             gas.short_circuit_ordering  STRICT
+            patcher returned the source unchanged
+  accepted  Treasury.payout()              vuln.cei_reorder      CONDITIONAL
+            +0 runtime   tier=T2_FUZZ   exploit-closed
+  accepted  Treasury.utilisation(uint256)  gas.storage_to_memory_cache  STRICT
+            -188 runtime  tier=T3_SYMBOLIC
+
+  2/3 rounds accepted, -188 runtime, +600 deploy, findings 5->3
+  resolved  reentrancy-benign, reentrancy-eth
+```
+
+The external call moved after the state writes; `totalCredits` was hoisted only in the
+view function where hoisting is safe. Both changes verified before they were written out,
+and the rejected round left the source untouched.
+
+### Why "no test suite" is the interesting part
+
+`docs/EXPERIMENTS.md` lists test-suite availability as the first threat to validity:
+requiring one biases any eval set toward well-engineered repos that are already
+gas-conscious. Prior work inherits that constraint — SolAgent's inner loop *is* the
+author's test suite, so a contract without tests cannot be processed at all.
+
+Here the differential harness **is** the test suite, synthesised from the ABI. Correctness
+is established against the user's own original contract rather than against tests they
+never wrote, which is the stronger relation anyway: passing the tests an author happened
+to write is much weaker than behaving identically to the code that was already there.
+
+That inverts the usual dependency. Instead of *"bring tests and we will preserve them"*,
+it is *"bring a contract and we will prove we did not change it"* — and it is what lets
+the eval set be drawn from arbitrary Etherscan contracts rather than from the small,
+unrepresentative population that ships a Foundry suite.
+
+### Four generality bugs this exposed
+
+The pipeline worked on the benchmark fixtures and failed on the first unseen contract, in
+four ways that all looked like legitimate rejections rather than defects:
+
+1. **The KG-RAG half was never connected to the LLM.** The corpus, GUF, clone dedup, k-NN
+   and three-stage reranking were all built, and `PatcherAgent`'s prompt had no reference
+   block — the model saw a plan and a contract but never the corpus evidence behind them.
+   It was retrieval-augmented in name only.
+2. **The adversarial actor hardcoded `deposit()` / `withdraw()`.** Against a contract
+   whose functions are `stake()` and `payout()`, every attacker call reverts, no exploit
+   is demonstrated, and the harness reports `adversarial_divergent = False` — which the
+   loop correctly reads as "this repair is vacuous" and rejects a perfectly good fix. The
+   signatures now come from the ABI.
+3. **No tests meant no gas column.** `forge snapshot` reports gas per *test*, so a
+   suite-less contract measured `affected=0/0` and every optimization was rejected for
+   "no gas improvement" regardless of what it saved. A synthetic per-entrypoint probe is
+   now generated once, before the baseline, and held fixed across the comparison.
+4. **"No tests found" was read as a test failure.** `forge test --json` emits plain text
+   rather than JSON when a project has no tests, so the parse failure became a synthetic
+   failing test and rejected every round of every suite-less run.
+
+Each of these produced a *plausible* rejection, which is the hardest failure to notice in
+a tool whose job includes saying no.
 
 ## Tier 3 is live: proofs, not just samples
 

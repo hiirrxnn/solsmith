@@ -1,0 +1,284 @@
+"""End-to-end optimisation of a single user-supplied contract.
+
+    solsmith optimise MyToken.sol -o MyToken.optimised.sol
+
+This is the whole system pointed at the case it was built for: a contract arrives with
+no project, no tests and no history, and has to come back optimised *and* demonstrably
+unbroken.
+
+    1. scaffold      build a throwaway Foundry project around the contract
+    2. analyse       Slither -> FunctionFacts, per function
+    3. retrieve      pattern layer (what is applicable and safe here) and code layer
+                     (exemplars from the corpus KG, ranked by measured evidence and reuse)
+    4. plan          resolve cross-family conflicts, pick the equivalence mode
+    5. patch         LLM, given the plan and the retrieved references
+    6. verify        compile, then run the *original* against the *patched* under the
+                     synthesised differential harness, escalating T2 -> T3
+    7. measure       forge snapshot on both, accept only if gas actually fell
+    8. emit          the patched contract, plus a report of what changed and what was proved
+
+The correctness relation is per patch type: gas rewrites owe STRICT equivalence, security
+repairs owe CONDITIONAL -- identical on benign inputs, provably different on the exploit.
+A round that fails its relation is rejected and the source reverts, so the file that comes
+out has never had an unverified change applied to it.
+"""
+from __future__ import annotations
+
+import shutil
+import tempfile
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .agents.patcher import DeterministicPatcher, PatcherAgent
+from .kg.facts import extract_facts
+from .kg.patterns import load_patterns, load_preconditions
+from .kg.priors import PriorSet
+from .kg.schema import EquivalenceMode
+from .measure.gas import measure_delta
+from .retrieval.planner import PatchPlanner
+from .retrieval.retriever import ConstrainedRetriever
+from .scaffold import make_project
+from .verify import harness_gen
+from .verify.equivalence import ComparisonPolicy, EquivalenceVerifier, symbolic_eligible
+from .verify.forge import ForgeRunner
+from .verify.slither_delta import run_slither, security_delta
+
+
+@dataclass
+class RoundOutcome:
+    function: str
+    patterns: list[str]
+    mode: str
+    accepted: bool
+    reason: str = ""
+    runtime_delta: int | None = None
+    deploy_delta: int | None = None
+    tier: str | None = None
+    adversarial_divergent: bool | None = None
+
+
+@dataclass
+class OptimiseReport:
+    contract: str
+    original_source: str
+    final_source: str
+    rounds: list[RoundOutcome] = field(default_factory=list)
+    deploy_before: int | None = None
+    deploy_after: int | None = None
+    findings_before: int = 0
+    findings_after: int = 0
+    resolved: list[str] = field(default_factory=list)
+    total_runtime_delta: int = 0
+    wall_clock_s: float = 0.0
+    tokens: int = 0
+
+    @property
+    def changed(self) -> bool:
+        return self.final_source.strip() != self.original_source.strip()
+
+    @property
+    def accepted_rounds(self) -> list[RoundOutcome]:
+        return [r for r in self.rounds if r.accepted]
+
+    def summary(self) -> str:
+        gas = (f"{self.total_runtime_delta:+d} runtime"
+               if self.total_runtime_delta else "no gas change")
+        deploy = ("" if self.deploy_before is None or self.deploy_after is None
+                  else f", {self.deploy_after - self.deploy_before:+d} deploy")
+        return (f"{len(self.accepted_rounds)}/{len(self.rounds)} rounds accepted, "
+                f"{gas}{deploy}, findings {self.findings_before}->{self.findings_after}")
+
+
+def _contract_name(source: str, fallback: str) -> str:
+    import re
+    m = re.search(r"^\s*(?:abstract\s+)?contract\s+([A-Za-z_]\w*)", source, re.MULTILINE)
+    return m.group(1) if m else fallback
+
+
+def optimise(source_path: Path | str, patcher_kind: str = "llm",
+             alpha: float = 0.5, beta: float = 0.5, solc: str | None = None,
+             index_path: Path | str | None = None,
+             priors_path: Path | str = ".ess-priors.json",
+             store=None, keep_workdir: Path | None = None,
+             verbose: bool = False) -> OptimiseReport:
+    """Optimise one contract file. Returns a report; does not modify the input."""
+    t0 = time.time()
+    source_path = Path(source_path)
+    original = source_path.read_text()
+    contract = _contract_name(original, source_path.stem)
+
+    report = OptimiseReport(contract=contract, original_source=original,
+                            final_source=original)
+
+    code_index = None
+    if index_path and Path(index_path).exists():
+        from .retrieval.rag import CodeIndex
+        code_index = CodeIndex.load(index_path)
+
+    patcher = DeterministicPatcher() if patcher_kind == "deterministic" else PatcherAgent()
+    retriever = ConstrainedRetriever(store, load_patterns(), load_preconditions(),
+                                     priors=PriorSet.load(priors_path))
+    planner = PatchPlanner(alpha=alpha, beta=beta)
+
+    work_root = Path(tempfile.mkdtemp(prefix="solsmith-opt-"))
+    work = work_root / "project"
+    try:
+        make_project(work, original, f"{contract}.sol")
+        src = work / "src" / f"{contract}.sol"
+        forge = ForgeRunner(work, contract_source=Path("src") / f"{contract}.sol")
+        verifier = EquivalenceVerifier(work)
+
+        compiled, errors = forge.build()
+        if not compiled:
+            raise RuntimeError(f"input contract does not compile: {errors[:1]}")
+
+        # Synthetic gas benchmark, written once and never regenerated, so before/after
+        # holds the benchmark fixed and varies only the contract. Without it a contract
+        # that arrives without tests has no runtime gas column at all.
+        _write_gas_probe(work, contract, solc)
+
+        baseline = forge.measure(contract)
+        baseline_findings = run_slither(src, solc)
+        report.deploy_before = baseline.deploy_gas
+        report.findings_before = len(baseline_findings)
+
+        extraction = extract_facts(str(src), solc)
+        latest = baseline
+
+        for key, facts in extraction.for_contract(contract).items():
+            retrieval = retriever.retrieve(facts)
+            plan = planner.plan(retrieval)
+            if not plan.patches:
+                continue
+
+            before_source = src.read_text()
+            outcome = RoundOutcome(function=key, patterns=list(plan.pattern_ids),
+                                   mode=plan.equivalence_mode.value, accepted=False)
+
+            # ---- code-layer references: the RAG half ------------------------------
+            references = []
+            if code_index is not None:
+                fn_src = _function_source(before_source, key)
+                references = code_index.search(fn_src or before_source, facts.signature)
+
+            result = patcher.apply(plan, facts, before_source, contract,
+                                   facts.holds_properties, references=references)
+            report.tokens += result.prompt_tokens + result.completion_tokens
+
+            if result.source.strip() == before_source.strip():
+                outcome.reason = "patcher returned the source unchanged"
+                report.rounds.append(outcome)
+                continue
+
+            src.write_text(result.source)
+            try:
+                after = forge.measure(contract)
+                if not after.compiled:
+                    outcome.reason = f"patched contract does not compile: {after.compile_errors[:1]}"
+                    raise _Reject
+                if after.failures:
+                    outcome.reason = f"tests regressed: {after.failures[0].get('test')}"
+                    raise _Reject
+
+                delta_sec = security_delta(baseline_findings, run_slither(src, solc))
+                if delta_sec.has_regression:
+                    outcome.reason = f"introduced a finding: {delta_sec.summary()}"
+                    raise _Reject
+
+                eq = _verify(verifier, work, contract, plan, before_source,
+                             result.source, baseline_findings, facts, solc,
+                             drain_hint=facts.signature.split(".")[-1])
+                outcome.tier = (eq.strongest_conclusive.value
+                                if eq.strongest_conclusive else None)
+                outcome.adversarial_divergent = eq.adversarial_divergent
+                if not eq.verified:
+                    outcome.reason = f"equivalence not established: {eq.summary()}"
+                    raise _Reject
+
+                gas = measure_delta(latest, after)
+                outcome.runtime_delta = gas.runtime_delta
+                outcome.deploy_delta = gas.deploy_delta
+                # A repair is allowed to cost gas; an optimization is not.
+                if plan.equivalence_mode is EquivalenceMode.STRICT and not gas.improved:
+                    outcome.reason = f"no gas improvement: {gas.summary()}"
+                    raise _Reject
+
+                outcome.accepted = True
+                outcome.reason = "verified"
+                report.total_runtime_delta += gas.total_delta
+                latest = after
+            except _Reject:
+                src.write_text(before_source)
+                forge.build()
+            report.rounds.append(outcome)
+            if verbose:
+                mark = "accept" if outcome.accepted else "reject"
+                print(f"  [{mark}] {key} {outcome.patterns} {outcome.mode} :: {outcome.reason}")
+
+        report.final_source = src.read_text()
+        final_findings = run_slither(src, solc)
+        report.findings_after = len(final_findings)
+        report.resolved = [f.get("check") for f in
+                           security_delta(baseline_findings, final_findings).resolved]
+        report.deploy_after = latest.deploy_gas
+        if keep_workdir:
+            shutil.copytree(work, keep_workdir, dirs_exist_ok=True)
+    finally:
+        shutil.rmtree(work_root, ignore_errors=True)
+        report.wall_clock_s = time.time() - t0
+    return report
+
+
+class _Reject(Exception):
+    """Round rejected; the caller reverts the source."""
+
+
+def _function_source(source: str, key: str) -> str | None:
+    """Best-effort slice of one function's text, for the RAG query."""
+    import re
+    name = key.split(".")[-1].split("(")[0]
+    m = re.search(rf"(function\s+{re.escape(name)}\s*\(.*?\n    \}})", source, re.DOTALL)
+    return m.group(1) if m else None
+
+
+def _write_gas_probe(work: Path, contract: str, solc: str | None) -> None:
+    from slither import Slither
+
+    src = work / "src" / f"{contract}.sol"
+    sl = Slither(str(src), **({"solc": solc} if solc else {}))
+    target = next((c for c in sl.contracts if c.name == contract), None)
+    if target is None:
+        return
+    eps = harness_gen.entrypoints(target)
+    if not eps:
+        return
+    harness_gen.write_gas_probe(work / "test" / "solsmith_gas", contract, eps,
+                                harness_gen.default_ctor_args(target))
+
+
+def _verify(verifier, work: Path, contract: str, plan, before: str, after: str,
+            findings: list[dict], facts, solc, drain_hint: str = ""):
+    """Synthesise the differential harness and run the tiered check."""
+    from slither import Slither
+
+    harness_dir = work / "test" / "solsmith"
+    shutil.rmtree(harness_dir, ignore_errors=True)
+    try:
+        sl = Slither(str(work / "src" / f"{contract}.sol"),
+                     **({"solc": solc} if solc else {}))
+        target = next((c for c in sl.contracts if c.name == contract), None)
+        targeted = [f for f in findings
+                    if any(facts.signature.split("(")[0] in str(e.get("name", ""))
+                           for e in f.get("elements", []))]
+        harness = harness_gen.synthesise(
+            harness_dir, contract, plan.equivalence_mode, before, after, target, targeted,
+            drain_hint=drain_hint)
+        return verifier.verify(
+            mode=plan.equivalence_mode,
+            harness_path=harness.relative_to(work),
+            policy=ComparisonPolicy.for_plan(plan.pattern_ids),
+            symbolic_eligible=symbolic_eligible(facts),
+        )
+    finally:
+        shutil.rmtree(harness_dir, ignore_errors=True)

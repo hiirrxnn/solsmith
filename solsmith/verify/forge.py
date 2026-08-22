@@ -78,10 +78,19 @@ class ForgeRunner:
             return fb
 
         p = self._run(["test", "--json", "--no-match-path", self.HARNESS_GLOB])
+        combined = p.stdout + p.stderr
+        if "No tests found" in combined:
+            # A contract supplied without a suite is the normal case for `solsmith
+            # optimise`, not an error: the scaffolded project has no author tests by
+            # construction. Recording a synthetic failure here rejected every round of
+            # every such run, because "no test signal" and "the tests broke" arrived at
+            # the caller as the same thing. Correctness for these contracts comes from
+            # the differential harness instead, which is a stronger relation anyway.
+            return fb
         try:
             results = json.loads(p.stdout)
         except json.JSONDecodeError:
-            fb.failures.append({"test": "<parse>", "reason": (p.stderr or p.stdout)[-2000:]})
+            fb.failures.append({"test": "<parse>", "reason": combined[-2000:]})
             return fb
 
         for _suite, payload in results.items():

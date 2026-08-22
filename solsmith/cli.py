@@ -5,6 +5,7 @@
     solsmith patterns                       dump the pattern library and its edges
     solsmith index    --corpus DIR          build the code KG + vector index (KG-RAG)
     solsmith retrieve <file.sol> --fn NAME  retrieve repair exemplars for a function
+    solsmith optimise <file.sol> -o OUT     end to end: KG-guided patch + verified output
 
 `analyse` needs only Slither and a solc. No database, no LLM, no API key. That is
 deliberate: constrained retrieval is a static, deterministic, inspectable step, and being
@@ -337,6 +338,68 @@ def cmd_retrieve(args) -> int:
     return 0
 
 
+# ─────────────────────────────────────────────────────────────── optimise
+
+def cmd_optimise(args) -> int:
+    """The user-facing path: a bare contract in, a verified optimised contract out."""
+    from solsmith.optimise import optimise
+
+    store = None
+    if args.neo4j:
+        from solsmith.kg.store import GraphStore
+        store = GraphStore()
+
+    print()
+    rule(f"optimise {Path(args.target).name}")
+    report = optimise(
+        args.target, patcher_kind=args.patcher, alpha=args.alpha, beta=args.beta,
+        solc=args.solc, index_path=args.index, priors_path=args.priors,
+        store=store, keep_workdir=args.keep_workdir, verbose=True,
+    )
+    if store:
+        store.close()
+
+    print()
+    rule("result")
+    for r in report.rounds:
+        mark = GREEN("accepted") if r.accepted else RED("rejected")
+        gas = (f"  {r.runtime_delta:+d} runtime" if r.runtime_delta is not None else "")
+        tier = f"  tier={r.tier}" if r.tier else ""
+        adv = ("  exploit-closed" if r.adversarial_divergent else "")
+        print(f"  {mark}  {CYAN(r.function)}  {','.join(r.patterns)}  "
+              f"{DIM(r.mode)}{gas}{tier}{adv}")
+        if not r.accepted:
+            print(f"            {DIM(r.reason)}")
+
+    print()
+    print(f"  {BOLD(report.summary())}")
+    if report.resolved:
+        print(f"  {GREEN('resolved')}  {', '.join(sorted(set(report.resolved)))}")
+    print(f"  {DIM(f'{report.wall_clock_s:.1f}s, {report.tokens} tokens')}")
+
+    if not report.changed:
+        print(f"\n  {YELLOW('no verified improvement found; input left unchanged')}\n")
+        return 0
+
+    out = Path(args.out) if args.out else Path(args.target).with_suffix(".optimised.sol")
+    out.write_text(report.final_source)
+    print(f"\n  wrote {BOLD(str(out))}\n")
+    if args.report:
+        import json
+        Path(args.report).write_text(json.dumps({
+            "contract": report.contract,
+            "summary": report.summary(),
+            "deploy_before": report.deploy_before, "deploy_after": report.deploy_after,
+            "findings_before": report.findings_before,
+            "findings_after": report.findings_after,
+            "resolved": report.resolved,
+            "total_runtime_delta": report.total_runtime_delta,
+            "rounds": [r.__dict__ for r in report.rounds],
+        }, indent=2))
+        print(DIM(f"  wrote {args.report}"))
+    return 0
+
+
 # ─────────────────────────────────────────────────────────────── entry
 
 def build_parser() -> argparse.ArgumentParser:
@@ -394,6 +457,22 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--show-prompt", action="store_true",
                    help="render the reference block as the patcher would receive it")
     r.set_defaults(func=cmd_retrieve)
+
+    o = sub.add_parser("optimise", help="end to end: KG-guided patch with verified output")
+    o.add_argument("target", type=Path, help="a single .sol file; no project needed")
+    o.add_argument("-o", "--out", default=None, help="where to write the result")
+    o.add_argument("--patcher", choices=["llm", "deterministic"], default="llm")
+    o.add_argument("--alpha", type=float, default=0.5, help="weight on gas saving")
+    o.add_argument("--beta", type=float, default=0.5, help="weight on security gain")
+    o.add_argument("--solc", default=None)
+    o.add_argument("--index", type=Path, default=Path(".kgindex"),
+                   help="code KG index for retrieval exemplars")
+    o.add_argument("--priors", type=Path, default=Path(".ess-priors.json"))
+    o.add_argument("--neo4j", action="store_true")
+    o.add_argument("--report", default=None, help="also write a JSON report here")
+    o.add_argument("--keep-workdir", type=Path, default=None,
+                   help="preserve the scaffolded project for inspection")
+    o.set_defaults(func=cmd_optimise)
     return ap
 
 

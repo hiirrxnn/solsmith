@@ -39,6 +39,13 @@ Compiler: {solc}
 ## Structural facts established by static analysis
 {facts_block}
 
+## Retrieved references from the code knowledge graph
+{kg_references}
+(Exemplars drawn from a corpus of verified contracts, ranked by semantic proximity and
+ rescored by how widely each construction is reused. Trust is a community signal, not a
+ correctness proof: imitate the shape, not the identifiers, and never copy a reference
+ that contradicts the approved plan.)
+
 ## Security properties this function currently satisfies
 {properties_block}
 (Any pattern that could endanger these was already excluded during retrieval.

@@ -47,7 +47,14 @@ class PatcherAgent:
                 getattr(u, "prompt_tokens", 0), getattr(u, "completion_tokens", 0))
 
     def apply(self, plan: Plan, facts: FunctionFacts, source: str,
-              contract: str, holds: set[str]) -> PatchResult:
+              contract: str, holds: set[str], references=None) -> PatchResult:
+        """Generate a patch for one function.
+
+        `references` are `retrieval.rag.Reference` objects from the code knowledge graph.
+        They are what makes this KG-RAG rather than plain prompting: the graph half of
+        the system was built before this parameter existed and fed nothing, so the model
+        saw a plan and a contract but never the corpus evidence behind them.
+        """
         plan_block = "\n".join(
             prompts.PLAN_ENTRY.format(
                 pid=sp.pattern.id, family=sp.pattern.family.value, score=sp.score,
@@ -59,10 +66,13 @@ class PatcherAgent:
             f"- {k}: {v}" for k, v in facts.__dict__.items()
             if k not in ("fid", "holds_properties") and v not in (None, [], {}, 0, False, "")
         )
+        from ..retrieval.rag import render_references
+
         user = prompts.PATCHER_USER.format(
             contract=contract, signature=facts.signature, solc=facts.solc_version,
             objective=plan.objective, mode=plan.equivalence_mode.value,
             plan_block=plan_block, facts_block=facts_block,
+            kg_references=render_references(list(references or [])),
             properties_block=", ".join(sorted(holds)) or "(none established)",
             source=source,
         )
@@ -166,7 +176,8 @@ class DeterministicPatcher:
         return source.replace(head + inner + tail, head + new_inner + tail)
 
     # ---- agent interface -----------------------------------------------------------
-    def apply(self, plan, facts, source: str, contract: str, holds) -> PatchResult:
+    def apply(self, plan, facts, source: str, contract: str, holds,
+              references=None) -> PatchResult:
         out = source
         applied: list[str] = []
         fn_name = facts.signature.split("(")[0].split(".")[-1]

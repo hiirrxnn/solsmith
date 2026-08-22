@@ -1,0 +1,144 @@
+"""The user-facing path: a bare contract in, a verified contract out.
+
+Every failure pinned here was silent -- the pipeline ran to completion and rejected
+every round for a reason that looked plausible, which is the hardest kind of bug to
+notice in a tool whose whole job is to sometimes say no.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from solsmith.optimise import OptimiseReport, RoundOutcome, _contract_name, _function_source
+from solsmith.scaffold import FOUNDRY_TOML, make_project
+from solsmith.verify.harness_gen import (
+    Entrypoint,
+    discover_actor_signatures,
+    gas_probe,
+    select_attacker,
+)
+
+
+def _eps():
+    return [Entrypoint(name="deposit", sig="deposit()", is_payable=True),
+            Entrypoint(name="payout", sig="payout()"),
+            Entrypoint(name="utilisation", sig="utilisation(uint256)",
+                       params=[("uint256", "a0")], is_view=True)]
+
+
+# ───────────────────────────────────────────── adversarial actor binding
+
+def test_actor_signatures_come_from_the_contracts_own_abi():
+    """Hardcoded `deposit()`/`withdraw()` work on a fixture written to match and fail
+    silently on everyone else's code: the attacker's calls revert, no exploit is shown,
+    and a correct repair is rejected as vacuous."""
+    assert discover_actor_signatures(_eps()) == ("deposit()", "payout()")
+
+
+def test_the_function_under_repair_wins_as_the_drain_target():
+    fund, drain = discover_actor_signatures(_eps(), drain_hint="somethingElse()")
+    assert drain == "somethingElse()"
+
+
+def test_a_hint_with_arguments_is_ignored():
+    """The actor calls it with no arguments, so a signature taking some cannot be used."""
+    _, drain = discover_actor_signatures(_eps(), drain_hint="claim(uint256)")
+    assert drain == "payout()"
+
+
+def test_signatures_are_substituted_into_the_attacker():
+    fund, drain = discover_actor_signatures(_eps())
+    src = select_attacker([{"detector": "reentrancy-eth"}], fund, drain)
+    assert "payout()" in src and "deposit()" in src
+    assert "__DRAIN_SIG__" not in src and "__FUND_SIG__" not in src
+
+
+def test_defaults_survive_a_contract_with_no_obvious_pair():
+    fund, drain = discover_actor_signatures([])
+    assert (fund, drain) == ("deposit()", "withdraw()")
+
+
+# ───────────────────────────────────────────── gas probe
+
+def test_gas_probe_covers_every_entrypoint():
+    """`forge snapshot` reports gas per test, so a contract with no suite has no runtime
+    gas column and every optimization is rejected for "no gas improvement"."""
+    src = gas_probe("Treasury", _eps())
+    for e in _eps():
+        assert f"testGas_{e.name}" in src
+
+
+def test_gas_probe_seeds_through_payable_entrypoints():
+    src = gas_probe("Treasury", _eps())
+    assert 'abi.encodeWithSignature("deposit()")' in src
+    assert "20 ether" in src
+
+
+def test_gas_probe_sends_value_only_to_payable_functions():
+    src = gas_probe("Treasury", _eps())
+    payout = src.split("testGas_payout")[1].split("}")[0]
+    assert "value: 0" in payout
+
+
+def test_gas_probe_is_not_excluded_from_snapshots():
+    """It lives outside HARNESS_GLOB on purpose -- the differential harness must be
+    excluded from gas measurement, and this must not be."""
+    from solsmith.verify.forge import ForgeRunner
+    assert not "test/solsmith_gas/x".startswith(ForgeRunner.HARNESS_GLOB.rstrip("*"))
+
+
+# ───────────────────────────────────────────── scaffold
+
+def test_scaffold_produces_a_compilable_layout(tmp_path):
+    root = make_project(tmp_path / "p", "contract X {}", "X.sol")
+    assert (root / "foundry.toml").read_text() == FOUNDRY_TOML
+    assert (root / "src" / "X.sol").exists()
+    assert (root / "lib" / "forge-std" / "src" / "Test.sol").exists()
+
+
+# ───────────────────────────────────────────── report + parsing
+
+def test_contract_name_is_read_from_the_source():
+    assert _contract_name("// c\ncontract Treasury {", "fallback") == "Treasury"
+    assert _contract_name("abstract contract Base {", "fallback") == "Base"
+    assert _contract_name("library L {}", "fallback") == "fallback"
+
+
+def test_function_source_slices_the_named_function():
+    src = ("contract C {\n"
+           "    function a() external {\n        x = 1;\n    }\n"
+           "    function b() external {\n        y = 2;\n    }\n}")
+    got = _function_source(src, "C.b()")
+    assert got is not None and "y = 2" in got and "x = 1" not in got
+
+
+def test_report_knows_whether_anything_changed():
+    r = OptimiseReport(contract="C", original_source="a", final_source="a")
+    assert not r.changed
+    r.final_source = "b"
+    assert r.changed
+
+
+def test_report_counts_only_accepted_rounds():
+    r = OptimiseReport(contract="C", original_source="a", final_source="b")
+    r.rounds = [RoundOutcome("f()", ["p"], "STRICT", True),
+                RoundOutcome("g()", ["q"], "STRICT", False, reason="no gas improvement")]
+    assert len(r.accepted_rounds) == 1
+    assert "1/2 rounds accepted" in r.summary()
+
+
+# ───────────────────────────────────────────── no-suite handling
+
+def test_absent_tests_are_not_a_test_failure(tmp_path):
+    """"No test signal" and "the tests broke" reached the caller as the same thing, so
+    every round of every suite-less run was rejected."""
+    from solsmith.verify.forge import ForgeRunner
+
+    runner = ForgeRunner(tmp_path)
+    runner.build = lambda: (True, [])
+    runner._run = lambda *a, **k: type(
+        "P", (), {"stdout": "No tests found in project!", "stderr": "", "returncode": 0})()
+    fb = runner.test()
+    assert fb.compiled and fb.failures == [] and fb.tests_total == 0

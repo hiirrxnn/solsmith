@@ -18,7 +18,7 @@
       "reentrancy-eth"
     ],
     "introduced": [],
-    "wall_clock_s": 11.2
+    "wall_clock_s": 11.8
   },
   {
     "arm": "gas_first",
@@ -42,75 +42,6 @@
       "reentrancy-eth"
     ],
     "introduced": [],
-    "wall_clock_s": 11.6
-  },
-  {
-    "arm": "vuln_first",
-    "applied": [
-      "vuln.cei_reorder",
-      "gas.storage_to_memory_cache",
-      "gas.storage_to_memory_cache"
-    ],
-    "compiled": true,
-    "tests_passed": 6,
-    "tests_total": 7,
-    "tests_green": false,
-    "failures": [
-      "test_claimed_event_reports_post_decrement_total()"
-    ],
-    "runtime_delta": 0,
-    "deploy_delta": 1000,
-    "high_med_before": 1,
-    "high_med_after": 0,
-    "resolved": [
-      "reentrancy-eth"
-    ],
-    "introduced": [],
-    "wall_clock_s": 11.6
-  },
-  {
-    "arm": "gas_first_guarded",
-    "applied": [
-      "gas.storage_to_memory_cache",
-      "gas.storage_to_memory_cache",
-      "vuln.cei_reorder"
-    ],
-    "compiled": true,
-    "tests_passed": 6,
-    "tests_total": 7,
-    "tests_green": false,
-    "failures": [
-      "test_claimed_event_reports_post_decrement_total()"
-    ],
-    "runtime_delta": 0,
-    "deploy_delta": 1000,
-    "high_med_before": 1,
-    "high_med_after": 0,
-    "resolved": [
-      "reentrancy-eth"
-    ],
-    "introduced": [],
-    "wall_clock_s": 11.6
-  },
-  {
-    "arm": "vuln_first_guarded",
-    "applied": [
-      "vuln.cei_reorder",
-      "gas.storage_to_memory_cache"
-    ],
-    "compiled": true,
-    "tests_passed": 7,
-    "tests_total": 7,
-    "tests_green": true,
-    "failures": [],
-    "runtime_delta": -88,
-    "deploy_delta": 800,
-    "high_med_before": 1,
-    "high_med_after": 0,
-    "resolved": [
-      "reentrancy-eth"
-    ],
-    "introduced": [],
-    "wall_clock_s": 11.6
+    "wall_clock_s": 12.7
   }
 ]
