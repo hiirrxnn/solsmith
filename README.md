@@ -56,6 +56,7 @@ solsmith/
   eval/        metrics (CPR/ERR/ORR + SEPR/CEPR/JOR), ablation + baseline registry
 patterns/      seed library: 9 gas + 7 vuln patterns, 21 preconditions, 6 properties
 scripts/       build_kg.py, run_pipeline.py, fetch_corpus.sh, eval_retrieval.py
+               validate_measurement.py, calibrate_ess.py, run_baseline.py
 docs/          BUILD_ORDER.md, EXPERIMENTS.md
 ```
 
@@ -70,7 +71,7 @@ cd tools && npm install && export PATH="$PWD:$PATH" && cd ..   # solc-js shim, s
 python -m solsmith.cli analyse fixtures/Vault.sol -v
 python -m solsmith.cli frontier fixtures/Roles.sol --fn sweep
 python -m solsmith.cli patterns
-pytest -q                                                       # 88 tests
+pytest -q                                                       # 110 tests
 ```
 
 The measured loop needs Foundry (`brew install foundry`):
@@ -79,6 +80,8 @@ The measured loop needs Foundry (`brew install foundry`):
 python scripts/validate_measurement.py bench/vault               # step 2 acceptance check
 python scripts/run_pipeline.py --project bench/vault --contract Vault \
        --patcher deterministic -v                                # full dual loop, no API key
+python scripts/calibrate_ess.py --project bench/vault --contract Vault
+python scripts/run_baseline.py --project bench/staking --contract Staking   # RQ2
 ```
 
 The code layer (KG-RAG) needs a corpus but still no database:
@@ -170,7 +173,7 @@ taken has to be explicit.
 
 ## Status
 
-**Working end to end on real Solidity** (88 tests):
+**Working end to end on real Solidity** (110 tests):
 
 - solc-js shim so Slither runs without network access to the official binaries
 - `FunctionFacts` extraction from the Slither IR — hybrid: detector-backed where Slither
@@ -226,6 +229,44 @@ Three bugs found by pointing a real database at this code:
    middle. Priors also had to record a compiler version **per observation**, as
    `Instance` does — one version for the whole prior makes the weighting unreachable,
    since duplicating every observation equally never moves a median.
+
+## RQ2 answered: sequential composition is lossy
+
+The README opens by claiming optimizations and repairs are antagonistic and that running
+the two tasks in sequence does not resolve it. That is now measured rather than asserted.
+
+`bench/staking`'s `claim()` is simultaneously a storage-caching candidate and a CEI
+violation. Five arms, identical patcher, identical pattern library — the only variable is
+whether cross-family edges are consulted:
+
+| arm | tests | runtime gas | Slither high/med |
+|---|---|---|---|
+| `joint` | **7/7 ok** | **−88** | 1 → 0 |
+| `gas_first` (GasAgent→SCPatcher) | 6/7 **BROKEN** | +0 | 1 → 0 |
+| `vuln_first` (SCPatcher→GasAgent) | 6/7 **BROKEN** | +0 | 1 → 0 |
+| `gas_first_guarded` | 6/7 **BROKEN** | +0 | 1 → 0 |
+| `vuln_first_guarded` | 7/7 ok | −88 | 1 → 0 |
+
+The gas pass hoists `totalStaked` into a local; the repair pass moves the state writes
+ahead of the external call; the surviving `emit` then reports the pre-decrement total
+forever. Each rewrite is correct in isolation. Together they are wrong.
+
+**Every arm reports 1 → 0 findings.** Slither calls all five a success, including the
+three that ship a broken contract — so a detector-based verifier cannot tell them apart.
+That is SCPatcher's stated Threat to Validity, reproduced as a number.
+
+**The two edge types are not redundant.** `gas_first_guarded` keeps `MAY_VIOLATE` and
+still breaks: you can only violate a property the function *currently holds*, and before
+the repair runs there is nothing to protect. `CONFLICTS_WITH` is what makes `joint`
+correct in both orders.
+
+**Control:** the same five arms on `bench/vault`, where the patches land on different
+functions, are identical (8/8, −188, 1 → 0). Sequential is lossless when nothing
+interacts — so this is a property of the interaction, not of the baseline code.
+
+Caveat worth keeping in the thesis: one contract, one antagonistic pair, a rule-based
+patcher. This establishes that the loss is real and reproducible, not how often it
+happens. Frequency needs the LLM patcher and a corpus.
 
 ## Measurement, validated
 

@@ -120,17 +120,22 @@ class DeterministicPatcher:
         head, inner, tail = body.groups()
         counts = Counter(re.findall(r"\b([a-z_][A-Za-z0-9_]*)\b", inner))
         for var, n in counts.most_common():
-            # `f"{var} =" in inner` looks like an assignment test and is not: it also
-            # matches the `==` of a comparison, so every variable the function merely
-            # reads in a conditional was skipped -- which is exactly the population this
-            # rule exists to cache.
-            assigned = re.search(rf"\b{re.escape(var)}\s*(=(?!=)|[-+*/]=)", inner)
-            if n < 2 or assigned or var in ("uint256", "return", "if"):
+            if n < 2 or var in ("uint256", "return", "if"):
                 continue
             if not re.search(rf"^\s*(uint256|address|bool)\s+public\s+{var}\b", source, re.MULTILINE):
                 continue
+            # Hoist *reads* only; assignments keep targeting storage. This deliberately
+            # does not check whether the variable is also written in the function, and
+            # so will happily emit the unsafe cache when it is -- which is the point.
+            # A gas-focused pass has no reason to refuse it: the rewrite is locally
+            # plausible and saves real SLOADs. What makes it wrong is a fact about the
+            # *other* family of patches, and that fact lives in the graph as
+            # CONFLICTS_WITH / MAY_VIOLATE, not in the rewriter. A pipeline without
+            # those edges ships the bug; that is what RQ2 measures.
             local = f"_{var}"
-            cached = re.sub(rf"\b{var}\b", local, inner)
+            cached = re.sub(rf"\b{var}\b(?!\s*(?:=(?!=)|[-+*/]=))", local, inner)
+            if cached == inner:
+                continue
             decl = f"\n        uint256 {local} = {var};"
             return source.replace(head + inner + tail, head + decl + cached + tail)
         return source

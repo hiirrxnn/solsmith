@@ -1,0 +1,112 @@
+[
+  {
+    "arm": "joint",
+    "applied": [
+      "vuln.cei_reorder",
+      "gas.storage_to_memory_cache"
+    ],
+    "compiled": true,
+    "tests_passed": 8,
+    "tests_total": 8,
+    "tests_green": true,
+    "failures": [],
+    "runtime_delta": -188,
+    "deploy_delta": 400,
+    "high_med_before": 1,
+    "high_med_after": 0,
+    "resolved": [
+      "reentrancy-benign",
+      "reentrancy-eth"
+    ],
+    "introduced": [],
+    "wall_clock_s": 12.0
+  },
+  {
+    "arm": "gas_first",
+    "applied": [
+      "gas.storage_to_memory_cache",
+      "vuln.cei_reorder"
+    ],
+    "compiled": true,
+    "tests_passed": 8,
+    "tests_total": 8,
+    "tests_green": true,
+    "failures": [],
+    "runtime_delta": -188,
+    "deploy_delta": 400,
+    "high_med_before": 1,
+    "high_med_after": 0,
+    "resolved": [
+      "reentrancy-benign",
+      "reentrancy-eth"
+    ],
+    "introduced": [],
+    "wall_clock_s": 12.4
+  },
+  {
+    "arm": "vuln_first",
+    "applied": [
+      "vuln.cei_reorder",
+      "gas.storage_to_memory_cache"
+    ],
+    "compiled": true,
+    "tests_passed": 8,
+    "tests_total": 8,
+    "tests_green": true,
+    "failures": [],
+    "runtime_delta": -188,
+    "deploy_delta": 400,
+    "high_med_before": 1,
+    "high_med_after": 0,
+    "resolved": [
+      "reentrancy-benign",
+      "reentrancy-eth"
+    ],
+    "introduced": [],
+    "wall_clock_s": 12.3
+  },
+  {
+    "arm": "gas_first_guarded",
+    "applied": [
+      "gas.storage_to_memory_cache",
+      "vuln.cei_reorder"
+    ],
+    "compiled": true,
+    "tests_passed": 8,
+    "tests_total": 8,
+    "tests_green": true,
+    "failures": [],
+    "runtime_delta": -188,
+    "deploy_delta": 400,
+    "high_med_before": 1,
+    "high_med_after": 0,
+    "resolved": [
+      "reentrancy-benign",
+      "reentrancy-eth"
+    ],
+    "introduced": [],
+    "wall_clock_s": 12.4
+  },
+  {
+    "arm": "vuln_first_guarded",
+    "applied": [
+      "vuln.cei_reorder",
+      "gas.storage_to_memory_cache"
+    ],
+    "compiled": true,
+    "tests_passed": 8,
+    "tests_total": 8,
+    "tests_green": true,
+    "failures": [],
+    "runtime_delta": -188,
+    "deploy_delta": 400,
+    "high_med_before": 1,
+    "high_med_after": 0,
+    "resolved": [
+      "reentrancy-benign",
+      "reentrancy-eth"
+    ],
+    "introduced": [],
+    "wall_clock_s": 12.4
+  }
+]

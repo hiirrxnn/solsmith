@@ -15,7 +15,9 @@ system's one-sided check would.
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -39,8 +41,23 @@ class SlitherDelta:
                 f"resolved={len(self.resolved)}, unchanged={len(self.unchanged)}")
 
 
+def slither_bin() -> str:
+    """Locate the `slither` executable.
+
+    Resolved next to the running interpreter before falling back to PATH: the package is
+    installed into a virtualenv whose `bin/` is on PATH only when the venv is activated,
+    and invoking `\u2026/.venv/bin/python scripts/foo.py` directly -- which is how every
+    script here is documented to run -- does not activate it. Hardcoding the bare name
+    made the pipeline depend on how it happened to be launched.
+    """
+    candidate = Path(sys.executable).parent / "slither"
+    if candidate.exists():
+        return str(candidate)
+    return shutil.which("slither") or "slither"
+
+
 def run_slither(target: Path, solc: str | None = None) -> list[dict]:
-    args = ["slither", str(target), "--json", "-"]
+    args = [slither_bin(), str(target), "--json", "-"]
     if solc:
         args += ["--solc-solcs-select", solc]
     p = subprocess.run(args, capture_output=True, text=True, timeout=900)

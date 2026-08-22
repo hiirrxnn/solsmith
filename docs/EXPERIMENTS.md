@@ -6,12 +6,57 @@ Headline metric **JOR** (gas fell ∧ findings did not rise ∧ equivalence held
 Report deployment *and* runtime ratios; GasAgent reports deployment only, and the packing
 family diverges between the two.
 
-## RQ2 — Is the joint formulation necessary?
-**The decisive experiment.** Compare against `sequential` (GasAgent-repro → SCPatcher-repro).
-Measure specifically: how often does the repair pass undo an optimization, and how often
-does the optimization pass reintroduce a resolved finding? If sequential composition is
-lossless, the thesis has no subject. Expect losses concentrated in the
-reentrancy/storage-caching and initializer/immutable pairs.
+## RQ2 — Is the joint formulation necessary?  **ANSWERED: yes**
+
+**The decisive experiment.** `scripts/run_baseline.py` runs five arms over one contract
+with the identical patcher and identical pattern library. The only thing that varies is
+whether cross-family edges are consulted, which is what isolates the contribution.
+
+On `bench/staking`, whose `claim()` is simultaneously a storage-caching candidate and a
+CEI violation:
+
+| arm | tests | runtime gas | Slither high/med |
+|---|---|---|---|
+| `joint` | **7/7 ok** | **−88** | 1 → 0 |
+| `gas_first` (GasAgent→SCPatcher) | 6/7 **BROKEN** | +0 | 1 → 0 |
+| `vuln_first` (SCPatcher→GasAgent) | 6/7 **BROKEN** | +0 | 1 → 0 |
+| `gas_first_guarded` | 6/7 **BROKEN** | +0 | 1 → 0 |
+| `vuln_first_guarded` | 7/7 ok | −88 | 1 → 0 |
+
+Three results, in descending order of importance.
+
+**1. Sequential composition is lossy in both directions.** Neither order survives. The
+gas pass hoists the repeated `totalStaked` reads into a local; the repair pass moves the
+state writes ahead of the external call; the surviving `emit` then reports the
+pre-decrement total forever. Each rewrite is correct alone and they are wrong together,
+which is precisely what a pipeline of two independent passes cannot see.
+
+**2. Every arm reports 1 → 0 high/medium findings.** Slither says all five succeeded,
+including the three that ship a broken contract. **A detector-based verifier cannot
+distinguish the working contract from the broken one** — a direct empirical confirmation
+of SCPatcher's own Threats to Validity, which concedes their approach "risks
+patch-overfitting to static detectors without guaranteeing behavioral correctness." Only
+differential execution separates the arms.
+
+**3. `MAY_VIOLATE` alone is insufficient, and it is asymmetric in time.**
+`gas_first_guarded` keeps the safety edges and still breaks, because you can only violate
+a property the function *currently holds* — before the repair runs there is nothing to
+protect. `vuln_first_guarded` survives only by accident of ordering. `CONFLICTS_WITH` is
+what makes `joint` correct in both orders, because it does not depend on which patch was
+applied first. The two edge types are not redundant.
+
+### Control
+
+The same five arms on `bench/vault`, where the two patches land on *different* functions,
+are **identical** (8/8, −188, 1 → 0). Sequential composition is lossless when nothing
+interacts, and lossy exactly when something does — so the Staking result is a property of
+the interaction, not of the baseline implementation.
+
+### Threat to this result
+
+One contract, one antagonistic pair, and a rule-based patcher rather than an LLM. What is
+established is that the loss is *real and reproducible*, not how *often* it occurs. The
+frequency claim needs the LLM patcher and a corpus, and should not be made until then.
 
 ## RQ3 — Does correctness verification change the conclusions?
 Re-score the baselines under our equivalence oracle. GasAgent reports 82/100 contracts

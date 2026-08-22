@@ -59,7 +59,8 @@ class RetrievalResult:
 
 class ConstrainedRetriever:
     def __init__(self, store: GraphStore | None, patterns: list[Pattern],
-                 preconditions: list[Precondition], priors=None):
+                 preconditions: list[Precondition], priors=None,
+                 safety_edges: bool = True):
         self.store = store
         self.patterns = patterns
         self.preconds = {c.id: c for c in preconditions}
@@ -67,6 +68,11 @@ class ConstrainedRetriever:
         # equivalence gate -- see kg/priors.py. Without either source every gas pattern
         # scores 0 and the planner picks repairs at every alpha.
         self.priors = priors
+        # Set False to reproduce prior systems, which have no cross-family tension edges
+        # at all: GasAgent audits for damage after the fact and SCPatcher never considers
+        # gas. This is the `no_safety_edges` ablation in eval/metrics.ABLATIONS, and the
+        # sequential baseline in scripts/run_baseline.py depends on it to be faithful.
+        self.safety_edges = safety_edges
 
     # ------------------------------------------------------------------ scoring
     def empirical_saving_score(self, pattern_id: str, solc: str) -> tuple[float, int]:
@@ -145,7 +151,7 @@ class ConstrainedRetriever:
                 if gv.property in facts.holds_properties
                 and gv.fires(res.active_preconditions)
             ]
-            if p.family is PatternFamily.GAS and endangered:
+            if self.safety_edges and p.family is PatternFamily.GAS and endangered:
                 res.excluded[p.id] = (
                     f"would endanger currently-held property/ies: {', '.join(endangered)}"
                 )
@@ -210,7 +216,7 @@ class ConstrainedRetriever:
                 continue
             endangered = [gv.property for gv in p.may_violate
                           if gv.property in held and gv.fires(union)]
-            if p.family is PatternFamily.GAS and endangered:
+            if self.safety_edges and p.family is PatternFamily.GAS and endangered:
                 res.excluded[p.id] = (
                     f"would endanger currently-held property/ies: {', '.join(endangered)}"
                 )
