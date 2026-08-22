@@ -40,7 +40,12 @@ Cold start is real: with no evidence, every gas pattern scores zero and the plan
 repairs at every α. Run each pattern in isolation over a small calibration corpus and load
 the measured medians as seed priors before the main experiments.
 
-### 4. KG population and retrieval  *(week 7–10)*
+### 4. KG population and retrieval  *(week 7–10)*  — **DONE**
+Neo4j holds 16 patterns, 21 preconditions, 6 properties and 1,819 `Function` nodes
+with GUF and clone groups; SCPatcher's k-NN + three-stage rerank runs over them.
+Tier 3 symbolic equivalence is also live, via halmos over the harness's `check_*`
+functions -- `t3_share = 1.0` in the pipeline. Original note follows.
+
 Load the seed library, run constrained retrieval over the corpus, and inspect the
 exclusion reasons by hand on ~50 functions. Precision of the `REQUIRES` filter is
 measurable here on its own, before any LLM is involved — a good early result.
@@ -62,7 +67,13 @@ precondition context while returning 1.0 in a different one — contextual, not 
 which is the distinction from GasAgent's flat blacklist. Still to measure: whether ESS
 values converge and whether the penalty reduces wasted rounds across a real corpus.
 
-### 8. Baselines and ablations  *(week 18–22)*
+### 8. Baselines and ablations  *(week 18–22)*  — **RQ2 DONE**
+`scripts/run_baseline.py` runs five arms (joint, gas_first, vuln_first and their
+guarded variants). Both faithful sequential orders ship a broken contract while
+Slither reports success in every arm; see docs/EXPERIMENTS.md RQ2. Remaining:
+raw_llm, self_refine and the per-component ablations, all of which need the LLM
+patcher. Original note follows.
+
 Reproduce the five baselines. Build `sequential` carefully; it carries the argument.
 
 ### 9. Pareto sweep, writing  *(week 22–26)*
