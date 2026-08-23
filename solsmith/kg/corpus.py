@@ -129,6 +129,10 @@ class FunctionDoc:
     n_state_writes: int = 0
     state_write_after_call: bool = False
 
+    # vulnerability class, when the corpus is labelled (e.g. SmartBugs directory name).
+    # Empty for unlabelled corpora such as OpenZeppelin.
+    label: str = ""
+
     # assigned by a corpus-wide pass, not at extraction time
     clone: str = ""
     guf: int = 1
@@ -158,11 +162,61 @@ class FunctionDoc:
             "n_state_writes": self.n_state_writes,
             "state_write_after_call": self.state_write_after_call,
             "clone": self.clone, "guf": self.guf, "source": self.source,
+            "label": self.label,
         }
 
 
 def _fid(*parts: str) -> str:
     return hashlib.sha1("::".join(parts).encode()).hexdigest()[:16]
+
+
+SOLC_ARTIFACTS = Path.home() / ".solc-select" / "artifacts"
+_PRAGMA = re.compile(r"pragma\s+solidity\s+([^;]+);")
+
+
+def installed_solc() -> dict[tuple[int, int, int], Path]:
+    """Every solc binary solc-select has provisioned, keyed by parsed version."""
+    out: dict[tuple[int, int, int], Path] = {}
+    if not SOLC_ARTIFACTS.is_dir():
+        return out
+    for d in SOLC_ARTIFACTS.iterdir():
+        binary = d / d.name
+        if not binary.exists():
+            continue
+        try:
+            parts = tuple(int(x) for x in d.name.replace("solc-", "").split("."))
+        except ValueError:
+            continue
+        if len(parts) == 3:
+            out[parts] = binary                       # type: ignore[index]
+    return out
+
+
+def solc_for_pragma(source: str) -> Path | None:
+    """Pick an installed compiler satisfying the file's pragma.
+
+    `tools/README.md` records single-version pinning as a known limitation, and it is a
+    corpus-shaping one rather than a cosmetic one: every real vulnerability dataset is
+    dominated by 0.4.x contracts, so a 0.8-only toolchain silently ingests almost none of
+    them and the corpus ends up made entirely of modern, already-audited library code.
+
+    Only the major/minor line is matched, and the newest installed patch within it is
+    taken. Range expressions are reduced to their lower bound, which is what `^0.4.24`
+    and `>=0.4.22 <0.6.0` both mean in practice for a corpus this old.
+    """
+    m = _PRAGMA.search(source)
+    if not m:
+        return None
+    versions = re.findall(r"(\d+)\.(\d+)\.(\d+)", m.group(1))
+    if not versions:
+        return None
+    want = tuple(int(x) for x in versions[0])
+    installed = installed_solc()
+    line = [v for v in installed if v[:2] == want[:2] and v[2] >= want[2]]
+    if line:
+        return installed[max(line)]
+    same_minor = [v for v in installed if v[:2] == want[:2]]
+    return installed[max(same_minor)] if same_minor else None
 
 
 def compiler_version(sl) -> str | None:
@@ -213,7 +267,8 @@ def _writes_after_call(fn) -> bool:
     return False
 
 
-def ingest_file(path: Path | str, solc_version: str | None = None) -> list[FunctionDoc]:
+def ingest_file(path: Path | str, solc_version: str | None = None,
+                label: str = "") -> list[FunctionDoc]:
     """Extract every implemented function in one file as a FunctionDoc.
 
     Interfaces and bodiless declarations are skipped: an unimplemented signature is not
@@ -223,7 +278,12 @@ def ingest_file(path: Path | str, solc_version: str | None = None) -> list[Funct
         raise RuntimeError("slither-analyzer is not installed")
 
     path = Path(path)
-    sl = Slither(str(path), solc=solc_version) if solc_version else Slither(str(path))
+    source_text = path.read_text(errors="replace")
+    chosen = solc_version
+    if chosen is None:
+        auto = solc_for_pragma(source_text)
+        chosen = str(auto) if auto else None
+    sl = Slither(str(path), solc=chosen) if chosen else Slither(str(path))
     compiler = compiler_version(sl)
 
     # Slither returns every contract in the compilation unit, imports included. Without
@@ -259,6 +319,7 @@ def ingest_file(path: Path | str, solc_version: str | None = None) -> list[Funct
                 n_state_reads=len(fn.state_variables_read),
                 n_state_writes=len(fn.state_variables_written),
                 state_write_after_call=_writes_after_call(fn),
+                label=label,
             ))
     return docs
 
@@ -278,6 +339,27 @@ def assign_trust(docs: list[FunctionDoc]) -> list[FunctionDoc]:
     return docs
 
 
+LABEL_MARKER = ".labels"
+
+
+def label_for(path: Path) -> str:
+    """Vulnerability class of a corpus file, or "" when the corpus is unlabelled.
+
+    A corpus opts in by placing an empty `.labels` file at its root, which declares that
+    its immediate subdirectories are class names. Labelling every corpus by directory
+    instead looks equivalent and is not: run over a mixed corpus it turns OpenZeppelin's
+    module names -- `ERC721`, `governance`, `proxy` -- into "vulnerability classes", and
+    the labelled retrieval evaluation then reports a precision figure computed over
+    categories that do not mean anything. The marker keeps the opt-in explicit and local
+    to the corpus that actually has labels.
+    """
+    for ancestor in path.parents:
+        if (ancestor / LABEL_MARKER).exists():
+            rel = path.relative_to(ancestor).parts
+            return rel[0] if len(rel) >= 2 else ""
+    return ""
+
+
 def walk_corpus(root: Path | str, limit: int = 0) -> list[Path]:
     files = sorted(Path(root).rglob("*.sol"))
     return files[:limit] if limit else files
@@ -294,9 +376,10 @@ def ingest_corpus(root: Path | str, solc_version: str | None = None, limit: int 
     """
     docs: list[FunctionDoc] = []
     failures: list[tuple[Path, str]] = []
+    root = Path(root)
     for path in walk_corpus(root, limit):
         try:
-            docs.extend(ingest_file(path, solc_version))
+            docs.extend(ingest_file(path, solc_version, label=label_for(path)))
         except Exception as exc:
             if on_error == "raise":
                 raise

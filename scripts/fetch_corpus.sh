@@ -21,5 +21,21 @@ echo "fetching @openzeppelin/contracts into $DEST/openzeppelin ..."
 rm -rf "${DEST:?}/openzeppelin"
 cp -R "$tmp/node_modules/@openzeppelin/contracts" "$DEST/openzeppelin"
 
+# SmartBugs-curated: 143 contracts annotated by vulnerability class. This is the half
+# OpenZeppelin cannot supply -- 7.4% of its functions carry the reentrancy shape against
+# OpenZeppelin's 0.7% -- and the directory names are real relevance labels, which is what
+# makes scripts/eval_retrieval.py's labelled metric possible at all.
+#
+# Almost every file is Solidity 0.4.x, so ingestion needs legacy compilers:
+#   solc-select install 0.4.25 0.4.26 0.5.17
+# `kg/corpus.py` dispatches on each file's pragma; without them these are all skipped.
+echo "fetching smartbugs-curated into $DEST/smartbugs ..."
+git clone --depth 1 -q https://github.com/smartbugs/smartbugs-curated.git "$tmp/sbc"
+rm -rf "${DEST:?}/smartbugs"
+cp -R "$tmp/sbc/dataset" "$DEST/smartbugs"
+# Declares that the immediate subdirectories are class names. Without it the corpus is
+# ingested unlabelled -- see kg/corpus.label_for.
+touch "$DEST/smartbugs/.labels"
+
 echo "$(find "$DEST" -name '*.sol' | wc -l | tr -d ' ') .sol files in $DEST"
 echo "next: python -m solsmith.cli index --corpus $DEST"

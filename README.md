@@ -72,7 +72,7 @@ cd tools && npm install && export PATH="$PWD:$PATH" && cd ..   # solc-js shim, s
 python -m solsmith.cli analyse fixtures/Vault.sol -v
 python -m solsmith.cli frontier fixtures/Roles.sol --fn sweep
 python -m solsmith.cli patterns
-pytest -q                                                       # 131 tests
+pytest -q                                                       # 143 tests
 ```
 
 The measured loop needs Foundry (`brew install foundry`):
@@ -89,7 +89,7 @@ pip install halmos                                               # tier 3 symbol
 The code layer (KG-RAG) needs a corpus but still no database:
 
 ```bash
-scripts/fetch_corpus.sh                                         # OpenZeppelin, ~226 files
+scripts/fetch_corpus.sh                                         # OpenZeppelin + SmartBugs
 python -m solsmith.cli index --corpus corpus                    # clone groups, GUF, vectors
 python -m solsmith.cli retrieve fixtures/Vault.sol --fn withdraw --show-prompt
 python scripts/eval_retrieval.py .kgindex                       # retrieval quality on its own
@@ -175,7 +175,7 @@ taken has to be explicit.
 
 ## Status
 
-**Working end to end on real Solidity** (131 tests):
+**Working end to end on real Solidity** (143 tests):
 
 - solc-js shim so Slither runs without network access to the official binaries
 - `FunctionFacts` extraction from the Slither IR — hybrid: detector-backed where Slither
@@ -509,32 +509,72 @@ corpus. We use ε = 1.0 and expose it.
 
 ### Retrieval measured on its own
 
-`scripts/eval_retrieval.py` scores the retriever without an LLM downstream, using clone
-groups as ground truth. On the 1,819-function OpenZeppelin corpus:
+`scripts/eval_retrieval.py` scores the retriever without an LLM downstream — something
+SCPatcher never does, since their evaluation is end-to-end repair rate, which cannot
+separate a good retriever from a capable model behind it.
 
-| encoder | R@1 | R@10 | MRR | chance | std/mean of pairwise distance |
-|---|---|---|---|---|---|
-| tfidf | 1.000 | 1.000 | 1.000 | 0.0036 | 0.096 |
-| codebert | 0.810 | 0.988 | 0.877 | 0.0036 | 0.367 |
+**The first metric is near-tautological, and saying so matters.** Clone groups are defined
+by the same token normalisation the TF-IDF encoder consumes, so token-identical functions
+get identical vectors and distance zero. It checks the plumbing (R@1 = 1.000 for `tfidf`,
+0.864 for `codebert`), not the ranking.
 
-**Read this table carefully — it is close to tautological for `tfidf`.** Clone groups are
-defined by the same token normalisation the TF-IDF encoder consumes, so token-identical
-functions get identical vectors and distance zero. It is a plumbing check, not evidence
-that lexical beats neural for repair retrieval. CodeBERT scoring *lower* is the same
-artefact: it reads raw source, where the identifiers still differ.
+The corpus now carries **vulnerability-class labels** from SmartBugs, which gives a
+relevance relation with no lexical shortcut: two reentrant withdrawals written by
+different authors share almost no tokens. Precision@3 is reported against each query
+class's own base rate, because with ten unevenly-sized classes a raw number is unreadable
+— guessing the majority class alone scores 0.29 here.
 
-The one directional result is the last column: CodeBERT separates documents ~4x better
-relative to its own scale, which is what matters for ranking.
+| encoder | P@3 | chance | lift |
+|---|---|---|---|
+| `tfidf` | **0.677** | 0.291 | **+0.387** |
+| `codebert` | 0.622 | 0.291 | +0.331 |
 
-### The corpus is the real bottleneck
+Per-class lift for `tfidf`: reentrancy **+0.575**, arithmetic +0.553, bad_randomness
++0.513, access_control +0.431, unchecked_low_level_calls +0.303.
 
-Retrieved exemplars for `Vault.withdraw()` are unrelated under *both* encoders
-(`EnumerableSet.clear`, `SafeCast.toUint184`). That is not primarily an encoder failure.
-Of the 1,819 corpus functions, **12 (0.7%) carry the reentrancy shape** and 17% make any
-external call — OpenZeppelin is a curated library of *safe* primitives, so the exemplar
-being searched for is largely absent. SCPatcher's 5,000 heterogeneous Etherscan contracts
-exist to supply exactly that coverage. Widening the corpus is the fix; swapping encoders
-is not.
+**Hashed TF-IDF beats CodeBERT on the labelled task.** SCPatcher uses CodeBERT and never
+validates that choice; here an off-the-shelf, un-fine-tuned CodeBERT is beaten by a
+lexical baseline on the retrieval relation the repair task actually asks about. The likely
+cause is the one the sentence-embedding literature reports for un-fine-tuned BERT
+encoders — and note the two read different inputs: CodeBERT sees raw source with its
+identifiers, while the lexical encoder sees the normalised token stream, so identifier
+noise is removed before it can dominate.
+
+Stated carefully: this says TF-IDF wins *on this corpus, at this metric*, not that lexical
+retrieval is generally better. Vulnerability classes do correlate with idiom, so some
+lexical signal exists — but it is available to both encoders, and only one of them uses it.
+
+### The corpus was the bottleneck, and widening it fixed retrieval
+
+Earlier, with OpenZeppelin alone, exemplars for `Vault.withdraw()` were unrelated under
+*both* encoders (`EnumerableSet.clear`, `SafeCast.toUint184`). The diagnosis was corpus
+coverage rather than encoder quality: only **12 of 1,819 functions (0.7%)** carried the
+reentrancy shape, because OpenZeppelin is a curated library of *safe* primitives.
+
+Adding SmartBugs raised that to **74 of 1,004 (7.4%)**, and the same query now returns:
+
+```
+1. Med  freq=5  ACCURAL_DEPOSIT.Deposit()    corpus/smartbugs/reentrancy/0x4320e6f8...
+2. Med  freq=5  W_WALLET.Put(uint256)        corpus/smartbugs/reentrancy/0x7b368c4e...
+3. Med  freq=3  PrivateDeposit.Deposit()     corpus/smartbugs/reentrancy/0x7a8721a9...
+```
+
+All three from reentrancy contracts. The corpus was the fix; the encoder was not.
+
+Two things this required:
+
+**Pragma-based compiler dispatch.** 142 of 143 SmartBugs contracts are Solidity 0.4.x, so
+a 0.8-only toolchain silently ingests almost none of them — `tools/README.md` recorded
+single-version pinning as a known limitation, and it turns out to be a corpus-shaping one:
+it restricts any corpus to modern, already-audited library code, which is precisely the
+population that has nothing to teach a repair system. `kg/corpus.py` now selects a
+compiler per file from its pragma.
+
+**An explicit label marker.** A corpus opts in with an empty `.labels` file declaring its
+subdirectories to be class names. Labelling every corpus by directory instead looks
+equivalent and is not — over a mixed corpus it turns OpenZeppelin's `ERC721`,
+`governance` and `proxy` into "vulnerability classes", and the first run of this
+evaluation reported a precision figure computed over categories that meant nothing.
 
 ## Provenance
 

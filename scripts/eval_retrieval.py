@@ -73,6 +73,65 @@ def evaluate(index: CodeIndex, max_queries: int = 500, seed: int = 7) -> dict:
     }
 
 
+def evaluate_labelled(index: CodeIndex, max_queries: int = 400, k: int = 3,
+                      seed: int = 7) -> dict:
+    """Retrieval scored against vulnerability-class labels.
+
+    The clone-group evaluation above has a structural weakness: clone groups are defined
+    by the same token normalisation the TF-IDF encoder consumes, so a lexical model
+    scores near 1.0 almost by construction. It checks the plumbing, not the ranking.
+
+    A labelled corpus fixes that. SmartBugs annotates each contract with the
+    vulnerability it exhibits, so for a query drawn from a reentrancy contract the
+    relevant exemplars are the *other* reentrancy functions -- a relation no encoder here
+    has any lexical shortcut to, since two reentrant withdrawals can share almost no
+    tokens. This is the retrieval question the repair task actually asks, and SCPatcher
+    reports no equivalent: their evaluation is end-to-end repair rate, which cannot
+    separate a good retriever from a capable LLM downstream.
+
+    Precision@k is reported against the base rate of the query's own class, because with
+    ten unevenly-sized classes an unweighted number is unreadable: guessing the majority
+    class alone would score 0.48 on this corpus.
+    """
+    labelled = [i for i, d in enumerate(index.docs) if d.label]
+    if not labelled:
+        return {"n_queries": 0}
+
+    by_label: dict[str, list[int]] = {}
+    for i in labelled:
+        by_label.setdefault(index.docs[i].label, []).append(i)
+
+    rng = np.random.default_rng(seed)
+    queries = list(rng.choice(labelled, size=min(max_queries, len(labelled)),
+                              replace=False))
+
+    hits = 0.0
+    base = 0.0
+    lift_by_class: dict[str, list[float]] = {}
+    for qi in queries:
+        label = index.docs[qi].label
+        dists = np.linalg.norm(index.vectors[labelled] - index.vectors[qi], axis=1)
+        order = np.argsort(dists)
+        top = [labelled[j] for j in order if labelled[j] != qi][:k]
+        if not top:
+            continue
+        precision = sum(index.docs[j].label == label for j in top) / len(top)
+        # chance of drawing the query's class at random from the labelled pool
+        chance = (len(by_label[label]) - 1) / (len(labelled) - 1)
+        hits += precision
+        base += chance
+        lift_by_class.setdefault(label, []).append(precision - chance)
+
+    n = len(queries)
+    return {
+        "n_queries": n,
+        f"precision@{k}": hits / n,
+        "chance": base / n,
+        "lift": (hits - base) / n,
+        "per_class": {c: float(np.mean(v)) for c, v in sorted(lift_by_class.items())},
+    }
+
+
 def distance_spread(index: CodeIndex, sample: int = 400, seed: int = 7) -> dict:
     """How much the metric actually separates documents.
 
@@ -106,6 +165,23 @@ def main() -> int:
               f"{m['recall@10']:>7.3f} {m['mrr']:>7.3f} {m['random_recall@1']:>8.5f} "
               f"{s['mean']:>8.3f} {s['std']:>8.3f} {s['spread_ratio']:>7.3f}")
     print(f"\n{m['n_queries']} queries over {m['n_docs']} functions")
+
+    print(f"\n{'index':<24} {'encoder':<10} {'P@3':>7} {'chance':>8} {'lift':>8}")
+    print("-" * 62)
+    lifts: dict[str, dict] = {}
+    for p in paths:
+        index = CodeIndex.load(p)
+        lab = evaluate_labelled(index)
+        if not lab["n_queries"]:
+            print(f"{p:<24} {index.encoder.name:<10}  (no labelled documents)")
+            continue
+        lifts[p] = lab
+        print(f"{p:<24} {index.encoder.name:<10} {lab['precision@3']:>7.3f} "
+              f"{lab['chance']:>8.3f} {lab['lift']:>+8.3f}")
+    for p, lab in lifts.items():
+        print(f"\nper-class lift over chance [{p}]")
+        for cls, v in sorted(lab["per_class"].items(), key=lambda t: -t[1]):
+            print(f"  {cls:<28} {v:+.3f}")
     return 0
 
 
