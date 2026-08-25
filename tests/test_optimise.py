@@ -173,3 +173,40 @@ def test_absent_tests_are_not_a_test_failure(tmp_path):
         "P", (), {"stdout": "No tests found in project!", "stderr": "", "returncode": 0})()
     fb = runner.test()
     assert fb.compiled and fb.failures == [] and fb.tests_total == 0
+
+
+# ───────────────────────────────────────────── progress events
+
+def test_every_started_round_also_reports_completion():
+    """The web UI keys a spinner off round_start and clears it on round_done. A vacuous
+    round `continue`s past the emit, so its spinner span forever -- the run looked hung
+    on exactly the contracts where nothing could be patched."""
+    import inspect
+
+    from solsmith import optimise as mod
+
+    src = inspect.getsource(mod.optimise)
+    starts = src.count('emit(stage="round_start"')
+    dones = src.count('emit(stage="round_done"')
+    assert starts == 1
+    assert dones >= 2, "the vacuous-round branch must emit a completion too"
+
+
+def test_the_event_stages_the_ui_consumes_are_all_emitted():
+    import inspect
+
+    from solsmith import optimise as mod
+
+    src = inspect.getsource(mod.optimise)
+    for stage in ("scaffold", "baseline", "analysed", "round_start",
+                  "round_done", "retrieved", "done"):
+        assert f'stage="{stage}"' in src, stage
+
+
+def test_events_are_optional():
+    """Every CLI path calls optimise() without a callback."""
+    import inspect
+
+    from solsmith import optimise as mod
+
+    assert inspect.signature(mod.optimise).parameters["on_event"].default is None

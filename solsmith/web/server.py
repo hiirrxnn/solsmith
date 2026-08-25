@@ -1,0 +1,100 @@
+"""HTTP front end for `solsmith optimise`.
+
+    python -m solsmith.cli serve
+
+A run takes tens of seconds -- scaffold, baseline measure, then a compile and a fuzz
+campaign per round -- so the work happens on a worker thread and stages are streamed to
+the browser over Server-Sent Events. A spinner over that much silence tells the user
+nothing about a pipeline whose whole argument is *what it checked*.
+
+Localhost only, and deliberately: the endpoint compiles and executes contract code the
+caller supplies, inside a Foundry project this process creates. That is the tool doing
+exactly its job, and it is also arbitrary code execution, so it must not be exposed to a
+network. `uvicorn` is bound to 127.0.0.1 with no option to change it.
+"""
+from __future__ import annotations
+
+import json
+import queue
+import tempfile
+import threading
+from dataclasses import asdict
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel
+
+from ..optimise import optimise
+
+STATIC = Path(__file__).parent / "static"
+
+app = FastAPI(title="SolSmith")
+
+
+class OptimiseRequest(BaseModel):
+    source: str
+    patcher: str = "deterministic"
+    alpha: float = 0.5
+    beta: float = 0.5
+
+
+@app.get("/")
+def index() -> FileResponse:
+    return FileResponse(STATIC / "index.html")
+
+
+@app.get("/api/examples")
+def examples() -> dict:
+    """Contracts shipped with the repo, so the page is useful with an empty clipboard."""
+    out = []
+    for path in sorted(Path("fixtures").rglob("*.sol")):
+        out.append({"name": path.stem, "path": str(path), "source": path.read_text()})
+    return {"examples": out}
+
+
+@app.post("/api/optimise")
+def run(req: OptimiseRequest) -> StreamingResponse:
+    events: queue.Queue = queue.Queue()
+
+    def work():
+        tmp = Path(tempfile.mkdtemp(prefix="solsmith-web-"))
+        target = tmp / "Input.sol"
+        target.write_text(req.source)
+        try:
+            report = optimise(
+                target, patcher_kind=req.patcher, alpha=req.alpha, beta=req.beta,
+                index_path=Path(".kgindex"), priors_path=Path(".ess-priors.json"),
+                on_event=events.put,
+            )
+            events.put({"stage": "report", "report": {
+                **{k: v for k, v in asdict(report).items() if k != "rounds"},
+                "rounds": [asdict(r) for r in report.rounds],
+                "summary": report.summary(),
+                "changed": report.changed,
+            }})
+        except Exception as exc:                          # noqa: BLE001
+            # Surfaced rather than swallowed: "your contract does not compile" is the
+            # single most common thing a user hits, and it is useful information.
+            events.put({"stage": "error", "message": f"{type(exc).__name__}: {exc}"})
+        finally:
+            events.put(None)
+
+    threading.Thread(target=work, daemon=True).start()
+
+    def stream():
+        while True:
+            item = events.get()
+            if item is None:
+                break
+            yield f"data: {json.dumps(item, default=str)}\n\n"
+
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache",
+                                      "X-Accel-Buffering": "no"})
+
+
+def serve(port: int = 8000) -> None:
+    import uvicorn
+
+    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")

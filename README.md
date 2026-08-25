@@ -52,6 +52,7 @@ solsmith/
                rag.py     SCPatcher k-NN + three-stage rerank over the code layer
   agents/      prompts, patcher/refiner, LangGraph dual loop
   optimise.py  end-to-end entry point;  scaffold.py  throwaway Foundry projects
+  web/         FastAPI server + single-page front end (`solsmith serve`)
   verify/      Forge runner, Slither delta, tiered equivalence, harness generator
   measure/     gas deltas, evidence feedback into the KG
   eval/        metrics (CPR/ERR/ORR + SEPR/CEPR/JOR), ablation + baseline registry
@@ -72,7 +73,7 @@ cd tools && npm install && export PATH="$PWD:$PATH" && cd ..   # solc-js shim, s
 python -m solsmith.cli analyse fixtures/Vault.sol -v
 python -m solsmith.cli frontier fixtures/Roles.sol --fn sweep
 python -m solsmith.cli patterns
-pytest -q                                                       # 166 tests
+pytest -q                                                       # 169 tests
 ```
 
 The measured loop needs Foundry (`brew install foundry`):
@@ -175,7 +176,7 @@ taken has to be explicit.
 
 ## Status
 
-**Working end to end on real Solidity** (166 tests):
+**Working end to end on real Solidity** (169 tests):
 
 - solc-js shim so Slither runs without network access to the official binaries
 - `FunctionFacts` extraction from the Slither IR — hybrid: detector-backed where Slither
@@ -273,6 +274,25 @@ re-entrant `withdraw` hits a balance guard that now fails, does nothing, and sti
 `true`. Success is now **economic**: the attacker exploited the contract iff it ends up
 holding more than it put in. That needs no per-contract knowledge, works on any version,
 and is the definition that actually matches the threat.
+
+## Browser interface
+
+```bash
+python -m solsmith.cli serve      # http://127.0.0.1:8000
+```
+
+Paste a contract, press Optimise, and watch the pipeline run: scaffold, baseline
+measurement, per-function planning, retrieval, verification, diff. Each function shows
+its plan, **every pattern that was excluded and the precondition that excluded it**, the
+exemplars retrieved from the knowledge graph, and the tier the result was verified at.
+
+Stages stream over Server-Sent Events because a run takes tens of seconds and a spinner
+over that much silence tells the user nothing about a pipeline whose entire argument is
+*what it checked*.
+
+Bound to localhost with no option to change it: the endpoint compiles and executes
+contract code the caller supplies. That is the tool doing its job, and it is also
+arbitrary code execution, so it must not face a network.
 
 ## The tool: any contract in, a verified contract out
 

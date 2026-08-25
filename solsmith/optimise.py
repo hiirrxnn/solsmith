@@ -101,8 +101,16 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
              index_path: Path | str | None = None,
              priors_path: Path | str = ".ess-priors.json",
              store=None, keep_workdir: Path | None = None,
-             verbose: bool = False) -> OptimiseReport:
-    """Optimise one contract file. Returns a report; does not modify the input."""
+             verbose: bool = False, on_event=None) -> OptimiseReport:
+    """Optimise one contract file. Returns a report; does not modify the input.
+
+    `on_event(dict)` is called as each stage completes. A full run takes tens of seconds
+    -- scaffolding, a baseline measure, then a compile plus a fuzz campaign per round --
+    and a caller with no visibility into that can only show a spinner.
+    """
+    def emit(**payload):
+        if on_event is not None:
+            on_event(payload)
     t0 = time.time()
     source_path = Path(source_path)
     original = source_path.read_text()
@@ -121,6 +129,7 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                                      priors=PriorSet.load(priors_path))
     planner = PatchPlanner(alpha=alpha, beta=beta)
 
+    emit(stage="scaffold", contract=contract)
     work_root = Path(tempfile.mkdtemp(prefix="solsmith-opt-"))
     work = work_root / "project"
     try:
@@ -142,8 +151,13 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
         baseline_findings = run_slither(src, solc)
         report.deploy_before = baseline.deploy_gas
         report.findings_before = len(baseline_findings)
+        emit(stage="baseline", deploy_gas=baseline.deploy_gas,
+             findings=len(baseline_findings),
+             detectors=sorted({f.get("check") for f in baseline_findings if f.get("check")}))
 
         extraction = extract_facts(str(src), solc)
+        emit(stage="analysed",
+             functions=sorted(extraction.for_contract(contract)))
         latest = baseline
 
         for key, facts in extraction.for_contract(contract).items():
@@ -155,12 +169,20 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
             before_source = src.read_text()
             outcome = RoundOutcome(function=key, patterns=list(plan.pattern_ids),
                                    mode=plan.equivalence_mode.value, accepted=False)
+            emit(stage="round_start", function=key, patterns=list(plan.pattern_ids),
+                 mode=plan.equivalence_mode.value,
+                 excluded=dict(retrieval.excluded))
 
             # ---- code-layer references: the RAG half ------------------------------
             references = []
             if code_index is not None:
                 fn_src = _function_source(before_source, key)
                 references = code_index.search(fn_src or before_source, facts.signature)
+                emit(stage="retrieved", function=key, references=[
+                    {"contract": r.doc.contract, "signature": r.doc.signature,
+                     "trust": r.trust, "guf": r.doc.guf, "label": r.doc.label,
+                     "file": r.doc.file, "source": r.doc.source[:1200]}
+                    for r in references])
 
             result = patcher.apply(plan, facts, before_source, contract,
                                    facts.holds_properties, references=references)
@@ -169,6 +191,10 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
             if result.source.strip() == before_source.strip():
                 outcome.reason = "patcher returned the source unchanged"
                 report.rounds.append(outcome)
+                # This branch `continue`s past the emit below, so a vacuous round used
+                # to report a start and never a finish -- a caller tracking progress
+                # waits on it forever.
+                emit(stage="round_done", **outcome.__dict__)
                 continue
 
             src.write_text(result.source)
@@ -212,6 +238,7 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                 src.write_text(before_source)
                 forge.build()
             report.rounds.append(outcome)
+            emit(stage="round_done", **outcome.__dict__)
             if verbose:
                 mark = "accept" if outcome.accepted else "reject"
                 print(f"  [{mark}] {key} {outcome.patterns} {outcome.mode} :: {outcome.reason}")
@@ -227,6 +254,7 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
     finally:
         shutil.rmtree(work_root, ignore_errors=True)
         report.wall_clock_s = time.time() - t0
+    emit(stage="done", summary=report.summary())
     return report
 
 

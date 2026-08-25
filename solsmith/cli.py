@@ -6,6 +6,7 @@
     solsmith index    --corpus DIR          build the code KG + vector index (KG-RAG)
     solsmith retrieve <file.sol> --fn NAME  retrieve repair exemplars for a function
     solsmith optimise <file.sol> -o OUT     end to end: KG-guided patch + verified output
+    solsmith serve                          browser interface for the above
 
 `analyse` needs only Slither and a solc. No database, no LLM, no API key. That is
 deliberate: constrained retrieval is a static, deterministic, inspectable step, and being
@@ -400,6 +401,20 @@ def cmd_optimise(args) -> int:
     return 0
 
 
+# ─────────────────────────────────────────────────────────────── serve
+
+def cmd_serve(args) -> int:
+    from solsmith.web.server import serve
+
+    print()
+    rule("solsmith serve")
+    print(f"  {BOLD(f'http://127.0.0.1:{args.port}')}")
+    print(f"  {DIM('bound to localhost only: this endpoint compiles and executes')}")
+    print(f"  {DIM('contract code the caller supplies.')}\n")
+    serve(port=args.port)
+    return 0
+
+
 # ─────────────────────────────────────────────────────────────── entry
 
 def build_parser() -> argparse.ArgumentParser:
@@ -473,6 +488,10 @@ def build_parser() -> argparse.ArgumentParser:
     o.add_argument("--keep-workdir", type=Path, default=None,
                    help="preserve the scaffolded project for inspection")
     o.set_defaults(func=cmd_optimise)
+
+    sv = sub.add_parser("serve", help="browser interface for `optimise`")
+    sv.add_argument("--port", type=int, default=8000)
+    sv.set_defaults(func=cmd_serve)
     return ap
 
 

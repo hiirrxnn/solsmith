@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SolSmith</title>
+<style>
+  :root{
+    --bg:#0c0e12; --panel:#12151b; --panel2:#171b23; --line:#232936;
+    --fg:#e6e9ef; --dim:#8b95a7; --faint:#5b6577;
+    --accent:#7cc4ff; --good:#4ade80; --bad:#f87171; --warn:#fbbf24; --vuln:#c084fc;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+       font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+  header{display:flex;align-items:baseline;gap:14px;padding:14px 20px;
+         border-bottom:1px solid var(--line);background:var(--panel)}
+  header h1{margin:0;font-size:16px;letter-spacing:.02em}
+  header .tag{color:var(--dim);font-size:12px}
+  header .spacer{flex:1}
+  main{display:grid;grid-template-columns:minmax(340px,42%) 1fr;height:calc(100vh - 53px)}
+  .pane{overflow:auto;padding:16px 20px}
+  .pane.left{border-right:1px solid var(--line);background:var(--panel)}
+  label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;
+        color:var(--faint);margin:0 0 6px}
+  textarea{width:100%;height:calc(100vh - 300px);min-height:260px;resize:vertical;
+           background:var(--bg);color:var(--fg);border:1px solid var(--line);
+           border-radius:8px;padding:12px;font:12px/1.55 var(--mono);tab-size:2}
+  textarea:focus{outline:none;border-color:var(--accent)}
+  .row{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+  select,button{background:var(--panel2);color:var(--fg);border:1px solid var(--line);
+                border-radius:7px;padding:8px 12px;font-size:13px;cursor:pointer}
+  select:hover,button:hover{border-color:var(--faint)}
+  button.primary{background:var(--accent);color:#06121e;border-color:transparent;
+                 font-weight:600;padding:9px 20px}
+  button.primary:disabled{opacity:.45;cursor:default}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+        padding:14px 16px;margin-bottom:12px}
+  .card h3{margin:0 0 10px;font-size:12px;text-transform:uppercase;
+           letter-spacing:.08em;color:var(--faint);font-weight:600}
+  .stages{font:12px/1.9 var(--mono)}
+  .stages .s{color:var(--dim)}
+  .stages .s b{color:var(--fg);font-weight:600}
+  .fn{border:1px solid var(--line);border-radius:9px;margin-bottom:10px;overflow:hidden}
+  .fn .hd{display:flex;gap:8px;align-items:center;padding:10px 13px;background:var(--panel2);flex-wrap:wrap}
+  .fn .hd .name{font:13px var(--mono);flex:1;word-break:break-all}
+  .fn .bd{padding:11px 13px;border-top:1px solid var(--line);font-size:13px}
+  .pill{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;font-weight:700;
+        padding:3px 8px;border-radius:999px;white-space:nowrap}
+  .ok{background:rgba(74,222,128,.13);color:var(--good)}
+  .no{background:rgba(248,113,113,.13);color:var(--bad)}
+  .info{background:rgba(124,196,255,.13);color:var(--accent)}
+  .vul{background:rgba(192,132,252,.15);color:var(--vuln)}
+  .kv{display:flex;gap:22px;flex-wrap:wrap;font:12px var(--mono);color:var(--dim)}
+  .kv b{color:var(--fg);font-weight:600}
+  .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+  .metric{background:var(--panel2);border:1px solid var(--line);border-radius:9px;
+          padding:11px 13px}
+  .metric .n{font:19px var(--mono);font-weight:600}
+  .metric .l{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;
+             color:var(--faint);margin-top:3px}
+  pre.diff{margin:0;font:11.5px/1.65 var(--mono);background:var(--bg);
+           border:1px solid var(--line);border-radius:8px;padding:11px;overflow-x:auto}
+  .diff .add{color:var(--good)}
+  .diff .del{color:var(--bad)}
+  .diff .ctx{color:var(--faint)}
+  .ref{border-left:2px solid var(--line);padding:2px 0 2px 11px;margin:9px 0}
+  .ref .t{font:12px var(--mono);color:var(--accent)}
+  .ref .m{font-size:11px;color:var(--faint)}
+  .empty{color:var(--faint);text-align:center;padding:60px 20px;font-size:13px}
+  .err{background:rgba(248,113,113,.09);border-color:rgba(248,113,113,.35);color:#fecaca}
+  .reason{color:var(--dim);font-size:12.5px;margin-top:5px}
+  .spin{display:inline-block;width:11px;height:11px;border:2px solid var(--line);
+        border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite;
+        vertical-align:-1px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  code{font-family:var(--mono);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>SolSmith</h1>
+  <span class="tag">KG-guided joint gas optimization &amp; security repair, differentially verified</span>
+  <span class="spacer"></span>
+  <span class="tag" id="engine"></span>
+</header>
+
+<main>
+  <section class="pane left">
+    <label for="src">Contract source</label>
+    <textarea id="src" spellcheck="false" placeholder="Paste any Solidity contract. No project, no tests, any compiler version."></textarea>
+    <div class="row">
+      <select id="example"><option value="">Load an example…</option></select>
+      <select id="patcher">
+        <option value="deterministic">Patcher: deterministic (no API key)</option>
+        <option value="llm">Patcher: LLM</option>
+      </select>
+    </div>
+    <div class="row">
+      <span class="tag">&alpha; gas</span>
+      <input id="alpha" type="range" min="0" max="1" step="0.1" value="0.5">
+      <span id="alphav" class="tag"></span>
+      <span class="spacer"></span>
+      <button class="primary" id="go">Optimise</button>
+    </div>
+  </section>
+
+  <section class="pane" id="out">
+    <div class="empty">Paste a contract and press <b>Optimise</b>.<br>
+      Every accepted change is verified against your original before it is written.</div>
+  </section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const el = (t, c, h) => { const n = document.createElement(t); if (c) n.className = c;
+                          if (h !== undefined) n.innerHTML = h; return n; };
+const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const idFor = fn => 'fn-' + fn.replace(/[^a-zA-Z0-9]/g, '_');
+
+$('#alpha').oninput = e => $('#alphav').textContent =
+  `α=${(+e.target.value).toFixed(1)} β=${(1 - e.target.value).toFixed(1)}`;
+$('#alpha').dispatchEvent(new Event('input'));
+
+let EXAMPLES = [];
+fetch('/api/examples').then(r => r.json()).then(d => {
+  EXAMPLES = d.examples;
+  d.examples.forEach((x, i) => {
+    const o = el('option'); o.value = i; o.textContent = `${x.name} — ${x.path}`;
+    $('#example').append(o);
+  });
+});
+$('#example').onchange = e => {
+  if (e.target.value !== '') $('#src').value = EXAMPLES[e.target.value].source;
+};
+
+const out = $('#out');
+let stages, rounds;
+
+function resetOut() {
+  out.innerHTML = '';
+  const s = el('div', 'card');
+  s.append(el('h3', null, 'Pipeline'));
+  stages = el('div', 'stages');
+  s.append(stages);
+  out.append(s);
+  rounds = el('div');
+  out.append(rounds);
+}
+
+function stage(html) { stages.append(el('div', 's', html)); }
+function pill(text, cls) { return `<span class="pill ${cls}">${esc(text)}</span>`; }
+
+function renderRoundStart(d) {
+  const box = el('div', 'fn');
+  box.id = idFor(d.function);
+  const modeCls = d.mode === 'CONDITIONAL' ? 'vul' : 'info';
+  box.append(el('div', 'hd', `
+     <span class="name">${esc(d.function)}</span>
+     ${pill(d.mode, modeCls)}
+     <span class="pill info" id="${idFor(d.function)}-spin"><span class="spin"></span></span>`));
+  const bd = el('div', 'bd');
+  bd.innerHTML = `<div class="kv"><span>plan <b>${d.patterns.map(esc).join(', ')}</b></span></div>`;
+  const excl = Object.entries(d.excluded || {});
+  if (excl.length) {
+    bd.insertAdjacentHTML('beforeend', '<div class="reason">' +
+      excl.map(([k, v]) => `<div>excluded <code>${esc(k)}</code> — ${esc(v)}</div>`).join('') +
+      '</div>');
+  }
+  box.append(bd);
+  rounds.append(box);
+}
+
+function renderRefs(d) {
+  const box = document.getElementById(idFor(d.function));
+  if (!box || !d.references.length) return;
+  const wrap = el('div', 'bd');
+  wrap.append(el('h3', null, 'Retrieved from the knowledge graph'));
+  d.references.forEach(r => {
+    const n = el('div', 'ref');
+    n.innerHTML = `<div class="t">${esc(r.contract)}.${esc(r.signature)}</div>
+      <div class="m">trust ${esc(r.trust)} · seen ${r.guf}×${r.label ? ' · ' + esc(r.label) : ''} · ${esc(r.file)}</div>`;
+    wrap.append(n);
+  });
+  box.append(wrap);
+}
+
+function renderRoundDone(d) {
+  const box = document.getElementById(idFor(d.function));
+  if (!box) return;
+  const spin = document.getElementById(idFor(d.function) + '-spin');
+  if (spin) spin.remove();
+  const hd = box.querySelector('.hd');
+  hd.insertAdjacentHTML('beforeend',
+    pill(d.accepted ? 'accepted' : 'rejected', d.accepted ? 'ok' : 'no'));
+  if (d.tier) hd.insertAdjacentHTML('beforeend', pill(d.tier, 'info'));
+  if (d.adversarial_divergent) hd.insertAdjacentHTML('beforeend', pill('exploit closed', 'ok'));
+
+  const bd = el('div', 'bd');
+  const bits = [];
+  if (d.runtime_delta !== null && d.runtime_delta !== undefined)
+    bits.push(`<span>runtime <b>${d.runtime_delta > 0 ? '+' : ''}${d.runtime_delta}</b></span>`);
+  if (d.deploy_delta !== null && d.deploy_delta !== undefined)
+    bits.push(`<span>deploy <b>${d.deploy_delta > 0 ? '+' : ''}${d.deploy_delta}</b></span>`);
+  bd.innerHTML = bits.length ? `<div class="kv">${bits.join('')}</div>` : '';
+  if (d.reason) bd.insertAdjacentHTML('beforeend', `<div class="reason">${esc(d.reason)}</div>`);
+  box.append(bd);
+}
+
+function renderReport(r) {
+  const m = el('div', 'card');
+  m.append(el('h3', null, 'Result'));
+  const grid = el('div', 'metrics');
+  const accepted = r.rounds.filter(x => x.accepted).length;
+  const deploy = (r.deploy_before != null && r.deploy_after != null)
+    ? `${r.deploy_after - r.deploy_before > 0 ? '+' : ''}${r.deploy_after - r.deploy_before}` : 'n/a';
+  [[`${accepted}/${r.rounds.length}`, 'rounds accepted'],
+   [`${r.total_runtime_delta > 0 ? '+' : ''}${r.total_runtime_delta}`, 'runtime gas'],
+   [deploy, 'deploy gas'],
+   [`${r.findings_before} → ${r.findings_after}`, 'slither findings'],
+   [`${r.wall_clock_s.toFixed(1)}s`, 'wall clock']].forEach(([n, l]) => {
+    const c = el('div', 'metric');
+    c.append(el('div', 'n', esc(n)));
+    c.append(el('div', 'l', esc(l)));
+    grid.append(c);
+  });
+  m.append(grid);
+  if (r.resolved && r.resolved.length) {
+    m.insertAdjacentHTML('beforeend', '<div class="row">' +
+      [...new Set(r.resolved)].map(x => pill('resolved ' + x, 'ok')).join(' ') + '</div>');
+  }
+  out.append(m);
+
+  const d = el('div', 'card');
+  d.append(el('h3', null, r.changed ? 'Verified diff' : 'No verified improvement found'));
+  if (r.changed) {
+    d.append(diffView(r.original_source, r.final_source));
+    const row = el('div', 'row');
+    const b = el('button', null, 'Copy optimised contract');
+    b.onclick = () => { navigator.clipboard.writeText(r.final_source); b.textContent = 'Copied'; };
+    row.append(b);
+    d.append(row);
+  } else {
+    d.insertAdjacentHTML('beforeend',
+      '<div class="reason">Your contract was left untouched. Every candidate change ' +
+      'either could not be produced or failed verification.</div>');
+  }
+  out.append(d);
+}
+
+function diffView(a, b) {
+  // Minimal LCS diff -- enough to show what changed without pulling in a dependency.
+  const A = a.split('\n'), B = b.split('\n');
+  const n = A.length, m = B.length;
+  const dp = Array.from({length: n + 1}, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--)
+    for (let j = m - 1; j >= 0; j--)
+      dp[i][j] = A[i] === B[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const rows = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (A[i] === B[j]) { rows.push(['ctx', ' ', A[i]]); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { rows.push(['del', '-', A[i]]); i++; }
+    else { rows.push(['add', '+', B[j]]); j++; }
+  }
+  while (i < n) rows.push(['del', '-', A[i++]]);
+  while (j < m) rows.push(['add', '+', B[j++]]);
+
+  const keep = new Array(rows.length).fill(false);
+  rows.forEach((r, k) => {
+    if (r[0] !== 'ctx')
+      for (let x = Math.max(0, k - 3); x <= Math.min(rows.length - 1, k + 3); x++) keep[x] = true;
+  });
+  const html = [];
+  let skipped = 0;
+  rows.forEach((r, k) => {
+    if (keep[k]) {
+      if (skipped) { html.push(`<span class="ctx">   ⋯ ${skipped} unchanged lines\n</span>`); skipped = 0; }
+      html.push(`<span class="${r[0]}">${r[1]} ${esc(r[2])}\n</span>`);
+    } else skipped++;
+  });
+  if (skipped) html.push(`<span class="ctx">   ⋯ ${skipped} unchanged lines\n</span>`);
+  return el('pre', 'diff', html.join(''));
+}
+
+function handle(d) {
+  switch (d.stage) {
+    case 'scaffold':
+      stages.innerHTML = '';
+      stage(`scaffolded a Foundry project for <b>${esc(d.contract)}</b>`); break;
+    case 'baseline':
+      stage(`baseline measured — deploy <b>${d.deploy_gas ?? 'n/a'}</b>, <b>${d.findings}</b> findings` +
+            (d.detectors.length ? ` (${d.detectors.map(esc).join(', ')})` : '')); break;
+    case 'analysed':
+      stage(`extracted facts for <b>${d.functions.length}</b> functions`); break;
+    case 'retrieved': renderRefs(d); break;
+    case 'round_start':
+      stage(`planning <b>${esc(d.function)}</b>`); renderRoundStart(d); break;
+    case 'round_done': renderRoundDone(d); break;
+    case 'report': renderReport(d.report); break;
+    case 'done': stage(`<b>done</b> — ${esc(d.summary)}`); break;
+    case 'error': {
+      const e = el('div', 'card err');
+      e.append(el('h3', null, 'Failed'));
+      e.append(el('div', 'reason', esc(d.message)));
+      out.append(e); break;
+    }
+  }
+}
+
+$('#go').onclick = async () => {
+  const source = $('#src').value.trim();
+  if (!source) return;
+  $('#go').disabled = true;
+  resetOut();
+  stage('<span class="spin"></span> starting');
+  try {
+    const res = await fetch('/api/optimise', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({source, patcher: $('#patcher').value,
+                            alpha: +$('#alpha').value, beta: 1 - $('#alpha').value}),
+    });
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, {stream: true});
+      const parts = buf.split('\n\n');
+      buf = parts.pop();
+      for (const p of parts) {
+        if (p.startsWith('data: ')) handle(JSON.parse(p.slice(6)));
+      }
+    }
+  } finally {
+    $('#go').disabled = false;
+  }
+};
+</script>
+</body>
+</html>
