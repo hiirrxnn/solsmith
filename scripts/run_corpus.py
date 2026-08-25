@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""RQ1 at corpus scale: run `optimise` over many contracts and aggregate.
+
+    python scripts/run_corpus.py --corpus corpus/smartbugs/reentrancy --jobs 4
+    python scripts/run_corpus.py --corpus corpus/smartbugs --limit 40 --out rq1.json
+
+Every result so far has come from a handful of contracts chosen because they exercise a
+specific mechanism. That is the right way to debug a pipeline and the wrong way to claim
+it works. This runs the whole thing, unattended, over contracts nobody picked.
+
+**The funnel is the point.** A single headline rate hides where a real corpus actually
+defeats the tool, and on legacy code most of the loss happens long before any patch is
+attempted -- a contract that does not compile under any installed solc never reaches
+retrieval, and reporting only "accepted / total" would silently blame the patcher for it.
+So each stage is counted separately:
+
+    discovered -> parsed -> compiled -> planned -> patched -> verified
+
+Wall clock is dominated by Foundry: a compile plus a fuzz campaign per round, per
+contract. `--jobs` runs contracts in separate processes, each in its own scratch project,
+which is safe because nothing is shared but the read-only corpus index.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from dataclasses import dataclass, field
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from solsmith.kg.corpus import label_for
+
+
+@dataclass
+class ContractRow:
+    path: str
+    label: str = ""
+    stage: str = "discovered"          # furthest stage reached
+    error: str = ""
+    contract: str = ""
+    rounds: int = 0
+    accepted: int = 0
+    runtime_delta: int = 0
+    deploy_delta: int | None = None
+    findings_before: int = 0
+    findings_after: int = 0
+    resolved: list[str] = field(default_factory=list)
+    tiers: list[str] = field(default_factory=list)
+    exploits_closed: int = 0
+    reject_reasons: list[str] = field(default_factory=list)
+    seconds: float = 0.0
+
+    @property
+    def improved_gas(self) -> bool:
+        return self.runtime_delta < 0
+
+    @property
+    def improved_security(self) -> bool:
+        return self.findings_after < self.findings_before
+
+    @property
+    def joint(self) -> bool:
+        """Gas fell, findings did not rise, and something was verified."""
+        return (self.accepted > 0 and self.improved_gas
+                and self.findings_after <= self.findings_before)
+
+
+def run_one(path_str: str, patcher: str, timeout: float) -> dict:
+    """Run the pipeline on one contract. Never raises: a crash is a datum."""
+    from solsmith.optimise import optimise
+
+    path = Path(path_str)
+    row = ContractRow(path=path_str, label=label_for(path))
+    t0 = time.time()
+    try:
+        report = optimise(path, patcher_kind=patcher,
+                          index_path=Path(".kgindex"),
+                          priors_path=Path(".ess-priors.json"))
+        row.stage = "patched" if report.rounds else "compiled"
+        row.contract = report.contract
+        row.rounds = len(report.rounds)
+        row.accepted = len(report.accepted_rounds)
+        row.runtime_delta = report.total_runtime_delta
+        if report.deploy_before is not None and report.deploy_after is not None:
+            row.deploy_delta = report.deploy_after - report.deploy_before
+        row.findings_before = report.findings_before
+        row.findings_after = report.findings_after
+        row.resolved = [r for r in report.resolved if r]
+        row.tiers = [r.tier for r in report.accepted_rounds if r.tier]
+        row.exploits_closed = sum(bool(r.adversarial_divergent)
+                                  for r in report.accepted_rounds)
+        row.reject_reasons = [_bucket(r.reason) for r in report.rounds if not r.accepted]
+        if row.rounds:
+            row.stage = "planned"
+        if row.accepted:
+            row.stage = "verified"
+    except Exception as exc:                                  # noqa: BLE001
+        import traceback
+
+        row.error = f"{type(exc).__name__}: {exc}"[:300]
+        frames = traceback.format_exc()
+        # Distinguishing these matters: "does not compile" is a corpus property, a fault
+        # raised inside Slither is a third-party parser limit, and neither is a failure
+        # of anything this project contributes. Classifying on the message alone put a
+        # bare `AssertionError` thrown deep inside slithir into the wrong bucket, because
+        # it carries no text at all -- so the origin is what decides.
+        low = row.error.lower()
+        if "/slither/" in frames or "slithir" in frames:
+            row.stage = "discovered"
+            row.error = f"slither could not parse this contract ({type(exc).__name__})"
+        elif "does not compile" in low or "no functions extracted" in low or "cannot locate" in low:
+            row.stage = "parsed"
+        else:
+            row.stage = "compiled"
+    row.seconds = time.time() - t0
+    return row.__dict__
+
+
+def _bucket(reason: str) -> str:
+    """Collapse a rejection message to a comparable category."""
+    r = reason.lower()
+    for needle, label in (
+        ("unchanged", "patcher no-op"),
+        ("does not compile", "compile"),
+        ("tests regressed", "tests"),
+        ("introduced a finding", "new finding"),
+        ("equivalence not established", "equivalence"),
+        ("no gas improvement", "no gas win"),
+    ):
+        if needle in r:
+            return label
+    return "other" if reason else "accepted"
+
+
+def summarise(rows: list[dict]) -> dict:
+    n = len(rows)
+    stages = Counter(r["stage"] for r in rows)
+    order = ["discovered", "parsed", "compiled", "planned", "patched", "verified"]
+    # cumulative: reaching a later stage implies passing every earlier one
+    funnel = {s: sum(stages[x] for x in order[order.index(s):]) for s in order}
+
+    verified = [r for r in rows if r["accepted"] > 0]
+    planned = [r for r in rows if r["rounds"] > 0]
+    gas_wins = [r for r in verified if r["runtime_delta"] < 0]
+    sec_wins = [r for r in verified if r["findings_after"] < r["findings_before"]]
+    joint = [r for r in verified
+             if r["runtime_delta"] < 0 and r["findings_after"] <= r["findings_before"]]
+
+    return {
+        "n": n,
+        "funnel": funnel,
+        "planned_share": len(planned) / n if n else 0.0,
+        "verified_share": len(verified) / n if n else 0.0,
+        "verified_of_planned": len(verified) / len(planned) if planned else 0.0,
+        "gas_win_share": len(gas_wins) / n if n else 0.0,
+        "security_win_share": len(sec_wins) / n if n else 0.0,
+        "joint_share": len(joint) / n if n else 0.0,
+        "total_runtime_saved": sum(r["runtime_delta"] for r in verified),
+        "exploits_closed": sum(r["exploits_closed"] for r in rows),
+        "findings_resolved": sum(len(r["resolved"]) for r in rows),
+        "tiers": dict(Counter(t for r in rows for t in r["tiers"])),
+        "rejections": dict(Counter(x for r in rows for x in r["reject_reasons"])),
+        "errors": dict(Counter(r["error"].split(":")[0] for r in rows if r["error"])),
+        "wall_clock_s": sum(r["seconds"] for r in rows),
+    }
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--corpus", type=Path, required=True)
+    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--patcher", choices=["llm", "deterministic"], default="deterministic")
+    ap.add_argument("--timeout", type=float, default=300.0)
+    ap.add_argument("--out", type=Path, default=Path("rq1.json"))
+    args = ap.parse_args()
+
+    files = sorted(args.corpus.rglob("*.sol"))
+    if args.limit:
+        files = files[:args.limit]
+    if not files:
+        print(f"no .sol files under {args.corpus}", file=sys.stderr)
+        return 1
+
+    print(f"running {len(files)} contracts, {args.jobs} jobs, patcher={args.patcher}\n")
+    rows: list[dict] = []
+    t0 = time.time()
+    with ProcessPoolExecutor(max_workers=args.jobs) as pool:
+        futures = {pool.submit(run_one, str(f), args.patcher, args.timeout): f
+                   for f in files}
+        for i, fut in enumerate(as_completed(futures), 1):
+            row = fut.result()
+            rows.append(row)
+            mark = ("verified" if row["accepted"] else
+                    "planned" if row["rounds"] else row["stage"])
+            extra = ""
+            if row["accepted"]:
+                extra = f" {row['runtime_delta']:+d} gas"
+                if row["exploits_closed"]:
+                    extra += f", {row['exploits_closed']} exploit(s) closed"
+            print(f"  [{i:>3}/{len(files)}] {mark:<10} {Path(row['path']).name[:44]:<44}{extra}")
+
+    m = summarise(rows)
+    print(f"\n{'stage':<14} {'count':>6}  {'share':>7}")
+    print("-" * 32)
+    for stage, count in m["funnel"].items():
+        print(f"{stage:<14} {count:>6}  {count / m['n']:>6.1%}")
+
+    print(f"\nverified / planned      {m['verified_of_planned']:.1%}")
+    print(f"gas improved            {m['gas_win_share']:.1%}")
+    print(f"security improved       {m['security_win_share']:.1%}")
+    print(f"joint (gas & no regr.)  {m['joint_share']:.1%}")
+    print(f"total runtime gas saved {m['total_runtime_saved']:+d}")
+    print(f"exploits demonstrably closed {m['exploits_closed']}")
+    print(f"findings resolved       {m['findings_resolved']}")
+    if m["tiers"]:
+        print(f"verification tiers      {m['tiers']}")
+    if m["rejections"]:
+        print("\nrejections by cause")
+        for cause, c in sorted(m["rejections"].items(), key=lambda t: -t[1]):
+            print(f"  {cause:<16} {c}")
+    if m["errors"]:
+        print("\nerrors by type")
+        for err, c in sorted(m["errors"].items(), key=lambda t: -t[1]):
+            print(f"  {err:<28} {c}")
+
+    by_label: dict[str, list[dict]] = {}
+    for r in rows:
+        if r["label"]:
+            by_label.setdefault(r["label"], []).append(r)
+    if len(by_label) > 1:
+        print(f"\n{'class':<28} {'n':>4} {'planned':>8} {'verified':>9}")
+        print("-" * 52)
+        for label, rs in sorted(by_label.items()):
+            pl = sum(1 for r in rs if r["rounds"])
+            ve = sum(1 for r in rs if r["accepted"])
+            print(f"{label:<28} {len(rs):>4} {pl / len(rs):>7.0%} {ve / len(rs):>8.0%}")
+
+    args.out.write_text(json.dumps({"summary": m, "rows": rows}, indent=2, default=str))
+    print(f"\n{time.time() - t0:.0f}s wall clock, wrote {args.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

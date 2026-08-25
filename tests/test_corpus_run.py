@@ -1,0 +1,103 @@
+"""Corpus-scale aggregation.
+
+The funnel is the reportable artefact here, so the thing worth pinning is that each
+stage is attributed to the component that actually failed. Blaming the patcher for a
+contract Slither could not parse would overstate exactly the number the thesis is least
+entitled to claim.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.run_corpus import ContractRow, _bucket, summarise
+
+
+def _row(**kw) -> dict:
+    base = ContractRow(path=kw.pop("path", "a.sol"))
+    for k, v in kw.items():
+        setattr(base, k, v)
+    return base.__dict__
+
+
+# ───────────────────────────────────────────── rejection buckets
+
+def test_rejection_reasons_collapse_to_comparable_causes():
+    assert _bucket("patcher returned the source unchanged") == "patcher no-op"
+    assert _bucket("patched contract does not compile: ['x']") == "compile"
+    assert _bucket("tests regressed: test_foo") == "tests"
+    assert _bucket("introduced a finding: reentrancy-eth") == "new finding"
+    assert _bucket("equivalence not established: mode=STRICT") == "equivalence"
+    assert _bucket("no gas improvement: deploy=+600") == "no gas win"
+
+
+def test_an_accepted_round_has_no_rejection_bucket():
+    assert _bucket("") == "accepted"
+
+
+def test_an_unrecognised_reason_is_kept_rather_than_dropped():
+    assert _bucket("something new went wrong") == "other"
+
+
+# ───────────────────────────────────────────── funnel
+
+def test_the_funnel_is_cumulative():
+    """Reaching a later stage implies passing every earlier one, so counts must be
+    monotonically non-increasing down the funnel or the table is unreadable."""
+    rows = [_row(stage="verified"), _row(stage="planned"),
+            _row(stage="compiled"), _row(stage="discovered")]
+    f = summarise(rows)["funnel"]
+    order = ["discovered", "parsed", "compiled", "planned", "patched", "verified"]
+    counts = [f[s] for s in order]
+    assert counts == sorted(counts, reverse=True)
+    assert f["discovered"] == 4
+    assert f["verified"] == 1
+
+
+def test_a_contract_that_never_parsed_is_not_counted_as_planned():
+    f = summarise([_row(stage="discovered")])["funnel"]
+    assert f["discovered"] == 1 and f["parsed"] == 0 and f["planned"] == 0
+
+
+# ───────────────────────────────────────────── outcome shares
+
+def test_joint_requires_a_gas_win_and_no_security_regression():
+    win = _row(stage="verified", accepted=1, runtime_delta=-188,
+               findings_before=3, findings_after=2)
+    regressed = _row(stage="verified", accepted=1, runtime_delta=-188,
+                     findings_before=2, findings_after=4)
+    m = summarise([win, regressed])
+    assert m["joint_share"] == 0.5
+    assert m["gas_win_share"] == 1.0
+
+
+def test_an_unverified_contract_contributes_no_gas_saving():
+    """Only accepted rounds are banked; a rejected patch leaves the source untouched."""
+    m = summarise([_row(stage="planned", rounds=2, accepted=0, runtime_delta=-500)])
+    assert m["total_runtime_saved"] == 0
+    assert m["verified_share"] == 0.0
+
+
+def test_verified_of_planned_ignores_contracts_that_never_planned():
+    """The rate that isolates patch generation from everything upstream of it."""
+    m = summarise([_row(stage="verified", rounds=1, accepted=1),
+                   _row(stage="planned", rounds=1, accepted=0),
+                   _row(stage="discovered")])
+    assert m["verified_of_planned"] == 0.5
+    assert m["verified_share"] == 1 / 3
+
+
+def test_exploits_closed_and_tiers_are_totalled():
+    m = summarise([_row(stage="verified", accepted=2, exploits_closed=1,
+                        tiers=["T2_FUZZ", "T3_SYMBOLIC"]),
+                   _row(stage="verified", accepted=1, exploits_closed=1,
+                        tiers=["T2_FUZZ"])])
+    assert m["exploits_closed"] == 2
+    assert m["tiers"] == {"T2_FUZZ": 2, "T3_SYMBOLIC": 1}
+
+
+def test_an_empty_run_does_not_divide_by_zero():
+    m = summarise([])
+    assert m["n"] == 0 and m["joint_share"] == 0.0

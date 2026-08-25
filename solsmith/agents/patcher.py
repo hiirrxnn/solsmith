@@ -113,6 +113,30 @@ class DeterministicPatcher:
 
     name = "deterministic"
 
+    @staticmethod
+    def _body(source: str, fn_name: str):
+        """Locate a function and split it into (head, inner, closing brace).
+
+        Brace counting rather than a `\n    }` anchor. The anchor assumed four-space
+        indentation and a modern layout, so it silently failed on every contract in the
+        SmartBugs corpus -- which is two-space indented -- and the patcher reported
+        "source unchanged" for a rule that had simply never located the function.
+        """
+        m = re.search(rf"function\s+{re.escape(fn_name)}\s*\([^)]*\)[^{{]*{{", source)
+        if not m:
+            return None
+        start = m.end()                       # first character inside the body
+        depth, i = 1, start
+        while i < len(source) and depth:
+            if source[i] == "{":
+                depth += 1
+            elif source[i] == "}":
+                depth -= 1
+            i += 1
+        if depth:
+            return None
+        return source[m.start():start], source[start:i - 1], source[i - 1:i]
+
     def __init__(self):
         self.rules = {
             "gas.storage_to_memory_cache": self._cache_repeated_reads,
@@ -123,11 +147,10 @@ class DeterministicPatcher:
     @staticmethod
     def _cache_repeated_reads(source: str, fn_name: str) -> str:
         """Hoist a state variable read more than once in a function into a local."""
-        body = re.search(rf"(function\s+{re.escape(fn_name)}\s*\([^)]*\)[^{{]*{{)(.*?)(\n    }})",
-                         source, re.DOTALL)
+        body = DeterministicPatcher._body(source, fn_name)
         if not body:
             return source
-        head, inner, tail = body.groups()
+        head, inner, tail = body
         counts = Counter(re.findall(r"\b([a-z_][A-Za-z0-9_]*)\b", inner))
         for var, n in counts.most_common():
             if n < 2 or var in ("uint256", "return", "if"):
@@ -153,18 +176,24 @@ class DeterministicPatcher:
     @staticmethod
     def _reorder_to_cei(source: str, fn_name: str) -> str:
         """Move state writes that follow an external call ahead of it."""
-        body = re.search(rf"(function\s+{re.escape(fn_name)}\s*\([^)]*\)[^{{]*{{)(.*?)(\n    }})",
-                         source, re.DOTALL)
+        body = DeterministicPatcher._body(source, fn_name)
         if not body:
             return source
-        head, inner, tail = body.groups()
+        head, inner, tail = body
         lines = inner.split("\n")
-        call_at = next((i for i, ln in enumerate(lines) if ".call{" in ln), None)
+        # `.call{value: x}("")` is 0.8 syntax; `.call.value(x)()` is what 0.4.x writes,
+        # and `send` / `transfer` hand control over just the same. Matching only the
+        # first form excluded every legacy contract, which in a vulnerability corpus is
+        # very nearly all of them.
+        call_at = next((i for i, ln in enumerate(lines)
+                        if re.search(r"\.call\s*[{.(]|\.send\s*\(|\.transfer\s*\(", ln)),
+                       None)
         if call_at is None:
             return source
-        # the require() guarding the call's return value must travel with it
+        # the check guarding the call's return value must travel with it
         end = call_at + 1
-        while end < len(lines) and "require(ok" in lines[end]:
+        while end < len(lines) and re.search(r"require\s*\(|revert\s*\(|throw\b",
+                                             lines[end]):
             end += 1
         writes = [i for i in range(end, len(lines))
                   if re.match(r"\s*[A-Za-z_][A-Za-z0-9_\[\]\.]*\s*(=|[-+]=)", lines[i])]

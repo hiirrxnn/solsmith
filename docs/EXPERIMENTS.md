@@ -1,10 +1,42 @@
 # Experiment plan
 
-## RQ1 — Effectiveness
+## RQ1 — Effectiveness  **infrastructure measured; patch generation not yet**
+
 Does SolSmith reduce gas and eliminate findings simultaneously?
 Headline metric **JOR** (gas fell ∧ findings did not rise ∧ equivalence held).
 Report deployment *and* runtime ratios; GasAgent reports deployment only, and the packing
 family diverges between the two.
+
+`scripts/run_corpus.py` runs the full pipeline unattended over a corpus and reports a
+**funnel** rather than a single rate, because on legacy code most of the loss happens
+long before any patch is attempted and one number would attribute all of it to the
+patcher. Over all 31 SmartBugs reentrancy contracts (Solidity 0.4.x, no test suites):
+
+| stage | count | share |
+|---|---|---|
+| discovered | 31 | 100% |
+| parsed | 29 | 93.5% |
+| compiled | 29 | 93.5% |
+| planned | 29 | 93.5% |
+| patched | 0 | 0% |
+| verified | 0 | 0% |
+
+**Everything up to patch generation works on real legacy contracts.** 29 of 31 scaffold
+into a Foundry project, compile under a pragma-selected solc, yield `FunctionFacts`, and
+receive a plan from the knowledge graph — unattended, in 39 s across 5 workers. The two
+losses are a bare `AssertionError` raised inside Slither's own `slithir` conversion, not
+anything this project contributes; they are attributed by *where the exception came from*
+rather than by its message, which is empty.
+
+**Patch generation is the whole remaining gap, and the number here measures a stub.**
+`--patcher deterministic` is a test double with two regex rules, present so the loop can
+be exercised without an API key. Its 102 rejections split 76 "no rewrite produced" and 26
+"produced a patch that did not compile" — a rewriter that moves source lines by regex
+against 2016-era Solidity. **No claim about SolSmith's repair rate can be made from this
+table**; it establishes that every *other* component survives contact with a real corpus,
+which is the precondition for the LLM number being meaningful.
+
+Run it with `--patcher llm` and an API key to fill the bottom two rows.
 
 ## RQ2 — Is the joint formulation necessary?  **ANSWERED: yes**
 
