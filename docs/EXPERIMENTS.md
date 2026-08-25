@@ -90,6 +90,61 @@ One contract, one antagonistic pair, and a rule-based patcher rather than an LLM
 established is that the loss is *real and reproducible*, not how *often* it occurs. The
 frequency claim needs the LLM patcher and a corpus, and should not be made until then.
 
+## RQ2b — How far does the adversarial oracle actually reach?
+
+CONDITIONAL equivalence asserts `∃x ∈ Adversarial. C(x) ≠ C'(x)`: a repair only counts if
+the exploit it closes was demonstrably open. That obligation is worth exactly as much as
+the actor asserting it, and an actor that cannot exploit anything reports every repair in
+its class as vacuous. **The failure is silent and conservative** — correct fixes get
+rejected, so nothing ever looks broken, it just quietly never works.
+
+`scripts/validate_attackers.py` measures it directly. Each contract is compared against
+*itself* under a CONDITIONAL harness, so the adversarial test asserts two contradictory
+things about identical code and exactly one must fail. Which one is the measurement:
+
+    "original was not exploitable"          -> the actor cannot reach the bug
+    "patched contract remains exploitable"  -> the actor exploited it
+
+Over all 114 SmartBugs contracts in the five classes with an actor:
+
+| class | n | fires | blind | undecided | reach |
+|---|---|---|---|---|---|
+| `access_control` | 18 | **7** | 8 | 3 | 47% |
+| `unchecked_low_level_calls` | 52 | **7** | 8 | 37 | 47% |
+| `reentrancy` | 31 | 6 | 21 | 4 | 22% |
+| `bad_randomness` | 8 | **0** | 2 | 6 | **0%** |
+| `time_manipulation` | 5 | **0** | 2 | 3 | **0%** |
+
+**20 real exploits demonstrated on historically vulnerable contracts.** Before this, only
+the reentrancy actor had ever been shown to fire, on one fixture. Access-control and
+unchecked-call now fire on real code — those two classes were entirely unvalidated.
+
+**Two actor classes never fire at all.** `bad_randomness` and `time_manipulation` are
+0/10. Any repair SolSmith proposes in those classes will be rejected as vacuous, so the
+tool is currently a three-class system regardless of what the pattern library claims.
+That is a bound on the CONDITIONAL result and belongs in Threats to Validity.
+
+Two defects found and fixed while measuring this, both of which had suppressed the actor
+entirely:
+
+**Withdrawals were selected by mutability.** "The first non-view, non-payable entrypoint"
+reads as a reasonable proxy for a withdrawal and is not one: on `PERSONAL_BANK` it picks
+the setter `SetMinSum(uint256)` and excludes the real drain `Collect(uint256)` for being
+payable. Withdrawals are now identified by *behaviour* — a body that hands ether to an
+arbitrary address — because names vary (`withdraw`, `Collect`, `CashOut`, `payout`) and
+mutability does not distinguish them.
+
+**Hardcoded dependency addresses reverted the funding call.** These contracts reference
+other deployed contracts by literal address (`LogFile(0x0486cF65…)`), which is empty on a
+fresh chain, and Foundry reverts a typed call to an address with no code. The trace was
+`Deposit{value: 1 ether}` reverting with *"call to non-contract address"* — the actor
+never reached the exploit. Permissive code is now etched at every address literal in the
+source. Reach on that contract went from blind to firing.
+
+Undecided cases are dominated by 40 harness compile errors, mostly in
+`unchecked_low_level_calls`; that is a synthesis limit, not an actor limit, and is
+reported separately rather than folded into the blind count.
+
 ## RQ3 — Does correctness verification change the conclusions?
 Re-score the baselines under our equivalence oracle. GasAgent reports 82/100 contracts
 optimized; the question is how many of those survive differential fuzzing. Any gap here

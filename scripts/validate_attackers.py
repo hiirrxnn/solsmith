@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Does each adversarial actor actually exploit contracts known to be vulnerable?
+
+    python scripts/validate_attackers.py --classes reentrancy,access_control
+    python scripts/validate_attackers.py --jobs 5 --out attackers.json
+
+The CONDITIONAL oracle asserts `exists x in Adversarial. C(x) != C'(x)` -- a repair only
+counts if the exploit it closes was demonstrably open. That obligation is only as good as
+the actor asserting it, and an actor that cannot exploit anything reports every repair in
+its class as vacuous. The failure is silent and it is *conservative*: correct fixes get
+rejected, so nothing ever looks broken, it just quietly never works.
+
+Only the reentrancy actor had ever been shown to fire. This checks the rest against
+SmartBugs, whose directory labels are ground truth that a contract *is* vulnerable to a
+named class.
+
+Method: synthesise a CONDITIONAL harness comparing each contract **against itself**. The
+adversarial test then asserts two things about identical code, so exactly one of them
+must fail, and which one is the measurement:
+
+    "original was not exploitable"      -> the actor cannot reach the bug   (FALSE NEGATIVE)
+    "patched contract remains exploitable" -> the actor exploited it        (ACTOR WORKS)
+
+A compile error or a timeout is neither, and is reported separately rather than folded
+into the failure count.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+# SmartBugs class -> the Slither detector that selects the matching actor.
+CLASS_TO_DETECTOR = {
+    "reentrancy": "reentrancy-eth",
+    "access_control": "suicidal",
+    "unchecked_low_level_calls": "unchecked-lowlevel",
+    "bad_randomness": "weak-prng",
+    "time_manipulation": "timestamp",
+}
+
+
+def probe(path_str: str, vuln_class: str) -> dict:
+    """Run one contract's adversarial test against itself."""
+    from slither import Slither
+
+    from solsmith.kg.corpus import solc_for_pragma
+    from solsmith.kg.schema import EquivalenceMode
+    from solsmith.scaffold import make_project
+    from solsmith.verify import harness_gen
+
+    path = Path(path_str)
+    row = {"path": path_str, "class": vuln_class, "verdict": "error", "detail": ""}
+    t0 = time.time()
+    work_root = Path(tempfile.mkdtemp(prefix="solsmith-atk-"))
+    try:
+        source = path.read_text(errors="replace")
+        work = work_root / "p"
+        make_project(work, source, "Target.sol")
+
+        solc = solc_for_pragma(source)
+        sl = Slither(str(work / "src" / "Target.sol"), **({"solc": str(solc)} if solc else {}))
+        candidates = [c for c in sl.contracts if not c.is_interface
+                      and harness_gen.entrypoints(c)]
+        if not candidates:
+            row["detail"] = "no fuzzable entrypoints"
+            return row
+        # The largest contract in the file is the one the dataset is about; the rest are
+        # usually a token interface or an ownership mixin.
+        target = max(candidates, key=lambda c: len(harness_gen.entrypoints(c)))
+        row["contract"] = target.name
+
+        # Rewrite the file so the harness's contract name matches what it deploys.
+        detector = CLASS_TO_DETECTOR.get(vuln_class, "reentrancy-eth")
+        harness = harness_gen.synthesise(
+            work / "test" / "solsmith", target.name, EquivalenceMode.CONDITIONAL,
+            source, source, target,
+            [{"detector": detector, "target": target.name, "fn": "probe"}])
+
+        proc = subprocess.run(
+            ["forge", "test", "--match-path", str(harness.relative_to(work)),
+             "--match-test", "testAdv"],
+            cwd=work, capture_output=True, text=True, timeout=300)
+        out = proc.stdout + proc.stderr
+
+        if "original was not exploitable" in out:
+            row["verdict"] = "actor_blind"
+        elif "patched contract remains exploitable" in out:
+            row["verdict"] = "actor_fires"
+        elif "Compiler run failed" in out or "Error (" in out:
+            row["verdict"] = "compile_error"
+            row["detail"] = out[-200:]
+        elif "0 tests" in out or "No tests" in out:
+            row["verdict"] = "no_adversarial_test"
+        else:
+            row["detail"] = out[-200:]
+    except subprocess.TimeoutExpired:
+        row["verdict"] = "timeout"
+    except Exception as exc:                                   # noqa: BLE001
+        row["detail"] = f"{type(exc).__name__}: {exc}"[:200]
+    finally:
+        shutil.rmtree(work_root, ignore_errors=True)
+        row["seconds"] = round(time.time() - t0, 1)
+    return row
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--corpus", type=Path, default=Path("corpus/smartbugs"))
+    ap.add_argument("--classes", default=",".join(CLASS_TO_DETECTOR))
+    ap.add_argument("--limit", type=int, default=0, help="per class")
+    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--out", type=Path, default=Path("attackers.json"))
+    args = ap.parse_args()
+
+    jobs: list[tuple[str, str]] = []
+    for cls in args.classes.split(","):
+        cls = cls.strip()
+        files = sorted((args.corpus / cls).glob("*.sol"))
+        if args.limit:
+            files = files[:args.limit]
+        jobs.extend((str(f), cls) for f in files)
+    if not jobs:
+        print("nothing to probe", file=sys.stderr)
+        return 1
+
+    print(f"probing {len(jobs)} contracts across "
+          f"{len(set(c for _, c in jobs))} classes, {args.jobs} jobs\n")
+    rows = []
+    with ProcessPoolExecutor(max_workers=args.jobs) as pool:
+        futures = [pool.submit(probe, p, c) for p, c in jobs]
+        for i, fut in enumerate(as_completed(futures), 1):
+            row = fut.result()
+            rows.append(row)
+            print(f"  [{i:>3}/{len(jobs)}] {row['verdict']:<20} "
+                  f"{row['class']:<26} {Path(row['path']).name[:40]}")
+
+    by_class: dict[str, Counter] = {}
+    for r in rows:
+        by_class.setdefault(r["class"], Counter())[r["verdict"]] += 1
+
+    print(f"\n{'class':<28} {'n':>4} {'fires':>7} {'blind':>7} {'other':>7}  reach")
+    print("-" * 72)
+    for cls, c in sorted(by_class.items()):
+        n = sum(c.values())
+        fires, blind = c["actor_fires"], c["actor_blind"]
+        decided = fires + blind
+        reach = f"{fires / decided:.0%}" if decided else "n/a"
+        print(f"{cls:<28} {n:>4} {fires:>7} {blind:>7} {n - decided:>7}  {reach}")
+
+    print("\nverdicts")
+    for v, n in Counter(r["verdict"] for r in rows).most_common():
+        print(f"  {v:<22} {n}")
+
+    args.out.write_text(json.dumps(rows, indent=2))
+    print(f"\nwrote {args.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -63,6 +63,11 @@ class Entrypoint:
     params: list[tuple[str, str]] = field(default_factory=list)   # (solidity type, arg name)
     is_payable: bool = False
     is_view: bool = False
+    # Whether the body hands ether to an arbitrary address. This is what identifies a
+    # withdrawal, and it is the only reliable way to point an adversarial actor at one:
+    # names vary (`withdraw`, `Collect`, `CashOut`, `payout`) and mutability does not
+    # distinguish a withdrawal from a setter.
+    sends_value: bool = False
 
     @property
     def decl(self) -> str:
@@ -82,12 +87,16 @@ def entrypoints(contract) -> list[Entrypoint]:
         types = [abi_type(str(p.type)) for p in fn.parameters]
         if not all(is_fuzzable(t) for t in types):
             continue
+        body = getattr(fn.source_mapping, "content", "") or ""
         out.append(Entrypoint(
             name=fn.name,
             sig=f"{fn.name}({','.join(types)})",
             params=[(t, f"a{i}") for i, t in enumerate(types)],
             is_payable=bool(fn.payable),
             is_view=bool(fn.view or fn.pure),
+            sends_value=bool(re.search(
+                r"\.call\s*\.\s*value\s*\(|\.call\s*{[^}]*value|\.send\s*\(|\.transfer\s*\(",
+                body)),
         ))
     return out
 
@@ -428,6 +437,45 @@ def render_diff_tests(eps: list[Entrypoint]) -> str:
     )
 
 
+# Runtime that returns 32 zero bytes and succeeds, whatever it is called with. Enough to
+# satisfy a void call and a call decoding one word, which covers the loggers, registries
+# and price feeds contracts of this era reference.
+#   PUSH1 0x20  PUSH1 0x00  RETURN
+_PERMISSIVE_STUB = "60206000f3"
+
+_ADDRESS_LITERAL = re.compile(r"0x[0-9a-fA-F]{40}")
+
+
+def external_addresses(source: str) -> list[str]:
+    """Hardcoded contract addresses the source refers to.
+
+    Real contracts point at other deployed contracts by literal address, and on a fresh
+    chain those are empty. Foundry reverts a typed call to an address with no code, so
+    the *funding* call fails before an exploit can even begin -- on SmartBugs'
+    `ACCURAL_DEPOSIT` the trace is `Deposit{value: 1 ether}` reverting with "call to
+    non-contract address", and the actor then reports the contract un-exploitable.
+
+    Every such address gets permissive code etched at it, so the contract under test can
+    run in isolation. That is a deliberate over-approximation: it assumes the dependency
+    cooperates, which is the right default when the question is whether *this* contract
+    can be drained.
+    """
+    seen: list[str] = []
+    for addr in _ADDRESS_LITERAL.findall(source):
+        if int(addr, 16) == 0:
+            continue                     # address(0) is a sentinel, not a dependency
+        if addr not in seen:
+            seen.append(addr)
+    return seen
+
+
+def render_etch_calls(source: str) -> str:
+    return "".join(
+        f'        vm.etch({addr}, hex"{_PERMISSIVE_STUB}");\n'
+        for addr in external_addresses(source)
+    )
+
+
 def render_seed_calls(eps: list[Entrypoint], amount: str = "20 ether") -> str:
     """Have a benign actor fund both contracts through their own payable entrypoints.
 
@@ -461,12 +509,15 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
              orig_path: str, patched_path: str,
              functions: list[Entrypoint] | list[dict],
              findings: list[dict] | None = None, pragma: str = "^0.8.20",
-             ctor_args: str = "", n_slots: int = 16) -> str:
+             ctor_args: str = "", n_slots: int = 16,
+             etch_source: str = "") -> str:
     """Render a differential harness.
 
     `functions` accepts `Entrypoint`s or the legacy dict form
     {"name", "sig", "params", "args"}.
     `findings` entries: {"detector", "target", "fn"} -- one adversarial test each.
+    `etch_source` is the contract text scanned for hardcoded dependency addresses; pass
+    it so those get permissive code and calls to them do not revert.
     """
     eps = [e if isinstance(e, Entrypoint) else Entrypoint(
         name=e["name"], sig=e["sig"],
@@ -479,7 +530,7 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
                   diff_tests=render_diff_tests(eps),
                   storage_helper=_LOG_HELPER + _STORAGE_HELPER.format(n_slots=n_slots))
 
-    common["seed_calls"] = render_seed_calls(eps)
+    common["seed_calls"] = render_etch_calls(etch_source) + render_seed_calls(eps)
 
     if mode is EquivalenceMode.STRICT:
         # Only STRICT carries symbolic twins. CONDITIONAL's obligation is existential
@@ -701,13 +752,26 @@ def discover_actors(eps: list[Entrypoint],
 
     Fund: any payable entrypoint -- the way value gets in. No-argument ones are preferred
     because they need no guessing, but one taking arguments is far better than none.
-    Drain: the function under repair, else any non-view entrypoint that is not the funder.
+
+    Drain: the function under repair if named, else **a function that sends ether out**.
+    Selecting "any non-view, non-payable entrypoint" instead reads as a reasonable proxy
+    and is not one: on `PERSONAL_BANK` it picks the setter `SetMinSum(uint256)` over the
+    actual withdrawal `Collect(uint256)`, and it excludes `Collect` outright for being
+    payable. The actor then drives a setter, takes no money, and every repair in the
+    class is reported vacuous. Withdrawals are identified by behaviour, not by name or
+    mutability.
     """
     payable_eps = [e for e in eps if e.is_payable]
     fund = next((e for e in payable_eps if not e.params), None) or (
         payable_eps[0] if payable_eps else None)
 
     drain = next((e for e in eps if e.sig == drain_hint), None)
+    if drain is None:
+        senders = [e for e in eps if e.sends_value and not e.is_view]
+        # Prefer one that is not also the funder, so funding and draining are distinct
+        # calls; fall back to it if the contract only has the one entrypoint.
+        drain = next((e for e in senders if e is not fund), None) or (
+            senders[0] if senders else None)
     if drain is None:
         drain = next((e for e in eps
                       if not e.is_view and not e.is_payable and e is not fund), None)
@@ -762,7 +826,7 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
         name=f"SolSmith{contract}Diff", mode=mode, orig=contract, patched=contract,
         orig_path=f"./orig/{contract}.sol", patched_path=f"./patched/{contract}.sol",
         functions=eps, findings=findings, pragma=pragma, ctor_args=ctor_args,
-        n_slots=n_slots,
+        n_slots=n_slots, etch_source=original_source,
     )
     if needs_bytecode_deployment(original_source):
         from ..kg.corpus import solc_for_pragma
@@ -778,7 +842,8 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
             pragma="^0.8.20", name=f"SolSmith{contract}Diff",
             orig_code=creation_bytecode(original_source, contract, solc_bin),
             patched_code=creation_bytecode(patched_source, contract, solc_bin),
-            diff_tests=render_diff_tests(eps), seed_calls=render_seed_calls(eps),
+            diff_tests=render_diff_tests(eps),
+            seed_calls=render_etch_calls(original_source) + render_seed_calls(eps),
             deploy_helper=_DEPLOY_HELPER,
             storage_helper=_LOG_HELPER + _STORAGE_HELPER.format(n_slots=n_slots),
         )

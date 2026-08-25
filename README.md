@@ -60,6 +60,7 @@ patterns/      seed library: 9 gas + 7 vuln patterns, 21 preconditions, 6 proper
 scripts/       build_kg.py, run_pipeline.py, fetch_corpus.sh, eval_retrieval.py
                validate_measurement.py, calibrate_ess.py, run_baseline.py
                run_corpus.py  unattended corpus runs, reported as a funnel
+               validate_attackers.py  adversarial reach, per vulnerability class
 docs/          BUILD_ORDER.md, EXPERIMENTS.md
 ```
 
@@ -74,7 +75,7 @@ cd tools && npm install && export PATH="$PWD:$PATH" && cd ..   # solc-js shim, s
 python -m solsmith.cli analyse fixtures/Vault.sol -v
 python -m solsmith.cli frontier fixtures/Roles.sol --fn sweep
 python -m solsmith.cli patterns
-pytest -q                                                       # 179 tests
+pytest -q                                                       # 185 tests
 ```
 
 The measured loop needs Foundry (`brew install foundry`):
@@ -177,7 +178,7 @@ taken has to be explicit.
 
 ## Status
 
-**Working end to end on real Solidity** (179 tests):
+**Working end to end on real Solidity** (185 tests):
 
 - solc-js shim so Slither runs without network access to the official binaries
 - `FunctionFacts` extraction from the Slither IR — hybrid: detector-backed where Slither

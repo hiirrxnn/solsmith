@@ -210,3 +210,63 @@ def test_events_are_optional():
     from solsmith import optimise as mod
 
     assert inspect.signature(mod.optimise).parameters["on_event"].default is None
+
+
+# ───────────────────────────────────────────── adversarial reach
+
+def test_a_withdrawal_is_identified_by_behaviour_not_by_name():
+    """Names vary (`withdraw`, `Collect`, `CashOut`) and mutability does not separate a
+    withdrawal from a setter: on SmartBugs' PERSONAL_BANK the old "first non-view,
+    non-payable" rule picked the setter `SetMinSum` and excluded the real drain
+    `Collect` for being payable."""
+    from solsmith.verify.harness_gen import Entrypoint, discover_actors
+
+    eps = [Entrypoint(name="SetMinSum", sig="SetMinSum(uint256)",
+                      params=[("uint256", "a0")]),
+           Entrypoint(name="Deposit", sig="Deposit()", is_payable=True),
+           Entrypoint(name="Collect", sig="Collect(uint256)",
+                      params=[("uint256", "a0")], is_payable=True, sends_value=True)]
+    fund, drain = discover_actors(eps)
+    assert fund.sig == "Deposit()"
+    assert drain.sig == "Collect(uint256)"
+
+
+def test_the_funder_is_not_reused_as_the_drain_when_another_sender_exists():
+    from solsmith.verify.harness_gen import Entrypoint, discover_actors
+
+    eps = [Entrypoint(name="Deposit", sig="Deposit()", is_payable=True, sends_value=True),
+           Entrypoint(name="Collect", sig="Collect()", sends_value=True)]
+    fund, drain = discover_actors(eps)
+    assert fund.sig == "Deposit()" and drain.sig == "Collect()"
+
+
+def test_hardcoded_dependency_addresses_are_collected():
+    """Real contracts point at other deployed contracts by literal address; on a fresh
+    chain those are empty and Foundry reverts the call, so funding fails before an
+    exploit can start."""
+    from solsmith.verify.harness_gen import external_addresses
+
+    src = ("contract C { LogFile Log = LogFile(0x0486cF65A2F2F3A392CBEa398AFB7F5f0B72FF46);"
+           " address z = 0x0000000000000000000000000000000000000000; }")
+    assert external_addresses(src) == ["0x0486cF65A2F2F3A392CBEa398AFB7F5f0B72FF46"]
+
+
+def test_the_zero_address_is_not_treated_as_a_dependency():
+    from solsmith.verify.harness_gen import external_addresses
+
+    assert external_addresses("address a = 0x0000000000000000000000000000000000000000;") == []
+
+
+def test_each_dependency_is_etched_once():
+    from solsmith.verify.harness_gen import render_etch_calls
+
+    src = "a = X(0x0486cF65A2F2F3A392CBEa398AFB7F5f0B72FF46); b = X(0x0486cF65A2F2F3A392CBEa398AFB7F5f0B72FF46);"
+    assert render_etch_calls(src).count("vm.etch") == 1
+
+
+def test_the_stub_returns_a_word_so_typed_calls_decode():
+    """An empty return satisfies a void call and breaks one returning a value."""
+    from solsmith.verify.harness_gen import render_etch_calls
+
+    out = render_etch_calls("x = X(0x0486cF65A2F2F3A392CBEa398AFB7F5f0B72FF46);")
+    assert 'hex"60206000f3"' in out            # PUSH1 0x20, PUSH1 0x00, RETURN
