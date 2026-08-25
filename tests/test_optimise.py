@@ -38,14 +38,45 @@ def test_actor_signatures_come_from_the_contracts_own_abi():
 
 
 def test_the_function_under_repair_wins_as_the_drain_target():
-    fund, drain = discover_actor_signatures(_eps(), drain_hint="somethingElse()")
-    assert drain == "somethingElse()"
+    """The hint names the function actually being repaired, so it should be driven."""
+    _, drain = discover_actor_signatures(_eps(), drain_hint="utilisation(uint256)")
+    assert drain == "utilisation(uint256)"
 
 
-def test_a_hint_with_arguments_is_ignored():
-    """The actor calls it with no arguments, so a signature taking some cannot be used."""
-    _, drain = discover_actor_signatures(_eps(), drain_hint="claim(uint256)")
+def test_a_hint_naming_no_real_entrypoint_is_ignored():
+    """Returning the hint verbatim would point the actor at a function that does not
+    exist, and every call it makes would revert."""
+    _, drain = discover_actor_signatures(_eps(), drain_hint="somethingElse()")
     assert drain == "payout()"
+
+
+def test_a_drain_taking_arguments_is_usable():
+    """Restricting the actor to no-argument functions excludes most real vulnerable
+    contracts: SmartBugs' SimpleDAO exposes donate(address) and withdraw(uint256)."""
+    from solsmith.verify.harness_gen import attacker_payload, discover_actors
+
+    eps = [Entrypoint(name="donate", sig="donate(address)",
+                      params=[("address", "a0")], is_payable=True),
+           Entrypoint(name="withdraw", sig="withdraw(uint256)",
+                      params=[("uint256", "a0")])]
+    fund, drain = discover_actors(eps, drain_hint="withdraw(uint256)")
+    assert attacker_payload(fund, "deposit()") == (
+        'abi.encodeWithSignature("donate(address)", address(this))')
+    assert attacker_payload(drain, "withdraw()") == (
+        'abi.encodeWithSignature("withdraw(uint256)", 1 ether)')
+
+
+def test_the_exploit_oracle_is_economic_not_call_status():
+    """"the re-entrant call returned without reverting" is wrong and quietly so: a
+    guarded withdrawal whose balance check now fails does nothing, still returns true,
+    and the loop rejects a correct repair for "remaining exploitable"."""
+    from solsmith.verify.harness_gen import select_attacker
+
+    src = select_attacker([{"detector": "reentrancy-eth"}])
+    assert "address(this).balance > before" in src
+    # the flag itself is gone; the word survives only in prose
+    assert "succeeded = true" not in src
+    assert "internal succeeded" not in src
 
 
 def test_signatures_are_substituted_into_the_attacker():

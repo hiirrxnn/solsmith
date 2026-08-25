@@ -72,7 +72,7 @@ cd tools && npm install && export PATH="$PWD:$PATH" && cd ..   # solc-js shim, s
 python -m solsmith.cli analyse fixtures/Vault.sol -v
 python -m solsmith.cli frontier fixtures/Roles.sol --fn sweep
 python -m solsmith.cli patterns
-pytest -q                                                       # 143 tests
+pytest -q                                                       # 166 tests
 ```
 
 The measured loop needs Foundry (`brew install foundry`):
@@ -175,7 +175,7 @@ taken has to be explicit.
 
 ## Status
 
-**Working end to end on real Solidity** (143 tests):
+**Working end to end on real Solidity** (166 tests):
 
 - solc-js shim so Slither runs without network access to the official binaries
 - `FunctionFacts` extraction from the Slither IR — hybrid: detector-backed where Slither
@@ -231,6 +231,48 @@ Three bugs found by pointing a real database at this code:
    middle. Priors also had to record a compiler version **per observation**, as
    `Instance` does — one version for the whole prior makes the weighting unreachable,
    since duplicating every observation equally never moves a median.
+
+## Verification that does not care what Solidity version you wrote
+
+The differential harness imports `forge-std`, which floors at **0.8.13**, and Solidity
+refuses to compile one unit spanning incompatible pragma ranges. So a harness that
+imports the contract's *type* cannot be built for anything older — and **142 of the 143
+SmartBugs contracts are 0.4.x**. The verification tier, which is the core contribution,
+was structurally inapplicable to essentially every contract in every real vulnerability
+dataset.
+
+The harness never needed the type. Every interaction already goes through
+`address(x).call(abi.encodeWithSignature(...))`; only `new Orig(...)` required it. Older
+contracts are now compiled by their own solc and deployed from **raw creation bytecode**,
+with the harness holding plain addresses. Equivalence is defined over the ABI, so any two
+contracts can be compared regardless of what they are written in.
+
+On `SmartBugs/reentrancy/simple_dao.sol` — a 2016-era contract in Solidity 0.4.2, against
+a hand-applied CEI fix:
+
+```
+[PASS] testAdv_withdraw()              original drained, patched not
+[PASS] testDiff_donate(address)        (runs: 256)
+[PASS] testDiff_queryCredit(address)   (runs: 256)
+[PASS] testDiff_withdraw(uint256)      (runs: 256)
+```
+
+Getting there required fixing two more things, both of which had made correct repairs
+look vacuous:
+
+**The adversarial actor could only call no-argument functions.** Real vulnerable
+contracts overwhelmingly take arguments — `SimpleDAO` exposes `donate(address)` and
+`withdraw(uint256)` — so the actor fell back to `deposit()`/`withdraw()`, every call
+reverted, no exploit was demonstrated, and the loop rejected the fix. Payloads are now
+built from the ABI, filling `address` with the attacker's own address and `uint` with the
+amount it deposited, which is what a real exploit would pass.
+
+**The exploit oracle counted a call that merely returned.** After that fix the harness
+swung to the opposite error and reported the *patched* contract still exploitable — the
+re-entrant `withdraw` hits a balance guard that now fails, does nothing, and still returns
+`true`. Success is now **economic**: the attacker exploited the contract iff it ends up
+holding more than it put in. That needs no per-contract knowledge, works on any version,
+and is the definition that actually matches the threat.
 
 ## The tool: any contract in, a verified contract out
 

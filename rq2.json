@@ -18,7 +18,7 @@
       "reentrancy-eth"
     ],
     "introduced": [],
-    "wall_clock_s": 11.8
+    "wall_clock_s": 7.2
   },
   {
     "arm": "gas_first",
@@ -42,6 +42,6 @@
       "reentrancy-eth"
     ],
     "introduced": [],
-    "wall_clock_s": 12.7
+    "wall_clock_s": 7.7
   }
 ]

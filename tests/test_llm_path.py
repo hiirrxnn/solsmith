@@ -1,0 +1,219 @@
+"""The LLM patcher path, exercised without an API key.
+
+Every other component has been run against real infrastructure; `PatcherAgent` is the one
+that has not, because it needs a paid endpoint. That makes it the most likely thing to
+fail the first time a key is added, and the failure would land at the worst moment. These
+tests inject a fake client so the whole path -- prompt assembly, reference rendering,
+Solidity extraction, token accounting, refinement -- is exercised for real.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from solsmith.agents.patcher import PatcherAgent, _extract_solidity
+from solsmith.kg.corpus import FunctionDoc
+from solsmith.kg.patterns import load_patterns
+from solsmith.kg.schema import EquivalenceMode
+from solsmith.retrieval.constraints import FunctionFacts
+from solsmith.retrieval.rag import Reference
+from solsmith.retrieval.retriever import ScoredPattern
+
+
+class FakeClient:
+    """Stands in for `openai.OpenAI`, capturing what would have been sent."""
+
+    def __init__(self, reply: str = "```solidity\ncontract C { }\n```",
+                 prompt_tokens: int = 111, completion_tokens: int = 22):
+        self.reply = reply
+        self.calls: list[dict] = []
+        self._pt, self._ct = prompt_tokens, completion_tokens
+        outer = self
+
+        class _Completions:
+            def create(self, **kwargs):
+                outer.calls.append(kwargs)
+                msg = type("M", (), {"content": outer.reply})()
+                choice = type("C", (), {"message": msg})()
+                usage = type("U", (), {"prompt_tokens": outer._pt,
+                                       "completion_tokens": outer._ct})()
+                return type("R", (), {"choices": [choice], "usage": usage})()
+
+        self.chat = type("Chat", (), {"completions": _Completions()})()
+
+    @property
+    def last_user_message(self) -> str:
+        return self.calls[-1]["messages"][1]["content"]
+
+    @property
+    def last_system_message(self) -> str:
+        return self.calls[-1]["messages"][0]["content"]
+
+
+class _Plan:
+    def __init__(self, patches, mode=EquivalenceMode.STRICT):
+        self.patches = patches
+        self.pattern_ids = [p.pattern.id for p in patches]
+        self.equivalence_mode = mode
+        self.objective = 0.42
+
+
+def _facts() -> FunctionFacts:
+    f = FunctionFacts("fid", "Vault.ratio(uint256)", "external", "0.8.20")
+    f.repeated_state_reads = {"totalDeposits": 3}
+    f.holds_properties = {"reentrancy_safe"}
+    return f
+
+
+def _plan():
+    p = next(x for x in load_patterns() if x.id == "gas.storage_to_memory_cache")
+    return _Plan([ScoredPattern(pattern=p, score=0.26, rationale="measured")])
+
+
+def _references():
+    doc = FunctionDoc(id="d1", file="corpus/smartbugs/reentrancy/dao.sol",
+                      contract="SimpleDAO", name="withdraw", signature="withdraw(uint256)",
+                      visibility="public", source="function withdraw(uint256 a) public {}",
+                      guf=5, label="reentrancy")
+    return [Reference(doc=doc, s_sem=1.02, s_final=0.57, trust="Med")]
+
+
+def _agent(reply: str | None = None) -> tuple[PatcherAgent, FakeClient]:
+    client = FakeClient(reply) if reply else FakeClient()
+    return PatcherAgent(client=client), client
+
+
+# ────────────────────────────────────────────────── prompt assembly
+
+def test_the_plan_reaches_the_model():
+    agent, client = _agent()
+    agent.apply(_plan(), _facts(), "contract Vault {}", "Vault", {"reentrancy_safe"})
+    assert "gas.storage_to_memory_cache" in client.last_user_message
+    assert "GAS" in client.last_user_message
+
+
+def test_structural_facts_reach_the_model():
+    agent, client = _agent()
+    agent.apply(_plan(), _facts(), "contract Vault {}", "Vault", set())
+    assert "repeated_state_reads" in client.last_user_message
+    assert "totalDeposits" in client.last_user_message
+
+
+def test_retrieved_references_reach_the_model():
+    """The KG-RAG half fed nothing into the prompt until `references` existed: the model
+    saw a plan and a contract but never the corpus evidence behind them."""
+    agent, client = _agent()
+    agent.apply(_plan(), _facts(), "contract Vault {}", "Vault", set(),
+                references=_references())
+    msg = client.last_user_message
+    assert "SimpleDAO.withdraw(uint256)" in msg
+    assert "Trust: Med" in msg and "Freq: 5" in msg
+
+
+def test_absent_references_do_not_break_the_prompt():
+    agent, client = _agent()
+    agent.apply(_plan(), _facts(), "contract Vault {}", "Vault", set())
+    assert "(no references retrieved)" in client.last_user_message
+
+
+def test_held_properties_are_named_so_the_model_will_not_break_them():
+    agent, client = _agent()
+    agent.apply(_plan(), _facts(), "contract Vault {}", "Vault", {"reentrancy_safe"})
+    assert "reentrancy_safe" in client.last_user_message
+
+
+def test_no_properties_renders_a_readable_placeholder():
+    agent, client = _agent()
+    agent.apply(_plan(), _facts(), "contract Vault {}", "Vault", set())
+    assert "(none established)" in client.last_user_message
+
+
+def test_the_equivalence_mode_is_stated():
+    agent, client = _agent()
+    agent.apply(_plan(), _facts(), "contract Vault {}", "Vault", set())
+    assert "STRICT" in client.last_user_message
+
+
+def test_the_system_prompt_forbids_gratuitous_edits():
+    agent, client = _agent()
+    agent.apply(_plan(), _facts(), "contract Vault {}", "Vault", set())
+    # the template line-wraps "differential\noracle", so match an unwrapped phrase
+    assert "gratuitous edits" in client.last_system_message
+    assert "Apply\nexactly the listed patterns" in client.last_system_message
+
+
+# ────────────────────────────────────────────────── response handling
+
+def test_a_fenced_solidity_block_is_extracted():
+    agent, _ = _agent("Here you go:\n```solidity\ncontract C { uint x; }\n```\n- did it")
+    r = agent.apply(_plan(), _facts(), "contract C {}", "C", set())
+    assert r.source == "contract C { uint x; }"
+
+
+def test_an_unfenced_reply_is_used_verbatim():
+    assert _extract_solidity("contract C {}") == "contract C {}"
+
+
+def test_a_bare_fence_without_a_language_still_extracts():
+    assert _extract_solidity("```\ncontract C {}\n```") == "contract C {}"
+
+
+def test_token_usage_is_recorded():
+    """RQ6 reports tokens and USD per contract; an agent that reports zero makes the
+    cost column silently wrong rather than obviously missing."""
+    agent, _ = _agent()
+    r = agent.apply(_plan(), _facts(), "contract C {}", "C", set())
+    assert r.prompt_tokens == 111 and r.completion_tokens == 22
+
+
+def test_applied_patterns_are_reported_from_the_plan():
+    agent, _ = _agent()
+    r = agent.apply(_plan(), _facts(), "contract C {}", "C", set())
+    assert r.applied == ["gas.storage_to_memory_cache"]
+
+
+# ────────────────────────────────────────────────── refinement
+
+def test_refine_passes_the_rejection_reason_and_counterexample():
+    agent, client = _agent()
+    agent.refine("EQUIVALENCE", "benign-domain divergence",
+                 previous="contract Bad {}", source="contract Orig {}",
+                 counterexample={"test": "testDiff_ratio", "args": [7]})
+    msg = client.last_user_message
+    assert "EQUIVALENCE" in msg and "benign-domain divergence" in msg
+    assert "testDiff_ratio" in msg
+    assert "contract Bad {}" in msg and "contract Orig {}" in msg
+
+
+def test_refine_without_a_counterexample_omits_the_block():
+    agent, client = _agent()
+    agent.refine("COMPILE", "missing semicolon", "contract Bad {}", "contract Orig {}")
+    assert "## Counterexample" not in client.last_user_message
+
+
+def test_refine_claims_no_patterns():
+    """A refinement round repairs the previous attempt; it does not apply new patterns,
+    and reporting some would corrupt evidence attribution."""
+    agent, _ = _agent()
+    assert agent.refine("TEST", "x", "a", "b").applied == []
+
+
+# ────────────────────────────────────────────────── configuration
+
+def test_the_configured_model_is_used():
+    from solsmith.config import CONFIG
+
+    agent, client = _agent()
+    agent.apply(_plan(), _facts(), "contract C {}", "C", set())
+    assert client.calls[-1]["model"] == CONFIG.llm.model
+
+
+def test_temperature_and_limit_come_from_config():
+    from solsmith.config import CONFIG
+
+    agent, client = _agent()
+    agent.apply(_plan(), _facts(), "contract C {}", "C", set())
+    assert client.calls[-1]["temperature"] == CONFIG.llm.temperature
+    assert client.calls[-1]["max_tokens"] == CONFIG.llm.max_tokens

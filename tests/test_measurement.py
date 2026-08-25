@@ -271,3 +271,46 @@ def test_halmos_matches_on_the_contract_name_not_the_file_stem():
     so it silently found no tests to run and every T3 came back INCONCLUSIVE."""
     from pathlib import Path as P
     assert P("SolSmithVaultDiff.t.sol").name.split(".")[0] == "SolSmithVaultDiff"
+
+
+# ─────────────────────────────────────────── version-agnostic verification
+
+def test_legacy_pragmas_require_bytecode_deployment():
+    """forge-std floors at 0.8.13 and Solidity refuses to compile one unit spanning
+    incompatible ranges, so a type-importing harness cannot be built for older code --
+    which is almost every contract in every real vulnerability dataset."""
+    from solsmith.verify.harness_gen import needs_bytecode_deployment
+
+    assert needs_bytecode_deployment("pragma solidity ^0.4.2;")
+    assert needs_bytecode_deployment("pragma solidity ^0.5.0;")
+    assert not needs_bytecode_deployment("pragma solidity ^0.8.20;")
+    assert not needs_bytecode_deployment("pragma solidity 0.8.13;")
+
+
+def test_a_source_without_a_pragma_uses_the_typed_path():
+    from solsmith.verify.harness_gen import needs_bytecode_deployment
+
+    assert not needs_bytecode_deployment("contract C {}")
+
+
+def test_legacy_harness_deploys_from_raw_bytecode(tmp_path):
+    """The harness never needs the contract's type: every interaction already goes
+    through a low-level call, so only `new Orig(...)` bound it to a compiler version."""
+    from solsmith.kg.corpus import installed_solc
+    from solsmith.verify import harness_gen
+
+    if not any(v[:2] == (0, 4) for v in installed_solc()):
+        return                                    # legacy compilers not provisioned here
+
+    legacy = ("pragma solidity ^0.4.2;\n"
+              "contract Tiny {\n"
+              "  uint public x;\n"
+              "  function set(uint v) { x = v; }\n"
+              "}\n")
+    path = harness_gen.synthesise(tmp_path / "h", "Tiny", EquivalenceMode.STRICT,
+                                  legacy, legacy, None, [])
+    src = path.read_text()
+    assert "ORIG_CODE" in src and "PATCHED_CODE" in src
+    assert "function _deploy(bytes memory code)" in src
+    assert "import {Tiny" not in src              # no type import at all
+    assert 'pragma solidity ^0.8.20;' in src      # harness itself is modern
