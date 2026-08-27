@@ -194,6 +194,11 @@ def default_ctor_args(contract) -> str:
 # because the comparison is defined over the ABI rather than over Solidity types.
 FORGE_STD_MIN = (0, 8, 13)
 
+# Timestamps the adversary is allowed to choose between. 15 covers the modular conditions
+# these contracts use (`now % 15`, parity of a hash of `now`) without multiplying the cost
+# of every adversarial test by more than that.
+WARP_WINDOW = 15
+
 
 def needs_bytecode_deployment(source: str) -> bool:
     """Whether this contract is too old to be imported by a forge-std harness."""
@@ -313,6 +318,15 @@ pragma solidity {pragma};
 import "forge-std/Test.sol";
 import {{{orig} as Orig}} from "{orig_path}";
 import {{{patched} as Patched}} from "{patched_path}";
+"""
+
+_RECEIVE_HELPER = """
+    /// The harness deploys the contract under test, so it is frequently that contract's
+    /// owner, `bank` or beneficiary. A test contract with no `receive` rejects a plain
+    /// transfer, so the *winning* branch of a lottery reverts and the exploit can never
+    /// be demonstrated -- on `EtherLotto`, `bank.transfer(FEE_AMOUNT)` pays the deployer
+    /// and takes the whole payout path down with it.
+    receive() external payable {}
 """
 
 _LOG_HELPER = """
@@ -447,13 +461,39 @@ _ADV_TEST = """    /// The original must fall to the exploit; the patched must s
     /// exactly what makes a stored "random" answer guessable. Actors that do not need
     /// them ignore the argument.
     function testAdv_{fn}() public {{
-        bool exploitedOriginal = atkA.attack(address(a), _readSlots(address(a)));
+        bool exploitedOriginal = _attempt(atkA, address(a));
         assertTrue(exploitedOriginal, "original was not exploitable: repair is vacuous");
 
-        bool exploitedPatched = atkB.attack(address(b), _readSlots(address(b)));
+        bool exploitedPatched = _attempt(atkB, address(b));
         assertFalse(exploitedPatched, "patched contract remains exploitable");
     }}
 
+"""
+
+_ATTEMPT_HELPER = """
+    /// One exploit attempt, then the same attempt under block timestamps of the
+    /// adversary's choosing.
+    ///
+    /// Choosing the timestamp *is* the capability that makes timestamp dependence a
+    /// vulnerability -- a proposer picks it within a tolerance, so `now % 15 == 0` is a
+    /// condition the adversary arranges rather than waits for. An actor confined to
+    /// whatever timestamp the test happened to start at cannot demonstrate that, and
+    /// reports every timestamp-dependent contract as un-exploitable.
+    ///
+    /// Harmless for the other classes: they simply retry and fail the same way. The
+    /// window is small because these conditions are modular, not rare.
+    function _attempt(Attacker atk, address target) internal returns (bool) {{
+        uint256 t0 = block.timestamp;
+        for (uint256 i = 0; i <= {warp_window}; ++i) {{
+            vm.warp(t0 + i);
+            if (atk.attack(target, _readSlots(target))) {{
+                vm.warp(t0);
+                return true;
+            }}
+        }}
+        vm.warp(t0);
+        return false;
+    }}
 """
 
 _SLOTS_HELPER = """
@@ -609,7 +649,8 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
                   patched_path=patched_path, name=name, ctor_args=ctor_args,
                   ctor_value=ctor_value, ctor_value_opt=ctor_value_opt,
                   diff_tests=render_diff_tests(eps),
-                  storage_helper=_LOG_HELPER + _STORAGE_HELPER.format(n_slots=n_slots))
+                  storage_helper=(_RECEIVE_HELPER + _LOG_HELPER
+                                  + _STORAGE_HELPER.format(n_slots=n_slots)))
 
     common["seed_calls"] = render_etch_calls(etch_source) + render_seed_calls(eps)
 
@@ -620,7 +661,8 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
         return _STRICT_TEMPLATE.format(**common, check_tests=render_check_tests(eps))
 
     # CONDITIONAL only: a STRICT harness has no adversarial actor to hand slots to.
-    common["storage_helper"] += _SLOTS_HELPER.format(n_hint_slots=n_slots)
+    common["storage_helper"] += (_SLOTS_HELPER.format(n_hint_slots=n_slots)
+                                 + _ATTEMPT_HELPER.format(warp_window=WARP_WINDOW))
     adv = "\n".join(
         _ADV_TEST.format(fn=f.get("fn", f"case{i}"), detector=f.get("detector", "?"),
                          target=f.get("target", "?"), n_hint_slots=n_slots)
@@ -783,6 +825,45 @@ contract Attacker {
 }
 """
 
+TIMESTAMP_ATTACKER = _ATTACKER_HEADER + """
+contract Attacker {
+    /// Timestamp dependence pays out when a block-time condition happens to hold, so
+    /// the exploit is simply to play at a moment the adversary chose. The harness does
+    /// the choosing (`vm.warp`); this actor only has to place the bet and notice that it
+    /// came out ahead.
+    ///
+    /// Two shapes appear in the corpus and both are tried: a named payable entrypoint
+    /// (`play()`), and a bare value transfer for contracts whose game lives in the
+    /// fallback. Stakes are tried in turn because these contracts demand an exact amount
+    /// -- `require(msg.value == 10 ether)` is common -- and a wrong stake simply reverts.
+    function attack(address t, uint256[] memory) external payable returns (bool) {
+        uint256[3] memory stakes = [uint256(1 ether), 10 ether, 0.1 ether];
+        for (uint256 i = 0; i < stakes.length; ++i) {
+            if (_play(t, stakes[i], true)) return true;
+            if (_play(t, stakes[i], false)) return true;
+        }
+        return false;
+    }
+
+    function _play(address t, uint256 stake, bool named) internal returns (bool) {
+        if (address(this).balance < stake) return false;
+        uint256 before = address(this).balance;
+        bool ok;
+        if (named) {
+            (ok, ) = t.call{value: stake}(__FUND_CALL__);
+        } else {
+            (ok, ) = t.call{value: stake}("");
+        }
+        ok;
+        return address(this).balance > before;
+    }
+
+    /// Trivial: payouts here arrive by `transfer`, which forwards 2300 gas.
+    receive() external payable {}
+}
+"""
+
+
 # Slither detector id -> adversarial actor. The planner picks the class from the finding
 # that motivated the repair; unknown detectors fall back to reentrancy, the most common
 # and the only one with an unambiguous exploit signature.
@@ -800,8 +881,8 @@ ATTACKER_BY_DETECTOR: dict[str, str] = {
     "unchecked-send": UNCHECKED_CALL_ATTACKER,
     "unchecked-transfer": UNCHECKED_CALL_ATTACKER,
     "weak-prng": WEAK_RANDOMNESS_ATTACKER,
-    "timestamp": WEAK_RANDOMNESS_ATTACKER,
-    "block-other-parameters": WEAK_RANDOMNESS_ATTACKER,
+    "timestamp": TIMESTAMP_ATTACKER,
+    "block-other-parameters": TIMESTAMP_ATTACKER,
 }
 
 ATTACKER_STUB = REENTRANCY_ATTACKER          # backwards-compatible alias
@@ -829,6 +910,10 @@ def select_attacker(findings: list[dict] | None,
         if chosen:
             src = chosen
             break
+    # `__FUND_SIG__` / `__DRAIN_SIG__` interpolate a *bare* signature and are only safe
+    # inside an already-quoted context; `__FUND_CALL__` / `__DRAIN_CALL__` are complete
+    # `abi.encodeWithSignature(...)` expressions. Mixing them up yields
+    # `abi.encodeWithSignature(deposit())`, which does not compile.
     fund_call = fund_call or f'abi.encodeWithSignature("{fund_sig}")'
     drain_call = drain_call or f'abi.encodeWithSignature("{drain_sig}")'
     return (src.replace("__FUND_CALL__", fund_call)
@@ -991,10 +1076,12 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
             diff_tests=render_diff_tests(eps),
             seed_calls=render_etch_calls(original_source) + render_seed_calls(eps),
             deploy_helper=_DEPLOY_HELPER,
-            storage_helper=_LOG_HELPER + _STORAGE_HELPER.format(n_slots=n_slots),
+            storage_helper=(_RECEIVE_HELPER + _LOG_HELPER
+                            + _STORAGE_HELPER.format(n_slots=n_slots)),
         )
         if mode is not EquivalenceMode.STRICT:
-            body["storage_helper"] += _SLOTS_HELPER.format(n_hint_slots=n_slots)
+            body["storage_helper"] += (_SLOTS_HELPER.format(n_hint_slots=n_slots)
+                                       + _ATTEMPT_HELPER.format(warp_window=WARP_WINDOW))
             fund_ep, drain_ep = discover_actors(eps, drain_hint)
             body["adv_tests"] = "\n".join(
                 _ADV_TEST.format(fn=f.get("fn", f"case{i}"),

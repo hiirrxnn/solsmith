@@ -351,3 +351,53 @@ def test_the_value_option_is_omitted_for_a_non_payable_constructor():
                         _eps(), ctor_value_opt="{value: 1 ether}")
     assert "new Orig();" in plain and "value:" not in plain.split("function setUp")[1][:200]
     assert "new Orig{value: 1 ether}();" in payable_
+
+
+# ─────────────────────────────────────────── adversary-chosen block state
+
+def test_the_harness_can_receive_ether():
+    """The harness deploys the contract, so it is often that contract's owner or `bank`.
+    A test contract with no `receive` rejects a plain transfer, so the *winning* branch
+    of a lottery reverts and the exploit can never be demonstrated."""
+    for mode in (EquivalenceMode.STRICT, EquivalenceMode.CONDITIONAL):
+        src = generate("H", mode, "V", "V", "./o/V.sol", "./p/V.sol", _eps(),
+                       findings=[{"detector": "timestamp", "fn": "x"}])
+        assert src.count("receive() external payable") == 1, mode
+
+
+def test_adversarial_attempts_sweep_a_window_of_timestamps():
+    """Choosing the timestamp is the capability that makes timestamp dependence a
+    vulnerability; an actor confined to whatever time the test started at cannot
+    demonstrate it."""
+    from solsmith.verify.harness_gen import WARP_WINDOW
+
+    src = generate("H", EquivalenceMode.CONDITIONAL, "V", "V", "./o/V.sol", "./p/V.sol",
+                   _eps(), findings=[{"detector": "timestamp", "fn": "x"}])
+    assert src.count("function _attempt(") == 1
+    assert "vm.warp(t0 + i)" in src
+    assert f"i <= {WARP_WINDOW}" in src
+    assert "vm.warp(t0);" in src            # the window is restored afterwards
+
+
+def test_the_timestamp_actor_places_bets_rather_than_guessing_numbers():
+    from solsmith.verify.harness_gen import select_attacker
+
+    src = select_attacker([{"detector": "timestamp"}], fund_sig="play()")
+    assert 'abi.encodeWithSignature("play()")' in src
+    assert 't.call{value: stake}("")' in src          # fallback-based games too
+    assert "address(this).balance > before" in src    # still economic
+
+
+def test_bare_signature_placeholders_are_never_left_unquoted():
+    """`__FUND_SIG__` interpolates a bare signature and is only safe inside an already
+    quoted context; `__FUND_CALL__` is a complete expression. Mixing them produced
+    `abi.encodeWithSignature(deposit())`, which does not compile."""
+    from solsmith.verify.harness_gen import ATTACKER_BY_DETECTOR, select_attacker
+
+    for detector in ATTACKER_BY_DETECTOR:
+        src = select_attacker([{"detector": detector}])
+        assert "encodeWithSignature(deposit())" not in src, detector
+        assert "__" not in src.replace("__", "", 0) or "abi.encodeWithSignature(\"" in src
+        for placeholder in ("__FUND_SIG__", "__DRAIN_SIG__", "__FUND_CALL__",
+                            "__DRAIN_CALL__", "__GUESS_SIG__", "__STAKE__"):
+            assert placeholder not in src, (detector, placeholder)

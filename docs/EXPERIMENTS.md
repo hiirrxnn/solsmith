@@ -112,17 +112,22 @@ Over all 114 SmartBugs contracts in the five classes with an actor:
 | `access_control` | 18 | **8** | 9 | 1 | 47% |
 | `unchecked_low_level_calls` | 52 | **13** | 34 | 5 | 28% |
 | `reentrancy` | 31 | **7** | 22 | 2 | 24% |
-| `bad_randomness` | 8 | **1** | 6 | 1 | 14% |
-| `time_manipulation` | 5 | 0 | 3 | 2 | **0%** |
+| `bad_randomness` | 8 | **2** | 5 | 1 | 29% |
+| `time_manipulation` | 5 | 0 | 2 | 3 | **0%** |
 
-**29 exploits demonstrated, 103 of 114 contracts decided.** The first pass decided only
-61 and fired on 20; the difference is four synthesis defects, not a better actor.
+**30 exploits demonstrated, 102 of 114 contracts decided.** The first pass decided 61 and
+fired on 20; the gain is entirely synthesis defects removed, not a cleverer actor.
 
 **20 real exploits demonstrated on historically vulnerable contracts.** Before this, only
 the reentrancy actor had ever been shown to fire, on one fixture. Access-control and
 unchecked-call now fire on real code — those two classes were entirely unvalidated.
 
-**`time_manipulation` still never fires**, and `bad_randomness` fires once. Any repair
+**`time_manipulation` still never fires.** Of its five contracts, two are correctly
+blind, one has no ABI surface at all -- `roulette` plays its game entirely in the
+**fallback function**, which cannot be enumerated -- one demands more constructor value
+than the harness supplies, and one reverts inside the attempt. Only the first two are
+actor failures; the rest are limits of ABI-driven synthesis, and worth separating for
+that reason. Any repair
 SolSmith proposes for a timestamp-dependent contract will be rejected as vacuous, so the
 CONDITIONAL guarantee is bounded to four classes in practice. That belongs in Threats to
 Validity.
@@ -152,6 +157,18 @@ harness compile failures.
 **Payable constructors were deployed with zero value.** `GuessTheRandomNumberChallenge`
 does `require(msg.value == 1 ether)`, so deployment reverted, `setUp` never completed, and
 the harness reported *zero tests* rather than a failure anyone would notice.
+
+**The harness could not receive ether.** It deploys the contract under test, so it is
+frequently that contract's owner, `bank` or beneficiary -- and a test contract with no
+`receive` rejects a plain transfer. On `EtherLotto`, `bank.transfer(FEE_AMOUNT)` pays the
+deployer, so the *winning* branch reverted and the exploit could never be demonstrated.
+The losing branch worked perfectly.
+
+**Adversaries could not choose the block timestamp.** Choosing it *is* the capability
+that makes timestamp dependence a vulnerability: a proposer picks it within a tolerance,
+so `now % 15 == 0` is a condition the adversary arranges rather than waits for. Every
+adversarial attempt now sweeps a 15-second window, which is harmless for the other
+classes and necessary for this one.
 
 **The weak-randomness actor guessed a formula.** It called a hardcoded `draw()` and
 compared the return value against one entropy derivation. Nothing in the corpus is shaped

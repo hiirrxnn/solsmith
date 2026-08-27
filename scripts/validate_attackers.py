@@ -99,8 +99,15 @@ def probe(path_str: str, vuln_class: str) -> dict:
         elif "Compiler run failed" in out or "Error (" in out:
             row["verdict"] = "compile_error"
             row["detail"] = out[-200:]
-        elif "0 tests" in out or "No tests" in out:
+        elif "No tests found" in out or "(0 total tests)" in out:
             row["verdict"] = "no_adversarial_test"
+        elif "EvmError" in out or "FAIL" in out:
+            # The adversarial test failed for a reason that is neither of the two
+            # assertions -- the exploit path itself reverted. Distinct from the actor
+            # being blind, and worth separating: it usually means the harness, not the
+            # contract, refused something.
+            row["verdict"] = "attempt_reverted"
+            row["detail"] = out[-300:]
         else:
             row["detail"] = out[-200:]
     except subprocess.TimeoutExpired:
