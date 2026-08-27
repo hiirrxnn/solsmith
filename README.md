@@ -75,7 +75,7 @@ cd tools && npm install && export PATH="$PWD:$PATH" && cd ..   # solc-js shim, s
 python -m solsmith.cli analyse fixtures/Vault.sol -v
 python -m solsmith.cli frontier fixtures/Roles.sol --fn sweep
 python -m solsmith.cli patterns
-pytest -q                                                       # 185 tests
+pytest -q                                                       # 188 tests
 ```
 
 The measured loop needs Foundry (`brew install foundry`):
@@ -178,7 +178,7 @@ taken has to be explicit.
 
 ## Status
 
-**Working end to end on real Solidity** (185 tests):
+**Working end to end on real Solidity** (188 tests):
 
 - solc-js shim so Slither runs without network access to the official binaries
 - `FunctionFacts` extraction from the Slither IR — hybrid: detector-backed where Slither

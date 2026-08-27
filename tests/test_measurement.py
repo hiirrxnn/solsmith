@@ -185,7 +185,8 @@ def test_detector_selects_the_matching_attacker():
     assert "depth" in select_attacker([{"detector": "reentrancy-eth"}])
     assert "initialize(address)" in select_attacker([{"detector": "suicidal"}])
     assert "refuse" in select_attacker([{"detector": "unchecked-lowlevel"}])
-    assert "prevrandao" in select_attacker([{"detector": "weak-prng"}])
+    # the weak-randomness actor now reads storage rather than guessing one formula
+    assert "hints" in select_attacker([{"detector": "weak-prng"}])
 
 
 def test_unknown_detector_falls_back_to_reentrancy():
@@ -196,7 +197,9 @@ def test_unknown_detector_falls_back_to_reentrancy():
 def test_every_attacker_exposes_the_same_entry_point():
     for det in ("reentrancy-eth", "suicidal", "unchecked-lowlevel", "weak-prng"):
         src = select_attacker([{"detector": det}])
-        assert "function attack(address t) external payable returns (bool)" in src
+        # actors receive the target's readable storage; those that do not need it
+        # ignore the argument, but the interface stays uniform
+        assert ("function attack(address t, uint256[] memory" in src), det
         assert "contract Attacker {" in src
 
 
@@ -311,6 +314,40 @@ def test_legacy_harness_deploys_from_raw_bytecode(tmp_path):
                                   legacy, legacy, None, [])
     src = path.read_text()
     assert "ORIG_CODE" in src and "PATCHED_CODE" in src
-    assert "function _deploy(bytes memory code)" in src
+    assert "function _deploy(bytes memory code, uint256 value)" in src
     assert "import {Tiny" not in src              # no type import at all
     assert 'pragma solidity ^0.8.20;' in src      # harness itself is modern
+
+
+def test_the_slots_helper_is_emitted_once_regardless_of_finding_count():
+    """The helper used to live inside the adversarial test template, which renders once
+    per Slither finding -- so a contract with three findings emitted three copies and the
+    harness failed to compile. Every single-finding contract compiled, which is why it
+    survived the fixtures and only broke on real code."""
+    findings = [{"detector": "reentrancy-eth", "fn": "a"},
+                {"detector": "reentrancy-no-eth", "fn": "b"},
+                {"detector": "reentrancy-benign", "fn": "c"}]
+    src = generate("H", EquivalenceMode.CONDITIONAL, "V", "V", "./o/V.sol", "./p/V.sol",
+                   _eps(), findings=findings)
+    assert src.count("function testAdv_") == 3
+    assert src.count("function _readSlots") == 1
+    assert src.count("function _assertStorageEq") == 1
+    assert src.count("function _assertLogsEq") == 1
+
+
+def test_strict_harnesses_carry_no_slots_helper():
+    """Nothing in a STRICT harness consumes it -- there is no adversarial actor."""
+    src = generate("H", EquivalenceMode.STRICT, "V", "V", "./o/V.sol", "./p/V.sol", _eps())
+    assert "function _readSlots" not in src
+
+
+def test_the_value_option_is_omitted_for_a_non_payable_constructor():
+    """`new C{value: 0}()` is rejected outright when the constructor is not payable, and
+    a harness that fails to compile is reported as "equivalence not established" -- the
+    Vault benchmark silently went from JOR 1.0 to 0.0."""
+    plain = generate("H", EquivalenceMode.STRICT, "V", "V", "./o/V.sol", "./p/V.sol",
+                     _eps(), ctor_value_opt="")
+    payable_ = generate("H", EquivalenceMode.STRICT, "V", "V", "./o/V.sol", "./p/V.sol",
+                        _eps(), ctor_value_opt="{value: 1 ether}")
+    assert "new Orig();" in plain and "value:" not in plain.split("function setUp")[1][:200]
+    assert "new Orig{value: 1 ether}();" in payable_

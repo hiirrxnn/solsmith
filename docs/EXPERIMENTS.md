@@ -109,20 +109,59 @@ Over all 114 SmartBugs contracts in the five classes with an actor:
 
 | class | n | fires | blind | undecided | reach |
 |---|---|---|---|---|---|
-| `access_control` | 18 | **7** | 8 | 3 | 47% |
-| `unchecked_low_level_calls` | 52 | **7** | 8 | 37 | 47% |
-| `reentrancy` | 31 | 6 | 21 | 4 | 22% |
-| `bad_randomness` | 8 | **0** | 2 | 6 | **0%** |
-| `time_manipulation` | 5 | **0** | 2 | 3 | **0%** |
+| `access_control` | 18 | **8** | 9 | 1 | 47% |
+| `unchecked_low_level_calls` | 52 | **13** | 34 | 5 | 28% |
+| `reentrancy` | 31 | **7** | 22 | 2 | 24% |
+| `bad_randomness` | 8 | **1** | 6 | 1 | 14% |
+| `time_manipulation` | 5 | 0 | 3 | 2 | **0%** |
+
+**29 exploits demonstrated, 103 of 114 contracts decided.** The first pass decided only
+61 and fired on 20; the difference is four synthesis defects, not a better actor.
 
 **20 real exploits demonstrated on historically vulnerable contracts.** Before this, only
 the reentrancy actor had ever been shown to fire, on one fixture. Access-control and
 unchecked-call now fire on real code — those two classes were entirely unvalidated.
 
-**Two actor classes never fire at all.** `bad_randomness` and `time_manipulation` are
-0/10. Any repair SolSmith proposes in those classes will be rejected as vacuous, so the
-tool is currently a three-class system regardless of what the pattern library claims.
-That is a bound on the CONDITIONAL result and belongs in Threats to Validity.
+**`time_manipulation` still never fires**, and `bad_randomness` fires once. Any repair
+SolSmith proposes for a timestamp-dependent contract will be rejected as vacuous, so the
+CONDITIONAL guarantee is bounded to four classes in practice. That belongs in Threats to
+Validity.
+
+### What was suppressing the actors
+
+Five defects, each of which made a *correct* repair look vacuous. All five are silent and
+conservative -- they reject good fixes rather than accept bad ones, so nothing ever looks
+broken and the reach number is simply low.
+
+**Withdrawals were selected by mutability.** "The first non-view, non-payable entrypoint"
+reads as a reasonable proxy and is not one: on `PERSONAL_BANK` it picks the setter
+`SetMinSum(uint256)` and excludes the real drain `Collect(uint256)` for being payable.
+Withdrawals are now identified by *behaviour* -- a body that hands ether to an arbitrary
+address -- because names vary (`withdraw`, `Collect`, `CashOut`, `payout`).
+
+**Hardcoded dependency addresses reverted the funding call.** These contracts reference
+other deployed contracts by literal address (`LogFile(0x0486cF65…)`), empty on a fresh
+chain, and Foundry reverts a typed call to an address with no code. The trace was
+`Deposit{value: 1 ether}` reverting with *"call to non-contract address"*. Permissive code
+is now etched at every address literal in the source.
+
+**Array, `bytes` and `string` parameters had no data location.** `address[] a2` is a
+compile error; `address[] memory a2` is not. That single omission was **32 of the 40**
+harness compile failures.
+
+**Payable constructors were deployed with zero value.** `GuessTheRandomNumberChallenge`
+does `require(msg.value == 1 ether)`, so deployment reverted, `setUp` never completed, and
+the harness reported *zero tests* rather than a failure anyone would notice.
+
+**The weak-randomness actor guessed a formula.** It called a hardcoded `draw()` and
+compared the return value against one entropy derivation. Nothing in the corpus is shaped
+that way -- these contracts *store* the answer and expose a payable guess, returning
+nothing. The actor now reads the target's storage, because `private` is compile-time
+visibility and not confidentiality, and every slot is public on chain. Profit is measured
+**per guess**: summing across the sweep buried a 2 ether win under nineteen 1 ether
+losses and reported a successful exploit as a net loss.
+
+
 
 Two defects found and fixed while measuring this, both of which had suppressed the actor
 entirely:

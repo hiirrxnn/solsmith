@@ -1,19 +1,11 @@
 [
   {
-    "path": "corpus/smartbugs/reentrancy/0x561eac93c92360949ab1f1403323e6db345cbf31.sol",
+    "path": "corpus/smartbugs/reentrancy/0x23a91059fdc9579a9fbd0edc5f2ea0bfdb70deb4.sol",
     "class": "reentrancy",
     "verdict": "actor_blind",
     "detail": "",
-    "contract": "BANK_SAFE",
-    "seconds": 6.8
-  },
-  {
-    "path": "corpus/smartbugs/reentrancy/0x01f8c4e3fa3edeb29e514cba738d87ce8c091d3f.sol",
-    "class": "reentrancy",
-    "verdict": "actor_fires",
-    "detail": "",
-    "contract": "PERSONAL_BANK",
-    "seconds": 6.8
+    "contract": "PrivateBank",
+    "seconds": 5.0
   },
   {
     "path": "corpus/smartbugs/reentrancy/0x4e73b32ed6c35f570686b89848e5f39f20ecc106.sol",
@@ -21,15 +13,7 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "PRIVATE_ETH_CELL",
-    "seconds": 6.8
-  },
-  {
-    "path": "corpus/smartbugs/reentrancy/0x23a91059fdc9579a9fbd0edc5f2ea0bfdb70deb4.sol",
-    "class": "reentrancy",
-    "verdict": "actor_blind",
-    "detail": "",
-    "contract": "PrivateBank",
-    "seconds": 6.8
+    "seconds": 5.0
   },
   {
     "path": "corpus/smartbugs/reentrancy/0x4320e6f8c05b27ab4707cd1f6d5ce6f3e4b3a5a1.sol",
@@ -37,7 +21,15 @@
     "verdict": "actor_fires",
     "detail": "",
     "contract": "ACCURAL_DEPOSIT",
-    "seconds": 6.8
+    "seconds": 5.0
+  },
+  {
+    "path": "corpus/smartbugs/reentrancy/0x01f8c4e3fa3edeb29e514cba738d87ce8c091d3f.sol",
+    "class": "reentrancy",
+    "verdict": "actor_fires",
+    "detail": "",
+    "contract": "PERSONAL_BANK",
+    "seconds": 5.0
   },
   {
     "path": "corpus/smartbugs/reentrancy/0x627fa62ccbb1c1b04ffaecd72a53e37fc0e17839.sol",
@@ -45,39 +37,15 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "TokenBank",
-    "seconds": 6.9
+    "seconds": 5.0
   },
   {
-    "path": "corpus/smartbugs/reentrancy/0x8c7777c45481dba411450c228cb692ac3d550344.sol",
+    "path": "corpus/smartbugs/reentrancy/0x561eac93c92360949ab1f1403323e6db345cbf31.sol",
     "class": "reentrancy",
     "verdict": "actor_blind",
     "detail": "",
-    "contract": "ETH_VAULT",
-    "seconds": 5.8
-  },
-  {
-    "path": "corpus/smartbugs/reentrancy/0x93c32845fae42c83a70e5f06214c8433665c2ab5.sol",
-    "class": "reentrancy",
-    "verdict": "actor_blind",
-    "detail": "",
-    "contract": "X_WALLET",
-    "seconds": 5.9
-  },
-  {
-    "path": "corpus/smartbugs/reentrancy/0x7541b76cb60f4c60af330c208b0623b7f54bf615.sol",
-    "class": "reentrancy",
-    "verdict": "actor_blind",
-    "detail": "",
-    "contract": "U_BANK",
-    "seconds": 6.0
-  },
-  {
-    "path": "corpus/smartbugs/reentrancy/0x7a8721a9d64c74da899424c1b52acbf58ddc9782.sol",
-    "class": "reentrancy",
-    "verdict": "actor_fires",
-    "detail": "",
-    "contract": "PrivateDeposit",
-    "seconds": 6.0
+    "contract": "BANK_SAFE",
+    "seconds": 5.0
   },
   {
     "path": "corpus/smartbugs/reentrancy/0x7b368c4e805c3870b6c49a3f1f49f69af8662cf3.sol",
@@ -85,7 +53,15 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "W_WALLET",
-    "seconds": 6.1
+    "seconds": 5.1
+  },
+  {
+    "path": "corpus/smartbugs/reentrancy/0x8c7777c45481dba411450c228cb692ac3d550344.sol",
+    "class": "reentrancy",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "ETH_VAULT",
+    "seconds": 5.1
   },
   {
     "path": "corpus/smartbugs/reentrancy/0x941d225236464a25eb18076df7da6a91d0f95e9e.sol",
@@ -93,31 +69,31 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "ETH_FUND",
-    "seconds": 6.0
+    "seconds": 5.1
   },
   {
-    "path": "corpus/smartbugs/reentrancy/0x96edbe868531bd23a6c05e9d0c424ea64fb1b78b.sol",
+    "path": "corpus/smartbugs/reentrancy/0x7a8721a9d64c74da899424c1b52acbf58ddc9782.sol",
+    "class": "reentrancy",
+    "verdict": "actor_fires",
+    "detail": "",
+    "contract": "PrivateDeposit",
+    "seconds": 5.2
+  },
+  {
+    "path": "corpus/smartbugs/reentrancy/0x7541b76cb60f4c60af330c208b0623b7f54bf615.sol",
     "class": "reentrancy",
     "verdict": "actor_blind",
     "detail": "",
-    "contract": "PENNY_BY_PENNY",
-    "seconds": 5.0
+    "contract": "U_BANK",
+    "seconds": 5.3
   },
   {
-    "path": "corpus/smartbugs/reentrancy/0xb5e1b1ee15c6fa0e48fce100125569d430f1bd12.sol",
+    "path": "corpus/smartbugs/reentrancy/0x93c32845fae42c83a70e5f06214c8433665c2ab5.sol",
     "class": "reentrancy",
     "verdict": "actor_blind",
     "detail": "",
-    "contract": "Private_Bank",
-    "seconds": 5.0
-  },
-  {
-    "path": "corpus/smartbugs/reentrancy/0xb93430ce38ac4a6bb47fb1fc085ea669353fd89e.sol",
-    "class": "reentrancy",
-    "verdict": "actor_blind",
-    "detail": "",
-    "contract": "PrivateBank",
-    "seconds": 5.0
+    "contract": "X_WALLET",
+    "seconds": 5.3
   },
   {
     "path": "corpus/smartbugs/reentrancy/0xaae1f51cf3339f18b6d3f3bdc75a5facd744b0b8.sol",
@@ -125,15 +101,7 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "DEP_BANK",
-    "seconds": 5.1
-  },
-  {
-    "path": "corpus/smartbugs/reentrancy/0xbe4041d55db380c5ae9d4a9b9703f1ed4e7e3888.sol",
-    "class": "reentrancy",
-    "verdict": "actor_blind",
-    "detail": "",
-    "contract": "MONEY_BOX",
-    "seconds": 5.0
+    "seconds": 5.8
   },
   {
     "path": "corpus/smartbugs/reentrancy/0xbaf51e761510c1a11bf48dd87c0307ac8a8c8a4f.sol",
@@ -141,53 +109,39 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "ETH_VAULT",
-    "seconds": 5.0
+    "seconds": 5.7
   },
   {
-    "path": "corpus/smartbugs/reentrancy/reentrance.sol",
-    "class": "reentrancy",
-    "verdict": "compile_error",
-    "detail": "nceDiff.t.sol:27:17:\n   |\n27 |         vm.etch(0xf70706db003e94cfe4b5e27ffd891d5c81b39488, hex\"60206000f3\");\n   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nError: Compilation failed\n",
-    "contract": "Reentrance",
-    "seconds": 3.1
-  },
-  {
-    "path": "corpus/smartbugs/reentrancy/reentrancy_bonus.sol",
-    "class": "reentrancy",
-    "verdict": "error",
-    "detail": "AssertionError: ",
-    "seconds": 0.9
-  },
-  {
-    "path": "corpus/smartbugs/reentrancy/reentrancy_cross_function.sol",
-    "class": "reentrancy",
-    "verdict": "error",
-    "detail": "AssertionError: ",
-    "seconds": 1.0
-  },
-  {
-    "path": "corpus/smartbugs/reentrancy/etherstore.sol",
+    "path": "corpus/smartbugs/reentrancy/0x96edbe868531bd23a6c05e9d0c424ea64fb1b78b.sol",
     "class": "reentrancy",
     "verdict": "actor_blind",
     "detail": "",
-    "contract": "EtherStore",
-    "seconds": 5.1
+    "contract": "PENNY_BY_PENNY",
+    "seconds": 5.8
   },
   {
-    "path": "corpus/smartbugs/reentrancy/0xf015c35649c82f5467c9c74b7f28ee67665aad68.sol",
+    "path": "corpus/smartbugs/reentrancy/0xb93430ce38ac4a6bb47fb1fc085ea669353fd89e.sol",
     "class": "reentrancy",
     "verdict": "actor_blind",
     "detail": "",
-    "contract": "MY_BANK",
-    "seconds": 5.2
+    "contract": "PrivateBank",
+    "seconds": 5.8
   },
   {
-    "path": "corpus/smartbugs/reentrancy/0xcead721ef5b11f1a7b530171aab69b16c5e66b6e.sol",
+    "path": "corpus/smartbugs/reentrancy/0xb5e1b1ee15c6fa0e48fce100125569d430f1bd12.sol",
     "class": "reentrancy",
     "verdict": "actor_blind",
     "detail": "",
-    "contract": "WALLET",
-    "seconds": 5.3
+    "contract": "Private_Bank",
+    "seconds": 5.8
+  },
+  {
+    "path": "corpus/smartbugs/reentrancy/0xbe4041d55db380c5ae9d4a9b9703f1ed4e7e3888.sol",
+    "class": "reentrancy",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "MONEY_BOX",
+    "seconds": 6.0
   },
   {
     "path": "corpus/smartbugs/reentrancy/etherbank.sol",
@@ -195,7 +149,15 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "EtherBank",
-    "seconds": 5.2
+    "seconds": 4.7
+  },
+  {
+    "path": "corpus/smartbugs/reentrancy/etherstore.sol",
+    "class": "reentrancy",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "EtherStore",
+    "seconds": 4.7
   },
   {
     "path": "corpus/smartbugs/reentrancy/modifier_reentrancy.sol",
@@ -203,15 +165,45 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "attack",
-    "seconds": 5.2
+    "seconds": 4.8
   },
   {
-    "path": "corpus/smartbugs/reentrancy/spank_chain_payment.sol",
+    "path": "corpus/smartbugs/reentrancy/0xcead721ef5b11f1a7b530171aab69b16c5e66b6e.sol",
     "class": "reentrancy",
-    "verdict": "compile_error",
-    "detail": "th/SolSmithECToolsDiff.t.sol:193:33:\n    |\n193 |     function testDiff_substring(string a0, uint256 a1, uint256 a2) public {\n    |                                 ^^^^^^^^^\n\nError: Compilation failed\n",
-    "contract": "ECTools",
-    "seconds": 3.3
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "WALLET",
+    "seconds": 4.9
+  },
+  {
+    "path": "corpus/smartbugs/reentrancy/0xf015c35649c82f5467c9c74b7f28ee67665aad68.sol",
+    "class": "reentrancy",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "MY_BANK",
+    "seconds": 4.9
+  },
+  {
+    "path": "corpus/smartbugs/reentrancy/reentrance.sol",
+    "class": "reentrancy",
+    "verdict": "actor_fires",
+    "detail": "",
+    "contract": "Reentrance",
+    "seconds": 4.7
+  },
+  {
+    "path": "corpus/smartbugs/reentrancy/reentrancy_bonus.sol",
+    "class": "reentrancy",
+    "verdict": "error",
+    "detail": "AssertionError: ",
+    "seconds": 0.8
+  },
+  {
+    "path": "corpus/smartbugs/reentrancy/reentrancy_cross_function.sol",
+    "class": "reentrancy",
+    "verdict": "error",
+    "detail": "AssertionError: ",
+    "seconds": 0.8
   },
   {
     "path": "corpus/smartbugs/reentrancy/reentrancy_dao.sol",
@@ -222,20 +214,20 @@
     "seconds": 4.9
   },
   {
+    "path": "corpus/smartbugs/reentrancy/reentrancy_insecure.sol",
+    "class": "reentrancy",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "Reentrancy_insecure",
+    "seconds": 4.9
+  },
+  {
     "path": "corpus/smartbugs/reentrancy/reentrancy_simple.sol",
     "class": "reentrancy",
     "verdict": "actor_fires",
     "detail": "",
     "contract": "Reentrance",
     "seconds": 4.9
-  },
-  {
-    "path": "corpus/smartbugs/reentrancy/reentrancy_insecure.sol",
-    "class": "reentrancy",
-    "verdict": "actor_blind",
-    "detail": "",
-    "contract": "Reentrancy_insecure",
-    "seconds": 5.0
   },
   {
     "path": "corpus/smartbugs/reentrancy/simple_dao.sol",
@@ -254,12 +246,12 @@
     "seconds": 4.9
   },
   {
-    "path": "corpus/smartbugs/access_control/arbitrary_location_write_simple.sol",
-    "class": "access_control",
-    "verdict": "actor_fires",
+    "path": "corpus/smartbugs/reentrancy/spank_chain_payment.sol",
+    "class": "reentrancy",
+    "verdict": "actor_blind",
     "detail": "",
-    "contract": "Wallet",
-    "seconds": 5.0
+    "contract": "ECTools",
+    "seconds": 6.3
   },
   {
     "path": "corpus/smartbugs/access_control/incorrect_constructor_name1.sol",
@@ -267,31 +259,15 @@
     "verdict": "actor_fires",
     "detail": "",
     "contract": "Missing",
-    "seconds": 4.8
+    "seconds": 5.7
   },
   {
-    "path": "corpus/smartbugs/access_control/incorrect_constructor_name3.sol",
+    "path": "corpus/smartbugs/access_control/arbitrary_location_write_simple.sol",
     "class": "access_control",
     "verdict": "actor_fires",
     "detail": "",
-    "contract": "Missing",
-    "seconds": 4.9
-  },
-  {
-    "path": "corpus/smartbugs/access_control/mapping_write.sol",
-    "class": "access_control",
-    "verdict": "actor_blind",
-    "detail": "",
-    "contract": "Map",
-    "seconds": 4.9
-  },
-  {
-    "path": "corpus/smartbugs/access_control/multiowned_vulnerable.sol",
-    "class": "access_control",
-    "verdict": "actor_fires",
-    "detail": "",
-    "contract": "TestContract",
-    "seconds": 4.9
+    "contract": "Wallet",
+    "seconds": 5.8
   },
   {
     "path": "corpus/smartbugs/access_control/incorrect_constructor_name2.sol",
@@ -299,30 +275,38 @@
     "verdict": "actor_fires",
     "detail": "",
     "contract": "Missing",
-    "seconds": 5.0
+    "seconds": 5.8
   },
   {
-    "path": "corpus/smartbugs/access_control/proxy.sol",
+    "path": "corpus/smartbugs/access_control/incorrect_constructor_name3.sol",
     "class": "access_control",
-    "verdict": "compile_error",
-    "detail": " test/solsmith/SolSmithProxyDiff.t.sol:31:43:\n   |\n31 |     function testDiff_forward(address a0, bytes a1) public {\n   |                                           ^^^^^^^^\n\nError: Compilation failed\n",
-    "contract": "Proxy",
-    "seconds": 2.0
+    "verdict": "actor_fires",
+    "detail": "",
+    "contract": "Missing",
+    "seconds": 5.8
   },
   {
-    "path": "corpus/smartbugs/access_control/parity_wallet_bug_2.sol",
+    "path": "corpus/smartbugs/access_control/mapping_write.sol",
     "class": "access_control",
-    "verdict": "compile_error",
-    "detail": "Diff.t.sol:354:55:\n    |\n354 |     function testDiff_execute(address a0, uint256 a1, bytes a2) public {\n    |                                                       ^^^^^^^^\n\nError: Compilation failed\n",
-    "contract": "WalletLibrary",
-    "seconds": 2.5
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "Map",
+    "seconds": 5.9
   },
   {
     "path": "corpus/smartbugs/access_control/parity_wallet_bug_1.sol",
     "class": "access_control",
     "verdict": "error",
-    "detail": "SlitherError: Invalid compilation: \nCompilation failed. Can you run build command?\n/private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-atk-u878vxih/p/out/build-info is not a directory.",
-    "seconds": 3.3
+    "detail": "SlitherError: Invalid compilation: \nCompilation failed. Can you run build command?\n/private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-atk-hwzndzwo/p/out/build-info is not a directory.",
+    "seconds": 1.0
+  },
+  {
+    "path": "corpus/smartbugs/access_control/multiowned_vulnerable.sol",
+    "class": "access_control",
+    "verdict": "actor_fires",
+    "detail": "",
+    "contract": "TestContract",
+    "seconds": 6.0
   },
   {
     "path": "corpus/smartbugs/access_control/mycontract.sol",
@@ -330,7 +314,7 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "MyContract",
-    "seconds": 4.8
+    "seconds": 5.3
   },
   {
     "path": "corpus/smartbugs/access_control/phishable.sol",
@@ -338,7 +322,23 @@
     "verdict": "actor_fires",
     "detail": "",
     "contract": "Phishable",
-    "seconds": 4.6
+    "seconds": 5.5
+  },
+  {
+    "path": "corpus/smartbugs/access_control/proxy.sol",
+    "class": "access_control",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "Proxy",
+    "seconds": 5.3
+  },
+  {
+    "path": "corpus/smartbugs/access_control/parity_wallet_bug_2.sol",
+    "class": "access_control",
+    "verdict": "actor_fires",
+    "detail": "",
+    "contract": "WalletLibrary",
+    "seconds": 6.1
   },
   {
     "path": "corpus/smartbugs/access_control/rubixi.sol",
@@ -346,7 +346,7 @@
     "verdict": "actor_fires",
     "detail": "",
     "contract": "Rubixi",
-    "seconds": 4.9
+    "seconds": 5.5
   },
   {
     "path": "corpus/smartbugs/access_control/simple_suicide.sol",
@@ -354,7 +354,7 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "SimpleSuicide",
-    "seconds": 4.8
+    "seconds": 5.4
   },
   {
     "path": "corpus/smartbugs/access_control/unprotected0.sol",
@@ -362,7 +362,7 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "Unprotected",
-    "seconds": 4.9
+    "seconds": 6.1
   },
   {
     "path": "corpus/smartbugs/access_control/wallet_02_refund_nosub.sol",
@@ -370,15 +370,7 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "Wallet",
-    "seconds": 4.9
-  },
-  {
-    "path": "corpus/smartbugs/access_control/wallet_03_wrong_constructor.sol",
-    "class": "access_control",
-    "verdict": "actor_blind",
-    "detail": "",
-    "contract": "Wallet",
-    "seconds": 4.9
+    "seconds": 6.1
   },
   {
     "path": "corpus/smartbugs/access_control/wallet_04_confused_sign.sol",
@@ -386,7 +378,15 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "Wallet",
-    "seconds": 5.0
+    "seconds": 6.0
+  },
+  {
+    "path": "corpus/smartbugs/access_control/wallet_03_wrong_constructor.sol",
+    "class": "access_control",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "Wallet",
+    "seconds": 6.1
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/0x07f7ecb66d788ab01dc93b9b71a88401de7d0f2e.sol",
@@ -394,23 +394,7 @@
     "verdict": "no_adversarial_test",
     "detail": "",
     "contract": "PoCGame",
-    "seconds": 5.1
-  },
-  {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0x19cf8481ea15427a98ba3cdd6d9e14690011ab10.sol",
-    "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "Diff.t.sol:262:54:\n    |\n262 |     function testDiff_setTokenInformation(string a0, string a1) public {\n    |                                                      ^^^^^^^^^\n\nError: Compilation failed\n",
-    "contract": "daoPOLSKAtokens",
-    "seconds": 2.8
-  },
-  {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0x2972d548497286d18e92b5fa1f8f9139e5653fd2.sol",
-    "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "nction testDiff_transfer(address a0, address a1, address[] a2, uint256[] a3) public {\n   |                                                                      ^^^^^^^^^^^^\n\nError: Compilation failed\n",
-    "contract": "demo",
-    "seconds": 2.3
+    "seconds": 6.2
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/0x0cbe050f75bc8f8c2d6c0d249fea125fd6e1acc9.sol",
@@ -418,55 +402,23 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "Caller",
-    "seconds": 5.2
+    "seconds": 6.0
   },
   {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0x3e013fc32a54c4c5b6991ba539dcd0ec4355c859.sol",
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0x2972d548497286d18e92b5fa1f8f9139e5653fd2.sol",
     "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "mith/SolSmithMultiplicatorX4Diff.t.sol:59:43:\n   |\n59 |     function testDiff_Command(address a0, bytes a1) public {\n   |                                           ^^^^^^^^\n\nError: Compilation failed\n",
-    "contract": "MultiplicatorX4",
-    "seconds": 2.4
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "demo",
+    "seconds": 5.4
   },
   {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0x3f2ef511aa6e75231e4deafc7a3d2ecab3741de2.sol",
-    "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "solsmith/patched/WhaleGiveaway2.sol:45:9: Warning: Return value of low-level calls not used.\n        adr.call.value(msg.value)(data);\n        ^-----------------------------^\nError: Compilation failed\n",
-    "contract": "WhaleGiveaway2",
-    "seconds": 2.4
-  },
-  {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0x4051334adc52057aca763453820cb0e045076ef3.sol",
-    "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "mith/patched/airdrop.sol:16:13: Warning: Return value of low-level calls not used.\n            caddress.call(id,from,_tos[i],v);\n            ^------------------------------^\nError: Compilation failed\n",
-    "contract": "airdrop",
-    "seconds": 2.5
-  },
-  {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0x39cfd754c85023648bf003bea2dd498c5612abfa.sol",
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0x19cf8481ea15427a98ba3cdd6d9e14690011ab10.sol",
     "class": "unchecked_low_level_calls",
     "verdict": "actor_fires",
     "detail": "",
-    "contract": "TokenBank",
-    "seconds": 5.7
-  },
-  {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0x4a66ad0bca2d700f11e1f2fc2c106f7d3264504c.sol",
-    "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "th/SolSmithEBUDiff.t.sol:33:46:\n   |\n33 |     function testDiff_transfer(address[] a0, uint256[] a1) public {\n   |                                              ^^^^^^^^^^^^\n\nError: Compilation failed\n",
-    "contract": "EBU",
-    "seconds": 2.7
-  },
-  {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0x4b71ad9c1a84b9b643aa54fdd66e2dec96e8b152.sol",
-    "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "   |\n31 |     function testDiff_transfer(address a0, address a1, address[] a2, uint256 a3) public {\n   |                                                        ^^^^^^^^^^^^\n\nError: Compilation failed\n",
-    "contract": "airPort",
-    "seconds": 2.6
+    "contract": "daoPOLSKAtokens",
+    "seconds": 6.0
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/0x3a0e9acd953ffc0dd18d63603488846a6b8b2b01.sol",
@@ -474,31 +426,63 @@
     "verdict": "actor_fires",
     "detail": "",
     "contract": "TokenBank",
-    "seconds": 5.8
+    "seconds": 5.3
+  },
+  {
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0x39cfd754c85023648bf003bea2dd498c5612abfa.sol",
+    "class": "unchecked_low_level_calls",
+    "verdict": "actor_fires",
+    "detail": "",
+    "contract": "TokenBank",
+    "seconds": 5.3
+  },
+  {
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0x3e013fc32a54c4c5b6991ba539dcd0ec4355c859.sol",
+    "class": "unchecked_low_level_calls",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "MultiplicatorX4",
+    "seconds": 5.1
+  },
+  {
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0x3f2ef511aa6e75231e4deafc7a3d2ecab3741de2.sol",
+    "class": "unchecked_low_level_calls",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "WhaleGiveaway2",
+    "seconds": 5.1
+  },
+  {
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0x4051334adc52057aca763453820cb0e045076ef3.sol",
+    "class": "unchecked_low_level_calls",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "airdrop",
+    "seconds": 5.0
+  },
+  {
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0x4b71ad9c1a84b9b643aa54fdd66e2dec96e8b152.sol",
+    "class": "unchecked_low_level_calls",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "airPort",
+    "seconds": 5.1
+  },
+  {
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0x4a66ad0bca2d700f11e1f2fc2c106f7d3264504c.sol",
+    "class": "unchecked_low_level_calls",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "EBU",
+    "seconds": 5.2
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/0x524960d55174d912768678d8c606b4d50b79d7b1.sol",
     "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "ra4Diff.t.sol:28:17:\n   |\n28 |         vm.etch(0xaa27f8c1160886aacba64b2319d8d5469ef2af79, hex\"60206000f3\");\n   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nError: Compilation failed\n",
+    "verdict": "actor_blind",
+    "detail": "",
     "contract": "Centra4",
-    "seconds": 3.5
-  },
-  {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0x5aa88d2901c68fda244f1d0584400368d2c8e739.sol",
-    "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "ress\" type to access the member, for example use \"address(contract).balance\" instead.\n            adr.transfer(this.balance+msg.value);\n                         ^----------^\nError: Compilation failed\n",
-    "contract": "MultiplicatorX3",
-    "seconds": 2.3
-  },
-  {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0x610495793564aed0f9c7fc48dc4c7c9151d34fd6.sol",
-    "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "lsmith/patched/SimpleWallet.sol:33:9: Warning: Return value of low-level calls not used.\n        _target.call.value(_value)(_data);\n        ^-------------------------------^\nError: Compilation failed\n",
-    "contract": "SimpleWallet",
-    "seconds": 2.3
+    "seconds": 5.2
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/0x52d2e0f9b01101a59b38a3d05c80b7618aeed984.sol",
@@ -506,31 +490,23 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "EtherGet",
-    "seconds": 5.5
+    "seconds": 5.3
   },
   {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0x70f9eddb3931491aab1aeafbc1e7f1ca2a012db4.sol",
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0x5aa88d2901c68fda244f1d0584400368d2c8e739.sol",
     "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "\ntest/solsmith/patched/HomeyJar.sol:29:9: Warning: Return value of low-level calls not used.\n        adr.call.value(msg.value)(data);\n        ^-----------------------------^\nError: Compilation failed\n",
-    "contract": "HomeyJar",
-    "seconds": 2.5
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "MultiplicatorX3",
+    "seconds": 5.2
   },
   {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0x78c2a1e91b52bca4130b6ed9edd9fbcfd4671c37.sol",
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0x610495793564aed0f9c7fc48dc4c7c9151d34fd6.sol",
     "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "smith/SolSmithWhaleGiveaway1Diff.t.sol:90:43:\n   |\n90 |     function testDiff_Command(address a0, bytes a1) public {\n   |                                           ^^^^^^^^\n\nError: Compilation failed\n",
-    "contract": "WhaleGiveaway1",
-    "seconds": 2.5
-  },
-  {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0x7a4349a749e59a5736efb7826ee3496a2dfd5489.sol",
-    "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "solsmith/patched/WhaleGiveaway1.sol:44:9: Warning: Return value of low-level calls not used.\n        adr.call.value(msg.value)(data);\n        ^-----------------------------^\nError: Compilation failed\n",
-    "contract": "WhaleGiveaway1",
-    "seconds": 2.6
+    "verdict": "actor_fires",
+    "detail": "",
+    "contract": "SimpleWallet",
+    "seconds": 5.4
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/0x627fa62ccbb1c1b04ffaecd72a53e37fc0e17839.sol",
@@ -538,46 +514,38 @@
     "verdict": "actor_fires",
     "detail": "",
     "contract": "TokenBank",
-    "seconds": 5.5
+    "seconds": 5.4
+  },
+  {
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0x70f9eddb3931491aab1aeafbc1e7f1ca2a012db4.sol",
+    "class": "unchecked_low_level_calls",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "HomeyJar",
+    "seconds": 5.4
+  },
+  {
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0x78c2a1e91b52bca4130b6ed9edd9fbcfd4671c37.sol",
+    "class": "unchecked_low_level_calls",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "WhaleGiveaway1",
+    "seconds": 5.3
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/0x89c1b3807d4c67df034fffb62f3509561218d30b.sol",
     "class": "unchecked_low_level_calls",
     "verdict": "error",
     "detail": "NotConstant: ",
-    "seconds": 1.0
+    "seconds": 1.4
   },
   {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0x806a6bd219f162442d992bdc4ee6eba1f2c5a707.sol",
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0x7a4349a749e59a5736efb7826ee3496a2dfd5489.sol",
     "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "used.\ntest/solsmith/patched/Pie.sol:44:9: Warning: Return value of low-level calls not used.\n        adr.call.value(msg.value)(data);\n        ^-----------------------------^\nError: Compilation failed\n",
-    "contract": "Pie",
-    "seconds": 2.4
-  },
-  {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0x84d9ec85c9c568eb332b7226a8f826d897e0a4a8.sol",
-    "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "his warning.\n    function writeIndex(uint indexdate, string wedaddress, string partnernames, uint weddingdate, uint displaymultisig) {\n                        ^------------^\nError: Compilation failed\n",
-    "contract": "WedIndex",
-    "seconds": 2.3
-  },
-  {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0x958a8f594101d2c0485a52319f29b2647f2ebc06.sol",
-    "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": ".sol:215:57:\n    |\n215 |     function testDiff_sendMessage(string a0, string a1, string a2) public {\n    |                                                         ^^^^^^^^^\n\nError: Compilation failed\n",
-    "contract": "Marriage",
-    "seconds": 3.3
-  },
-  {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0xa1fceeff3acc57d257b917e30c4df661401d6431.sol",
-    "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": ":31:58:\n   |\n31 |     function testDiff_transfer(address a0, address[] a1, uint256[] a2) public {\n   |                                                          ^^^^^^^^^^^^\n\nError: Compilation failed\n",
-    "contract": "AirDropContract",
-    "seconds": 3.0
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "WhaleGiveaway1",
+    "seconds": 5.7
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/0x7d09edb07d23acb532a82be3da5c17d9d85806b4.sol",
@@ -585,39 +553,23 @@
     "verdict": "no_adversarial_test",
     "detail": "",
     "contract": "PoCGame",
-    "seconds": 6.4
+    "seconds": 6.5
   },
   {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0x9d06cbafa865037a01d322d3f4222fa3e04e5488.sol",
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0x806a6bd219f162442d992bdc4ee6eba1f2c5a707.sol",
     "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "ltaDiff.t.sol:29:17:\n   |\n29 |         vm.etch(0x788c45dd60ae4dbe5055b5ac02384d5dc84677b0, hex\"60206000f3\");\n   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nError: Compilation failed\n",
-    "contract": "Delta",
-    "seconds": 4.0
-  },
-  {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0xa46edd6a9a93feec36576ee5048146870ea2c3ae.sol",
-    "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "nction testDiff_transfer(address a0, address a1, address[] a2, uint256[] a3) public {\n   |                                                                      ^^^^^^^^^^^^\n\nError: Compilation failed\n",
-    "contract": "EBU",
-    "seconds": 2.5
-  },
-  {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0x8fd1e427396ddb511533cf9abdbebd0a7e08da35.sol",
-    "class": "unchecked_low_level_calls",
-    "verdict": "actor_fires",
+    "verdict": "actor_blind",
     "detail": "",
-    "contract": "TokenBank",
+    "contract": "Pie",
     "seconds": 6.2
   },
   {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0xb11b2fed6c9354f7aa2f658d3b4d7b31d8a13b77.sol",
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0x84d9ec85c9c568eb332b7226a8f826d897e0a4a8.sol",
     "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "mith/patched/DepositProxy.sol:14:9: Warning: Return value of low-level calls not used.\n        target.call.value(msg.value)(data);\n        ^--------------------------------^\nError: Compilation failed\n",
-    "contract": "DepositProxy",
-    "seconds": 2.4
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "WedIndex",
+    "seconds": 6.3
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/0x663e4229142a27f00bafb5d087e1e730648314c3.sol",
@@ -625,15 +577,47 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "PandaCore",
-    "seconds": 12.1
+    "seconds": 11.9
   },
   {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0xbaa3de6504690efb064420d89e871c27065cdd52.sol",
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0x8fd1e427396ddb511533cf9abdbebd0a7e08da35.sol",
     "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "lsmith/patched/VaultProxy.sol:14:9: Warning: Return value of low-level calls not used.\n        target.call.value(msg.value)(data);\n        ^--------------------------------^\nError: Compilation failed\n",
-    "contract": "VaultProxy",
-    "seconds": 2.2
+    "verdict": "actor_fires",
+    "detail": "",
+    "contract": "TokenBank",
+    "seconds": 5.9
+  },
+  {
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0x958a8f594101d2c0485a52319f29b2647f2ebc06.sol",
+    "class": "unchecked_low_level_calls",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "Marriage",
+    "seconds": 6.0
+  },
+  {
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0xa1fceeff3acc57d257b917e30c4df661401d6431.sol",
+    "class": "unchecked_low_level_calls",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "AirDropContract",
+    "seconds": 5.2
+  },
+  {
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0x9d06cbafa865037a01d322d3f4222fa3e04e5488.sol",
+    "class": "unchecked_low_level_calls",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "Delta",
+    "seconds": 5.3
+  },
+  {
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0xa46edd6a9a93feec36576ee5048146870ea2c3ae.sol",
+    "class": "unchecked_low_level_calls",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "EBU",
+    "seconds": 5.2
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/0xb0510d68f210b7db66e8c7c814f22680f2b8d1d6.sol",
@@ -644,12 +628,12 @@
     "seconds": 5.4
   },
   {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0xbebbfe5b549f5db6e6c78ca97cac19d1fb03082c.sol",
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0xb11b2fed6c9354f7aa2f658d3b4d7b31d8a13b77.sol",
     "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "test/solsmith/SolSmithVaultProxyDiff.t.sol:66:41:\n   |\n66 |     function testDiff_proxy(address a0, bytes a1) public {\n   |                                         ^^^^^^^^\n\nError: Compilation failed\n",
-    "contract": "VaultProxy",
-    "seconds": 2.2
+    "verdict": "actor_fires",
+    "detail": "",
+    "contract": "DepositProxy",
+    "seconds": 5.3
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/0xb37f18af15bafb869a065b61fc83cfc44ed9cc27.sol",
@@ -657,7 +641,7 @@
     "verdict": "actor_fires",
     "detail": "",
     "contract": "SimpleWallet",
-    "seconds": 5.1
+    "seconds": 5.2
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/0xb7c5c5aa4d42967efe906e1b66cb8df9cebf04f7.sol",
@@ -665,15 +649,15 @@
     "verdict": "actor_fires",
     "detail": "",
     "contract": "keepMyEther",
-    "seconds": 4.8
+    "seconds": 5.5
   },
   {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0xd2018bfaa266a9ec0a1a84b061640faa009def76.sol",
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0xbaa3de6504690efb064420d89e871c27065cdd52.sol",
     "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "used.\ntest/solsmith/patched/Pie.sol:44:9: Warning: Return value of low-level calls not used.\n        adr.call.value(msg.value)(data);\n        ^-----------------------------^\nError: Compilation failed\n",
-    "contract": "Pie",
-    "seconds": 2.2
+    "verdict": "actor_fires",
+    "detail": "",
+    "contract": "VaultProxy",
+    "seconds": 5.5
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/0xb620cee6b52f96f3c6b253e6eea556aa2d214a99.sol",
@@ -681,79 +665,79 @@
     "verdict": "no_adversarial_test",
     "detail": "",
     "contract": "DrainMe",
-    "seconds": 5.2
+    "seconds": 5.8
+  },
+  {
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0xbebbfe5b549f5db6e6c78ca97cac19d1fb03082c.sol",
+    "class": "unchecked_low_level_calls",
+    "verdict": "actor_fires",
+    "detail": "",
+    "contract": "VaultProxy",
+    "seconds": 5.4
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/0xd5967fed03e85d1cce44cab284695b41bc675b5c.sol",
     "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "olsmith/patched/demo.sol:16:13: Warning: Return value of low-level calls not used.\n            caddress.call(id,from,_tos[i],v);\n            ^------------------------------^\nError: Compilation failed\n",
+    "verdict": "actor_blind",
+    "detail": "",
     "contract": "demo",
-    "seconds": 2.1
+    "seconds": 5.6
+  },
+  {
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0xd2018bfaa266a9ec0a1a84b061640faa009def76.sol",
+    "class": "unchecked_low_level_calls",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "Pie",
+    "seconds": 5.7
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/0xdb1c55f6926e7d847ddf8678905ad871a68199d2.sol",
     "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "est/solsmith/SolSmithFreeEthDiff.t.sol:90:43:\n   |\n90 |     function testDiff_Command(address a0, bytes a1) public {\n   |                                           ^^^^^^^^\n\nError: Compilation failed\n",
+    "verdict": "actor_blind",
+    "detail": "",
     "contract": "FreeEth",
-    "seconds": 2.2
-  },
-  {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0xe09b1ab8111c2729a76f16de96bc86a7af837928.sol",
-    "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "e of low-level calls not used.\n        whale.call.value(donate_amount)(bytes4(keccak256(\"donate()\")));\n        ^------------------------------------------------------------^\nError: Compilation failed\n",
-    "contract": "FiftyFlip",
-    "seconds": 2.5
+    "seconds": 6.0
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/0xe4eabdca81e31d9acbc4af76b30f532b6ed7f3bf.sol",
     "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "ed.\ntest/solsmith/patched/Honey.sol:44:9: Warning: Return value of low-level calls not used.\n        adr.call.value(msg.value)(data);\n        ^-----------------------------^\nError: Compilation failed\n",
+    "verdict": "actor_blind",
+    "detail": "",
     "contract": "Honey",
-    "seconds": 2.1
-  },
-  {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0xe894d54dca59cb53fe9cbc5155093605c7068220.sol",
-    "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "  function testDiff_transfer(address a0, address a1, address[] a2, uint256 a3, uint256 a4) public {\n   |                                                        ^^^^^^^^^^^^\n\nError: Compilation failed\n",
-    "contract": "airDrop",
-    "seconds": 2.1
+    "seconds": 5.8
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/0xe82f0742a71a02b9e9ffc142fdcb6eb1ed06fb87.sol",
     "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "est/solsmith/SolSmithFreebieDiff.t.sol:90:43:\n   |\n90 |     function testDiff_Command(address a0, bytes a1) public {\n   |                                           ^^^^^^^^\n\nError: Compilation failed\n",
+    "verdict": "actor_blind",
+    "detail": "",
     "contract": "Freebie",
-    "seconds": 2.2
+    "seconds": 5.9
+  },
+  {
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0xe09b1ab8111c2729a76f16de96bc86a7af837928.sol",
+    "class": "unchecked_low_level_calls",
+    "verdict": "actor_fires",
+    "detail": "",
+    "contract": "FiftyFlip",
+    "seconds": 6.4
+  },
+  {
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0xe894d54dca59cb53fe9cbc5155093605c7068220.sol",
+    "class": "unchecked_low_level_calls",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "airDrop",
+    "seconds": 5.8
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/0xec329ffc97d75fe03428ae155fc7793431487f63.sol",
     "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "was given.\n  --> test/solsmith/SolSmithTokenSenderDiff.t.sol:78:28:\n   |\n78 |     function testDiff_fill(uint256[] a0) public {\n   |                            ^^^^^^^^^^^^\n\nError: Compilation failed\n",
+    "verdict": "actor_blind",
+    "detail": "",
     "contract": "TokenSender",
-    "seconds": 2.3
-  },
-  {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/0xf70d589d76eebdd7c12cc5eec99f8f6fa4233b9e.sol",
-    "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "solsmith/patched/WhaleGiveaway2.sol:44:9: Warning: Return value of low-level calls not used.\n        adr.call.value(msg.value)(data);\n        ^-----------------------------^\nError: Compilation failed\n",
-    "contract": "WhaleGiveaway2",
-    "seconds": 2.2
-  },
-  {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/king_of_the_ether_throne.sol",
-    "class": "unchecked_low_level_calls",
-    "verdict": "compile_error",
-    "detail": "test/solsmith/SolSmithKingOfTheEtherThroneDiff.t.sol:55:35:\n   |\n55 |     function testDiff_claimThrone(string a0) public {\n   |                                   ^^^^^^^^^\n\nError: Compilation failed\n",
-    "contract": "KingOfTheEtherThrone",
-    "seconds": 2.3
+    "seconds": 5.9
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/0xf2570186500a46986f3139f65afedc2afe4f445d.sol",
@@ -761,7 +745,7 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "RealOldFuckMaker",
-    "seconds": 4.8
+    "seconds": 6.2
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/0xf29ebe930a539a60279ace72c707cba851a57707.sol",
@@ -769,7 +753,15 @@
     "verdict": "actor_fires",
     "detail": "",
     "contract": "B",
-    "seconds": 4.8
+    "seconds": 6.3
+  },
+  {
+    "path": "corpus/smartbugs/unchecked_low_level_calls/0xf70d589d76eebdd7c12cc5eec99f8f6fa4233b9e.sol",
+    "class": "unchecked_low_level_calls",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "WhaleGiveaway2",
+    "seconds": 6.5
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/etherpot_lotto.sol",
@@ -777,7 +769,15 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "Lotto",
-    "seconds": 5.0
+    "seconds": 6.8
+  },
+  {
+    "path": "corpus/smartbugs/unchecked_low_level_calls/unchecked_return_value.sol",
+    "class": "unchecked_low_level_calls",
+    "verdict": "error",
+    "detail": "RuntimeError: solc failed for ReturnValue: res different compiler version (current compiler is 0.4.26+commit.4563c3fc.Darwin.appleclang - note that nightly builds are considered to be strictly less th",
+    "contract": "ReturnValue",
+    "seconds": 1.2
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/lotto.sol",
@@ -785,15 +785,15 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "Lotto",
-    "seconds": 4.7
+    "seconds": 6.7
   },
   {
-    "path": "corpus/smartbugs/bad_randomness/blackjack.sol",
-    "class": "bad_randomness",
-    "verdict": "compile_error",
-    "detail": "ackDiff.t.sol:27:17:\n   |\n27 |         vm.etch(0xa65d59708838581520511d98fb8b5d1f76a96cad, hex\"60206000f3\");\n   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nError: Compilation failed\n",
-    "contract": "BlackJack",
-    "seconds": 3.2
+    "path": "corpus/smartbugs/unchecked_low_level_calls/king_of_the_ether_throne.sol",
+    "class": "unchecked_low_level_calls",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "KingOfTheEtherThrone",
+    "seconds": 6.9
   },
   {
     "path": "corpus/smartbugs/unchecked_low_level_calls/mishandled.sol",
@@ -801,15 +801,23 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "SendBack",
-    "seconds": 4.6
+    "seconds": 5.9
   },
   {
-    "path": "corpus/smartbugs/bad_randomness/lottery.sol",
+    "path": "corpus/smartbugs/bad_randomness/blackjack.sol",
     "class": "bad_randomness",
-    "verdict": "compile_error",
-    "detail": "ery.sol:63:6: Warning: No visibility specified. Defaulting to \"public\". \n     function destroy() {\n     ^ (Relevant source part starts here and spans across multiple lines).\nError: Compilation failed\n",
-    "contract": "Lottery",
-    "seconds": 3.1
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "BlackJack",
+    "seconds": 6.5
+  },
+  {
+    "path": "corpus/smartbugs/bad_randomness/guess_the_random_number.sol",
+    "class": "bad_randomness",
+    "verdict": "actor_fires",
+    "detail": "",
+    "contract": "GuessTheRandomNumberChallenge",
+    "seconds": 5.8
   },
   {
     "path": "corpus/smartbugs/bad_randomness/etheraffle.sol",
@@ -817,7 +825,15 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "Ethraffle_v4b",
-    "seconds": 5.1
+    "seconds": 6.1
+  },
+  {
+    "path": "corpus/smartbugs/bad_randomness/lottery.sol",
+    "class": "bad_randomness",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "Lottery",
+    "seconds": 5.9
   },
   {
     "path": "corpus/smartbugs/bad_randomness/random_number_generator.sol",
@@ -827,59 +843,35 @@
     "seconds": 1.1
   },
   {
-    "path": "corpus/smartbugs/unchecked_low_level_calls/unchecked_return_value.sol",
-    "class": "unchecked_low_level_calls",
-    "verdict": "error",
-    "detail": "RuntimeError: solc failed for ReturnValue: res different compiler version (current compiler is 0.4.26+commit.4563c3fc.Darwin.appleclang - note that nightly builds are considered to be strictly less th",
-    "contract": "ReturnValue",
-    "seconds": 7.0
-  },
-  {
-    "path": "corpus/smartbugs/bad_randomness/guess_the_random_number.sol",
-    "class": "bad_randomness",
-    "verdict": "no_adversarial_test",
-    "detail": "",
-    "contract": "GuessTheRandomNumberChallenge",
-    "seconds": 5.2
-  },
-  {
     "path": "corpus/smartbugs/bad_randomness/lucky_doubler.sol",
     "class": "bad_randomness",
     "verdict": "actor_blind",
     "detail": "",
     "contract": "LuckyDoubler",
-    "seconds": 5.5
-  },
-  {
-    "path": "corpus/smartbugs/bad_randomness/old_blockhash.sol",
-    "class": "bad_randomness",
-    "verdict": "no_adversarial_test",
-    "detail": "",
-    "contract": "PredictTheBlockHashChallenge",
-    "seconds": 5.2
-  },
-  {
-    "path": "corpus/smartbugs/time_manipulation/ether_lotto.sol",
-    "class": "time_manipulation",
-    "verdict": "compile_error",
-    "detail": ".sol:33:5: Warning: No visibility specified. Defaulting to \"public\". \n    function play() payable {\n    ^ (Relevant source part starts here and spans across multiple lines).\nError: Compilation failed\n",
-    "contract": "EtherLotto",
-    "seconds": 3.0
+    "seconds": 6.4
   },
   {
     "path": "corpus/smartbugs/time_manipulation/roulette.sol",
     "class": "time_manipulation",
     "verdict": "error",
     "detail": "no fuzzable entrypoints",
-    "seconds": 0.9
+    "seconds": 1.0
   },
   {
-    "path": "corpus/smartbugs/bad_randomness/smart_billions.sol",
+    "path": "corpus/smartbugs/bad_randomness/old_blockhash.sol",
     "class": "bad_randomness",
-    "verdict": "compile_error",
-    "detail": "onsDiff.t.sol:27:17:\n   |\n27 |         vm.etch(0x5ace17f87c7391e5792a7683069a8025b83bbd85, hex\"60206000f3\");\n   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nError: Compilation failed\n",
-    "contract": "SmartBillions",
-    "seconds": 4.1
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "PredictTheBlockHashChallenge",
+    "seconds": 6.1
+  },
+  {
+    "path": "corpus/smartbugs/time_manipulation/ether_lotto.sol",
+    "class": "time_manipulation",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "EtherLotto",
+    "seconds": 5.9
   },
   {
     "path": "corpus/smartbugs/time_manipulation/governmental_survey.sol",
@@ -887,7 +879,7 @@
     "verdict": "no_adversarial_test",
     "detail": "",
     "contract": "Governmental",
-    "seconds": 4.6
+    "seconds": 5.9
   },
   {
     "path": "corpus/smartbugs/time_manipulation/lottopollo.sol",
@@ -895,7 +887,15 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "lottopollo",
-    "seconds": 4.4
+    "seconds": 5.6
+  },
+  {
+    "path": "corpus/smartbugs/bad_randomness/smart_billions.sol",
+    "class": "bad_randomness",
+    "verdict": "actor_blind",
+    "detail": "",
+    "contract": "SmartBillions",
+    "seconds": 7.2
   },
   {
     "path": "corpus/smartbugs/time_manipulation/timed_crowdsale.sol",
@@ -903,6 +903,6 @@
     "verdict": "actor_blind",
     "detail": "",
     "contract": "TimedCrowdsale",
-    "seconds": 3.6
+    "seconds": 5.3
   }
 ]
