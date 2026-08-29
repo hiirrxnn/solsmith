@@ -109,14 +109,22 @@ Over all 114 SmartBugs contracts in the five classes with an actor:
 
 | class | n | fires | blind | undecided | reach |
 |---|---|---|---|---|---|
-| `access_control` | 18 | **8** | 9 | 1 | 47% |
-| `unchecked_low_level_calls` | 52 | **13** | 34 | 5 | 28% |
+| `access_control` | 18 | **6** | 11 | 1 | 35% |
+| `unchecked_low_level_calls` | 52 | **16** | 31 | 5 | 34% |
 | `reentrancy` | 31 | **7** | 22 | 2 | 24% |
 | `bad_randomness` | 8 | **2** | 5 | 1 | 29% |
 | `time_manipulation` | 5 | 0 | 2 | 3 | **0%** |
 
-**30 exploits demonstrated, 102 of 114 contracts decided.** The first pass decided 61 and
-fired on 20; the gain is entirely synthesis defects removed, not a cleverer actor.
+**31 exploits demonstrated, 102 of 114 contracts decided.** The first pass decided 61 and
+fired on 20; the gain is almost entirely synthesis defects removed, not cleverer actors.
+
+**`access_control` fell from 47% to 35%, and that is the improvement.** Its old oracle
+counted *any call that did not revert* as a successful exploit. Most functions accept an
+unauthorised caller and simply do nothing interesting, so that number was inflated with
+cases where nothing was exploited. The actor now requires an observable consequence --
+the contract has no code left, its balance was emptied, or the attacker came out ahead --
+and reports two fewer, sounder results. A reach figure that drops when the oracle is
+tightened is the right direction; the earlier one should not be quoted.
 
 **20 real exploits demonstrated on historically vulnerable contracts.** Before this, only
 the reentrancy actor had ever been shown to fire, on one fixture. Access-control and
@@ -169,6 +177,21 @@ that makes timestamp dependence a vulnerability: a proposer picks it within a to
 so `now % 15 == 0` is a condition the adversary arranges rather than waits for. Every
 adversarial attempt now sweeps a 15-second window, which is harmless for the other
 classes and necessary for this one.
+
+**Two more actors were hardcoded to `deposit()` / `withdraw()`.** The reentrancy actor
+was fixed early; the unchecked-call and access-control actors were not, and between them
+they cover 70 of the 114 contracts. Both now build their calls from the ABI. Reach on
+`unchecked_low_level_calls` went 28% -> 34% on that change alone.
+
+**The unchecked-call oracle accepted correct behaviour.** It returned true whenever the
+target's withdrawal call reported success -- but a contract that *pays properly* also
+reports success. The bug is a **silent** failure, so delivery has to be checked too: the
+actor now requires the target to report success while its own balance did not move.
+
+**Block-time search ran for every class.** Sweeping the 15-second window multiplies each
+adversarial test by 15 for classes that gain nothing from it, and the access-control
+actor -- which probes a dozen entrypoints per attempt -- ran out of gas doing so. The
+sweep is now enabled only for timestamp- and randomness-derived findings.
 
 **The weak-randomness actor guessed a formula.** It called a hardcoded `draw()` and
 compared the return value against one entropy derivation. Nothing in the corpus is shaped

@@ -199,6 +199,21 @@ FORGE_STD_MIN = (0, 8, 13)
 # of every adversarial test by more than that.
 WARP_WINDOW = 15
 
+# Only these actors gain anything from block-time search. Sweeping the window for every
+# class multiplies each adversarial test by WARP_WINDOW for no benefit, and the
+# access-control actor -- which probes a dozen entrypoints per attempt -- ran out of gas
+# doing it.
+TIME_SENSITIVE_DETECTORS = frozenset({
+    "timestamp", "block-other-parameters", "weak-prng",
+})
+
+
+def warp_window_for(findings: list[dict] | None) -> int:
+    for f in findings or []:
+        if f.get("detector") in TIME_SENSITIVE_DETECTORS:
+            return WARP_WINDOW
+    return 0
+
 
 def needs_bytecode_deployment(source: str) -> bool:
     """Whether this contract is too old to be imported by a forge-std harness."""
@@ -662,7 +677,8 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
 
     # CONDITIONAL only: a STRICT harness has no adversarial actor to hand slots to.
     common["storage_helper"] += (_SLOTS_HELPER.format(n_hint_slots=n_slots)
-                                 + _ATTEMPT_HELPER.format(warp_window=WARP_WINDOW))
+                                 + _ATTEMPT_HELPER.format(
+                                     warp_window=warp_window_for(findings)))
     adv = "\n".join(
         _ADV_TEST.format(fn=f.get("fn", f"case{i}"), detector=f.get("detector", "?"),
                          target=f.get("target", "?"), n_hint_slots=n_slots)
@@ -722,19 +738,31 @@ contract Attacker {
 
 ACCESS_CONTROL_ATTACKER = _ATTACKER_HEADER + """
 contract Attacker {
-    /// Succeeds iff an unauthorised caller can mutate privileged state. The attacker is
-    /// never granted a role, so any accepted call is by definition unprotected.
+    /// The attacker is never granted a role, so anything it can make the contract *do*
+    /// is by definition unprotected. Every state-mutating entrypoint is probed, taken
+    /// from the ABI rather than from a list of OpenZeppelin names -- the contracts that
+    /// carry this bug predate those conventions.
+    ///
+    /// "The call did not revert" is far too weak a success test: most functions accept
+    /// an unauthorised caller and simply do nothing interesting. Three consequences are
+    /// checked instead, each observable without cheatcodes and each unambiguously the
+    /// bug:
+    ///
+    ///   * the contract no longer has code -- an unprotected `selfdestruct`;
+    ///   * its balance was emptied;
+    ///   * the attacker came out ahead.
     function attack(address t, uint256[] memory) external payable returns (bool) {
-        string[4] memory probes = [
-            "initialize(address)", "setOwner(address)",
-            "transferOwnership(address)", "grantRole(bytes32,address)"
-        ];
-        for (uint256 i = 0; i < probes.length; ++i) {
-            bytes memory payload = i == 3
-                ? abi.encodeWithSignature(probes[i], bytes32(0), address(this))
-                : abi.encodeWithSignature(probes[i], address(this));
-            (bool ok, ) = t.call(payload);
-            if (ok) return true;
+        uint256 balanceBefore = address(this).balance;
+        uint256 targetBefore = t.balance;
+
+        bytes[] memory payloads;
+__PROBE_PAYLOADS__
+        for (uint256 i = 0; i < payloads.length; ++i) {
+            (bool ok, ) = t.call(payloads[i]);
+            ok;
+            if (t.code.length == 0) return true;                       // destroyed
+            if (targetBefore > 0 && t.balance == 0) return true;       // emptied
+            if (address(this).balance > balanceBefore) return true;    // profited
         }
         return false;
     }
@@ -745,16 +773,27 @@ contract Attacker {
 
 UNCHECKED_CALL_ATTACKER = _ATTACKER_HEADER + """
 contract Attacker {
-    /// Always reverts on receive. A target that ignores the return value of a low-level
-    /// send will proceed as though payment succeeded; one that checks will revert.
+    /// Refuses every incoming payment. A target that ignores the return value of a
+    /// low-level send proceeds as though the payment landed; one that checks it reverts.
+    ///
+    /// The entrypoints are taken from the ABI rather than assumed to be named `deposit`
+    /// and `withdraw`. This is the largest class in the corpus and the names in it are
+    /// arbitrary, so hardcoding them meant the actor called nothing that existed and
+    /// reported every contract un-exploitable.
     bool internal reject = true;
 
     function attack(address t, uint256[] memory) external payable returns (bool) {
-        (bool ok, ) = t.call{value: 1 ether}(abi.encodeWithSignature("deposit()"));
-        if (!ok) return false;
-        (bool sent, ) = t.call(abi.encodeWithSignature("withdraw()"));
-        // Exploit succeeds when the target reports success despite delivery failing.
-        return sent;
+        (bool funded, ) = t.call{value: 1 ether}(__FUND_CALL__);
+        funded;   // a contract needing no deposit is still worth probing
+
+        uint256 before = address(this).balance;
+        (bool reported, ) = t.call(__DRAIN_CALL__);
+
+        // The bug is a *silent* failure: the target reports success while delivering
+        // nothing, because it never looked at what its send returned. Requiring only
+        // `reported` would also accept a contract that paid correctly -- which is the
+        // opposite of the finding -- so delivery has to be checked too.
+        return reported && address(this).balance == before;
     }
 
     receive() external payable {
@@ -891,7 +930,8 @@ ATTACKER_STUB = REENTRANCY_ATTACKER          # backwards-compatible alias
 def select_attacker(findings: list[dict] | None,
                     fund_sig: str = "deposit()", drain_sig: str = "withdraw()",
                     fund_call: str = "", drain_call: str = "",
-                    guess_sig: str = "guess(uint256)", stake: str = "1 ether") -> str:
+                    guess_sig: str = "guess(uint256)", stake: str = "1 ether",
+                    probe_payloads: str = "        payloads = new bytes[](0);\n") -> str:
     """Choose the adversarial actor, bound to this contract's actual entrypoints.
 
     The signatures used to be literal `deposit()` / `withdraw()`. That works on a fixture
@@ -920,6 +960,7 @@ def select_attacker(findings: list[dict] | None,
                .replace("__DRAIN_CALL__", drain_call)
                .replace("__FUND_SIG__", fund_sig)
                .replace("__DRAIN_SIG__", drain_sig)
+               .replace("__PROBE_PAYLOADS__", probe_payloads)
                .replace("__GUESS_SIG__", f'"{guess_sig}"')
                .replace("__STAKE__", stake))
 
@@ -959,6 +1000,24 @@ def attacker_payload(ep: Entrypoint | None, fallback_sig: str,
         return f'abi.encodeWithSignature("{fallback_sig}")'
     args = "".join(f", {_actor_arg(t, amount_expr)}" for t, _ in ep.params)
     return f'abi.encodeWithSignature("{ep.sig}"{args})'
+
+
+def render_probe_payloads(eps: list[Entrypoint], limit: int = 12) -> str:
+    """A Solidity array of encoded calls to every state-mutating entrypoint.
+
+    The access-control actor used to probe four hardcoded names -- `initialize`,
+    `setOwner`, `transferOwnership`, `grantRole`. Those are the OpenZeppelin spellings;
+    the contracts that actually carry this bug are pre-standard and name things whatever
+    they like, so the probe missed the privileged function it was looking for.
+    """
+    targets = [e for e in eps if not e.is_view][:limit]
+    if not targets:
+        return "        payloads = new bytes[](0);\n"
+    lines = [f"        payloads = new bytes[]({len(targets)});\n"]
+    for i, e in enumerate(targets):
+        args = "".join(f", {_actor_arg(t, '1 ether')}" for t, _ in e.params)
+        lines.append(f'        payloads[{i}] = abi.encodeWithSignature("{e.sig}"{args});\n')
+    return "".join(lines)
 
 
 def discover_guess(eps: list[Entrypoint]) -> Entrypoint | None:
@@ -1081,7 +1140,8 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
         )
         if mode is not EquivalenceMode.STRICT:
             body["storage_helper"] += (_SLOTS_HELPER.format(n_hint_slots=n_slots)
-                                       + _ATTEMPT_HELPER.format(warp_window=WARP_WINDOW))
+                                       + _ATTEMPT_HELPER.format(
+                                     warp_window=warp_window_for(findings)))
             fund_ep, drain_ep = discover_actors(eps, drain_hint)
             body["adv_tests"] = "\n".join(
                 _ADV_TEST.format(fn=f.get("fn", f"case{i}"),
@@ -1095,7 +1155,8 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
                     findings,
                     fund_call=attacker_payload(fund_ep, "deposit()"),
                     drain_call=attacker_payload(drain_ep, "withdraw()"),
-                    guess_sig=(g.sig if (g := discover_guess(eps)) else "guess(uint256)")))
+                    guess_sig=(g.sig if (g := discover_guess(eps)) else "guess(uint256)"),
+                    probe_payloads=render_probe_payloads(eps)))
         return write_harness(out_dir, f"SolSmith{contract}Diff", template.format(**body))
 
     fund_ep, drain_ep = discover_actors(eps, drain_hint)
@@ -1106,7 +1167,8 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
             findings,
             fund_call=attacker_payload(fund_ep, "deposit()"),
             drain_call=attacker_payload(drain_ep, "withdraw()"),
-            guess_sig=(g.sig if (g := discover_guess(eps)) else "guess(uint256)")),
+            guess_sig=(g.sig if (g := discover_guess(eps)) else "guess(uint256)"),
+            probe_payloads=render_probe_payloads(eps)),
     )
 
 

@@ -183,7 +183,8 @@ def test_strict_harness_has_no_attacker():
 
 def test_detector_selects_the_matching_attacker():
     assert "depth" in select_attacker([{"detector": "reentrancy-eth"}])
-    assert "initialize(address)" in select_attacker([{"detector": "suicidal"}])
+    # the access-control actor now probes the ABI, not a list of OpenZeppelin names
+    assert "t.code.length == 0" in select_attacker([{"detector": "suicidal"}])
     assert "refuse" in select_attacker([{"detector": "unchecked-lowlevel"}])
     # the weak-randomness actor now reads storage rather than guessing one formula
     assert "hints" in select_attacker([{"detector": "weak-prng"}])
@@ -375,7 +376,7 @@ def test_adversarial_attempts_sweep_a_window_of_timestamps():
                    _eps(), findings=[{"detector": "timestamp", "fn": "x"}])
     assert src.count("function _attempt(") == 1
     assert "vm.warp(t0 + i)" in src
-    assert f"i <= {WARP_WINDOW}" in src
+    assert f"i <= {WARP_WINDOW}" in src        # timestamp finding -> full window
     assert "vm.warp(t0);" in src            # the window is restored afterwards
 
 
@@ -401,3 +402,47 @@ def test_bare_signature_placeholders_are_never_left_unquoted():
         for placeholder in ("__FUND_SIG__", "__DRAIN_SIG__", "__FUND_CALL__",
                             "__DRAIN_CALL__", "__GUESS_SIG__", "__STAKE__"):
             assert placeholder not in src, (detector, placeholder)
+
+
+def test_only_time_sensitive_actors_sweep_the_clock():
+    """Sweeping for every class multiplies each adversarial test by the window for no
+    benefit; the access-control actor probes a dozen entrypoints per attempt and ran out
+    of gas doing it."""
+    from solsmith.verify.harness_gen import WARP_WINDOW, warp_window_for
+
+    assert warp_window_for([{"detector": "timestamp"}]) == WARP_WINDOW
+    assert warp_window_for([{"detector": "weak-prng"}]) == WARP_WINDOW
+    assert warp_window_for([{"detector": "reentrancy-eth"}]) == 0
+    assert warp_window_for([{"detector": "suicidal"}]) == 0
+    assert warp_window_for([]) == 0
+
+
+def test_the_access_control_oracle_requires_a_consequence():
+    """"the call did not revert" is far too weak -- most functions accept an
+    unauthorised caller and do nothing interesting."""
+    from solsmith.verify.harness_gen import select_attacker
+
+    src = select_attacker([{"detector": "suicidal"}])
+    assert "t.code.length == 0" in src                      # destroyed
+    assert "t.balance == 0" in src                          # emptied
+    assert "address(this).balance > balanceBefore" in src    # profited
+
+
+def test_probe_payloads_skip_view_functions():
+    from solsmith.verify.harness_gen import Entrypoint, render_probe_payloads
+
+    eps = [Entrypoint(name="owner", sig="owner()", is_view=True),
+           Entrypoint(name="SetOwner", sig="SetOwner(address)",
+                      params=[("address", "a0")])]
+    out = render_probe_payloads(eps)
+    assert "SetOwner(address)" in out and "owner()" not in out
+    assert "new bytes[](1)" in out
+
+
+def test_the_unchecked_call_oracle_requires_silent_failure():
+    """Requiring only "the target reported success" would also accept a contract that
+    paid correctly -- the opposite of the finding."""
+    from solsmith.verify.harness_gen import select_attacker
+
+    src = select_attacker([{"detector": "unchecked-lowlevel"}])
+    assert "reported && address(this).balance == before" in src
