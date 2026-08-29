@@ -75,7 +75,7 @@ cd tools && npm install && export PATH="$PWD:$PATH" && cd ..   # solc-js shim, s
 python -m solsmith.cli analyse fixtures/Vault.sol -v
 python -m solsmith.cli frontier fixtures/Roles.sol --fn sweep
 python -m solsmith.cli patterns
-pytest -q                                                       # 199 tests
+pytest -q                                                       # 205 tests
 ```
 
 The measured loop needs Foundry (`brew install foundry`):
@@ -178,7 +178,7 @@ taken has to be explicit.
 
 ## Status
 
-**Working end to end on real Solidity** (199 tests):
+**Working end to end on real Solidity** (205 tests):
 
 - solc-js shim so Slither runs without network access to the official binaries
 - `FunctionFacts` extraction from the Slither IR — hybrid: detector-backed where Slither
@@ -586,6 +586,44 @@ With GUF meaningful, SCPatcher's Eq. 2 does visibly what the paper claims. Retri
 `S_sem / ln(f + ε)` rewards 890 independent reuses. For an arithmetic function that is
 the right exemplar, and it is the correct answer for a reason the encoder alone could not
 have produced. At max GUF 31 every candidate scored Low and the term did nothing.
+
+### The code layer is a graph, not a bag of nodes
+
+Until recently the code layer held ~100k `Function` nodes and **zero edges** — `cli.py`
+called `upsert_code_graph(nodes, [])` literally. `schema.py` declared the whole
+vocabulary and `extract.py` computed it, but the ingestion path the CLI actually uses
+produced none of it, and there were no `Contract` or `StateVar` nodes for edges to
+attach to. The honest answer to *"what makes this a knowledge graph rather than a vector
+store?"* was: nothing.
+
+Ingestion now emits the full vocabulary:
+
+```
+Contract -DECLARES-> Function        Function -READS->      StateVar
+Contract -OWNS->     StateVar        Function -WRITES->     StateVar
+Function -CALLS->    Function        Function -GUARDED_BY-> Modifier
+```
+
+`CALLS` resolves **only inside the declaring contract**. A same-named function in another
+contract is an *external* call with different semantics — already recorded as the
+`n_external_calls` fact — and inventing an edge to whichever namesake happened to be in
+the corpus would be worse than having none.
+
+**And the edges are traversed, not merely stored.** `GraphStore.function_context` walks
+`READS`/`WRITES`, `GUARDED_BY` and `CALLS` for each retrieved exemplar, so the prompt
+carries the state declarations and guards around a function rather than a bare body:
+
+```
+Ref 1: [Trust: High | Freq: 890] SafeMath.mul(uint256,uint256)
+   touches state: uint256 public totalSupply
+   guarded by: onlyOwner
+   calls: assert(bool)
+```
+
+SCPatcher's Figure 2 shows the function body alone. Whether a withdrawal is guarded, and
+by what, is a fact about its *neighbourhood* — which is the argument for holding this in a
+graph at all. Traversal happens only for the final K: walking fifty candidates to discard
+forty-seven would be wasted queries.
 
 ### Corpus scale: what makes GUF a real signal
 

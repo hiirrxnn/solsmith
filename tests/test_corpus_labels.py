@@ -138,7 +138,7 @@ def test_oversized_sources_are_skipped(tmp_path, monkeypatch):
     small.write_text("pragma solidity ^0.8.20; contract S {}")
 
     seen = []
-    monkeypatch.setattr(mod, "_ingest_one", lambda a: (seen.append(a[0]), ([], None))[1])
+    monkeypatch.setattr(mod, "_ingest_one", lambda a: (seen.append(a[0]), ([], [], None))[1])
     mod.ingest_corpus(tmp_path)
     assert str(small) in seen
     assert str(big) not in seen
@@ -157,7 +157,7 @@ def test_trust_is_assigned_after_every_file_not_per_worker(tmp_path, monkeypatch
         (tmp_path / f"{i}.sol").write_text("pragma solidity ^0.8.20; contract C {}")
 
     it = iter(rows)
-    monkeypatch.setattr(mod, "_ingest_one", lambda a: ([next(it)], None))
+    monkeypatch.setattr(mod, "_ingest_one", lambda a: ([next(it)], [], None))
     docs, failures = mod.ingest_corpus(tmp_path)
     assert failures == []
     assert {d.guf for d in docs} == {3}          # every copy sees the global count
@@ -167,7 +167,90 @@ def test_a_failing_file_is_recorded_not_raised(tmp_path, monkeypatch):
     from solsmith.kg import corpus as mod
 
     (tmp_path / "a.sol").write_text("pragma solidity ^0.8.20; contract A {}")
-    monkeypatch.setattr(mod, "_ingest_one", lambda a: ([], "SlitherError: nope"))
+    monkeypatch.setattr(mod, "_ingest_one", lambda a: ([], [], "SlitherError: nope"))
     docs, failures = mod.ingest_corpus(tmp_path)
     assert docs == [] and len(failures) == 1
     assert "SlitherError" in failures[0][1]
+
+
+# ───────────────────────────────────────────── code-layer graph
+
+def _fn(**kw):
+    from solsmith.kg.corpus import FunctionDoc
+    base = dict(id="f1", file="a.sol", contract="C", name="f", signature="f()",
+                visibility="public", source="function f() public {}", contract_id="c1")
+    base.update(kw)
+    return FunctionDoc(**base)
+
+
+def _contract(**kw):
+    from solsmith.kg.corpus import ContractDoc
+    base = dict(id="c1", name="C", file="a.sol",
+                state_vars=[{"name": "total", "type": "uint256", "visibility": "public",
+                             "is_constant": False, "is_immutable": False}])
+    base.update(kw)
+    return ContractDoc(**base)
+
+
+def test_the_code_layer_has_edges_not_just_nodes():
+    """104k Function nodes with no relations is a vector store, not a knowledge graph."""
+    from collections import Counter
+
+    from solsmith.kg.corpus import graph_elements
+
+    funcs = [_fn(reads=["total"], writes=["total"], modifiers=["onlyOwner"])]
+    nodes, edges = graph_elements(funcs, [_contract()])
+    labels = Counter(n["__label"] for n in nodes)
+    rels = Counter(e["rel"] for e in edges)
+    assert labels["Contract"] == 1 and labels["StateVar"] == 1 and labels["Function"] == 1
+    assert rels["OWNS"] == 1 and rels["DECLARES"] == 1
+    assert rels["READS"] == 1 and rels["WRITES"] == 1 and rels["GUARDED_BY"] == 1
+
+
+def test_calls_resolve_only_inside_the_declaring_contract():
+    """A same-named function in another contract is an *external* call with different
+    semantics; inventing an edge to it would be worse than having none."""
+    from solsmith.kg.corpus import graph_elements
+
+    a = _fn(id="f1", signature="a()", calls=["b()"], contract_id="c1")
+    b = _fn(id="f2", signature="b()", contract_id="c1")
+    other = _fn(id="f3", signature="b()", contract_id="c2", contract="D")
+    _, edges = graph_elements([a, b, other], [_contract(), _contract(id="c2", name="D")])
+    calls = [e for e in edges if e["rel"] == "CALLS"]
+    assert len(calls) == 1
+    assert calls[0]["src"] == "f1" and calls[0]["dst"] == "f2"
+
+
+def test_a_call_to_a_function_outside_the_corpus_yields_no_edge():
+    from solsmith.kg.corpus import graph_elements
+
+    _, edges = graph_elements([_fn(calls=["nowhere()"])], [_contract()])
+    assert not [e for e in edges if e["rel"] == "CALLS"]
+
+
+def test_a_read_of_an_unknown_variable_yields_no_edge():
+    """Inherited state is owned by a base contract we may not have ingested."""
+    from solsmith.kg.corpus import graph_elements
+
+    _, edges = graph_elements([_fn(reads=["inherited"])], [_contract()])
+    assert not [e for e in edges if e["rel"] == "READS"]
+
+
+def test_a_modifier_node_is_emitted_once_per_contract():
+    from solsmith.kg.corpus import graph_elements
+
+    funcs = [_fn(id="f1", signature="a()", modifiers=["onlyOwner"]),
+             _fn(id="f2", signature="b()", modifiers=["onlyOwner"])]
+    nodes, edges = graph_elements(funcs, [_contract()])
+    assert sum(n["__label"] == "Modifier" for n in nodes) == 1
+    assert sum(e["rel"] == "GUARDED_BY" for e in edges) == 2
+
+
+def test_every_emitted_relation_is_in_the_schema_vocabulary():
+    from solsmith.kg.corpus import graph_elements
+    from solsmith.kg.schema import RELATIONSHIPS
+
+    funcs = [_fn(reads=["total"], writes=["total"], modifiers=["m"], calls=["f()"])]
+    _, edges = graph_elements(funcs, [_contract()])
+    for e in edges:
+        assert e["rel"] in RELATIONSHIPS, e["rel"]

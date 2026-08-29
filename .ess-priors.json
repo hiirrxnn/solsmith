@@ -2,12 +2,15 @@
   "gas.storage_to_memory_cache": {
     "pattern_id": "gas.storage_to_memory_cache",
     "runtime_deltas": [
+      -188,
       -188
     ],
     "deploy_deltas": [
+      400,
       400
     ],
     "solc_versions": [
+      "0.8.35",
       "0.8.35"
     ],
     "solc_version": "0.8.35",

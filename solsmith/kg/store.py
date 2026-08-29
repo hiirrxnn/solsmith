@@ -155,6 +155,41 @@ class GraphStore:
         n = (rec["n"] if rec else 0) or 0
         return 1.0 / (1.0 + float(n))
 
+    def function_context(self, function_id: str) -> dict:
+        """The graph neighbourhood a retrieved exemplar needs to be readable.
+
+        A bare function body is often not enough to imitate safely: the reader needs the
+        declarations of the state it touches, the modifiers guarding it, and the helpers
+        it calls. Those are exactly `READS`/`WRITES`, `GUARDED_BY` and `CALLS`, so this
+        is the one place the code layer is *traversed* rather than merely stored --
+        without it the layer is a vector index over node properties and the word "graph"
+        does no work.
+        """
+        query = """
+            MATCH (f:Function {id: $fid})
+            OPTIONAL MATCH (f)-[:READS|WRITES]->(v:StateVar)
+            OPTIONAL MATCH (f)-[:GUARDED_BY]->(m:Modifier)
+            OPTIONAL MATCH (f)-[:CALLS]->(g:Function)
+            OPTIONAL MATCH (c:Contract)-[:DECLARES]->(f)
+            RETURN c.name AS contract,
+                   collect(DISTINCT {name: v.name, type: v.type,
+                                     visibility: v.visibility}) AS state,
+                   collect(DISTINCT m.name) AS modifiers,
+                   collect(DISTINCT {signature: g.signature, source: g.source}) AS callees
+        """
+        with self.session() as s:
+            rec = s.run(query, fid=function_id).single()
+        if rec is None:
+            return {"contract": None, "state": [], "modifiers": [], "callees": []}
+        return {
+            "contract": rec["contract"],
+            # OPTIONAL MATCH yields a row of nulls when nothing matched, which collect()
+            # turns into a single all-null map rather than an empty list.
+            "state": [v for v in rec["state"] if v.get("name")],
+            "modifiers": [m for m in rec["modifiers"] if m],
+            "callees": [g for g in rec["callees"] if g.get("signature")],
+        }
+
     # ---------------------------------------------------------------- code layer
     def upsert_code_graph(self, nodes: list[dict[str, Any]], edges: list[dict[str, Any]],
                           batch_size: int = 1000) -> None:

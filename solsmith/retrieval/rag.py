@@ -26,7 +26,7 @@ import json
 import math
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -48,14 +48,37 @@ class Reference:
     s_final: float               # after trust rescoring; lower is better
     trust: str                   # High | Med | Low
 
+    # Graph neighbourhood, when a store was available to traverse for it: the state the
+    # exemplar touches, the modifiers guarding it, the helpers it calls.
+    context: dict = field(default_factory=dict)
+
     def to_prompt_block(self, index: int, max_chars: int = 1200) -> str:
-        """Render in the shape of SCPatcher Figure 2's KG Semantic Reference."""
+        """Render in the shape of SCPatcher Figure 2's KG Semantic Reference.
+
+        Figure 2 shows the function body alone. A body alone is frequently not enough to
+        imitate safely -- whether a withdrawal is guarded, and by what, is a fact about
+        its *neighbourhood* -- so when the graph could be traversed the declarations and
+        guards come with it.
+        """
         src = self.doc.source
         if len(src) > max_chars:
             src = src[:max_chars] + "\n// ... truncated"
-        return (f"Ref {index}: [Trust: {self.trust} | Freq: {self.doc.guf}] "
-                f"{self.doc.contract}.{self.doc.signature}\n"
-                f"```solidity\n{src}\n```")
+        block = (f"Ref {index}: [Trust: {self.trust} | Freq: {self.doc.guf}] "
+                 f"{self.doc.contract}.{self.doc.signature}\n"
+                 f"```solidity\n{src}\n```")
+
+        state = self.context.get("state") or []
+        mods = self.context.get("modifiers") or []
+        callees = self.context.get("callees") or []
+        if state:
+            decls = "; ".join(f"{v['type']} {v.get('visibility', '')} {v['name']}".strip()
+                              for v in state[:6])
+            block += f"\n   touches state: {decls}"
+        if mods:
+            block += f"\n   guarded by: {', '.join(mods)}"
+        if callees:
+            block += f"\n   calls: {', '.join(c['signature'] for c in callees[:4])}"
+        return block
 
 
 def signature_compatible(query_types: Sequence[str], cand_types: Sequence[str]) -> bool:
@@ -145,8 +168,12 @@ class CodeIndex:
     # ------------------------------------------------------------------ retrieval
     def search(self, query_source: str, query_signature: str = "",
                initial_k: int = INITIAL_K, final_k: int = FINAL_K, eps: float = EPS,
-               exclude_ids: Sequence[str] = ()) -> list[Reference]:
-        """Full four-step pipeline. Returns at most `final_k` references."""
+               exclude_ids: Sequence[str] = (), store=None) -> list[Reference]:
+        """Full four-step pipeline. Returns at most `final_k` references.
+
+        `store` is optional and only affects the *final* K: traversing the neighbourhood
+        of fifty candidates to discard forty-seven of them would be wasted queries.
+        """
         if not self.docs:
             return []
 
@@ -194,6 +221,15 @@ class CodeIndex:
                                  trust=trust_label(doc.guf, self.guf_thresholds)))
             if len(out) >= final_k:
                 break
+
+        if store is not None:
+            for ref in out:
+                try:
+                    ref.context = store.function_context(ref.doc.id)
+                except Exception:                              # noqa: BLE001
+                    # Enrichment is a bonus; a database hiccup must not cost the caller
+                    # its references.
+                    ref.context = {}
         return out
 
 

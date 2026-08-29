@@ -133,6 +133,15 @@ class FunctionDoc:
     # Empty for unlabelled corpora such as OpenZeppelin.
     label: str = ""
 
+    # Code-layer relations. Carried on the document so the graph can be assembled after
+    # a parallel ingest without re-parsing: these are the `DECLARES`, `READS`, `WRITES`
+    # and `CALLS` edges of `schema.RELATIONSHIPS`. Without them the code layer is a bag
+    # of nodes and retrieval is k-NN over properties -- there is no graph to traverse.
+    contract_id: str = ""
+    reads: list[str] = field(default_factory=list)
+    writes: list[str] = field(default_factory=list)
+    calls: list[str] = field(default_factory=list)
+
     # assigned by a corpus-wide pass, not at extraction time
     clone: str = ""
     guf: int = 1
@@ -164,6 +173,23 @@ class FunctionDoc:
             "clone": self.clone, "guf": self.guf, "source": self.source,
             "label": self.label,
         }
+
+
+@dataclass
+class ContractDoc:
+    """One contract, with the state it owns. The other half of the code layer."""
+
+    id: str
+    name: str
+    file: str
+    solc: str | None = None
+    is_library: bool = False
+    state_vars: list[dict] = field(default_factory=list)
+
+    def to_node(self) -> dict:
+        return {"__label": "Contract", "id": self.id, "name": self.name,
+                "file": self.file, "solc": self.solc, "kind":
+                "library" if self.is_library else "contract"}
 
 
 def _fid(*parts: str) -> str:
@@ -268,8 +294,8 @@ def _writes_after_call(fn) -> bool:
 
 
 def ingest_file(path: Path | str, solc_version: str | None = None,
-                label: str = "") -> list[FunctionDoc]:
-    """Extract every implemented function in one file as a FunctionDoc.
+                label: str = "") -> tuple[list[FunctionDoc], list[ContractDoc]]:
+    """Extract one file's implemented functions and the contracts that declare them.
 
     Interfaces and bodiless declarations are skipped: an unimplemented signature is not
     a repair exemplar.
@@ -293,12 +319,25 @@ def ingest_file(path: Path | str, solc_version: str | None = None,
     here = path.resolve()
 
     docs: list[FunctionDoc] = []
+    contracts: list[ContractDoc] = []
     for contract in sl.contracts:
         if contract.is_interface:
             continue
         declared_in = getattr(contract.source_mapping, "filename", None)
         if declared_in and Path(declared_in.absolute).resolve() != here:
             continue
+
+        cid = _fid(str(path), contract.name)
+        contracts.append(ContractDoc(
+            id=cid, name=contract.name, file=str(path), solc=compiler,
+            is_library=bool(contract.is_library),
+            state_vars=[{"name": v.name, "type": str(v.type),
+                         "visibility": v.visibility,
+                         "is_constant": bool(v.is_constant),
+                         "is_immutable": bool(getattr(v, "is_immutable", False))}
+                        for v in contract.state_variables],
+        ))
+
         for fn in contract.functions_declared:
             src = getattr(fn.source_mapping, "content", None)
             if not src or not fn.nodes:
@@ -320,8 +359,13 @@ def ingest_file(path: Path | str, solc_version: str | None = None,
                 n_state_writes=len(fn.state_variables_written),
                 state_write_after_call=_writes_after_call(fn),
                 label=label,
+                contract_id=cid,
+                reads=sorted({v.name for v in fn.state_variables_read}),
+                writes=sorted({v.name for v in fn.state_variables_written}),
+                calls=sorted({c.full_name for c in fn.internal_calls
+                              if hasattr(c, "full_name")}),
             ))
-    return docs
+    return docs, contracts
 
 
 def assign_trust(docs: list[FunctionDoc]) -> list[FunctionDoc]:
@@ -370,26 +414,31 @@ def walk_corpus(root: Path | str, limit: int = 0) -> list[Path]:
 MAX_SOURCE_BYTES = 400_000
 
 
-def _ingest_one(args: tuple[str, str | None, str]) -> tuple[list[dict], str | None]:
+def _ingest_one(args: tuple[str, str | None, str]) -> tuple[list[dict], list[dict], str | None]:
     """Worker body. Returns plain dicts because dataclasses cross process boundaries
     by pickle and the docs are large; a tuple of primitives is cheaper and safer."""
     path_str, solc_version, label = args
     try:
-        docs = ingest_file(Path(path_str), solc_version, label=label)
-        return [d.__dict__ for d in docs], None
+        docs, contracts = ingest_file(Path(path_str), solc_version, label=label)
+        return [d.__dict__ for d in docs], [c.__dict__ for c in contracts], None
     except Exception as exc:                                   # noqa: BLE001
-        return [], f"{type(exc).__name__}: {exc}"[:200]
+        return [], [], f"{type(exc).__name__}: {exc}"[:200]
 
 
 def ingest_corpus(root: Path | str, solc_version: str | None = None, limit: int = 0,
-                  on_error: str = "skip", jobs: int = 1,
-                  progress=None) -> tuple[list[FunctionDoc], list[tuple[Path, str]]]:
+                  on_error: str = "skip", jobs: int = 1, progress=None,
+                  contracts_out: list | None = None,
+                  ) -> tuple[list[FunctionDoc], list[tuple[Path, str]]]:
     """Ingest every `.sol` under `root`.
 
     Returns the documents and the list of (file, error) pairs that failed to compile.
     Failures are expected and reported rather than raised: a real corpus always contains
     files that need a solc version or a remapping we do not have, and losing the whole
     run to one of them is useless.
+
+    Pass a list as `contracts_out` to also collect `ContractDoc`s; they are what the
+    `DECLARES` and `OWNS` edges hang off, and without them the code layer has no graph
+    structure at all.
 
     `jobs > 1` fans the walk out across processes. Each file is compiled independently
     and nothing is shared, so this is embarrassingly parallel; the only global step is
@@ -404,28 +453,92 @@ def ingest_corpus(root: Path | str, solc_version: str | None = None, limit: int 
     docs: list[FunctionDoc] = []
     failures: list[tuple[Path, str]] = []
 
+    def absorb(i, rows, crows, err):
+        docs.extend(FunctionDoc(**r) for r in rows)
+        if contracts_out is not None:
+            contracts_out.extend(ContractDoc(**c) for c in crows)
+        if err:
+            failures.append((Path(work[i - 1][0]), err))
+        if progress:
+            progress(i, len(work), len(docs))
+
     if jobs <= 1:
         for i, item in enumerate(work, 1):
-            rows, err = _ingest_one(item)
+            rows, crows, err = _ingest_one(item)
             if err and on_error == "raise":
                 raise RuntimeError(f"{item[0]}: {err}")
-            docs.extend(FunctionDoc(**r) for r in rows)
-            if err:
-                failures.append((Path(item[0]), err))
-            if progress:
-                progress(i, len(work), len(docs))
+            absorb(i, rows, crows, err)
         return assign_trust(docs), failures
 
     from concurrent.futures import ProcessPoolExecutor
 
     with ProcessPoolExecutor(max_workers=jobs) as pool:
-        for i, (rows, err) in enumerate(pool.map(_ingest_one, work, chunksize=8), 1):
-            docs.extend(FunctionDoc(**r) for r in rows)
-            if err:
-                failures.append((Path(work[i - 1][0]), err))
-            if progress:
-                progress(i, len(work), len(docs))
+        for i, (rows, crows, err) in enumerate(
+                pool.map(_ingest_one, work, chunksize=8), 1):
+            absorb(i, rows, crows, err)
     return assign_trust(docs), failures
+
+
+def graph_elements(funcs: list[FunctionDoc],
+                   contracts: list[ContractDoc]) -> tuple[list[dict], list[dict]]:
+    """Assemble the code layer as nodes and edges for `GraphStore.upsert_code_graph`.
+
+    This is what turns 100k `Function` nodes into a graph. The vocabulary is the one
+    `schema.RELATIONSHIPS` already declares:
+
+        Contract -DECLARES->  Function        Function -READS->  StateVar
+        Contract -OWNS->      StateVar        Function -WRITES-> StateVar
+        Function -CALLS->     Function        Function -GUARDED_BY-> Modifier
+
+    `CALLS` is resolved within the declaring contract only. A cross-contract call is a
+    different relation with different semantics -- it is an *external* call, which the
+    `n_external_calls` fact already records -- and inventing an edge to whichever
+    same-named function happened to be in the corpus would be worse than having none.
+    """
+    nodes: list[dict] = []
+    edges: list[dict] = []
+
+    var_id: dict[tuple[str, str], str] = {}
+    for c in contracts:
+        nodes.append(c.to_node())
+        for v in c.state_vars:
+            vid = _fid(c.id, "var", v["name"])
+            var_id[(c.id, v["name"])] = vid
+            nodes.append({"__label": "StateVar", "id": vid, "name": v["name"],
+                          "type": v["type"], "visibility": v["visibility"],
+                          "is_constant": v["is_constant"],
+                          "is_immutable": v["is_immutable"]})
+            edges.append({"rel": "OWNS", "src": c.id, "dst": vid})
+
+    by_sig: dict[tuple[str, str], str] = {}
+    for f in funcs:
+        nodes.append(f.to_node())
+        if f.contract_id:
+            edges.append({"rel": "DECLARES", "src": f.contract_id, "dst": f.id})
+            by_sig[(f.contract_id, f.signature)] = f.id
+
+    seen_mod: set[str] = set()
+    for f in funcs:
+        for name in f.reads:
+            vid = var_id.get((f.contract_id, name))
+            if vid:
+                edges.append({"rel": "READS", "src": f.id, "dst": vid})
+        for name in f.writes:
+            vid = var_id.get((f.contract_id, name))
+            if vid:
+                edges.append({"rel": "WRITES", "src": f.id, "dst": vid})
+        for callee in f.calls:
+            target = by_sig.get((f.contract_id, callee))
+            if target and target != f.id:
+                edges.append({"rel": "CALLS", "src": f.id, "dst": target})
+        for name in f.modifiers:
+            mid = _fid(f.contract_id, "mod", name)
+            if mid not in seen_mod:
+                seen_mod.add(mid)
+                nodes.append({"__label": "Modifier", "id": mid, "name": name})
+            edges.append({"rel": "GUARDED_BY", "src": f.id, "dst": mid})
+
+    return nodes, edges
 
 
 def iter_batches(docs: list[FunctionDoc], size: int) -> Iterator[list[FunctionDoc]]:

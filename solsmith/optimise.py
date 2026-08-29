@@ -177,7 +177,11 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
             references = []
             if code_index is not None:
                 fn_src = _function_source(before_source, key)
-                references = code_index.search(fn_src or before_source, facts.signature)
+                # `store` traverses the code layer for each kept reference, so the
+                # prompt carries the exemplar's guards and state declarations rather
+                # than a bare body.
+                references = code_index.search(fn_src or before_source, facts.signature,
+                                               store=store)
                 emit(stage="retrieved", function=key, references=[
                     {"contract": r.doc.contract, "signature": r.doc.signature,
                      "trust": r.trust, "guf": r.doc.guf, "label": r.doc.label,

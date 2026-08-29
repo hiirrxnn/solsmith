@@ -277,15 +277,17 @@ def cmd_index(args) -> int:
         if done % 250 == 0 or done == total:
             print(f"  {done}/{total} files, {n_docs} functions", flush=True)
 
+    contracts: list = []
     docs, failures = ingest_corpus(args.corpus, args.solc, limit=args.limit,
-                                   jobs=args.jobs, progress=_tick)
+                                   jobs=args.jobs, progress=_tick,
+                                   contracts_out=contracts)
     if not docs:
         print(RED("no functions extracted -- is the corpus path right?"), file=sys.stderr)
         return 1
 
     n_files = len({d.file for d in docs})
     clones = {d.clone for d in docs}
-    print(f"  {len(docs)} functions from {n_files} files "
+    print(f"  {len(contracts)} contracts, {len(docs)} functions from {n_files} files "
           f"({len(failures)} files skipped)")
     print(f"  {len(clones)} clone groups, "
           f"max GUF {max(d.guf for d in docs)}")
@@ -301,12 +303,20 @@ def cmd_index(args) -> int:
           f"Med >= {index.guf_thresholds[1]}")
 
     if args.neo4j:
+        from collections import Counter
+
+        from solsmith.kg.corpus import graph_elements
         from solsmith.kg.store import GraphStore
+
         rule("neo4j")
+        nodes, edges = graph_elements(docs, contracts)
         store = GraphStore()
-        store.upsert_code_graph([d.to_node() for d in docs], [])
+        store.upsert_code_graph(nodes, edges)
         store.close()
-        print(f"  wrote {len(docs)} Function nodes")
+        by_label = Counter(n["__label"] for n in nodes)
+        by_rel = Counter(e["rel"] for e in edges)
+        print("  nodes  " + ", ".join(f"{k} {v}" for k, v in by_label.most_common()))
+        print("  edges  " + ", ".join(f"{k} {v}" for k, v in by_rel.most_common()))
     print()
     return 0
 
@@ -316,8 +326,13 @@ def cmd_retrieve(args) -> int:
     from solsmith.kg.corpus import ingest_file
     from solsmith.retrieval.rag import CodeIndex, render_references
 
+    store = None
+    if args.neo4j:
+        from solsmith.kg.store import GraphStore
+        store = GraphStore()
+
     index = CodeIndex.load(args.index)
-    targets = ingest_file(args.target, args.solc)
+    targets, _ = ingest_file(args.target, args.solc)
     if args.fn:
         targets = [d for d in targets if args.fn in d.signature]
     if not targets:
@@ -327,7 +342,7 @@ def cmd_retrieve(args) -> int:
     for doc in targets:
         rule(f"{doc.contract}.{doc.signature}")
         refs = index.search(doc.source, doc.signature, initial_k=args.initial_k,
-                            final_k=args.top_k, exclude_ids=[doc.id])
+                            final_k=args.top_k, exclude_ids=[doc.id], store=store)
         if not refs:
             print(DIM("  no references"))
             continue
@@ -476,6 +491,8 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--solc", default=None)
     r.add_argument("--top-k", type=int, default=3, help="final references (paper: K=3)")
     r.add_argument("--initial-k", type=int, default=50, help="candidates before reranking")
+    r.add_argument("--neo4j", action="store_true",
+                   help="traverse the code layer to enrich each reference")
     r.add_argument("--show-prompt", action="store_true",
                    help="render the reference block as the patcher would receive it")
     r.set_defaults(func=cmd_retrieve)
