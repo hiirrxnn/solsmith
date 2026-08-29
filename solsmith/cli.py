@@ -273,7 +273,12 @@ def cmd_index(args) -> int:
     from solsmith.retrieval.rag import CodeIndex
 
     rule(f"ingest {args.corpus}")
-    docs, failures = ingest_corpus(args.corpus, args.solc, limit=args.limit)
+    def _tick(done, total, n_docs):
+        if done % 250 == 0 or done == total:
+            print(f"  {done}/{total} files, {n_docs} functions", flush=True)
+
+    docs, failures = ingest_corpus(args.corpus, args.solc, limit=args.limit,
+                                   jobs=args.jobs, progress=_tick)
     if not docs:
         print(RED("no functions extracted -- is the corpus path right?"), file=sys.stderr)
         return 1
@@ -458,6 +463,8 @@ def build_parser() -> argparse.ArgumentParser:
     i.add_argument("--encoder", choices=["tfidf", "codebert"], default="tfidf")
     i.add_argument("--solc", default=None)
     i.add_argument("--limit", type=int, default=0, help="only the first N files")
+    i.add_argument("--jobs", type=int, default=1,
+                   help="parallel Slither workers; a real scrape needs this")
     i.add_argument("-v", "--verbose", action="store_true", help="list skipped files")
     i.add_argument("--neo4j", action="store_true", help="also write Function nodes to Neo4j")
     i.set_defaults(func=cmd_index)

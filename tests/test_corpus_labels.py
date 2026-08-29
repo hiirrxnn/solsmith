@@ -124,3 +124,50 @@ def test_precision_is_reported_against_the_class_base_rate():
     m = evaluate_labelled(_index(["a"] * 15 + ["b"] * 5), k=3)
     assert 0 < m["chance"] < 1
     assert abs(m["lift"] - (m["precision@3"] - m["chance"])) < 1e-9
+
+
+# ───────────────────────────────────────────── corpus scale
+
+def test_oversized_sources_are_skipped(tmp_path, monkeypatch):
+    """One pathological file should not be able to stall a 5,000-contract walk."""
+    from solsmith.kg import corpus as mod
+
+    big = tmp_path / "big.sol"
+    big.write_text("contract C {}" + " " * (mod.MAX_SOURCE_BYTES + 10))
+    small = tmp_path / "small.sol"
+    small.write_text("pragma solidity ^0.8.20; contract S {}")
+
+    seen = []
+    monkeypatch.setattr(mod, "_ingest_one", lambda a: (seen.append(a[0]), ([], None))[1])
+    mod.ingest_corpus(tmp_path)
+    assert str(small) in seen
+    assert str(big) not in seen
+
+
+def test_trust_is_assigned_after_every_file_not_per_worker(tmp_path, monkeypatch):
+    """Frequency is *global* usage frequency; a per-worker count would be meaningless,
+    so the trust pass has to wait until the whole corpus is in."""
+    from solsmith.kg import corpus as mod
+
+    body = "function f() public { y = 1; }"
+    rows = [{"id": str(i), "file": f"{i}.sol", "contract": "C", "name": "f",
+             "signature": "f()", "visibility": "public", "source": body}
+            for i in range(3)]
+    for i in range(3):
+        (tmp_path / f"{i}.sol").write_text("pragma solidity ^0.8.20; contract C {}")
+
+    it = iter(rows)
+    monkeypatch.setattr(mod, "_ingest_one", lambda a: ([next(it)], None))
+    docs, failures = mod.ingest_corpus(tmp_path)
+    assert failures == []
+    assert {d.guf for d in docs} == {3}          # every copy sees the global count
+
+
+def test_a_failing_file_is_recorded_not_raised(tmp_path, monkeypatch):
+    from solsmith.kg import corpus as mod
+
+    (tmp_path / "a.sol").write_text("pragma solidity ^0.8.20; contract A {}")
+    monkeypatch.setattr(mod, "_ingest_one", lambda a: ([], "SlitherError: nope"))
+    docs, failures = mod.ingest_corpus(tmp_path)
+    assert docs == [] and len(failures) == 1
+    assert "SlitherError" in failures[0][1]

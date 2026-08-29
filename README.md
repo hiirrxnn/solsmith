@@ -75,7 +75,7 @@ cd tools && npm install && export PATH="$PWD:$PATH" && cd ..   # solc-js shim, s
 python -m solsmith.cli analyse fixtures/Vault.sol -v
 python -m solsmith.cli frontier fixtures/Roles.sol --fn sweep
 python -m solsmith.cli patterns
-pytest -q                                                       # 196 tests
+pytest -q                                                       # 199 tests
 ```
 
 The measured loop needs Foundry (`brew install foundry`):
@@ -92,8 +92,8 @@ pip install halmos                                               # tier 3 symbol
 The code layer (KG-RAG) needs a corpus but still no database:
 
 ```bash
-scripts/fetch_corpus.sh                                         # OpenZeppelin + SmartBugs
-python -m solsmith.cli index --corpus corpus                    # clone groups, GUF, vectors
+scripts/fetch_corpus.sh                        # OpenZeppelin + SmartBugs + 5k Etherscan
+python -m solsmith.cli index --corpus corpus --jobs 6            # clone groups, GUF, vectors
 python -m solsmith.cli retrieve fixtures/Vault.sol --fn withdraw --show-prompt
 python scripts/eval_retrieval.py .kgindex                       # retrieval quality on its own
 ```
@@ -178,7 +178,7 @@ taken has to be explicit.
 
 ## Status
 
-**Working end to end on real Solidity** (196 tests):
+**Working end to end on real Solidity** (199 tests):
 
 - solc-js shim so Slither runs without network access to the official binaries
 - `FunctionFacts` extraction from the Slither IR — hybrid: detector-backed where Slither
@@ -194,7 +194,7 @@ taken has to be explicit.
 - the dual loop running end to end on `bench/vault`
 
 - the Neo4j layer, populated and queried: 16 patterns, 21 preconditions, 6 properties,
-  1,819 `Function` nodes, and measured `Instance` evidence
+  **104,726 `Function` nodes** loaded in 45 s, and measured `Instance` evidence
 
 **Not yet exercised:** the LLM patcher. `PatcherAgent` needs a key in `.env`; the loop is
 demonstrated with `--patcher deterministic`, a test double that is explicitly not a
@@ -203,7 +203,7 @@ contribution.
 ### The graph, live
 
 ```
-Function 1819 | Precondition 21 | Pattern 16 | SecurityProperty 6
+Function 104726 | Precondition 21 | Pattern 16 | SecurityProperty 6 | Instance 1
 REQUIRES 20 | ESTABLISHES 8 | CONFLICTS_WITH 5 | MAY_VIOLATE 3 | ENABLES 2 | SUBSUMES 1
 
 gas.storage_to_memory_cache -MAY_VIOLATE-> reentrancy_safe  when ['has_external_call']
@@ -570,6 +570,57 @@ They answer different questions and both belong in the graph.
 seen once scores `S_sem / ln(1 + 1e-9)` — nine orders of magnitude worse than a
 duplicated one, so a unique perfect match ranks below every piece of boilerplate in the
 corpus. We use ε = 1.0 and expose it.
+
+### Trust rescoring, finally observable
+
+With GUF meaningful, SCPatcher's Eq. 2 does visibly what the paper claims. Retrieving for
+`Vault.ratio(uint256)` — an arithmetic function:
+
+```
+1. High  freq=890  d=0.992 → 0.146   SafeMath.mul(uint256,uint256)
+2. Low   freq=10   d=0.979 → 0.408   PlayerBook.getPlayerLAff(uint256)
+3. Low   freq=2    d=0.931 → 0.848   KillFish.valueToShare(uint256)
+```
+
+`SafeMath.mul` is the **farthest** candidate semantically and still wins, because
+`S_sem / ln(f + ε)` rewards 890 independent reuses. For an arithmetic function that is
+the right exemplar, and it is the correct answer for a reason the encoder alone could not
+have produced. At max GUF 31 every candidate scored Low and the term did nothing.
+
+### Corpus scale: what makes GUF a real signal
+
+The code layer is built from three corpora, and the third is what makes SCPatcher's trust
+signal work at all:
+
+| corpus | files | role |
+|---|---|---|
+| OpenZeppelin | 226 | correct modern idiom |
+| SmartBugs-curated | 143 | **vulnerability-class labels** — ground truth for retrieval eval |
+| SmartBugs-wild (sample) | 5,000 | **real Etherscan contracts** — SCPatcher's own population |
+
+**104,726 functions, 31,547 clone groups, max GUF 1,566.** Before the Etherscan sample the
+corpus held 2,823 functions and the busiest construction appeared **31** times, which is
+not a community-validation signal — it is a coincidence. At scale the graph surfaces
+exactly what the premise predicts:
+
+| GUF | construction |
+|---|---|
+| 1566× | `SafeMath.sub` |
+| 1346× | `SafeMath.add` |
+| 1068× | `SafeMath.div` |
+| 890× | `SafeMath.mul` |
+| 870× | `constructor() { owner = msg.sender; }` |
+
+SafeMath and Ownable, found without being told they exist. That is the argument for
+frequency-as-trust, and it is only visible above a few thousand contracts.
+
+Ingestion is parallel (`--jobs`), because a Slither run costs about a second and a serial
+walk over a real scrape is hours. `assign_trust` deliberately waits until every file is
+in: frequency is *global* usage frequency, and a per-worker count would mean nothing.
+
+**Scaling the corpus 37× left labelled retrieval quality intact** (P@3 0.677 → 0.679) and
+improved the per-class lifts — reentrancy +0.575 → **+0.608**, time_manipulation +0.154 →
+**+0.209** — because the encoder's IDF is now fitted over 104k documents rather than 2.8k.
 
 ### Retrieval measured on its own
 

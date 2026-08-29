@@ -37,5 +37,25 @@ cp -R "$tmp/sbc/dataset" "$DEST/smartbugs"
 # ingested unlabelled -- see kg/corpus.label_for.
 touch "$DEST/smartbugs/.labels"
 
+# SmartBugs-wild: 47,398 contracts scraped from Etherscan. This is the population
+# SCPatcher builds its graph from -- they use 5,000 of it -- and it is what makes Global
+# Usage Frequency mean anything. On OpenZeppelin plus SmartBugs-curated the busiest
+# construction appears 31 times, which is not a community-validation signal; at this
+# scale `SafeMath.sub` appears 1,566 times and `owner = msg.sender` 870.
+#
+# 1.1 GB, so it is fetched with a sparse blobless clone and sampled rather than ingested
+# whole. WILD=0 skips it; WILD=<n> takes a different sample size.
+WILD="${WILD:-5000}"
+if [ "$WILD" != "0" ]; then
+  echo "fetching smartbugs-wild (sampling $WILD) into $DEST/etherscan ..."
+  git clone --depth 1 --filter=blob:none --sparse -q \
+      https://github.com/smartbugs/smartbugs-wild.git "$tmp/wild"
+  (cd "$tmp/wild" && git sparse-checkout set contracts)
+  rm -rf "${DEST:?}/etherscan"; mkdir -p "$DEST/etherscan"
+  # Size-bounded: a handful of generated monsters cost more to compile than they teach.
+  find "$tmp/wild/contracts" -name '*.sol' -size -200k | head -"$WILD" | \
+      while read -r f; do cp "$f" "$DEST/etherscan/"; done
+fi
+
 echo "$(find "$DEST" -name '*.sol' | wc -l | tr -d ' ') .sol files in $DEST"
-echo "next: python -m solsmith.cli index --corpus $DEST"
+echo "next: python -m solsmith.cli index --corpus $DEST --jobs 6"

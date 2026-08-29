@@ -365,25 +365,66 @@ def walk_corpus(root: Path | str, limit: int = 0) -> list[Path]:
     return files[:limit] if limit else files
 
 
+# A Slither run costs roughly a second, so a serial walk over a real Etherscan scrape is
+# hours. Beyond that, one pathological file should not be able to stall the whole corpus.
+MAX_SOURCE_BYTES = 400_000
+
+
+def _ingest_one(args: tuple[str, str | None, str]) -> tuple[list[dict], str | None]:
+    """Worker body. Returns plain dicts because dataclasses cross process boundaries
+    by pickle and the docs are large; a tuple of primitives is cheaper and safer."""
+    path_str, solc_version, label = args
+    try:
+        docs = ingest_file(Path(path_str), solc_version, label=label)
+        return [d.__dict__ for d in docs], None
+    except Exception as exc:                                   # noqa: BLE001
+        return [], f"{type(exc).__name__}: {exc}"[:200]
+
+
 def ingest_corpus(root: Path | str, solc_version: str | None = None, limit: int = 0,
-                  on_error: str = "skip") -> tuple[list[FunctionDoc], list[tuple[Path, str]]]:
+                  on_error: str = "skip", jobs: int = 1,
+                  progress=None) -> tuple[list[FunctionDoc], list[tuple[Path, str]]]:
     """Ingest every `.sol` under `root`.
 
     Returns the documents and the list of (file, error) pairs that failed to compile.
     Failures are expected and reported rather than raised: a real corpus always contains
     files that need a solc version or a remapping we do not have, and losing the whole
     run to one of them is useless.
+
+    `jobs > 1` fans the walk out across processes. Each file is compiled independently
+    and nothing is shared, so this is embarrassingly parallel; the only global step is
+    `assign_trust`, which is deliberately left until every file is in, because frequency
+    is *global* usage frequency and a per-worker count would be meaningless.
     """
+    root = Path(root)
+    paths = [p for p in walk_corpus(root, limit)
+             if p.stat().st_size <= MAX_SOURCE_BYTES]
+    work = [(str(p), solc_version, label_for(p)) for p in paths]
+
     docs: list[FunctionDoc] = []
     failures: list[tuple[Path, str]] = []
-    root = Path(root)
-    for path in walk_corpus(root, limit):
-        try:
-            docs.extend(ingest_file(path, solc_version, label=label_for(path)))
-        except Exception as exc:
-            if on_error == "raise":
-                raise
-            failures.append((path, f"{type(exc).__name__}: {exc}"[:200]))
+
+    if jobs <= 1:
+        for i, item in enumerate(work, 1):
+            rows, err = _ingest_one(item)
+            if err and on_error == "raise":
+                raise RuntimeError(f"{item[0]}: {err}")
+            docs.extend(FunctionDoc(**r) for r in rows)
+            if err:
+                failures.append((Path(item[0]), err))
+            if progress:
+                progress(i, len(work), len(docs))
+        return assign_trust(docs), failures
+
+    from concurrent.futures import ProcessPoolExecutor
+
+    with ProcessPoolExecutor(max_workers=jobs) as pool:
+        for i, (rows, err) in enumerate(pool.map(_ingest_one, work, chunksize=8), 1):
+            docs.extend(FunctionDoc(**r) for r in rows)
+            if err:
+                failures.append((Path(work[i - 1][0]), err))
+            if progress:
+                progress(i, len(work), len(docs))
     return assign_trust(docs), failures
 
 
