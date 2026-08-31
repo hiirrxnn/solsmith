@@ -192,6 +192,12 @@ class ContractDoc:
     is_library: bool = False
     state_vars: list[dict] = field(default_factory=list)
 
+    # Ids of the contracts this one inherits from, nearest first (Slither's C3 order).
+    # Needed to resolve `CALLS`: roughly half of all internal calls in modern Solidity
+    # go to a base -- `_msgSender()`, `_update()` -- and resolving only within the
+    # declaring contract silently drops every one of them.
+    bases: list[str] = field(default_factory=list)
+
     def to_node(self) -> dict:
         return {"__label": "Contract", "id": self.id, "name": self.name,
                 "file": self.file, "solc": self.solc, "kind":
@@ -333,10 +339,16 @@ def ingest_file(path: Path | str, solc_version: str | None = None,
         if declared_in and Path(declared_in.absolute).resolve() != here:
             continue
 
-        cid = _fid(str(path), contract.name)
+        # Ids are derived from the *resolved* path, not the string the caller happened
+        # to pass. A base contract is identified from the importing file, where Slither
+        # reports it by absolute path, while its own ingest sees a corpus-relative one;
+        # keying on anything but the resolved path makes those two names for the same
+        # contract hash differently and inheritance can never be joined up.
+        cid = _fid(str(here), contract.name)
         contracts.append(ContractDoc(
             id=cid, name=contract.name, file=str(path), solc=compiler,
             is_library=bool(contract.is_library),
+            bases=[b for b in (_contract_id(x) for x in contract.inheritance) if b],
             state_vars=[{"name": v.name, "type": str(v.type),
                          "visibility": v.visibility,
                          "is_constant": bool(v.is_constant),
@@ -349,7 +361,7 @@ def ingest_file(path: Path | str, solc_version: str | None = None,
             if not src or not fn.nodes:
                 continue                      # declaration only, no body to learn from
             docs.append(FunctionDoc(
-                id=_fid(str(path), contract.name, fn.full_name),
+                id=_fid(str(here), contract.name, fn.full_name),
                 file=str(path),
                 contract=contract.name,
                 name=fn.name,
@@ -368,10 +380,44 @@ def ingest_file(path: Path | str, solc_version: str | None = None,
                 contract_id=cid,
                 reads=sorted({v.name for v in fn.state_variables_read}),
                 writes=sorted({v.name for v in fn.state_variables_written}),
-                calls=sorted({c.full_name for c in fn.internal_calls
-                              if hasattr(c, "full_name")}),
+                calls=internal_callees(fn),
             ))
     return docs, contracts
+
+
+def _contract_id(contract) -> str:
+    """The corpus id of a Slither contract, from wherever it is referenced."""
+    fname = getattr(contract.source_mapping, "filename", None)
+    if not fname:
+        return ""
+    return _fid(str(Path(fname.absolute).resolve()), contract.name)
+
+
+def internal_callees(fn) -> list[str]:
+    """Signatures of the user-defined functions `fn` calls internally.
+
+    Slither 0.11 changed the shape of `internal_calls`: it used to yield the callee
+    `Function` objects and now yields the *call operations*, which carry the callee on
+    `.function`. The previous code read `c.full_name` behind a `hasattr` guard, so on
+    this version every call silently vanished and the corpus produced zero `CALLS`
+    edges -- the same failure mode as `external_calls_as_expressions`, and just as quiet.
+    Both shapes are accepted here so an upgrade cannot re-break it, and this is covered
+    by a test that asserts a known call is found rather than that the list is a list.
+
+    `SolidityCall` operations are excluded: `require` and `keccak256` are builtins, not
+    nodes in the graph, and an edge to a `Function` that does not exist is not an edge.
+    """
+    from slither.core.declarations import SolidityFunction
+
+    out: set[str] = set()
+    for call in fn.internal_calls:
+        callee = getattr(call, "function", call)      # 0.11 operation, or a bare Function
+        if isinstance(callee, SolidityFunction):
+            continue
+        name = getattr(callee, "full_name", None)
+        if name:
+            out.add(name)
+    return sorted(out)
 
 
 def assign_trust(docs: list[FunctionDoc]) -> list[FunctionDoc]:
@@ -496,17 +542,27 @@ def graph_elements(funcs: list[FunctionDoc],
         Contract -OWNS->      StateVar        Function -WRITES-> StateVar
         Function -CALLS->     Function        Function -GUARDED_BY-> Modifier
 
-    `CALLS` is resolved within the declaring contract only. A cross-contract call is a
-    different relation with different semantics -- it is an *external* call, which the
-    `n_external_calls` fact already records -- and inventing an edge to whichever
-    same-named function happened to be in the corpus would be worse than having none.
+    `CALLS` is resolved against the declaring contract and then its bases, in C3 order
+    -- the same lookup Solidity itself performs. It is *not* resolved by name across the
+    corpus: a cross-contract call is an external call with different semantics, already
+    recorded as `n_external_calls`, and an edge to whichever of the 21,562 contracts
+    happened to share a name would be worse than no edge at all.
+
+    Also emits `INHERITS`, which is what makes the base lookup auditable rather than an
+    invisible step inside this function.
     """
     nodes: list[dict] = []
     edges: list[dict] = []
 
     var_id: dict[tuple[str, str], str] = {}
+    known = {c.id for c in contracts}
+    bases: dict[str, list[str]] = {}
     for c in contracts:
         nodes.append(c.to_node())
+        bases[c.id] = c.bases
+        for b in c.bases:
+            if b in known:
+                edges.append({"rel": "INHERITS", "src": c.id, "dst": b})
         for v in c.state_vars:
             vid = _fid(c.id, "var", v["name"])
             var_id[(c.id, v["name"])] = vid
@@ -534,9 +590,12 @@ def graph_elements(funcs: list[FunctionDoc],
             if vid:
                 edges.append({"rel": "WRITES", "src": f.id, "dst": vid})
         for callee in f.calls:
-            target = by_sig.get((f.contract_id, callee))
-            if target and target != f.id:
-                edges.append({"rel": "CALLS", "src": f.id, "dst": target})
+            for owner in (f.contract_id, *bases.get(f.contract_id, ())):
+                target = by_sig.get((owner, callee))
+                if target:
+                    if target != f.id:
+                        edges.append({"rel": "CALLS", "src": f.id, "dst": target})
+                    break        # first match wins, as Solidity's own C3 lookup does
         for name in f.modifiers:
             mid = _fid(f.contract_id, "mod", name)
             if mid not in seen_mod:

@@ -184,6 +184,7 @@ RELATIONSHIPS = {
     "EVIDENCE_FOR":   ("Instance", "Pattern",         "measured application, carries deploy/runtime deltas"),
     "FAILED_IN":      ("Pattern", "Precondition",     "contextual negative result; carries failure count"),
     # ---- code layer (Slither-derived; Heimdallr-style dependency graph) ----
+    "INHERITS":       ("Contract", "Contract",  "C3 linearisation order; how CALLS reaches a base"),
     "DECLARES":       ("Contract", "Function",  ""),
     "OWNS":           ("Contract", "StateVar",  ""),
     "CALLS":          ("Function", "Function",  ""),
