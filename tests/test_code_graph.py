@@ -142,3 +142,24 @@ def test_ids_do_not_depend_on_how_the_path_was_spelled():
     a, _ = ingest_file(rel)
     b, _ = ingest_file(ERC20.resolve())
     assert {d.id for d in a} == {d.id for d in b}
+
+
+# ─────────────────────────────────────────── synthetic functions are not exemplars
+
+def test_slither_synthesised_constructors_are_not_ingested():
+    """`slitherConstructorVariables` is generated, not written.
+
+    Slither manufactures these to hold state-variable initialisers. They carry a
+    source mapping and a body, so every "is this a real function" check based on
+    `fn.nodes` waves them through -- and they were 7.4% of the 104,726-function corpus,
+    inflating clone groups and appearing in retrieval results as exemplars whose source
+    does not exist in any file.
+    """
+    from solsmith.kg.corpus import ingest_file as _ingest
+
+    src = ROOT / "fixtures" / "Packing.sol"
+    if not src.exists():
+        pytest.skip("fixture missing")
+    docs, _ = _ingest(src)
+    assert docs, "fixture produced no functions at all"
+    assert not [d for d in docs if d.name.startswith("slitherConstructor")]

@@ -354,6 +354,42 @@ def test_the_value_option_is_omitted_for_a_non_payable_constructor():
     assert "new Orig{value: 1 ether}();" in payable_
 
 
+def test_the_value_option_producer_agrees_with_the_template():
+    """Feed `constructor_value_option`'s own output into `generate`, not a literal.
+
+    The test above passes a hand-written `"{value: 1 ether}"` and so only ever exercised
+    the template. The producer returned `"{{value: 1 ether}}"` -- correct escaping for a
+    brace *inside* a format string, wrong for a value substituted *into* one, since
+    `str.format` copies arguments verbatim. Every payable-constructor harness came out as
+    `new Orig{{value: 1 ether}}()` and failed to compile, which the verifier could only
+    report as "equivalence not established". Both halves were individually tested and the
+    defect lived in the seam between them.
+    """
+    from solsmith.verify.harness_gen import constructor_value_option
+
+    class _Ctor:
+        payable = True
+
+    class _Contract:
+        constructor = _Ctor()
+
+    opt = constructor_value_option(_Contract())
+    assert "{{" not in opt and "}}" not in opt, opt
+
+    src = generate("H", EquivalenceMode.CONDITIONAL, "V", "V", "./o/V.sol", "./p/V.sol",
+                   _eps(), ctor_value_opt=opt)
+    assert "new Orig{value: 1 ether}();" in src
+    assert "{{" not in src and "}}" not in src, "unescaped braces reached the harness"
+
+
+def test_no_generated_harness_contains_a_doubled_brace():
+    """A doubled brace is never valid Solidity, in any mode, from any producer."""
+    for mode in (EquivalenceMode.STRICT, EquivalenceMode.CONDITIONAL):
+        src = generate("H", mode, "V", "V", "./o/V.sol", "./p/V.sol", _eps(),
+                       findings=[{"detector": "reentrancy-eth", "fn": "withdraw"}])
+        assert "{{" not in src and "}}" not in src, f"{mode}: {src[:0]}"
+
+
 # ─────────────────────────────────────────── adversary-chosen block state
 
 def test_the_harness_can_receive_ether():

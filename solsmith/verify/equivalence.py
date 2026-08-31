@@ -72,6 +72,19 @@ class TierResult:
     elapsed_s: float = 0.0
 
 
+def _terse(detail: str, limit: int = 200) -> str:
+    """The actionable line of a compiler or solver transcript.
+
+    Errors land at the end and the interesting one is usually the first `Error:` line,
+    so scan from the bottom and prefer that over whatever the tool printed last.
+    """
+    lines = [ln.strip() for ln in detail.strip().splitlines() if ln.strip()]
+    if not lines:
+        return "(no detail)"
+    chosen = next((ln for ln in lines if ln.startswith(("Error", "error["))), lines[-1])
+    return repr(chosen[:limit])
+
+
 @dataclass
 class EquivalenceReport:
     mode: EquivalenceMode
@@ -106,6 +119,16 @@ class EquivalenceReport:
                 f"benign_equiv={self.benign_equivalent}"]
         if self.mode is EquivalenceMode.CONDITIONAL:
             bits.append(f"adversarial_divergent={self.adversarial_divergent}")
+        if tier is None:
+            # Nothing concluded. The interesting fact is then *why* -- nearly always a
+            # harness that failed to compile or a solver that gave up -- and it lives in
+            # the tier's `detail`, which this line used to drop. "tier=NONE" alone turns
+            # a one-line fixable error into an unexplained rejection, and the point of a
+            # tiered verifier is to say which tier declined and on what grounds.
+            for r in self.tiers:
+                if r.detail:
+                    bits.append(f"{r.tier.value.lower()}={_terse(r.detail)}")
+                    break
         return " ".join(bits)
 
 

@@ -218,7 +218,8 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
 
                 eq = _verify(verifier, work, contract, plan, before_source,
                              result.source, baseline_findings, facts, solc,
-                             drain_hint=facts.signature.split(".")[-1])
+                             drain_hint=facts.signature.split(".")[-1],
+                             keep=bool(keep_workdir))
                 outcome.tier = (eq.strongest_conclusive.value
                                 if eq.strongest_conclusive else None)
                 outcome.adversarial_divergent = eq.adversarial_divergent
@@ -290,8 +291,15 @@ def _write_gas_probe(work: Path, contract: str, solc: str | None) -> None:
 
 
 def _verify(verifier, work: Path, contract: str, plan, before: str, after: str,
-            findings: list[dict], facts, solc, drain_hint: str = ""):
-    """Synthesise the differential harness and run the tiered check."""
+            findings: list[dict], facts, solc, drain_hint: str = "",
+            keep: bool = False):
+    """Synthesise the differential harness and run the tiered check.
+
+    `keep` leaves the generated harness on disk. It is otherwise deleted in a `finally`
+    even when verification failed to compile it -- which is the one case where somebody
+    needs to read it, and the reason a harness that would not build could report only
+    "tier=NONE" with no way to find out why.
+    """
     from slither import Slither
 
     harness_dir = work / "test" / "solsmith"
@@ -313,4 +321,5 @@ def _verify(verifier, work: Path, contract: str, plan, before: str, after: str,
             symbolic_eligible=symbolic_eligible(facts),
         )
     finally:
-        shutil.rmtree(harness_dir, ignore_errors=True)
+        if not keep:
+            shutil.rmtree(harness_dir, ignore_errors=True)

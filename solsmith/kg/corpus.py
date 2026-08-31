@@ -357,6 +357,13 @@ def ingest_file(path: Path | str, solc_version: str | None = None,
         ))
 
         for fn in contract.functions_declared:
+            # Slither synthesises `slitherConstructorVariables` and its constant twin to
+            # hold state-variable initialisers. They are not Solidity anyone wrote, so
+            # they are not repair exemplars -- and at 7,713 of 104,726 functions they
+            # were 7.4% of the corpus, distorting clone groups and GUF and surfacing in
+            # retrieval as an exemplar no reader could act on.
+            if fn.is_constructor_variables:
+                continue
             src = getattr(fn.source_mapping, "content", None)
             if not src or not fn.nodes:
                 continue                      # declaration only, no body to learn from

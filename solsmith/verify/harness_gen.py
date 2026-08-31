@@ -125,15 +125,22 @@ _CTOR_DEFAULTS = {
 
 
 def constructor_value_option(contract) -> str:
-    """The `{{value: ...}}` call option, or empty for a non-payable constructor.
+    """The value call option for `new C{value: 1 ether}()`, or empty when non-payable.
 
     Solidity rejects `new C{value: 0}()` outright when the constructor is not payable,
     so the option has to be absent rather than zero. Emitting it unconditionally broke
     every STRICT harness for an ordinary contract -- the Vault benchmark went from
     JOR 1.0 to 0.0 with no error surfaced, because a harness that fails to compile is
     reported as "equivalence not established".
+
+    The braces here are single. Doubling them is right *inside* a format template, where
+    `{{` is an escaped literal brace, and wrong for a value being substituted *into* one:
+    `str.format` copies arguments verbatim, so `{{value: 1 ether}}` reached the harness
+    as `new Orig{{value: 1 ether}}()`. That is a syntax error, and it silently disabled
+    verification for every payable-constructor contract -- the whole CONDITIONAL path,
+    since a contract that holds funds is exactly the kind that gets a reentrancy repair.
     """
-    return "{{value: 1 ether}}" if _ctor_is_payable(contract) else ""
+    return "{value: 1 ether}" if _ctor_is_payable(contract) else ""
 
 
 def _ctor_is_payable(contract) -> bool:

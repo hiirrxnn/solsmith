@@ -16,3 +16,4 @@ bench/*/lib/
 bench/*/.gas-snapshot
 results.json
 bench/*/test/solsmith/
+*.optimised.sol
