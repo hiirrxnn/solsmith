@@ -55,6 +55,13 @@ CEI violation:
 | `gas_first_guarded` | 6/7 **BROKEN** | +0 | 1 → 0 |
 | `vuln_first_guarded` | 7/7 ok | −88 | 1 → 0 |
 
+Re-run after the harness and oracle fixes recorded under RQ2b: **identical, arm for arm** —
+same pass counts, same gas deltas, same applied patterns. Worth checking rather than
+assuming, and worth reporting either way. It reproduces because the discriminator here is
+the *author's* test suite, and specifically
+`test_claimed_event_reports_post_decrement_total()`; the adversarial oracle is not what
+separates these arms, so changing it could not have moved them.
+
 Three results, in descending order of importance.
 
 **1. Sequential composition is lossy in both directions.** Neither order survives. The
@@ -118,6 +125,19 @@ Over all 114 SmartBugs contracts in the five classes with an actor:
 **31 exploits demonstrated, 102 of 114 contracts decided.** The first pass decided 61 and
 fired on 20; the gain is almost entirely synthesis defects removed, not cleverer actors.
 
+**Re-measured after the actor-selection fix below: identical, class for class.** That is
+the expected result and worth stating, because the two things are independent. This script
+hands `synthesise` a finding it builds itself, in the `{detector, target, fn}` shape the
+actor table expects, so it has always selected the right actor and always opened the warp
+window. What it measures is **actor capability** -- can this actor exploit a contract of
+this class -- and that number was never affected. What it does *not* measure is whether
+the pipeline can reach the actor, and there the answer was no: see below.
+
+The reentrancy figure held at 7/31 across the oracle tightening described in
+[The exploit oracle](#the-exploit-oracle-must-attribute-the-profit), which is the useful
+part. Requiring the profit to be *caused* by reentrancy removed a false-positive mode
+without costing a single true positive on real vulnerable code.
+
 **`access_control` fell from 47% to 35%, and that is the improvement.** Its old oracle
 counted *any call that did not revert* as a successful exploit. Most functions accept an
 unauthorised caller and simply do nothing interesting, so that number was inflated with
@@ -140,11 +160,58 @@ SolSmith proposes for a timestamp-dependent contract will be rejected as vacuous
 CONDITIONAL guarantee is bounded to four classes in practice. That belongs in Threats to
 Validity.
 
+### The actors were unreachable from the pipeline
+
+The reach table above measures the actors in isolation, and they work. Separately, and
+for a long time, **the production pipeline could not select any of them.**
+
+Slither's JSON names the detector `check` and puts the offending function in
+`elements[0]["name"]`. Every actor table is keyed on `detector`. `optimise._verify` passes
+raw Slither findings straight through, so `f.get("detector")` was always `None` there, and:
+
+* `select_attacker` matched nothing and fell through to the reentrancy actor for **every**
+  vulnerability class -- access-control, unchecked-call, weak-randomness and timestamp
+  contracts all got an actor that reenters;
+* `warp_window_for` never saw a time-sensitive detector, so on the real pipeline the
+  timestamp actor never got the warp window that is its entire capability;
+* every generated adversarial test documented itself as `? on ?`.
+
+`validate_attackers.py` builds the `detector` shape by hand, which is why the reach
+numbers are sound *and* why the gap went unnoticed for so long: the only thing exercising
+the actors was the one caller that could not hit the bug. A measurement can be perfectly
+valid and still not license the claim people will read into it. The reach table says these
+actors work; it never said the pipeline would call them, and it was quoted as though it
+had.
+
+`finding_facts` normalises both shapes at the boundary, so this script and its recorded
+results stay valid.
+
+### The exploit oracle must attribute the profit
+
+The reentrancy actor defined success as profit alone: fund the target, drain it, check
+`balance > before`. That is satisfied by any contract which legitimately pays a yield. The
+attacker stakes 1 ether into `Staking`, claims back its stake *plus a reward*, and comes
+out ahead against perfectly CEI-ordered code -- so a textbook CEI reorder was rejected as
+*"patched contract remains exploitable"*, and `fixtures/Staking.sol` accepted 0 of 3
+rounds.
+
+Success now requires the nested call to have been **honoured** as well. Under CEI the
+re-entrant `claim()` finds the balance already zeroed and reverts, so no amount of
+legitimate yield can register as an exploit. Checked in both directions: the real patch
+passes, and a harness built with identical original and patched source still fails as
+vacuous.
+
+The other four actors already conjoin their conditions this way -- unchecked-call requires
+`reported && balance == before`, and the timestamp and randomness actors send their stake
+*inside* the measured window so the comparison is net of it. Reentrancy was the odd one
+out because it is the only class where the contract pays an honest participant a positive
+return, and profit therefore cannot imply an exploit.
+
 ### What was suppressing the actors
 
-Five defects, each of which made a *correct* repair look vacuous. All five are silent and
-conservative -- they reject good fixes rather than accept bad ones, so nothing ever looks
-broken and the reach number is simply low.
+Five further defects, each of which made a *correct* repair look vacuous. All five are
+silent and conservative -- they reject good fixes rather than accept bad ones, so nothing
+ever looks broken and the reach number is simply low.
 
 **Withdrawals were selected by mutability.** "The first non-view, non-payable entrypoint"
 reads as a reasonable proxy and is not one: on `PERSONAL_BANK` it picks the setter

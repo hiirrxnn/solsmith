@@ -18,7 +18,7 @@
       "reentrancy-eth"
     ],
     "introduced": [],
-    "wall_clock_s": 8.2
+    "wall_clock_s": 18.9
   },
   {
     "arm": "gas_first",
@@ -42,7 +42,7 @@
       "reentrancy-eth"
     ],
     "introduced": [],
-    "wall_clock_s": 9.2
+    "wall_clock_s": 21.9
   },
   {
     "arm": "vuln_first",
@@ -66,7 +66,7 @@
       "reentrancy-eth"
     ],
     "introduced": [],
-    "wall_clock_s": 9.8
+    "wall_clock_s": 19.7
   },
   {
     "arm": "gas_first_guarded",
@@ -90,7 +90,7 @@
       "reentrancy-eth"
     ],
     "introduced": [],
-    "wall_clock_s": 9.0
+    "wall_clock_s": 19.2
   },
   {
     "arm": "vuln_first_guarded",
@@ -111,6 +111,6 @@
       "reentrancy-eth"
     ],
     "introduced": [],
-    "wall_clock_s": 9.0
+    "wall_clock_s": 18.2
   }
 ]
