@@ -81,6 +81,9 @@ fi
 echo
 echo "── dual loop (needs Foundry + solc) ──"
 if [ "$FORGE" = "1" ] && command -v forge >/dev/null 2>&1; then
+  # `optimise` exits 2 when every round that reached the verifier returned tier=NONE.
+  # Without that these stages passed while the harness would not compile and nothing was
+  # being verified at all -- exit 0 meant "ran", not "checked anything".
   stage "optimise: Staking.sol"     "$PY" -m solsmith.cli optimise fixtures/Staking.sol \
       --patcher deterministic --report "$LOG/optimise-staking.json"
   stage "optimise: Vault.sol"       "$PY" -m solsmith.cli optimise fixtures/Vault.sol \

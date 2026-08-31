@@ -270,3 +270,52 @@ def test_the_stub_returns_a_word_so_typed_calls_decode():
 
     out = render_etch_calls("x = X(0x0486cF65A2F2F3A392CBEa398AFB7F5f0B72FF46);")
     assert 'hex"60206000f3"' in out            # PUSH1 0x20, PUSH1 0x00, RETURN
+
+
+# ─────────────────────────────────────────── a broken verifier is not a clean result
+
+def _round(reason: str, tier: str | None = None, accepted: bool = False):
+    from solsmith.optimise import RoundOutcome
+    return RoundOutcome(function="f()", patterns=["p"], mode="STRICT",
+                        accepted=accepted, reason=reason, tier=tier)
+
+
+def _report(rounds):
+    from solsmith.optimise import OptimiseReport
+    return OptimiseReport(contract="C", original_source="x", final_source="x",
+                          rounds=rounds)
+
+
+def test_every_verification_inconclusive_is_reported_as_broken():
+    """A harness that will not compile rejects every round with tier=NONE.
+
+    That printed "no verified improvement found" and exited 0, which is
+    indistinguishable from the legitimate case -- so the end-to-end suite scored it a
+    pass while the whole CONDITIONAL path was dead.
+    """
+    r = _report([_round("equivalence not established: mode=STRICT tier=NONE"),
+                 _round("equivalence not established: mode=STRICT tier=NONE")])
+    assert r.verification_broken
+
+
+def test_one_conclusive_tier_means_verification_works():
+    r = _report([_round("equivalence not established: mode=STRICT tier=NONE"),
+                 _round("equivalence not established: mode=STRICT tier=T2_FUZZ",
+                        tier="T2_FUZZ")])
+    assert not r.verification_broken
+
+
+def test_rounds_rejected_before_verification_are_not_evidence():
+    """A patcher no-op never reaches the verifier, so it says nothing about its health.
+
+    Counting those would report a broken verifier for any contract where no rule
+    matched -- the most common outcome of the deterministic patcher.
+    """
+    r = _report([_round("patcher returned the source unchanged"),
+                 _round("patched contract does not compile: ['x']")])
+    assert not r.verification_broken
+
+
+def test_an_accepted_round_is_not_a_broken_verifier():
+    r = _report([_round("verified", tier="T3_SYMBOLIC", accepted=True)])
+    assert not r.verification_broken

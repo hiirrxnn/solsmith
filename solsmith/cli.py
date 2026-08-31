@@ -406,6 +406,18 @@ def cmd_optimise(args) -> int:
         print(f"  {GREEN('resolved')}  {', '.join(sorted(set(report.resolved)))}")
     print(f"  {DIM(f'{report.wall_clock_s:.1f}s, {report.tokens} tokens')}")
 
+    if report.verification_broken:
+        # Every round that reached the verifier came back with no tier at all. That is
+        # not "the patches were not good enough", it is "the check never ran" -- and the
+        # two are indistinguishable in the output above, which is how a harness that
+        # would not compile passed for a clean no-op result.
+        print(f"\n  {RED('verification never concluded')} -- every round that reached "
+              f"the verifier returned tier=NONE.")
+        print(f"  {DIM('This is a harness or toolchain failure, not a result. Re-run '
+                       'with --keep-workdir')}")
+        print(f"  {DIM('and compile test/solsmith/*.t.sol to see the error.')}\n")
+        return 2
+
     if not report.changed:
         print(f"\n  {YELLOW('no verified improvement found; input left unchanged')}\n")
         return 0

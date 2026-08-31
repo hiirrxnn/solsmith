@@ -81,6 +81,22 @@ class OptimiseReport:
     def accepted_rounds(self) -> list[RoundOutcome]:
         return [r for r in self.rounds if r.accepted]
 
+    @property
+    def verification_broken(self) -> bool:
+        """True when rounds reached the verifier and *none* of them concluded anything.
+
+        "No verified improvement found" is a legitimate result and an infrastructure
+        failure reads exactly like it. When the generated harness would not compile,
+        every round rejected with `tier=NONE`, the command printed that sentence and
+        exited 0 -- so the end-to-end suite scored it a pass while the entire
+        CONDITIONAL path was dead. A round that was rejected *before* verification (a
+        patcher no-op, a compile error in the patch itself) is not evidence either way,
+        so those are excluded: the signal is rounds that got as far as asking.
+        """
+        asked = [r for r in self.rounds
+                 if r.reason.startswith("equivalence not established")]
+        return bool(asked) and all(r.tier is None for r in asked)
+
     def summary(self) -> str:
         gas = (f"{self.total_runtime_delta:+d} runtime"
                if self.total_runtime_delta else "no gas change")
