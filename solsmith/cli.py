@@ -296,7 +296,7 @@ def cmd_index(args) -> int:
             print(DIM(f"    skip {path}: {err}"))
 
     rule(f"encode [{args.encoder}]")
-    index = CodeIndex.build(docs, encoder=args.encoder)
+    index = CodeIndex.build(docs, encoder=args.encoder, contracts=contracts)
     out = index.save(args.out)
     print(f"  {index.vectors.shape[0]} x {index.vectors.shape[1]} vectors → {out}")
     print(f"  trust cut points: High >= {index.guf_thresholds[0]}, "
@@ -310,13 +310,21 @@ def cmd_index(args) -> int:
 
         rule("neo4j")
         nodes, edges = graph_elements(docs, contracts)
-        store = GraphStore()
-        store.upsert_code_graph(nodes, edges)
-        store.close()
         by_label = Counter(n["__label"] for n in nodes)
         by_rel = Counter(e["rel"] for e in edges)
-        print("  nodes  " + ", ".join(f"{k} {v}" for k, v in by_label.most_common()))
-        print("  edges  " + ", ".join(f"{k} {v}" for k, v in by_rel.most_common()))
+        print("  writing  " + ", ".join(f"{k} {v}" for k, v in by_label.most_common()))
+        print("           " + ", ".join(f"{k} {v}" for k, v in by_rel.most_common()))
+        store = GraphStore()
+        store.init_schema()          # the uniqueness constraints the loader indexes on
+        if args.reload:
+            store.drop_code_layer()
+        store.upsert_code_graph(nodes, edges)
+        db_nodes, db_rels = store.counts()
+        store.close()
+        print(f"\n  {BOLD('nodes')}  {sum(db_nodes.values()):,}   "
+              + ", ".join(f"{k} {v:,}" for k, v in db_nodes.items()))
+        print(f"  {BOLD('edges')}  {sum(db_rels.values()):,}   "
+              + ", ".join(f"{k} {v:,}" for k, v in db_rels.items()))
     print()
     return 0
 
@@ -481,7 +489,13 @@ def build_parser() -> argparse.ArgumentParser:
     i.add_argument("--jobs", type=int, default=1,
                    help="parallel Slither workers; a real scrape needs this")
     i.add_argument("-v", "--verbose", action="store_true", help="list skipped files")
-    i.add_argument("--neo4j", action="store_true", help="also write Function nodes to Neo4j")
+    i.add_argument("--neo4j", action="store_true",
+                   help="also write the code layer (Contract/Function/StateVar/Modifier "
+                        "and their edges) to Neo4j")
+    i.add_argument("--reload", action="store_true",
+                   help="with --neo4j: drop the existing code layer first, so stale "
+                        "nodes from a previous corpus do not survive as orphans "
+                        "(the curated pattern layer is left untouched)")
     i.set_defaults(func=cmd_index)
 
     r = sub.add_parser("retrieve", help="KG-RAG: retrieve repair exemplars for a function")

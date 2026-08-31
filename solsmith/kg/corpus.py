@@ -170,9 +170,15 @@ class FunctionDoc:
             "has_loop": self.has_loop, "n_state_reads": self.n_state_reads,
             "n_state_writes": self.n_state_writes,
             "state_write_after_call": self.state_write_after_call,
-            "clone": self.clone, "guf": self.guf, "source": self.source,
+            "clone": self.clone, "guf": self.guf, "n_tokens": self.n_tokens,
             "label": self.label,
         }
+
+    # `source` is deliberately absent. The graph holds the structure; the text lives in
+    # the vector index (`docs.jsonl`), keyed by the same id. Carrying 100k function
+    # bodies as node properties put ~100 MB of string into the write transactions and
+    # bought nothing -- `store.function_context` reads signatures and types, never
+    # bodies -- and it was enough to take the database down mid-load.
 
 
 @dataclass

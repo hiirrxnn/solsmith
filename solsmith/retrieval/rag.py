@@ -31,7 +31,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..kg.corpus import FunctionDoc
+from ..kg.corpus import ContractDoc, FunctionDoc
 from ..kg.embed import DIM, Encoder, HashingTfidfEncoder, get_encoder
 
 INITIAL_K = 50          # paper: Top-50 candidate sweep before reranking
@@ -105,13 +105,19 @@ class CodeIndex:
     """Vector index over the `Function` nodes of the code layer."""
 
     def __init__(self, docs: list[FunctionDoc], vectors: np.ndarray, encoder: Encoder,
-                 guf_thresholds: tuple[int, int] | None = None):
+                 guf_thresholds: tuple[int, int] | None = None,
+                 contracts: list[ContractDoc] | None = None):
         if len(docs) != len(vectors):
             raise ValueError(f"{len(docs)} docs vs {len(vectors)} vectors")
         self.docs = docs
         self.vectors = vectors.astype(np.float32)
         self.encoder = encoder
         self.guf_thresholds = guf_thresholds or self._derive_thresholds(docs)
+        # Carried only so the graph can be rebuilt from the index. Retrieval never reads
+        # them: a `ContractDoc` holds the declared state, which is what `StateVar` nodes
+        # and `OWNS` edges are made of, and re-deriving that means re-running Slither
+        # over the whole corpus -- hours, to reproduce something already computed.
+        self.contracts = contracts or []
 
     # ------------------------------------------------------------------ construction
     @staticmethod
@@ -127,13 +133,14 @@ class CodeIndex:
         return (max(hi, 2), max(mid, 2))
 
     @classmethod
-    def build(cls, docs: list[FunctionDoc], encoder: Encoder | str = "tfidf") -> CodeIndex:
+    def build(cls, docs: list[FunctionDoc], encoder: Encoder | str = "tfidf",
+              contracts: list[ContractDoc] | None = None) -> CodeIndex:
         enc = get_encoder(encoder) if isinstance(encoder, str) else encoder
         sources = [d.source for d in docs]
         if isinstance(enc, HashingTfidfEncoder):
             enc.fit(sources)          # idf is corpus-relative, so fit before encoding
         vectors = enc.encode(sources) if sources else np.zeros((0, DIM), np.float32)
-        return cls(docs, vectors, enc)
+        return cls(docs, vectors, enc, contracts=contracts)
 
     # ------------------------------------------------------------------ persistence
     def save(self, path: Path | str) -> Path:
@@ -143,6 +150,9 @@ class CodeIndex:
         with (path / "docs.jsonl").open("w") as fh:
             for d in self.docs:
                 fh.write(json.dumps(d.__dict__) + "\n")
+        with (path / "contracts.jsonl").open("w") as fh:
+            for c in self.contracts:
+                fh.write(json.dumps(c.__dict__) + "\n")
         meta = {"encoder": self.encoder.name, "dim": int(self.vectors.shape[1])
                 if len(self.vectors) else DIM,
                 "guf_thresholds": list(self.guf_thresholds), "n_docs": len(self.docs)}
@@ -159,11 +169,19 @@ class CodeIndex:
         vectors = np.load(path / "vectors.npy")
         docs = [FunctionDoc(**json.loads(line))
                 for line in (path / "docs.jsonl").read_text().splitlines() if line]
+        # Absent in indexes built before contracts were persisted; those still load and
+        # retrieve, they just cannot rebuild the graph without a re-ingest.
+        cpath = path / "contracts.jsonl"
+        contracts = [ContractDoc(**json.loads(line))
+                     for line in cpath.read_text().splitlines() if line] \
+            if cpath.exists() else []
         enc = get_encoder(meta["encoder"])
         idf_path = path / "idf.npy"
         if idf_path.exists():
             enc._idf = np.load(idf_path)
-        return cls(docs, vectors, enc, tuple(meta["guf_thresholds"]))  # type: ignore[arg-type]
+        return cls(docs, vectors, enc,
+                   tuple(meta["guf_thresholds"]),  # type: ignore[arg-type]
+                   contracts=contracts)
 
     # ------------------------------------------------------------------ retrieval
     def search(self, query_source: str, query_signature: str = "",

@@ -7,7 +7,9 @@ from contextlib import contextmanager
 from typing import Any
 
 from ..config import CONFIG
-from .schema import SCHEMA_DDL, Instance, Pattern, Precondition, SecurityProperty
+from .schema import (
+    RELATIONSHIPS, SCHEMA_DDL, Instance, Pattern, Precondition, SecurityProperty,
+)
 
 
 class GraphStore:
@@ -175,7 +177,7 @@ class GraphStore:
                    collect(DISTINCT {name: v.name, type: v.type,
                                      visibility: v.visibility}) AS state,
                    collect(DISTINCT m.name) AS modifiers,
-                   collect(DISTINCT {signature: g.signature, source: g.source}) AS callees
+                   collect(DISTINCT {id: g.id, signature: g.signature}) AS callees
         """
         with self.session() as s:
             rec = s.run(query, fid=function_id).single()
@@ -189,6 +191,38 @@ class GraphStore:
             "modifiers": [m for m in rec["modifiers"] if m],
             "callees": [g for g in rec["callees"] if g.get("signature")],
         }
+
+    CODE_LABELS = ("Function", "Contract", "StateVar", "Modifier")
+
+    def drop_code_layer(self) -> None:
+        """Delete the Slither-derived layer, leaving the curated pattern layer intact.
+
+        Reloading a corpus is a routine operation and `wipe()` is too blunt for it: the
+        pattern layer is hand-written and the `Instance` nodes are measured evidence,
+        neither of which the corpus can regenerate. Deletion runs in batched inner
+        transactions because a single `DETACH DELETE` over 200k nodes builds the whole
+        undo record in memory before committing.
+        """
+        with self.session() as s:
+            for label in self.CODE_LABELS:
+                s.run(f"""MATCH (n:{label})
+                          CALL {{ WITH n DETACH DELETE n }}
+                          IN TRANSACTIONS OF 10000 ROWS""")
+
+    def counts(self) -> tuple[dict[str, int], dict[str, int]]:
+        """What the database actually holds, by label and by relationship type.
+
+        Reported instead of the ingest-side tallies because they can differ: MERGE is
+        idempotent, so a re-load leaves the totals flat, and an edge whose endpoint was
+        never written is silently dropped. The numbers that matter are these ones.
+        """
+        with self.session() as s:
+            nodes = {r["label"]: r["n"] for r in s.run(
+                "MATCH (n) UNWIND labels(n) AS label "
+                "RETURN label, count(*) AS n ORDER BY n DESC")}
+            rels = {r["rel"]: r["n"] for r in s.run(
+                "MATCH ()-[r]->() RETURN type(r) AS rel, count(*) AS n ORDER BY n DESC")}
+        return nodes, rels
 
     # ---------------------------------------------------------------- code layer
     def upsert_code_graph(self, nodes: list[dict[str, Any]], edges: list[dict[str, Any]],
@@ -223,10 +257,20 @@ class GraphStore:
                         rows=rows[i:i + batch_size],
                     )
             for rel, rows in by_rel.items():
+                # The endpoint labels come from the declared vocabulary, so the MERGE can
+                # be written against `(a:Contract {id: ...})` and hit the uniqueness
+                # index. Written label-free -- `MATCH (a {id: row.src})` -- the planner
+                # has no index to use and falls back to a full node scan *per row*: at
+                # 250k nodes and 250k edges that is 6e10 comparisons, which is how the
+                # first attempt at this load managed to hang the database.
+                a_lab, b_lab = RELATIONSHIPS.get(rel, ("", ""))[:2]
+                a_m = f"a:{a_lab}" if a_lab else "a"
+                b_m = f"b:{b_lab}" if b_lab else "b"
                 for i in range(0, len(rows), batch_size):
                     s.run(
                         f"""UNWIND $rows AS row
-                            MATCH (a {{id: row.src}}), (b {{id: row.dst}})
+                            MATCH ({a_m} {{id: row.src}})
+                            MATCH ({b_m} {{id: row.dst}})
                             MERGE (a)-[r:{rel}]->(b)
                             SET r += row.props""",
                         rows=rows[i:i + batch_size],

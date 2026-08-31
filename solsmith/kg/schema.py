@@ -161,6 +161,7 @@ SCHEMA_DDL: list[str] = [
     "CREATE CONSTRAINT contract_id IF NOT EXISTS FOR (c:Contract) REQUIRE c.id IS UNIQUE",
     "CREATE CONSTRAINT function_id IF NOT EXISTS FOR (f:Function) REQUIRE f.id IS UNIQUE",
     "CREATE CONSTRAINT statevar_id IF NOT EXISTS FOR (v:StateVar) REQUIRE v.id IS UNIQUE",
+    "CREATE CONSTRAINT modifier_id IF NOT EXISTS FOR (m:Modifier) REQUIRE m.id IS UNIQUE",
     # --- lookup indexes ---
     "CREATE INDEX pattern_family IF NOT EXISTS FOR (p:Pattern) ON (p.family)",
     "CREATE INDEX function_sig IF NOT EXISTS FOR (f:Function) ON (f.signature)",
