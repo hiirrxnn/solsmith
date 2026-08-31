@@ -28,6 +28,10 @@ from pydantic import BaseModel
 from ..optimise import optimise
 
 STATIC = Path(__file__).parent / "static"
+# Anchored to the repo, not the working directory. `Path("fixtures")` resolves against
+# the cwd, so `solsmith serve` started from anywhere else served an empty example list
+# and said nothing about why.
+FIXTURES = Path(__file__).resolve().parents[2] / "fixtures"
 
 app = FastAPI(title="SolSmith")
 
@@ -48,8 +52,14 @@ def index() -> FileResponse:
 def examples() -> dict:
     """Contracts shipped with the repo, so the page is useful with an empty clipboard."""
     out = []
-    for path in sorted(Path("fixtures").rglob("*.sol")):
-        out.append({"name": path.stem, "path": str(path), "source": path.read_text()})
+    for path in sorted(FIXTURES.rglob("*.sol")):
+        # `optimise` writes its result next to its input, so a previous run leaves
+        # `Staking.optimised.sol` in the fixture directory. Offering it as an example
+        # invites optimising an already-optimised contract and reporting no improvement.
+        if path.name.endswith(".optimised.sol"):
+            continue
+        out.append({"name": path.stem, "path": str(path.relative_to(FIXTURES.parent)),
+                    "source": path.read_text()})
     return {"examples": out}
 
 
