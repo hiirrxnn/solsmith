@@ -194,7 +194,7 @@ taken has to be explicit.
 - the dual loop running end to end on `bench/vault`
 
 - the Neo4j layer, populated and queried: 16 patterns, 21 preconditions, 6 properties,
-  **104,726 `Function` nodes** loaded in 45 s, and measured `Instance` evidence
+  a **211,937-node / 428,945-edge** code graph, and measured `Instance` evidence
 
 **Not yet exercised:** the LLM patcher. `PatcherAgent` needs a key in `.env`; the loop is
 demonstrated with `--patcher deterministic`, a test double that is explicitly not a
@@ -202,14 +202,40 @@ contribution.
 
 ### The graph, live
 
+`scripts/graph_report.py`, against the loaded database:
+
 ```
-Function 104726 | Precondition 21 | Pattern 16 | SecurityProperty 6 | Instance 1
-REQUIRES 20 | ESTABLISHES 8 | CONFLICTS_WITH 5 | MAY_VIOLATE 3 | ENABLES 2 | SUBSUMES 1
+code-layer nodes  211,893      code-layer edges  428,904
+    Function       97,013          DECLARES       97,013     WRITES      70,217
+    StateVar       81,506          READS          92,773     CALLS       32,764
+    Contract       21,562          OWNS           81,506     GUARDED_BY  29,539
+    Modifier       11,812                                    INHERITS    25,092
+
+pattern-layer nodes  44        pattern-layer edges  41
+    Precondition 21, Pattern 16,   REQUIRES 20 | ESTABLISHES 8 | CONFLICTS_WITH 5
+    SecurityProperty 6, Instance 1 MAY_VIOLATE 3 | ENABLES 2 | SUBSUMES 1
+                                   FAILED_IN 1 | EVIDENCE_FOR 1
+
+TOTAL  211,937 nodes   428,945 edges
 
 gas.storage_to_memory_cache -MAY_VIOLATE-> reentrancy_safe  when ['has_external_call']
 gas.storage_to_memory_cache -MAY_VIOLATE-> cei_compliant    when ['has_external_call']
 Instance -EVIDENCE_FOR-> gas.storage_to_memory_cache: runtime=-188 deploy=+400 tier=T2_FUZZ
 ```
+
+And the edges are walked, not just stored — the busiest neighbourhood in the corpus,
+via `GraphStore.function_context`:
+
+```
+CLRSToken.CLRSToken()  (61 edges)
+    state  uint256 totalAllocatedToBONUS, address COMPANY_STAKE_5, uint256 maxIcoSupply,
+           mapping(address => uint256) balanceOf, ...
+    calls  allocateAdvisorTokens(), safeAdd(uint256,uint256), burnTokens(uint256),
+           ERC20Token(string,string,uint8), safeSub(uint256,uint256)
+```
+
+`ERC20Token(string,string,uint8)` is declared by a *base* contract; it resolves through
+`INHERITS`, which is where roughly half of all internal calls in this corpus go.
 
 **Contextual blacklisting, measured.** Two `PATCH_VACUOUS` rounds on
 `gas.short_circuit_ordering` wrote a `FAILED_IN` edge with count 2. `failure_penalty`
@@ -218,7 +244,7 @@ failure is attached to the structural context it occurred in, not to the pattern
 globally. That is the distinction from GasAgent's flat blacklist, and it is the
 self-improvement mechanism working rather than described.
 
-Three bugs found by pointing a real database at this code:
+Four bugs found by pointing a real database at this code:
 
 1. **`GuardedViolation` dataclasses were passed straight to Cypher.** `upsert_pattern`
    fed `may_violate` in as an edge target; the driver takes primitives and lists of
@@ -234,6 +260,19 @@ Three bugs found by pointing a real database at this code:
    middle. Priors also had to record a compiler version **per observation**, as
    `Instance` does — one version for the whole prior makes the weighting unreachable,
    since duplicating every observation equally never moves a median.
+4. **The edge loader matched endpoints without a label.** `MATCH (a {id: row.src}),
+   (b {id: row.dst})` reads as the obvious way to join two nodes by id, and Cypher can
+   only use an index when the label is known. The planner emitted `AllNodesScan` x
+   `CartesianProduct` — **24 billion estimated rows for one 1,000-row batch** against a
+   220k-node graph — and the load took the database down after exactly 1,000 edges. The
+   endpoint labels were already declared in `schema.RELATIONSHIPS`; reading them from
+   there collapses the plan to two `NodeUniqueIndexSeek`s. `EXPLAIN` on both forms is the
+   whole diagnosis, and it takes a second:
+
+   ```
+   label-free   AllNodesScan est=2.4e10  →  CartesianProduct est=1.2e9
+   label-aware  NodeUniqueIndexSeek est=10 x2
+   ```
 
 ## Verification that does not care what Solidity version you wrote
 
@@ -602,12 +641,31 @@ Ingestion now emits the full vocabulary:
 Contract -DECLARES-> Function        Function -READS->      StateVar
 Contract -OWNS->     StateVar        Function -WRITES->     StateVar
 Function -CALLS->    Function        Function -GUARDED_BY-> Modifier
+Contract -INHERITS-> Contract
 ```
 
-`CALLS` resolves **only inside the declaring contract**. A same-named function in another
-contract is an *external* call with different semantics — already recorded as the
-`n_external_calls` fact — and inventing an edge to whichever namesake happened to be in
-the corpus would be worse than having none.
+`CALLS` then spent a while producing **zero edges** — a subtler version of the same
+failure. Slither used to yield callee `Function` objects from `internal_calls` and in
+0.11 yields the call *operations*, which carry the callee on `.function`. The extraction
+read `c.full_name` behind a `hasattr` guard, so on the installed version every call
+silently became nothing: the relation was declared in the schema, traversed by
+`function_context`, documented here, and empty. The corpus loaded 97k functions and not
+one `CALLS`.
+
+The lesson is about the test, not the API. A test asserting `calls` is a list of strings
+passes against an empty list. `tests/test_code_graph.py` names calls that *must* be found
+— `ERC20.transfer` calls `_transfer` — which is the only kind of assertion that could
+have caught this.
+
+`CALLS` resolves against the declaring contract and then its bases, in C3 order — the
+same lookup Solidity performs, which is why `INHERITS` is in the vocabulary. Resolving
+only within the declaring contract drops roughly half of every internal call in modern
+Solidity, because the inherited helper (`_msgSender()`, `_update()`) is the idiom: on the
+ERC20 subtree, 49% of callees resolved before following bases and **72%** after.
+
+It is *not* resolved by name across the corpus. A cross-contract call is an external call
+with different semantics — already recorded as the `n_external_calls` fact — and an edge
+to whichever of the 21,562 contracts happened to share a name would be worse than none.
 
 **And the edges are traversed, not merely stored.** `GraphStore.function_context` walks
 `READS`/`WRITES`, `GUARDED_BY` and `CALLS` for each retrieved exemplar, so the prompt
@@ -636,7 +694,7 @@ signal work at all:
 | SmartBugs-curated | 143 | **vulnerability-class labels** — ground truth for retrieval eval |
 | SmartBugs-wild (sample) | 5,000 | **real Etherscan contracts** — SCPatcher's own population |
 
-**104,726 functions, 31,547 clone groups, max GUF 1,566.** Before the Etherscan sample the
+**97,013 functions, 27,608 clone groups, max GUF 1,566.** Before the Etherscan sample the
 corpus held 2,823 functions and the busiest construction appeared **31** times, which is
 not a community-validation signal — it is a coincidence. At scale the graph surfaces
 exactly what the premise predicts:

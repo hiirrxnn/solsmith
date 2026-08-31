@@ -13,7 +13,7 @@ import sys
 from solsmith.kg.store import GraphStore
 
 CODE = {"Contract", "Function", "StateVar", "Modifier"}
-CODE_RELS = {"DECLARES", "OWNS", "CALLS", "READS", "WRITES", "GUARDED_BY"}
+CODE_RELS = {"DECLARES", "OWNS", "CALLS", "READS", "WRITES", "GUARDED_BY", "INHERITS"}
 
 
 def main() -> int:
