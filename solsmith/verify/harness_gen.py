@@ -215,9 +215,45 @@ TIME_SENSITIVE_DETECTORS = frozenset({
 })
 
 
+def finding_facts(f: dict) -> dict:
+    """Normalise a finding to the keys the harness templates and actor tables use.
+
+    There are two shapes in play and nothing reconciled them. Slither's JSON names the
+    detector `check` and puts the offending function in `elements[0]["name"]`; everything
+    here is keyed on `detector`, `target` and `fn`. The production path
+    (`optimise._verify` -> `synthesise`) passes raw Slither findings, so `f.get("detector")`
+    was always `None` there, with three consequences that all failed silently:
+
+      * `select_attacker` matched nothing and fell through to the reentrancy actor for
+        *every* vulnerability class, so the access-control, unchecked-call,
+        weak-randomness and timestamp actors were unreachable in the real pipeline.
+      * `warp_window_for` never saw a time-sensitive detector, so the timestamp actor
+        never got the warp window that is its entire capability -- which is why
+        `time_manipulation` measured 0% adversarial reach.
+      * Every generated adversarial test documented itself as "? on ?".
+
+    The actor suite was only ever exercised through scripts/validate_attackers.py, which
+    builds this shape by hand -- so the measured per-class reach described actors that
+    the pipeline could not select. Accepting both shapes is deliberate: that script and
+    its recorded results stay valid, and Slither findings now work too.
+    """
+    detector = f.get("detector") or f.get("check") or ""
+    target = f.get("target") or ""
+    if not target:
+        elements = f.get("elements") or []
+        # The function element is the one worth naming; a `node` element is a source
+        # line, which makes neither a readable label nor a Solidity identifier.
+        fn_el = next((e for e in elements if e.get("type") == "function"), None)
+        target = (fn_el or (elements[0] if elements else {})).get("name", "")
+    fn = re.sub(r"\W", "_", f.get("fn") or target) or "case"
+    if fn[0].isdigit():
+        fn = f"_{fn}"
+    return {"detector": detector, "target": target or "?", "fn": fn}
+
+
 def warp_window_for(findings: list[dict] | None) -> int:
     for f in findings or []:
-        if f.get("detector") in TIME_SENSITIVE_DETECTORS:
+        if finding_facts(f)["detector"] in TIME_SENSITIVE_DETECTORS:
             return WARP_WINDOW
     return 0
 
@@ -686,10 +722,23 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
     common["storage_helper"] += (_SLOTS_HELPER.format(n_hint_slots=n_slots)
                                  + _ATTEMPT_HELPER.format(
                                      warp_window=warp_window_for(findings)))
+    # One test per *function*, not per finding. Slither reports `reentrancy-eth`,
+    # `reentrancy-events` and `low-level-calls` for a single bad `claim()`, and the
+    # harness carries one actor, so per-finding rendering emitted three byte-identical
+    # bodies -- and, once they were named after the function they target, three
+    # `testAdv_claim` definitions, which is not valid Solidity. The detectors are
+    # collected into the comment instead, where they document the obligation without
+    # multiplying it.
+    grouped: dict[str, dict] = {}
+    for f in findings or []:
+        facts = finding_facts(f)
+        slot = grouped.setdefault(facts["fn"], {**facts, "detectors": []})
+        if facts["detector"] not in slot["detectors"]:
+            slot["detectors"].append(facts["detector"])
     adv = "\n".join(
-        _ADV_TEST.format(fn=f.get("fn", f"case{i}"), detector=f.get("detector", "?"),
-                         target=f.get("target", "?"), n_hint_slots=n_slots)
-        for i, f in enumerate(findings or [])
+        _ADV_TEST.format(fn=g["fn"], target=g["target"], n_hint_slots=n_slots,
+                         detector=", ".join(d for d in g["detectors"] if d) or "?")
+        for g in grouped.values()
     )
     return _CONDITIONAL_TEMPLATE.format(**common, adv_tests=adv)
 
@@ -710,18 +759,28 @@ REENTRANCY_ATTACKER = _ATTACKER_HEADER + """
 contract Attacker {
     address public target;
     uint256 internal depth;
+    bool internal reentered;
 
-    /// Success is defined economically: the attacker ends up holding more than it put
-    /// in. The obvious alternative -- "the re-entrant call returned without reverting"
-    /// -- is wrong and quietly so. A guarded withdrawal whose balance check now fails
-    /// does nothing and still returns true, so that criterion reports a successful
-    /// exploit against a contract that is behaving perfectly, and the loop then rejects
-    /// the correct repair for "remaining exploitable".
+    /// Success needs *both* halves: the attacker ends up holding more than it put in,
+    /// and a re-entrant call is what got it there.
     ///
-    /// A profit test needs no per-contract knowledge and works on any version.
+    /// Each half alone is wrong, in opposite directions. "The re-entrant call returned
+    /// without reverting" is satisfied by a guarded withdrawal that correctly does
+    /// nothing and still returns true. Profit alone is satisfied by any contract that
+    /// legitimately pays a yield: on a staking contract the attacker stakes 1 ether and
+    /// claims back its stake *plus a reward*, so `balance > before` holds against a
+    /// perfectly CEI-ordered contract. Reordering `Staking.claim()` to CEI -- a textbook
+    /// correct repair -- was rejected as "patched contract remains exploitable" for
+    /// precisely this reason.
+    ///
+    /// Requiring the nested call to have succeeded attributes the profit to reentrancy.
+    /// Under CEI the re-entrant `claim()` finds the balance already zeroed and reverts,
+    /// so `reentered` stays false however much legitimate yield the outer call paid out.
+    /// Neither half needs per-contract knowledge, and both work on any compiler version.
     function attack(address t, uint256[] memory) external payable returns (bool) {
         target = t;
         depth = 0;
+        reentered = false;
         uint256 before = address(this).balance;
 
         (bool ok, ) = t.call{value: 1 ether}(__FUND_CALL__);
@@ -730,14 +789,16 @@ contract Attacker {
         ok;
 
         // Withdrawing exactly what was deposited is legitimate, so strict inequality.
-        return address(this).balance > before;
+        return reentered && address(this).balance > before;
     }
 
     receive() external payable {
         if (depth < 2) {
             depth++;
             (bool ok, ) = target.call(__DRAIN_CALL__);
-            ok;
+            // Only a re-entrant call that the target *honoured* counts. A revert here is
+            // the guard working.
+            if (ok) reentered = true;
         }
     }
 }
@@ -953,7 +1014,7 @@ def select_attacker(findings: list[dict] | None,
     """
     src = REENTRANCY_ATTACKER
     for f in findings or []:
-        chosen = ATTACKER_BY_DETECTOR.get(f.get("detector", ""))
+        chosen = ATTACKER_BY_DETECTOR.get(finding_facts(f)["detector"])
         if chosen:
             src = chosen
             break

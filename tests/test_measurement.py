@@ -482,3 +482,95 @@ def test_the_unchecked_call_oracle_requires_silent_failure():
 
     src = select_attacker([{"detector": "unchecked-lowlevel"}])
     assert "reported && address(this).balance == before" in src
+
+
+# ─────────────────────────────────────────── the finding shape at the boundary
+
+def test_slither_findings_select_the_matching_actor():
+    """Slither names the detector `check`; the actor table is keyed on `detector`.
+
+    The production path passes raw Slither findings, so `f.get("detector")` was always
+    None and `select_attacker` fell through to the reentrancy actor for every class.
+    scripts/validate_attackers.py builds the `detector` shape by hand, so it measured
+    per-class reach for actors the pipeline could not actually select.
+    """
+    from solsmith.verify.harness_gen import ATTACKER_BY_DETECTOR, select_attacker
+
+    marker = "Every state-mutating entrypoint is probed"      # access-control actor only
+    hand_built = select_attacker([{"detector": "arbitrary-send-eth"}])
+    slither_shape = select_attacker(
+        [{"check": "arbitrary-send-eth",
+          "elements": [{"type": "function", "name": "withdraw"}]}])
+
+    assert marker in hand_built, "the hand-built shape should pick the access actor"
+    assert marker in slither_shape, "a raw Slither finding fell back to the wrong actor"
+    assert marker not in select_attacker([]), "the marker does not identify the actor"
+
+
+def test_every_mapped_detector_is_reachable_from_a_slither_finding():
+    """Each key of the actor table must be selectable from the shape Slither emits."""
+    from solsmith.verify.harness_gen import ATTACKER_BY_DETECTOR, select_attacker
+
+    for detector, expected in ATTACKER_BY_DETECTOR.items():
+        chosen = select_attacker([{"check": detector, "elements": []}])
+        head = expected.split("contract Attacker", 1)[1][:200]
+        assert head in chosen, f"{detector} did not select its actor"
+
+
+def test_a_time_sensitive_slither_finding_opens_the_warp_window():
+    """`warp_window_for` read `detector` and so never fired on a real finding.
+
+    Choosing the block timestamp is the entire capability that makes timestamp
+    dependence exploitable. With the window stuck at 0 the actor could only try whatever
+    timestamp the test began at, and `time_manipulation` measured 0% adversarial reach.
+    """
+    from solsmith.verify.harness_gen import WARP_WINDOW, warp_window_for
+
+    assert warp_window_for([{"check": "timestamp",
+                             "elements": [{"type": "function", "name": "play"}]}]) \
+        == WARP_WINDOW
+    assert warp_window_for([{"check": "reentrancy-eth", "elements": []}]) == 0
+
+
+def test_finding_facts_names_the_function_not_the_source_line():
+    """Slither lists the function element and a node element holding a source line.
+
+    Taking `elements[0]` blindly can yield `(ok,None) = msg.sender.call{value: x}()`,
+    which is neither a readable label nor a legal Solidity identifier for `testAdv_`.
+    """
+    from solsmith.verify.harness_gen import finding_facts
+
+    facts = finding_facts({
+        "check": "reentrancy-eth",
+        "elements": [{"type": "node", "name": "(ok,None) = msg.sender.call{value: a}()"},
+                     {"type": "function", "name": "claim"}],
+    })
+    assert facts == {"detector": "reentrancy-eth", "target": "claim", "fn": "claim"}
+
+
+def test_one_adversarial_test_per_function_however_many_detectors_fire():
+    """Slither reports three detectors for one bad `claim()`; the harness has one actor.
+
+    Rendering per finding produced three byte-identical bodies -- and, once named after
+    their target, three `testAdv_claim` definitions, which is not valid Solidity.
+    """
+    findings = [{"check": c, "elements": [{"type": "function", "name": "claim"}]}
+                for c in ("reentrancy-eth", "reentrancy-events", "low-level-calls")]
+    src = generate("H", EquivalenceMode.CONDITIONAL, "V", "V", "./o/V.sol", "./p/V.sol",
+                   _eps(), findings=findings)
+    assert src.count("function testAdv_claim()") == 1
+    assert "reentrancy-eth, reentrancy-events, low-level-calls on claim" in src
+
+
+def test_the_reentrancy_oracle_requires_reentrancy_to_have_caused_the_profit():
+    """Profit alone is satisfied by a contract that legitimately pays a yield.
+
+    The attacker stakes 1 ether and claims back its stake plus a reward, so
+    `balance > before` holds even against correct CEI ordering -- and a textbook CEI
+    repair of `Staking.claim()` was rejected as "patched contract remains exploitable".
+    The nested call must have been honoured for the profit to count as an exploit.
+    """
+    from solsmith.verify.harness_gen import REENTRANCY_ATTACKER
+
+    assert "reentered && address(this).balance > before" in REENTRANCY_ATTACKER
+    assert "if (ok) reentered = true;" in REENTRANCY_ATTACKER
