@@ -104,6 +104,27 @@ class PriorSet(dict):
         prior.solc_version = solc or prior.solc_version
         prior.source = source or prior.source
 
+    @classmethod
+    def from_graph(cls, store) -> PriorSet:
+        """Rebuild the whole prior set from the graph's measured evidence.
+
+        This file is a *mirror*, not a second source of truth: the planner reads the
+        graph when a database is reachable and this file when it is not, and the two must
+        score the same evidence identically. `optimise` writes an `Instance` for every
+        accepted round, so the mirror goes stale on its own with ordinary use, and a
+        stale mirror does not announce itself -- it just quietly answers a different
+        number on the machines that have no Neo4j.
+
+        Rebuilt rather than merged: appending would double-count every observation on a
+        second run, and the graph already deduplicates by `Instance.id`.
+        """
+        priors = cls()
+        for row in store.evidence():
+            priors.record(row["pattern_id"], row.get("runtime_delta"),
+                          row.get("deploy_delta"), row.get("solc_version") or "",
+                          source=row.get("source_repo") or "")
+        return priors
+
     def score(self, pattern_id: str, solc: str) -> tuple[float, int]:
         prior = self.get(pattern_id)
         return prior.score(solc) if prior else (0.0, 0)

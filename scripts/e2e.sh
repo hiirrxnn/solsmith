@@ -71,6 +71,10 @@ echo
 echo "── graph layer (needs Neo4j) ──"
 if [ "$NEO4J" = "1" ] && "$PY" -c "from solsmith.kg.store import GraphStore; GraphStore().close()" 2>/dev/null; then
   stage "graph: counts"             "$PY" scripts/graph_report.py
+  # `optimise` records an Instance per accepted round, so the portable priors file
+  # drifts from the graph through ordinary use -- silently, since it only matters on
+  # machines with no database.
+  stage "priors: mirror in sync"    "$PY" scripts/sync_priors.py --check
   if [ -d "$INDEX" ]; then
     stage "retrieve: graph-enriched" "$PY" -m solsmith.cli retrieve fixtures/Staking.sol --index "$INDEX" --neo4j
   fi

@@ -3,17 +3,31 @@
     "pattern_id": "gas.storage_to_memory_cache",
     "runtime_deltas": [
       -188,
-      -188
+      -88
     ],
     "deploy_deltas": [
       400,
-      400
+      800
     ],
     "solc_versions": [
       "0.8.35",
-      "0.8.35"
+      ""
     ],
     "solc_version": "0.8.35",
-    "source": "bench/vault"
+    "source": "fixtures/Staking.sol"
+  },
+  "vuln.cei_reorder": {
+    "pattern_id": "vuln.cei_reorder",
+    "runtime_deltas": [
+      0
+    ],
+    "deploy_deltas": [
+      0
+    ],
+    "solc_versions": [
+      ""
+    ],
+    "solc_version": "",
+    "source": "fixtures/Staking.sol"
   }
 }

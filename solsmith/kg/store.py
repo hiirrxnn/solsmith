@@ -125,6 +125,26 @@ class GraphStore:
                 **inst.__dict__,
             )
 
+    def evidence(self) -> list[dict]:
+        """Every verified measurement on the graph, one row per Instance-Pattern edge.
+
+        The projection matches `Retriever.expected_saving_score`'s query exactly --
+        verified instances only, reading the delta and compiler version off the edge --
+        because the whole point of the portable priors file is to be a faithful mirror
+        of this. When the two disagree the planner scores the same evidence differently
+        depending on whether a database happens to be reachable, which is the bug that
+        once made one path report 260.6 and the other 130.3.
+        """
+        query = """
+            MATCH (i:Instance)-[e:EVIDENCE_FOR]->(p:Pattern)
+            WHERE i.equivalence_verified = true
+            RETURN p.id AS pattern_id, e.runtime_delta AS runtime_delta,
+                   e.deploy_delta AS deploy_delta, e.solc_version AS solc_version,
+                   i.source_repo AS source_repo
+        """
+        with self.session() as s:
+            return [dict(r) for r in s.run(query)]
+
     # ---------------------------------------------------------------- negative feedback
     def record_failure(self, pattern_id: str, precondition_id: str, reason: str) -> None:
         """Contextual blacklisting.

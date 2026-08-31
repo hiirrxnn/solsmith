@@ -35,7 +35,7 @@ from .kg.facts import extract_facts
 from .kg.patterns import load_patterns, load_preconditions
 from .kg.priors import PriorSet
 from .kg.schema import EquivalenceMode
-from .measure.gas import measure_delta
+from .measure.gas import feed_evidence, measure_delta
 from .retrieval.planner import PatchPlanner
 from .retrieval.retriever import ConstrainedRetriever
 from .scaffold import make_project
@@ -255,6 +255,32 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                 outcome.reason = "verified"
                 report.total_runtime_delta += gas.total_delta
                 latest = after
+
+                # Close the loop: an accepted round *is* an `Instance`. It has a
+                # measured before/after gas delta, an equivalence verdict with the tier
+                # that produced it, and the compiler version it was measured under --
+                # exactly the evidence the ESS priors are estimated from.
+                #
+                # Until now the graph only learned from failure. `record_failure` wrote
+                # `FAILED_IN` on every rejection while `feed_evidence` was called from
+                # one calibration script and never from the pipeline, so after any
+                # number of successful runs the graph still held the single `Instance`
+                # that calibration had put there. A system described as self-improving
+                # was improving in one direction only.
+                if store is not None:
+                    feed_evidence(
+                        store, plan.pattern_ids, gas,
+                        code_before=before_source, code_after=result.source,
+                        # The *detected* version, not the `--solc` argument. That
+                        # argument is usually absent -- the compiler is chosen from the
+                        # pragma -- and recording "" makes the observation permanently
+                        # unmatchable, so the version weighting that is the whole point
+                        # of storing a version can never fire on it.
+                        solc=extraction.solc_version or solc or "",
+                        equivalence_verified=True,
+                        equivalence_tier=outcome.tier,
+                        source_repo=str(source_path),
+                    )
             except _Reject:
                 src.write_text(before_source)
                 forge.build()

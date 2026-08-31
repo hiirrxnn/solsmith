@@ -116,3 +116,91 @@ def test_retriever_without_priors_still_scores_zero():
 
     r = ConstrainedRetriever(None, load_patterns(), load_preconditions())
     assert r.empirical_saving_score("gas.storage_to_memory_cache", "0.8.35") == (0.0, 0)
+
+
+# ─────────────────────────────────────────── the mirror must not drift
+
+class _FakeStore:
+    """Stands in for `GraphStore.evidence()` without a database."""
+
+    def __init__(self, rows):
+        self._rows = rows
+
+    def evidence(self):
+        return list(self._rows)
+
+
+def _rows():
+    return [
+        {"pattern_id": "gas.x", "runtime_delta": -188, "deploy_delta": 400,
+         "solc_version": "0.8.20", "source_repo": "bench/vault"},
+        {"pattern_id": "gas.x", "runtime_delta": -88, "deploy_delta": 800,
+         "solc_version": "0.8.35", "source_repo": "fixtures/Staking.sol"},
+        {"pattern_id": "vuln.y", "runtime_delta": 0, "deploy_delta": 0,
+         "solc_version": "0.8.20", "source_repo": "fixtures/Staking.sol"},
+    ]
+
+
+def test_the_mirror_reproduces_the_graphs_observations():
+    from solsmith.kg.priors import PriorSet
+
+    priors = PriorSet.from_graph(_FakeStore(_rows()))
+    assert sorted(priors) == ["gas.x", "vuln.y"]
+    assert priors["gas.x"].runtime_deltas == [-188, -88]
+    assert priors["gas.x"].solc_versions == ["0.8.20", "0.8.35"]
+    assert priors["vuln.y"].n == 1
+
+
+def test_rebuilding_is_idempotent():
+    """Merging instead of rebuilding would double every observation on a second sync."""
+    from solsmith.kg.priors import PriorSet
+
+    store = _FakeStore(_rows())
+    once = PriorSet.from_graph(store)
+    twice = PriorSet.from_graph(store)
+    assert once["gas.x"].runtime_deltas == twice["gas.x"].runtime_deltas
+
+
+def test_a_version_is_recorded_per_observation():
+    """One version for the whole prior makes the weighting unreachable.
+
+    The weighting duplicates *matching* observations before taking the median, so a
+    prior that cannot tell its observations apart by version can never weight one.
+
+    Matching is on the compiler *line*, not the patch release -- `0.8.20` and `0.8.35`
+    are the same line and weighting between them is correctly a no-op, which is why the
+    distinct evidence below spans 0.7 and 0.8.
+    """
+    from solsmith.kg.priors import PriorSet
+
+    rows = [
+        {"pattern_id": "gas.x", "runtime_delta": -400, "deploy_delta": 0,
+         "solc_version": "0.7.6", "source_repo": "a"},
+        {"pattern_id": "gas.x", "runtime_delta": -100, "deploy_delta": 0,
+         "solc_version": "0.8.20", "source_repo": "b"},
+    ]
+    p = PriorSet.from_graph(_FakeStore(rows))["gas.x"]
+    assert len(p.solc_versions) == len(p.runtime_deltas)
+    assert p.score("0.7.6") != p.score("0.8.20"), \
+        "version weighting had no effect across compiler lines"
+
+
+def test_weighting_is_a_no_op_within_one_compiler_line():
+    """Stated in the priors docstring, and worth pinning: 0.8.20 and 0.8.35 match alike."""
+    from solsmith.kg.priors import PriorSet
+
+    p = PriorSet.from_graph(_FakeStore(_rows()))["gas.x"]
+    assert p.score("0.8.20") == p.score("0.8.35")
+
+
+def test_an_empty_version_never_matches():
+    """`optimise` used to record the `--solc` argument, usually absent.
+
+    An observation stored with "" is permanently unmatchable, so the version weighting
+    that justifies storing a version at all can never fire on it.
+    """
+    from solsmith.kg.priors import PriorSet
+
+    rows = [dict(r, solc_version="") for r in _rows()]
+    priors = PriorSet.from_graph(_FakeStore(rows))
+    assert priors["gas.x"].score("0.8.20") == priors["gas.x"].score("0.9.0")
