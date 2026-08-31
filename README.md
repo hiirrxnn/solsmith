@@ -737,11 +737,35 @@ class's own base rate, because with ten unevenly-sized classes a raw number is u
 
 | encoder | P@3 | chance | lift |
 |---|---|---|---|
-| `tfidf` | **0.677** | 0.291 | **+0.387** |
+| `tfidf` | **0.667** | 0.290 | **+0.377** |
 | `codebert` | 0.622 | 0.291 | +0.331 |
 
-Per-class lift for `tfidf`: reentrancy **+0.575**, arithmetic +0.553, bad_randomness
-+0.513, access_control +0.431, unchecked_low_level_calls +0.303.
+Per-class lift for `tfidf`, with the class size that produced it:
+
+| class | n | lift |
+|---|---:|---:|
+| `unchecked_low_level_calls` | 417 | +0.280 |
+| `reentrancy` | 168 | **+0.632** |
+| `access_control` | 93 | +0.506 |
+| `bad_randomness` | 93 | +0.439 |
+| `arithmetic` | 45 | +0.317 |
+| `denial_of_service` | 20 | +0.440 |
+| `front_running` | 20 | +0.191 |
+| `other` | 13 | +0.098 |
+| `time_manipulation` | 12 | −0.012 |
+| `short_addresses` | 3 | −0.002 |
+
+**The sizes are shown because the bottom of that table should not be quoted.** P@3 over a
+12-query class moves in steps of 1/36, and `short_addresses` has three functions in the
+entire corpus — a "lift" computed over three queries is not a measurement. Only the top
+four rows carry enough mass to compare.
+
+That matters for reading the change against the previous run, which reported an aggregate
++0.387 and per-class reentrancy +0.575, arithmetic +0.553, bad_randomness +0.513,
+access_control +0.431. Removing Slither's 7,713 synthesised constructors from the corpus
+moved the aggregate by −0.010 — flat — while the two largest well-populated classes both
+*improved*, reentrancy by +0.057 and access_control by +0.075. The classes that swung
+hardest, `arithmetic` and `time_manipulation`, are the ones with 45 and 12 members.
 
 **Hashed TF-IDF beats CodeBERT on the labelled task.** SCPatcher uses CodeBERT and never
 validates that choice; here an off-the-shelf, un-fine-tuned CodeBERT is beaten by a
