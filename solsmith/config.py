@@ -51,10 +51,23 @@ def _tool(key: str, default: str) -> str:
 @dataclass(frozen=True)
 class LLMConfig:
     base_url: str = field(default_factory=lambda: _env("SOLSMITH_LLM_BASE_URL", "https://api.deepseek.com/v1"))
-    api_key: str = field(default_factory=lambda: _env("SOLSMITH_LLM_API_KEY", ""))
+    # `repr=False` keeps the key out of tracebacks and logs. A frozen dataclass prints
+    # every field, so any exception carrying an `LLMConfig` -- a pytest failure, a crash
+    # report pasted into an issue -- published the credential verbatim.
+    api_key: str = field(repr=False,
+                         default_factory=lambda: _env("SOLSMITH_LLM_API_KEY", ""))
     model: str = field(default_factory=lambda: _env("SOLSMITH_LLM_MODEL", "deepseek-chat"))
     temperature: float = 0.2
     max_tokens: int = 8192
+    # Sent only when set, because it is not universal -- DeepSeek and older OpenAI
+    # models reject it. On a thinking model it is close to mandatory: Gemini 3 counts
+    # reasoning against `max_tokens`, and on a patch prompt it spent 7,861 tokens
+    # thinking and 327 answering, truncating the contract mid-function with
+    # `finish_reason: length`. Raising the budget to 32k "fixes" it by letting the model
+    # think 31,454 tokens to produce the same 698-token answer; capping the effort is
+    # the cheaper lever. "low" is enough for a rewrite of one function.
+    reasoning_effort: str = field(
+        default_factory=lambda: _env("SOLSMITH_LLM_REASONING_EFFORT", ""))
 
 
 @dataclass(frozen=True)

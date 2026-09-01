@@ -23,9 +23,64 @@ class PatchResult:
     completion_tokens: int = 0
 
 
+def _looks_like_source(text: str) -> bool:
+    """Whether this is a whole Solidity file rather than a fragment of one."""
+    return "pragma solidity" in text or re.search(r"\b(contract|library)\s+\w+", text)
+
+
 def _extract_solidity(text: str) -> str:
-    m = re.search(r"```(?:solidity)?\s*\n(.*?)```", text, re.DOTALL)
-    return (m.group(1) if m else text).strip()
+    """The patched contract from a chat response, or "" if there isn't one.
+
+    Three things went wrong with taking the first fenced block and falling back to the
+    whole message:
+
+    * With no closing fence -- which is what a *truncated* response looks like -- the
+      regex failed and the fallback returned the raw text with the literal "```solidity"
+      still on line 1. That got written to `src/Staking.sol` and `forge inspect` failed
+      on a file whose first line was a markdown marker.
+    * The first fence is not necessarily the contract. A reply that opens with a short
+      illustrative snippet of the changed function would have that snippet written out
+      as the entire file.
+    * A fragment is indistinguishable from a file once it is on disk, and shows up as a
+      compile error blamed on the patch rather than on the parsing.
+
+    So: prefer fenced blocks that look like a complete source, longest first, and return
+    "" rather than something that cannot be one. The caller reports that as a failed
+    patch instead of writing it out.
+    """
+    blocks = re.findall(r"```(?:solidity|sol)?\s*\n(.*?)```", text, re.DOTALL)
+    candidates = [b.strip() for b in blocks if _looks_like_source(b)]
+    if candidates:
+        return max(candidates, key=len)
+    # No closed fence. An unterminated one still marks where the code starts, which is
+    # the truncation case worth recovering as far as it goes.
+    m = re.search(r"```(?:solidity|sol)?\s*\n(.*)", text, re.DOTALL)
+    tail = (m.group(1) if m else text).strip()
+    return tail if _looks_like_source(tail) else ""
+
+
+def _result(raw: str, applied: list[str], fallback: str,
+            pt: int, ct: int, finish: str) -> PatchResult:
+    """Build a PatchResult, refusing to pass off an unusable response as a patch.
+
+    Returning the original source makes the round a no-op, which the loop already
+    reports as "patcher returned the source unchanged" -- a truthful outcome. Writing a
+    truncated or fragmentary response instead produces a compile error attributed to the
+    patch, which sends you looking in the wrong place.
+    """
+    patched = _extract_solidity(raw)
+    if finish == "length" and not patched:
+        return PatchResult(
+            source=fallback, applied=[], raw=raw, prompt_tokens=pt, completion_tokens=ct,
+            notes="response truncated (finish_reason=length): the model ran out of "
+                  "output budget. On a thinking model, reasoning counts against "
+                  "max_tokens -- set SOLSMITH_LLM_REASONING_EFFORT=low.")
+    if not patched:
+        return PatchResult(
+            source=fallback, applied=[], raw=raw, prompt_tokens=pt, completion_tokens=ct,
+            notes="no complete Solidity source in the response")
+    return PatchResult(source=patched, applied=applied, notes=raw, raw=raw,
+                       prompt_tokens=pt, completion_tokens=ct)
 
 
 class PatcherAgent:
@@ -43,17 +98,21 @@ class PatcherAgent:
         self.client = client or OpenAI(base_url=cfg.base_url, api_key=cfg.api_key)
         self.model = cfg.model
 
-    def _chat(self, system: str, user: str) -> tuple[str, int, int]:
+    def _chat(self, system: str, user: str) -> tuple[str, int, int, str]:
+        extra = ({"reasoning_effort": CONFIG.llm.reasoning_effort}
+                 if CONFIG.llm.reasoning_effort else {})
         r = self.client.chat.completions.create(
             model=self.model,
             temperature=CONFIG.llm.temperature,
             max_tokens=CONFIG.llm.max_tokens,
             messages=[{"role": "system", "content": system},
                       {"role": "user", "content": user}],
+            **extra,
         )
         u = r.usage
         return (r.choices[0].message.content or "",
-                getattr(u, "prompt_tokens", 0), getattr(u, "completion_tokens", 0))
+                getattr(u, "prompt_tokens", 0), getattr(u, "completion_tokens", 0),
+                getattr(r.choices[0], "finish_reason", "") or "")
 
     def apply(self, plan: Plan, facts: FunctionFacts, source: str,
               contract: str, holds: set[str], references=None) -> PatchResult:
@@ -85,9 +144,8 @@ class PatcherAgent:
             properties_block=", ".join(sorted(holds)) or "(none established)",
             source=source,
         )
-        raw, pt, ct = self._chat(prompts.PATCHER_SYSTEM, user)
-        return PatchResult(source=_extract_solidity(raw), applied=plan.pattern_ids,
-                           notes=raw, raw=raw, prompt_tokens=pt, completion_tokens=ct)
+        raw, pt, ct, finish = self._chat(prompts.PATCHER_SYSTEM, user)
+        return _result(raw, plan.pattern_ids, source, pt, ct, finish)
 
     def refine(self, category: str, detail: str, previous: str, source: str,
                counterexample: dict | None = None) -> PatchResult:
@@ -98,9 +156,8 @@ class PatcherAgent:
             category=category, detail=detail, previous=previous, source=source,
             counterexample_block=ce_block,
         )
-        raw, pt, ct = self._chat(prompts.REFINER_SYSTEM, user)
-        return PatchResult(source=_extract_solidity(raw), applied=[], notes=raw,
-                           raw=raw, prompt_tokens=pt, completion_tokens=ct)
+        raw, pt, ct, finish = self._chat(prompts.REFINER_SYSTEM, user)
+        return _result(raw, [], source, pt, ct, finish)
 
 
 # --------------------------------------------------------------------------------------

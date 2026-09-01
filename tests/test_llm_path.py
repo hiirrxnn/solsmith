@@ -28,17 +28,23 @@ class FakeClient:
     """Stands in for `openai.OpenAI`, capturing what would have been sent."""
 
     def __init__(self, reply: str = "```solidity\ncontract C { }\n```",
-                 prompt_tokens: int = 111, completion_tokens: int = 22):
+                 prompt_tokens: int = 111, completion_tokens: int = 22,
+                 finish_reason: str = "stop"):
         self.reply = reply
         self.calls: list[dict] = []
         self._pt, self._ct = prompt_tokens, completion_tokens
+        self._finish = finish_reason
         outer = self
 
         class _Completions:
             def create(self, **kwargs):
                 outer.calls.append(kwargs)
                 msg = type("M", (), {"content": outer.reply})()
-                choice = type("C", (), {"message": msg})()
+                # Real responses carry `finish_reason`, and "length" is the one that
+                # matters: it marks a truncated reply, which used to reach disk as a
+                # half-written contract.
+                choice = type("C", (), {"message": msg,
+                                        "finish_reason": outer._finish})()
                 usage = type("U", (), {"prompt_tokens": outer._pt,
                                        "completion_tokens": outer._ct})()
                 return type("R", (), {"choices": [choice], "usage": usage})()
@@ -271,3 +277,87 @@ def test_a_real_environment_variable_beats_the_file(tmp_path, monkeypatch):
         env.unlink()
         import solsmith.config as cfg
         importlib.reload(cfg)
+
+
+# ────────────────────────────────────────────────── responses that are not patches
+
+def test_a_truncated_response_is_not_written_out_as_a_patch():
+    """A thinking model can spend the whole `max_tokens` budget reasoning.
+
+    Gemini 3 counts reasoning against `max_tokens`: on a patch prompt it used 7,861
+    tokens thinking and 327 answering, and the contract stopped mid-function with no
+    closing fence. The old parser fell back to the raw message -- literal "```solidity"
+    on line 1 -- and wrote it to `src/Staking.sol`, where `forge inspect` failed on a
+    file beginning with a markdown marker.
+    """
+    truncated = "```solidity\npragma solidity ^0.8.20;\ncontract C {\n    function f("
+    agent, _ = _agent(truncated)
+    agent.client.chat.completions  # noqa: B018  (keep the double alive)
+    r = agent.apply(_plan(), _facts(), "contract C {}", "C", set())
+    assert "```" not in r.source, "a markdown fence reached the patched source"
+
+
+def test_finish_reason_length_with_nothing_usable_leaves_the_source_alone():
+    from tests.test_llm_path import FakeClient  # noqa: F401  (self-import for clarity)
+
+    client = FakeClient(reply="I was cut off mid-thought", finish_reason="length")
+    agent = PatcherAgent(client=client)
+    original = "contract C { uint x; }"
+    r = agent.apply(_plan(), _facts(), original, "C", set())
+    assert r.source == original, "an unusable response must be a no-op, not a rewrite"
+    assert r.applied == []
+    assert "truncated" in r.notes and "REASONING_EFFORT" in r.notes
+
+
+def test_the_contract_is_chosen_over_an_illustrative_snippet():
+    """A reply that opens with a snippet of the changed function used to win.
+
+    `_extract_solidity` took the *first* fence, so the snippet was written out as the
+    whole file -- a fragment that is indistinguishable from a file once on disk, and
+    surfaces as a compile error blamed on the patch rather than on the parsing.
+    """
+    reply = (
+        "Here is the change:\n\n"
+        "```solidity\n"
+        "balances[msg.sender] = 0;\n"
+        "```\n\n"
+        "And the full contract:\n\n"
+        "```solidity\n"
+        "pragma solidity ^0.8.20;\n"
+        "contract C {\n    mapping(address => uint) balances;\n}\n"
+        "```\n"
+    )
+    agent, _ = _agent(reply)
+    r = agent.apply(_plan(), _facts(), "contract C {}", "C", set())
+    assert "pragma solidity" in r.source
+    assert r.source.strip().startswith("pragma")
+
+
+def test_reasoning_effort_is_sent_only_when_configured():
+    """Not universal -- DeepSeek and older OpenAI models reject the parameter."""
+    import solsmith.config as cfg
+
+    # `LLMConfig` is frozen and `patcher.py` holds a direct reference to CONFIG, so
+    # neither `dataclasses.replace` nor patching the module attribute reaches the object
+    # under test. Setting the field in place is the honest way to do it here.
+    llm = cfg.CONFIG.llm
+    original = llm.reasoning_effort
+    try:
+        for effort, expected in (("", None), ("low", "low")):
+            object.__setattr__(llm, "reasoning_effort", effort)
+            agent, client = _agent()
+            agent.apply(_plan(), _facts(), "contract C {}", "C", set())
+            assert client.calls[-1].get("reasoning_effort") == expected
+    finally:
+        object.__setattr__(llm, "reasoning_effort", original)
+
+
+def test_the_api_key_stays_out_of_the_config_repr():
+    """A frozen dataclass prints every field, so a traceback carrying `LLMConfig`
+    published the credential verbatim -- which is exactly how it showed up in a pytest
+    failure while this parameter was being added."""
+    from solsmith.config import CONFIG
+
+    if not CONFIG.llm.api_key:
+        pytest.skip("no key configured")
+    assert CONFIG.llm.api_key not in repr(CONFIG.llm)
