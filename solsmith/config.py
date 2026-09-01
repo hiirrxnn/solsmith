@@ -8,6 +8,25 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
+def _load_dotenv() -> None:
+    """Read `.env` from the repo root, if one is there.
+
+    The README says `cp .env.example .env` and nothing ever read the result: every
+    setting fell back to its default and the LLM patcher failed with an empty API key,
+    which reads as a credential problem rather than a wiring one. Real environment
+    variables still win, so `SOLSMITH_LLM_MODEL=x solsmith optimise ...` overrides the
+    file for one run.
+    """
+    try:
+        from dotenv import load_dotenv
+    except ImportError:                                   # optional dependency
+        return
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
+
+
+_load_dotenv()
+
+
 def _env(key: str, default: str) -> str:
     return os.environ.get(key, default)
 

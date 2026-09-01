@@ -15,6 +15,10 @@ dependencies = [
   "langgraph>=0.2.0",
   "openai>=1.30",
   "numpy>=1.26",
+  # Reads `.env`, which the quickstart tells you to create. Optional at import time --
+  # config.py degrades to plain environment variables if it is missing -- but declared,
+  # because "the file you were told to write is ignored" is not a good first experience.
+  "python-dotenv>=1.0",
 ]
 
 [project.optional-dependencies]
