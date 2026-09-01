@@ -31,6 +31,15 @@ def _extract_solidity(text: str) -> str:
 class PatcherAgent:
     def __init__(self, client: OpenAI | None = None):
         cfg = CONFIG.llm
+        if client is None and not cfg.api_key:
+            # Otherwise this surfaces as a 401 from whichever endpoint `base_url` names,
+            # partway through a run that has already scaffolded a project and measured a
+            # baseline -- an auth error that is really a missing-configuration error.
+            raise RuntimeError(
+                "no LLM API key: set SOLSMITH_LLM_API_KEY in .env (see .env.example), "
+                f"or run with --patcher deterministic. Endpoint is {cfg.base_url!r}, "
+                f"model {cfg.model!r}."
+            )
         self.client = client or OpenAI(base_url=cfg.base_url, api_key=cfg.api_key)
         self.model = cfg.model
 
