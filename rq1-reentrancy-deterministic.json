@@ -1,0 +1,725 @@
+{
+  "summary": {
+    "n": 31,
+    "funnel": {
+      "discovered": 31,
+      "parsed": 29,
+      "compiled": 29,
+      "planned": 29,
+      "patched": 6,
+      "verified": 6
+    },
+    "planned_share": 0.9354838709677419,
+    "verified_share": 0.1935483870967742,
+    "verified_of_planned": 0.20689655172413793,
+    "gas_win_share": 0.0,
+    "security_win_share": 0.1935483870967742,
+    "joint_share": 0.0,
+    "total_runtime_saved": 0,
+    "exploits_closed": 6,
+    "findings_resolved": 6,
+    "tiers": {
+      "T2_FUZZ": 6
+    },
+    "rejections": {
+      "patcher no-op": 59,
+      "equivalence": 20
+    },
+    "errors": {
+      "slither could not parse this contract (AssertionError)": 2
+    },
+    "wall_clock_s": 4843.518126487732
+  },
+  "rows": [
+    {
+      "path": "corpus/smartbugs/reentrancy/0x4320e6f8c05b27ab4707cd1f6d5ce6f3e4b3a5a1.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "ACCURAL_DEPOSIT",
+      "rounds": 5,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 23,
+      "findings_after": 22,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "seconds": 26.12940740585327
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x01f8c4e3fa3edeb29e514cba738d87ce8c091d3f.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "PERSONAL_BANK",
+      "rounds": 5,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 23,
+      "findings_after": 22,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "seconds": 26.450748205184937
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x23a91059fdc9579a9fbd0edc5f2ea0bfdb70deb4.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "PrivateBank",
+      "rounds": 2,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 18,
+      "findings_after": 18,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence"
+      ],
+      "seconds": 26.69630217552185
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x4e73b32ed6c35f570686b89848e5f39f20ecc106.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "PRIVATE_ETH_CELL",
+      "rounds": 5,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 23,
+      "findings_after": 23,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "equivalence"
+      ],
+      "seconds": 28.759891986846924
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x627fa62ccbb1c1b04ffaecd72a53e37fc0e17839.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "Ownable",
+      "rounds": 2,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 23,
+      "findings_after": 23,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "seconds": 12.160115957260132
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x7541b76cb60f4c60af330c208b0623b7f54bf615.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "U_BANK",
+      "rounds": 2,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 23,
+      "findings_after": 23,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence"
+      ],
+      "seconds": 23.861053943634033
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x561eac93c92360949ab1f1403323e6db345cbf31.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "BANK_SAFE",
+      "rounds": 5,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 25,
+      "findings_after": 25,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "equivalence"
+      ],
+      "seconds": 24.733318090438843
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x7a8721a9d64c74da899424c1b52acbf58ddc9782.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "PrivateDeposit",
+      "rounds": 3,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 19,
+      "findings_after": 19,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "equivalence"
+      ],
+      "seconds": 23.02486491203308
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x7b368c4e805c3870b6c49a3f1f49f69af8662cf3.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "W_WALLET",
+      "rounds": 2,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 23,
+      "findings_after": 23,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence"
+      ],
+      "seconds": 22.75817322731018
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x941d225236464a25eb18076df7da6a91d0f95e9e.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "ETH_FUND",
+      "rounds": 2,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 20,
+      "findings_after": 20,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence"
+      ],
+      "seconds": 22.743464946746826
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x8c7777c45481dba411450c228cb692ac3d550344.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "ETH_VAULT",
+      "rounds": 2,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 19,
+      "findings_after": 19,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence"
+      ],
+      "seconds": 23.975802898406982
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x93c32845fae42c83a70e5f06214c8433665c2ab5.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "X_WALLET",
+      "rounds": 2,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 23,
+      "findings_after": 23,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence"
+      ],
+      "seconds": 24.205499172210693
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x96edbe868531bd23a6c05e9d0c424ea64fb1b78b.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "PENNY_BY_PENNY",
+      "rounds": 5,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 29,
+      "findings_after": 29,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "equivalence"
+      ],
+      "seconds": 26.540896892547607
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0xb93430ce38ac4a6bb47fb1fc085ea669353fd89e.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "PrivateBank",
+      "rounds": 2,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 18,
+      "findings_after": 18,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence"
+      ],
+      "seconds": 24.572975873947144
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0xb5e1b1ee15c6fa0e48fce100125569d430f1bd12.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "Private_Bank",
+      "rounds": 2,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 19,
+      "findings_after": 19,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence"
+      ],
+      "seconds": 25.109617948532104
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0xaae1f51cf3339f18b6d3f3bdc75a5facd744b0b8.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "DEP_BANK",
+      "rounds": 5,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 25,
+      "findings_after": 25,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "equivalence"
+      ],
+      "seconds": 26.03076195716858
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0xbaf51e761510c1a11bf48dd87c0307ac8a8c8a4f.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "ETH_VAULT",
+      "rounds": 2,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 19,
+      "findings_after": 19,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence"
+      ],
+      "seconds": 23.76490879058838
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0xf015c35649c82f5467c9c74b7f28ee67665aad68.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "MY_BANK",
+      "rounds": 2,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 23,
+      "findings_after": 23,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence"
+      ],
+      "seconds": 27.523052215576172
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0xcead721ef5b11f1a7b530171aab69b16c5e66b6e.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "WALLET",
+      "rounds": 2,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 22,
+      "findings_after": 22,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence"
+      ],
+      "seconds": 28.614829063415527
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0xbe4041d55db380c5ae9d4a9b9703f1ed4e7e3888.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "MONEY_BOX",
+      "rounds": 5,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 29,
+      "findings_after": 29,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "equivalence"
+      ],
+      "seconds": 29.30152416229248
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/etherbank.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "EtherBank",
+      "rounds": 3,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 6,
+      "findings_after": 6,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "equivalence"
+      ],
+      "seconds": 29.93590784072876
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/modifier_reentrancy.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "ModifierEntrancy",
+      "rounds": 1,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 5,
+      "findings_after": 5,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op"
+      ],
+      "seconds": 1044.1988689899445
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/reentrancy_bonus.sol",
+      "label": "reentrancy",
+      "stage": "discovered",
+      "error": "slither could not parse this contract (AssertionError)",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "seconds": 1036.0057682991028
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/reentrancy_cross_function.sol",
+      "label": "reentrancy",
+      "stage": "discovered",
+      "error": "slither could not parse this contract (AssertionError)",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "seconds": 6.409613132476807
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/reentrance.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "Reentrance",
+      "rounds": 3,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 8,
+      "findings_after": 7,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "seconds": 1060.1783740520477
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/etherstore.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "EtherStore",
+      "rounds": 2,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 7,
+      "findings_after": 7,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence"
+      ],
+      "seconds": 1063.582767009735
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/reentrancy_dao.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "ReentrancyDAO",
+      "rounds": 2,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 4,
+      "findings_after": 3,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op"
+      ],
+      "seconds": 24.084489822387695
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/reentrancy_insecure.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "Reentrancy_insecure",
+      "rounds": 1,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 5,
+      "findings_after": 5,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence"
+      ],
+      "seconds": 25.092647790908813
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/reentrancy_simple.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "Reentrance",
+      "rounds": 3,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 5,
+      "findings_after": 4,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "seconds": 20.84473705291748
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/simple_dao.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "SimpleDAO",
+      "rounds": 3,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 4,
+      "findings_after": 3,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "seconds": 20.05157995223999
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/spank_chain_payment.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "Token",
+      "rounds": 5,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 126,
+      "findings_after": 126,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "seconds": 16.176162719726562
+    }
+  ]
+}

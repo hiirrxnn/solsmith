@@ -29,7 +29,33 @@ def test_rejection_reasons_collapse_to_comparable_causes():
     assert _bucket("patched contract does not compile: ['x']") == "compile"
     assert _bucket("tests regressed: test_foo") == "tests"
     assert _bucket("introduced a finding: reentrancy-eth") == "new finding"
-    assert _bucket("equivalence not established: mode=STRICT") == "equivalence"
+    assert _bucket("equivalence not established: mode=STRICT") == "equivalence: other"
+
+
+def test_the_two_halves_of_an_equivalence_failure_are_not_the_same_result():
+    """They mean opposite things, and one of them is the contribution.
+
+    A benign divergence says the patch is wrong. An undivergent adversary says the patch
+    is *vacuous* -- behaviour-preserving but leaving the exploit open -- which is the
+    existential half of the obligation and the thing no prior system checks. Counting
+    them together hid the finding that the LLM patcher attempts 74 rounds to the
+    deterministic patcher's 26 and verifies exactly the same six contracts.
+    """
+    assert _bucket("equivalence not established: mode=STRICT tier=T2_FUZZ "
+                   "benign_equiv=False") == "equivalence: benign divergence"
+    assert _bucket("equivalence not established: mode=CONDITIONAL tier=T2_FUZZ "
+                   "benign_equiv=True adversarial_divergent=False") \
+        == "equivalence: exploit not closed"
+
+
+def test_an_inconclusive_verification_is_not_a_verdict():
+    """tier=NONE means no tier concluded -- infrastructure, not evidence either way.
+
+    Reading it as "the patch was wrong" is how a harness that would not compile passed
+    for a corpus-wide claim about patch quality.
+    """
+    assert _bucket("equivalence not established: mode=STRICT tier=NONE "
+                   "benign_equiv=False") == "equivalence: inconclusive"
     assert _bucket("no gas improvement: deploy=+600") == "no gas win"
 
 

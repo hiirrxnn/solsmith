@@ -122,14 +122,35 @@ def run_one(path_str: str, patcher: str, timeout: float) -> dict:
 
 
 def _bucket(reason: str) -> str:
-    """Collapse a rejection message to a comparable category."""
+    """Collapse a rejection message to a comparable category.
+
+    `equivalence` is split, because the two halves mean opposite things and lumping
+    them hides the finding. On the reentrancy class the LLM patcher attempted 74 rounds
+    to the deterministic patcher's 26 and both verified the same six contracts -- so the
+    interesting question is entirely *why* the other 68 were refused:
+
+      benign divergence  the patch changed observable behaviour on honest input. The
+                         patch is wrong and the verifier is doing its job.
+      exploit not closed the patch is behaviour-preserving but leaves the exploit open:
+                         a vacuous repair, which is the existential half of the
+                         obligation and the thing no prior system checks.
+      inconclusive       no tier reached a verdict. That is infrastructure, not a
+                         result, and must not be read as either of the above.
+    """
     r = reason.lower()
+    if "equivalence not established" in r:
+        if "tier=none" in r:
+            return "equivalence: inconclusive"
+        if "benign_equiv=false" in r:
+            return "equivalence: benign divergence"
+        if "adversarial_divergent=false" in r:
+            return "equivalence: exploit not closed"
+        return "equivalence: other"
     for needle, label in (
         ("unchanged", "patcher no-op"),
         ("does not compile", "compile"),
         ("tests regressed", "tests"),
         ("introduced a finding", "new finding"),
-        ("equivalence not established", "equivalence"),
         ("no gas improvement", "no gas win"),
     ):
         if needle in r:
