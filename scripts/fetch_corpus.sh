@@ -11,6 +11,15 @@
 # for repair tasks is bounded by that, and widening the corpus is the fix.
 set -euo pipefail
 
+# Re-exec natively if we landed under Rosetta. On an Apple Silicon Mac with an Intel
+# Homebrew, /usr/local/bin/bash is x86_64-only and shadows Apple's universal /bin/bash,
+# so `env bash` runs translated and every universal2 child -- including any Python that
+# follows -- inherits x86_64 and cannot load its arm64 wheels. `uname -m` is no help
+# here: it reports x86_64 under translation too.
+if [ "$(uname -s)" = "Darwin" ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null)" = "1" ]; then
+  exec arch -arm64 /bin/bash "$0" "$@"
+fi
+
 DEST="${1:-corpus}"
 mkdir -p "$DEST"
 tmp="$(mktemp -d)"
