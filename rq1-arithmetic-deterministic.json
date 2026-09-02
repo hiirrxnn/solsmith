@@ -1,0 +1,346 @@
+{
+  "summary": {
+    "n": 15,
+    "funnel": {
+      "discovered": 15,
+      "parsed": 15,
+      "compiled": 15,
+      "planned": 14,
+      "patched": 3,
+      "verified": 3
+    },
+    "planned_share": 0.9333333333333333,
+    "verified_share": 0.2,
+    "verified_of_planned": 0.21428571428571427,
+    "gas_win_share": 0.0,
+    "security_win_share": 0.0,
+    "joint_share": 0.0,
+    "total_runtime_saved": 0,
+    "exploits_closed": 3,
+    "findings_resolved": 0,
+    "tiers": {
+      "T2_FUZZ": 3
+    },
+    "rejections": {
+      "patcher no-op": 14,
+      "equivalence: exploit not closed": 9
+    },
+    "errors": {
+      "RuntimeError": 1
+    },
+    "wall_clock_s": 362.9405882358551
+  },
+  "rows": [
+    {
+      "path": "corpus/smartbugs/arithmetic/insecure_transfer.sol",
+      "label": "arithmetic",
+      "stage": "planned",
+      "error": "",
+      "contract": "IntegerOverflowAdd",
+      "rounds": 1,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 5,
+      "findings_after": 5,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op"
+      ],
+      "seconds": 15.435341835021973
+    },
+    {
+      "path": "corpus/smartbugs/arithmetic/BECToken.sol",
+      "label": "arithmetic",
+      "stage": "planned",
+      "error": "",
+      "contract": "ERC20Basic",
+      "rounds": 2,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 27,
+      "findings_after": 27,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "seconds": 19.123245000839233
+    },
+    {
+      "path": "corpus/smartbugs/arithmetic/integer_overflow_benign_1.sol",
+      "label": "arithmetic",
+      "stage": "planned",
+      "error": "",
+      "contract": "IntegerOverflowBenign1",
+      "rounds": 1,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 3,
+      "findings_after": 3,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op"
+      ],
+      "seconds": 10.528012752532959
+    },
+    {
+      "path": "corpus/smartbugs/arithmetic/integer_overflow_add.sol",
+      "label": "arithmetic",
+      "stage": "verified",
+      "error": "",
+      "contract": "IntegerOverflowAdd",
+      "rounds": 1,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 4000,
+      "findings_before": 2,
+      "findings_after": 2,
+      "resolved": [],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [],
+      "seconds": 30.662988901138306
+    },
+    {
+      "path": "corpus/smartbugs/arithmetic/integer_overflow_1.sol",
+      "label": "arithmetic",
+      "stage": "verified",
+      "error": "",
+      "contract": "Overflow",
+      "rounds": 1,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 3800,
+      "findings_before": 2,
+      "findings_after": 2,
+      "resolved": [],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [],
+      "seconds": 30.669018745422363
+    },
+    {
+      "path": "corpus/smartbugs/arithmetic/integer_overflow_mul.sol",
+      "label": "arithmetic",
+      "stage": "planned",
+      "error": "",
+      "contract": "IntegerOverflowMul",
+      "rounds": 1,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 2,
+      "findings_after": 2,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op"
+      ],
+      "seconds": 10.296825170516968
+    },
+    {
+      "path": "corpus/smartbugs/arithmetic/integer_overflow_mapping_sym_1.sol",
+      "label": "arithmetic",
+      "stage": "planned",
+      "error": "",
+      "contract": "IntegerOverflowMappingSym1",
+      "rounds": 1,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 2,
+      "findings_after": 2,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: exploit not closed"
+      ],
+      "seconds": 25.661605834960938
+    },
+    {
+      "path": "corpus/smartbugs/arithmetic/overflow_simple_add.sol",
+      "label": "arithmetic",
+      "stage": "compiled",
+      "error": "RuntimeError: solc failed for Overflow_Add: /var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/tmpsbc4ovnl/Overflow_Add.sol:7:1: Error: Source file requires different compiler version (current compiler is 0.4.26+commit.4563c3fc.Darwin.appleclang - note that nightly builds are considered to be strictly",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "seconds": 3.0645761489868164
+    },
+    {
+      "path": "corpus/smartbugs/arithmetic/integer_overflow_minimal.sol",
+      "label": "arithmetic",
+      "stage": "planned",
+      "error": "",
+      "contract": "IntegerOverflowMinimal",
+      "rounds": 1,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 2,
+      "findings_after": 2,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: exploit not closed"
+      ],
+      "seconds": 25.559324026107788
+    },
+    {
+      "path": "corpus/smartbugs/arithmetic/integer_overflow_multitx_multifunc_feasible.sol",
+      "label": "arithmetic",
+      "stage": "planned",
+      "error": "",
+      "contract": "IntegerOverflowMultiTxMultiFuncFeasible",
+      "rounds": 2,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 2,
+      "findings_after": 2,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence: exploit not closed"
+      ],
+      "seconds": 26.36781883239746
+    },
+    {
+      "path": "corpus/smartbugs/arithmetic/integer_overflow_multitx_onefunc_feasible.sol",
+      "label": "arithmetic",
+      "stage": "planned",
+      "error": "",
+      "contract": "IntegerOverflowMultiTxOneFuncFeasible",
+      "rounds": 1,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 2,
+      "findings_after": 2,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: exploit not closed"
+      ],
+      "seconds": 26.072022676467896
+    },
+    {
+      "path": "corpus/smartbugs/arithmetic/token.sol",
+      "label": "arithmetic",
+      "stage": "planned",
+      "error": "",
+      "contract": "Token",
+      "rounds": 2,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 6,
+      "findings_after": 6,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: exploit not closed",
+        "patcher no-op"
+      ],
+      "seconds": 26.942721128463745
+    },
+    {
+      "path": "corpus/smartbugs/arithmetic/overflow_single_tx.sol",
+      "label": "arithmetic",
+      "stage": "verified",
+      "error": "",
+      "contract": "IntegerOverflowSingleTransaction",
+      "rounds": 6,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 4206,
+      "findings_before": 2,
+      "findings_after": 2,
+      "resolved": [],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence: exploit not closed",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "seconds": 44.116873025894165
+    },
+    {
+      "path": "corpus/smartbugs/arithmetic/tokensalechallenge.sol",
+      "label": "arithmetic",
+      "stage": "planned",
+      "error": "",
+      "contract": "TokenSaleChallenge",
+      "rounds": 3,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 2,
+      "findings_after": 2,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence: exploit not closed",
+        "patcher no-op"
+      ],
+      "seconds": 26.387124061584473
+    },
+    {
+      "path": "corpus/smartbugs/arithmetic/timelock.sol",
+      "label": "arithmetic",
+      "stage": "planned",
+      "error": "",
+      "contract": "TimeLock",
+      "rounds": 3,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 4,
+      "findings_after": 4,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: exploit not closed",
+        "equivalence: exploit not closed",
+        "patcher no-op"
+      ],
+      "seconds": 42.05309009552002
+    }
+  ]
+}

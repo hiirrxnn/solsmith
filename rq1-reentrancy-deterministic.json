@@ -22,14 +22,14 @@
       "T2_FUZZ": 6
     },
     "rejections": {
-      "patcher no-op": 59,
-      "equivalence: exploit not closed": 19,
-      "equivalence: benign divergence": 1
+      "patcher no-op": 28,
+      "equivalence: exploit not closed": 49,
+      "equivalence: benign divergence": 2
     },
     "errors": {
       "slither could not parse this contract (AssertionError)": 2
     },
-    "wall_clock_s": 653.8707942962646
+    "wall_clock_s": 1069.2313342094421
   },
   "rows": [
     {
@@ -41,7 +41,7 @@
       "rounds": 5,
       "accepted": 1,
       "runtime_delta": 0,
-      "deploy_delta": 0,
+      "deploy_delta": 15412,
       "findings_before": 23,
       "findings_after": 22,
       "resolved": [
@@ -55,36 +55,9 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "patcher no-op"
+        "equivalence: exploit not closed"
       ],
-      "seconds": 25.148372888565063
-    },
-    {
-      "path": "corpus/smartbugs/reentrancy/0x01f8c4e3fa3edeb29e514cba738d87ce8c091d3f.sol",
-      "label": "reentrancy",
-      "stage": "verified",
-      "error": "",
-      "contract": "PERSONAL_BANK",
-      "rounds": 5,
-      "accepted": 1,
-      "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 23,
-      "findings_after": 22,
-      "resolved": [
-        "reentrancy-eth"
-      ],
-      "tiers": [
-        "T2_FUZZ"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "seconds": 25.163898944854736
+      "seconds": 34.84991788864136
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x23a91059fdc9579a9fbd0edc5f2ea0bfdb70deb4.sol",
@@ -102,10 +75,37 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
+        "equivalence: exploit not closed",
+        "equivalence: exploit not closed"
+      ],
+      "seconds": 35.16429901123047
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x01f8c4e3fa3edeb29e514cba738d87ce8c091d3f.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "PERSONAL_BANK",
+      "rounds": 5,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 15412,
+      "findings_before": 23,
+      "findings_after": 22,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
         "patcher no-op",
         "equivalence: exploit not closed"
       ],
-      "seconds": 25.502206087112427
+      "seconds": 35.53980612754822
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x4e73b32ed6c35f570686b89848e5f39f20ecc106.sol",
@@ -126,10 +126,10 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "patcher no-op",
+        "equivalence: exploit not closed",
         "equivalence: exploit not closed"
       ],
-      "seconds": 27.360058069229126
+      "seconds": 37.772517919540405
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x627fa62ccbb1c1b04ffaecd72a53e37fc0e17839.sol",
@@ -150,7 +150,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 14.403095960617065
+      "seconds": 12.507483959197998
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x7541b76cb60f4c60af330c208b0623b7f54bf615.sol",
@@ -168,32 +168,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "patcher no-op",
+        "equivalence: exploit not closed",
         "equivalence: exploit not closed"
       ],
-      "seconds": 27.122284650802612
-    },
-    {
-      "path": "corpus/smartbugs/reentrancy/0x7a8721a9d64c74da899424c1b52acbf58ddc9782.sol",
-      "label": "reentrancy",
-      "stage": "planned",
-      "error": "",
-      "contract": "PrivateDeposit",
-      "rounds": 3,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 19,
-      "findings_after": 19,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op",
-        "equivalence: benign divergence"
-      ],
-      "seconds": 26.13381814956665
+      "seconds": 35.248692989349365
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x561eac93c92360949ab1f1403323e6db345cbf31.sol",
@@ -214,10 +192,32 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "patcher no-op",
+        "equivalence: exploit not closed",
         "equivalence: exploit not closed"
       ],
-      "seconds": 29.03454613685608
+      "seconds": 36.79862570762634
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x7a8721a9d64c74da899424c1b52acbf58ddc9782.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "PrivateDeposit",
+      "rounds": 3,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 19,
+      "findings_after": 19,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence: benign divergence",
+        "equivalence: benign divergence"
+      ],
+      "seconds": 34.41202211380005
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x7b368c4e805c3870b6c49a3f1f49f69af8662cf3.sol",
@@ -235,31 +235,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "patcher no-op",
+        "equivalence: exploit not closed",
         "equivalence: exploit not closed"
       ],
-      "seconds": 24.74715304374695
-    },
-    {
-      "path": "corpus/smartbugs/reentrancy/0x941d225236464a25eb18076df7da6a91d0f95e9e.sol",
-      "label": "reentrancy",
-      "stage": "planned",
-      "error": "",
-      "contract": "ETH_FUND",
-      "rounds": 2,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 20,
-      "findings_after": 20,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "patcher no-op",
-        "equivalence: exploit not closed"
-      ],
-      "seconds": 21.701169729232788
+      "seconds": 34.486425161361694
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x8c7777c45481dba411450c228cb692ac3d550344.sol",
@@ -277,10 +256,31 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "patcher no-op",
+        "equivalence: exploit not closed",
         "equivalence: exploit not closed"
       ],
-      "seconds": 23.26591205596924
+      "seconds": 33.13194394111633
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x941d225236464a25eb18076df7da6a91d0f95e9e.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "ETH_FUND",
+      "rounds": 2,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 20,
+      "findings_after": 20,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: exploit not closed",
+        "equivalence: exploit not closed"
+      ],
+      "seconds": 32.77454590797424
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x93c32845fae42c83a70e5f06214c8433665c2ab5.sol",
@@ -298,10 +298,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "patcher no-op",
+        "equivalence: exploit not closed",
         "equivalence: exploit not closed"
       ],
-      "seconds": 22.74242877960205
+      "seconds": 33.41471290588379
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x96edbe868531bd23a6c05e9d0c424ea64fb1b78b.sol",
@@ -322,10 +322,10 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "patcher no-op",
+        "equivalence: exploit not closed",
         "equivalence: exploit not closed"
       ],
-      "seconds": 23.35592222213745
+      "seconds": 34.56019997596741
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xb5e1b1ee15c6fa0e48fce100125569d430f1bd12.sol",
@@ -343,10 +343,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "patcher no-op",
+        "equivalence: exploit not closed",
         "equivalence: exploit not closed"
       ],
-      "seconds": 23.159768104553223
+      "seconds": 34.86915993690491
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xb93430ce38ac4a6bb47fb1fc085ea669353fd89e.sol",
@@ -364,10 +364,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "patcher no-op",
+        "equivalence: exploit not closed",
         "equivalence: exploit not closed"
       ],
-      "seconds": 22.81532382965088
+      "seconds": 34.7725088596344
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xaae1f51cf3339f18b6d3f3bdc75a5facd744b0b8.sol",
@@ -388,10 +388,10 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "patcher no-op",
+        "equivalence: exploit not closed",
         "equivalence: exploit not closed"
       ],
-      "seconds": 23.96913480758667
+      "seconds": 36.60970592498779
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xbaf51e761510c1a11bf48dd87c0307ac8a8c8a4f.sol",
@@ -409,10 +409,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "patcher no-op",
+        "equivalence: exploit not closed",
         "equivalence: exploit not closed"
       ],
-      "seconds": 22.189969778060913
+      "seconds": 34.05867099761963
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xcead721ef5b11f1a7b530171aab69b16c5e66b6e.sol",
@@ -430,10 +430,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "patcher no-op",
+        "equivalence: exploit not closed",
         "equivalence: exploit not closed"
       ],
-      "seconds": 23.14993929862976
+      "seconds": 34.39234805107117
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xf015c35649c82f5467c9c74b7f28ee67665aad68.sol",
@@ -451,10 +451,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "patcher no-op",
+        "equivalence: exploit not closed",
         "equivalence: exploit not closed"
       ],
-      "seconds": 22.724820852279663
+      "seconds": 34.095372676849365
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xbe4041d55db380c5ae9d4a9b9703f1ed4e7e3888.sol",
@@ -475,10 +475,10 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "patcher no-op",
+        "equivalence: exploit not closed",
         "equivalence: exploit not closed"
       ],
-      "seconds": 24.245305061340332
+      "seconds": 35.49351716041565
     },
     {
       "path": "corpus/smartbugs/reentrancy/etherbank.sol",
@@ -497,30 +497,10 @@
       "exploits_closed": 0,
       "reject_reasons": [
         "patcher no-op",
-        "patcher no-op",
+        "equivalence: exploit not closed",
         "equivalence: exploit not closed"
       ],
-      "seconds": 21.808053016662598
-    },
-    {
-      "path": "corpus/smartbugs/reentrancy/modifier_reentrancy.sol",
-      "label": "reentrancy",
-      "stage": "planned",
-      "error": "",
-      "contract": "ModifierEntrancy",
-      "rounds": 1,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 5,
-      "findings_after": 5,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "patcher no-op"
-      ],
-      "seconds": 10.164263010025024
+      "seconds": 41.405332803726196
     },
     {
       "path": "corpus/smartbugs/reentrancy/reentrancy_bonus.sol",
@@ -538,7 +518,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 3.2068967819213867
+      "seconds": 3.502701997756958
     },
     {
       "path": "corpus/smartbugs/reentrancy/reentrancy_cross_function.sol",
@@ -556,7 +536,27 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 3.098918914794922
+      "seconds": 3.0936222076416016
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/modifier_reentrancy.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "ModifierEntrancy",
+      "rounds": 1,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 5,
+      "findings_after": 5,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: exploit not closed"
+      ],
+      "seconds": 29.45184898376465
     },
     {
       "path": "corpus/smartbugs/reentrancy/reentrance.sol",
@@ -567,7 +567,7 @@
       "rounds": 3,
       "accepted": 1,
       "runtime_delta": 0,
-      "deploy_delta": 0,
+      "deploy_delta": 15418,
       "findings_before": 8,
       "findings_after": 7,
       "resolved": [
@@ -578,10 +578,10 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [
-        "patcher no-op",
+        "equivalence: exploit not closed",
         "patcher no-op"
       ],
-      "seconds": 19.951680183410645
+      "seconds": 39.303502798080444
     },
     {
       "path": "corpus/smartbugs/reentrancy/etherstore.sol",
@@ -599,34 +599,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "patcher no-op",
+        "equivalence: exploit not closed",
         "equivalence: exploit not closed"
       ],
-      "seconds": 22.185693979263306
-    },
-    {
-      "path": "corpus/smartbugs/reentrancy/reentrancy_dao.sol",
-      "label": "reentrancy",
-      "stage": "verified",
-      "error": "",
-      "contract": "ReentrancyDAO",
-      "rounds": 2,
-      "accepted": 1,
-      "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 4,
-      "findings_after": 3,
-      "resolved": [
-        "reentrancy-eth"
-      ],
-      "tiers": [
-        "T2_FUZZ"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "patcher no-op"
-      ],
-      "seconds": 20.014958143234253
+      "seconds": 41.82982397079468
     },
     {
       "path": "corpus/smartbugs/reentrancy/reentrancy_insecure.sol",
@@ -646,7 +622,31 @@
       "reject_reasons": [
         "equivalence: exploit not closed"
       ],
-      "seconds": 21.50586485862732
+      "seconds": 22.517491817474365
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/reentrancy_dao.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "ReentrancyDAO",
+      "rounds": 2,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 3406,
+      "findings_before": 4,
+      "findings_after": 3,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "equivalence: exploit not closed"
+      ],
+      "seconds": 37.26966309547424
     },
     {
       "path": "corpus/smartbugs/reentrancy/reentrancy_simple.sol",
@@ -669,9 +669,9 @@
       "exploits_closed": 1,
       "reject_reasons": [
         "patcher no-op",
-        "patcher no-op"
+        "equivalence: exploit not closed"
       ],
-      "seconds": 19.86522603034973
+      "seconds": 36.826722145080566
     },
     {
       "path": "corpus/smartbugs/reentrancy/simple_dao.sol",
@@ -682,7 +682,7 @@
       "rounds": 3,
       "accepted": 1,
       "runtime_delta": 0,
-      "deploy_delta": 0,
+      "deploy_delta": 15418,
       "findings_before": 4,
       "findings_after": 3,
       "resolved": [
@@ -693,10 +693,10 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [
-        "patcher no-op",
+        "equivalence: exploit not closed",
         "patcher no-op"
       ],
-      "seconds": 19.307703018188477
+      "seconds": 36.36601495742798
     },
     {
       "path": "corpus/smartbugs/reentrancy/spank_chain_payment.sol",
@@ -714,13 +714,13 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op"
+        "equivalence: exploit not closed",
+        "equivalence: exploit not closed",
+        "equivalence: exploit not closed",
+        "equivalence: exploit not closed",
+        "equivalence: exploit not closed"
       ],
-      "seconds": 14.82640790939331
+      "seconds": 102.71213221549988
     }
   ]
 }
