@@ -1,57 +1,92 @@
 # Experiment plan
 
-## RQ1 — Effectiveness  **first corpus-scale result: 6/29 on real reentrancy code**
+## RQ1 — Effectiveness  **corpus-scale: 7 verified repairs, exploit proven closed**
 
-Full SmartBugs `reentrancy` class, 31 contracts nobody selected, both patchers:
+Full SmartBugs, 143 contracts nobody selected, both patchers. The table below covers
+**nine of the ten classes**; `unchecked_low_level_calls` is excluded because the LLM arm
+exhausted the free-tier daily quota partway through it (20 of its 52 contracts died with
+`daily free-tier quota exhausted`, limit 500/day). The deterministic arm completed all
+ten. Excluding a class beats reporting an arm that ran out of requests halfway.
 
-| | attempts | verified | survival | benign divergence | exploit not closed |
-|---|---:|---:|---:|---:|---:|
-| deterministic | 26 | **6** | 23.1% | 1 | 19 |
-| LLM (`gemini-flash-lite`) | 69 | 5 | 7.2% | **26** | 38 |
+**91 contracts, 9 classes:**
 
-The funnel, deterministic arm:
+| | attempts | no-ops | verified | survival | benign divergence | exploit not closed |
+|---|---:|---:|---:|---:|---:|---:|
+| deterministic | 26 | 207 | 6 | 23.1% | 1 | 19 |
+| LLM (`gemini-flash-lite`, T=0) | 164 | 45 | **7** | 4.3% | **69** | 88 |
 
-```
-discovered 31 -> parsed 29 -> compiled 29 -> planned 29 -> patched 6 -> verified 6
-6 exploits demonstrably closed, 6 findings resolved, all at T2_FUZZ
-```
+Every verified repair closed a demonstrated exploit, all at `T2_FUZZ`.
 
-Six historically vulnerable contracts repaired with **the exploit proven closed** —
-`reentrance`, `reentrancy_dao`, `reentrancy_simple`, `simple_dao` and two Etherscan
-scrapes. The two contracts that never parse are Slither's limit, not the tool's.
+**The LLM earns its place, and narrowly.** Its verified set is a strict superset of the
+rule-based patcher's — the same six plus `list_dos.sol`, a denial-of-service contract no
+hand-written rule covers. That is the case for a model: 207 no-ops become 45, because a
+rule library cannot anticipate the shapes real code takes.
 
-**The LLM attempts 2.7x more and verifies fewer.** Its verified set is a strict subset of
-the deterministic patcher's. That is the opposite of the expected result and it is the
-most useful thing this experiment produced, because of *where* the extra attempts die:
+**And it is wrong far more often than it is right.** 164 attempts buy exactly one
+additional verified repair. **69 of those patches changed observable behaviour on honest
+input**, against the deterministic patcher's 1. They compile. They silence the detector.
+A system that verifies with a static analyser ships all sixty-nine. This is RQ2's
+detector-blindness result at corpus scale, against a real model, on code nobody chose --
+and it is the strongest evidence here that the differential verifier is the contribution
+rather than the patcher.
 
-**26 of 69 LLM patches changed observable behaviour on honest input.** The deterministic
-patcher did that once. These are not syntax errors — they compile, and they silence the
-detector. A system that verifies with a static analyser ships all 26. This is RQ2's
-detector-blindness result reproduced at corpus scale and against a real model, rather
-than on one hand-built pair.
+A further 88 were behaviour-preserving but vacuous: the repair written, Slither quiet,
+the adversary still draining the contract. Only the existential half of the obligation
+catches those, and no prior repair system asks for it.
 
-**38 more were behaviour-preserving but vacuous** — the CEI reorder was written, Slither
-went quiet, and the adversarial actor still drained the contract. That is the existential
-half of the obligation doing the work no prior repair system asks for.
+So the shape of the result is: **a stronger patcher raises the attempt count, not the
+accept count.** Breadth is cheap and faithfulness is not. Any future model should be
+evaluated on survival rate, not on how many patches it is willing to write.
 
-So the verifier, not the patcher, bounds the repair rate: 64 of 69 LLM patches are
-refused, and on this evidence every one of them deserved it. A stronger model raises the
-attempt count, not the accept count, unless it also becomes more faithful.
+Per-class, deterministic arm (all ten classes):
 
-Reproducibility note: two LLM runs of this class verified 6 and 5 contracts. Temperature
-is 0.2, not 0, and the difference is one borderline contract. Report a range, not a point,
-or pin the temperature to 0 for the thesis table.
+| class | n | planned | verified |
+|---|---:|---:|---:|
+| `reentrancy` | 31 | 94% | **19%** |
+| `unchecked_low_level_calls` | 52 | 87% | 2% |
+| `denial_of_service` | 6 | 67% | 0% |
+| `access_control` | 18 | 89% | 0% |
+| `arithmetic` | 15 | 93% | 0% |
+| `bad_randomness` | 8 | 100% | 0% |
+| `time_manipulation` | 5 | 40% | 0% |
 
-Artefacts: `rq1-reentrancy-deterministic.json`, `rq1-reentrancy-llm.json`.
+The zeros are honest and mostly the deterministic patcher's: it carries rules for a
+handful of patterns, so outside reentrancy it no-ops. The LLM arm reaches 17% on
+`denial_of_service` and 19% on `reentrancy`.
+
+Artefacts: `rq1-smartbugs-deterministic.json`, `rq1-smartbugs-llm-partial.json`
+(the latter named for what it is), and the single-class pair
+`rq1-reentrancy-{deterministic,llm}.json`, which completed without hitting quota.
+
+**Operational note for reruns.** `gemini-3-flash-preview` allows **20 requests/day** on
+the free tier and `gemini-flash-lite-latest` allows 500; a full-corpus LLM arm needs
+roughly 400. The daily cap is reported as a 429 carrying a `retryDelay` hint, so without
+`_is_daily_quota` the retry logic waits politely and then records the exhaustion as the
+contract's outcome -- 20 contracts would have appeared as unpatchable rather than
+unattempted.
 
 ### What the funnel used to measure
 
-Before the gas probe stopped importing the contract by type, this class produced
-**24 compile rejections and 0 patched** — because forge-std floors at 0.8.13 and 142 of
+Before the gas probe stopped importing the contract by type, the reentrancy class produced
+**24 compile rejections and 0 patched** -- because forge-std floors at 0.8.13 and 142 of
 143 SmartBugs contracts are 0.4.x, so the *harness* could not build and the loop reported
 it as "patched contract does not compile". The obvious reading, that the model cannot
 write valid legacy Solidity, was wrong. Every number above was unreachable until that was
 fixed.
+
+### Single-class detail: reentrancy
+
+The 31-contract reentrancy class run on its own, without the quota truncation that
+affects the full-corpus LLM arm. Deterministic 26 attempts / 6 verified; LLM 69
+attempts / 5 verified, 26 benign divergences, 38 vacuous. A second LLM run of the
+same class at temperature 0.2 verified 6 rather than 5, which is why the temperature
+is now pinned to 0 and settable from the environment.
+
+```
+discovered 31 -> parsed 29 -> compiled 29 -> planned 29 -> patched 6 -> verified 6
+```
+
+The two contracts that never parse are Slither's limit, not the tool's.
 
 ## RQ1 — original plan
 
