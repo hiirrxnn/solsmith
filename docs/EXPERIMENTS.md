@@ -1,6 +1,59 @@
 # Experiment plan
 
-## RQ1 — Effectiveness  **infrastructure measured; patch generation not yet**
+## RQ1 — Effectiveness  **first corpus-scale result: 6/29 on real reentrancy code**
+
+Full SmartBugs `reentrancy` class, 31 contracts nobody selected, both patchers:
+
+| | attempts | verified | survival | benign divergence | exploit not closed |
+|---|---:|---:|---:|---:|---:|
+| deterministic | 26 | **6** | 23.1% | 1 | 19 |
+| LLM (`gemini-flash-lite`) | 69 | 5 | 7.2% | **26** | 38 |
+
+The funnel, deterministic arm:
+
+```
+discovered 31 -> parsed 29 -> compiled 29 -> planned 29 -> patched 6 -> verified 6
+6 exploits demonstrably closed, 6 findings resolved, all at T2_FUZZ
+```
+
+Six historically vulnerable contracts repaired with **the exploit proven closed** —
+`reentrance`, `reentrancy_dao`, `reentrancy_simple`, `simple_dao` and two Etherscan
+scrapes. The two contracts that never parse are Slither's limit, not the tool's.
+
+**The LLM attempts 2.7x more and verifies fewer.** Its verified set is a strict subset of
+the deterministic patcher's. That is the opposite of the expected result and it is the
+most useful thing this experiment produced, because of *where* the extra attempts die:
+
+**26 of 69 LLM patches changed observable behaviour on honest input.** The deterministic
+patcher did that once. These are not syntax errors — they compile, and they silence the
+detector. A system that verifies with a static analyser ships all 26. This is RQ2's
+detector-blindness result reproduced at corpus scale and against a real model, rather
+than on one hand-built pair.
+
+**38 more were behaviour-preserving but vacuous** — the CEI reorder was written, Slither
+went quiet, and the adversarial actor still drained the contract. That is the existential
+half of the obligation doing the work no prior repair system asks for.
+
+So the verifier, not the patcher, bounds the repair rate: 64 of 69 LLM patches are
+refused, and on this evidence every one of them deserved it. A stronger model raises the
+attempt count, not the accept count, unless it also becomes more faithful.
+
+Reproducibility note: two LLM runs of this class verified 6 and 5 contracts. Temperature
+is 0.2, not 0, and the difference is one borderline contract. Report a range, not a point,
+or pin the temperature to 0 for the thesis table.
+
+Artefacts: `rq1-reentrancy-deterministic.json`, `rq1-reentrancy-llm.json`.
+
+### What the funnel used to measure
+
+Before the gas probe stopped importing the contract by type, this class produced
+**24 compile rejections and 0 patched** — because forge-std floors at 0.8.13 and 142 of
+143 SmartBugs contracts are 0.4.x, so the *harness* could not build and the loop reported
+it as "patched contract does not compile". The obvious reading, that the model cannot
+write valid legacy Solidity, was wrong. Every number above was unreachable until that was
+fixed.
+
+## RQ1 — original plan
 
 Does SolSmith reduce gas and eliminate findings simultaneously?
 Headline metric **JOR** (gas fell ∧ findings did not rise ∧ equivalence held).
