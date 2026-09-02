@@ -446,3 +446,33 @@ def test_the_providers_own_retry_hint_is_used():
     assert _retry_delay_hint("... 'retryDelay': '31s' ...") == 31.0
     assert _retry_delay_hint('"retryDelay": "7.5s"') == 7.5
     assert _retry_delay_hint("no hint here") is None
+
+
+def test_a_daily_quota_fails_fast_instead_of_waiting(monkeypatch):
+    """Per-day caps still advertise a per-minute `retryDelay`.
+
+    `gemini-3-flash-preview` allows twenty requests a day on the free tier and reports
+    `retryDelay: '57s'` with the refusal, so honouring the hint spends the whole retry
+    budget re-asking a question that cannot be answered until tomorrow -- and then
+    records the failure as the contract's outcome.
+    """
+    slept = []
+    monkeypatch.setattr("time.sleep", lambda s: slept.append(s))
+    body = ("429 Quota exceeded ... 'quotaId': "
+            "'GenerateRequestsPerDayPerProjectPerModel-FreeTier', "
+            "'quotaValue': '20' ... 'retryDelay': '57s'")
+    client = _FlakyClient(_rate_limit_error(body), fail_times=99)
+    agent = PatcherAgent(client=client)
+    with pytest.raises(RuntimeError, match="daily free-tier quota"):
+        agent.apply(_plan(), _facts(), "contract C {}", "C", set())
+    assert client.attempts == 1, "a daily cap must not be retried"
+    assert not slept, "no point sleeping on a per-day quota"
+
+
+def test_a_per_minute_limit_is_still_retried(monkeypatch):
+    monkeypatch.setattr("time.sleep", lambda *_: None)
+    body = "429 rate limit, 'quotaId': 'GenerateRequestsPerMinute', 'retryDelay': '2s'"
+    client = _FlakyClient(_rate_limit_error(body), fail_times=1)
+    agent = PatcherAgent(client=client)
+    r = agent.apply(_plan(), _facts(), "contract C {}", "C", set())
+    assert client.attempts == 2 and "contract C" in r.source

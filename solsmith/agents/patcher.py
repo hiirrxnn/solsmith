@@ -33,6 +33,20 @@ def _retry_delay_hint(message: str) -> float | None:
     return float(m.group(1)) if m else None
 
 
+def _is_daily_quota(message: str) -> bool:
+    """Whether a 429 is a per-*day* cap rather than a per-minute rate limit.
+
+    The difference decides whether waiting can possibly help. `gemini-3-flash-preview`
+    allows twenty requests per day on the free tier and still advertises
+    `retryDelay: '57s'` alongside it, so honouring that hint spends the entire retry
+    budget re-asking a question that cannot be answered again until tomorrow -- and,
+    worse, reports the result as the contract's outcome. A daily cap has to fail fast
+    and say what it is, because the fix is a different model or a different key, not
+    patience.
+    """
+    return bool(re.search(r"PerDay|per day|RequestsPerDay", message, re.IGNORECASE))
+
+
 def _looks_like_source(text: str) -> bool:
     """Whether this is a whole Solidity file rather than a fragment of one."""
     return "pragma solidity" in text or re.search(r"\b(contract|library)\s+\w+", text)
@@ -152,7 +166,17 @@ class PatcherAgent:
                 if exc.status_code < 500:          # 4xx other than 429 will not improve
                     raise
                 last = exc
-            hinted = _retry_delay_hint(str(last))
+            detail = str(last)
+            if _is_daily_quota(detail):
+                limit = re.search(r"quotaValue': '(\d+)'", detail)
+                raise RuntimeError(
+                    "daily free-tier quota exhausted for model "
+                    f"{self.model!r}"
+                    + (f" (limit {limit.group(1)}/day)" if limit else "")
+                    + ". Waiting will not help: set SOLSMITH_LLM_MODEL to a model with "
+                      "a larger free allowance, or use a paid key."
+                ) from last
+            hinted = _retry_delay_hint(detail)
             # Jittered, so parallel workers that were throttled together do not all wake
             # at the same instant and throttle each other again.
             wait = hinted if hinted is not None else min(60.0, 2.0 ** attempt)
