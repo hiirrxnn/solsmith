@@ -196,9 +196,25 @@ taken has to be explicit.
 - the Neo4j layer, populated and queried: 16 patterns, 21 preconditions, 6 properties,
   a **211,937-node / 428,945-edge** code graph, and measured `Instance` evidence
 
-**Not yet exercised:** the LLM patcher. `PatcherAgent` needs a key in `.env`; the loop is
-demonstrated with `--patcher deterministic`, a test double that is explicitly not a
-contribution.
+- the LLM patcher, end to end against a real model, over the full SmartBugs corpus
+
+**RQ1, first corpus-scale result.** On the 31-contract reentrancy class the pipeline
+verifies **6 repairs with the exploit demonstrably closed** — `reentrance`,
+`reentrancy_dao`, `reentrancy_simple`, `simple_dao` and two Etherscan scrapes. The
+comparison against the deterministic patcher is the more interesting number:
+
+| | attempts | verified | benign divergence | exploit not closed |
+|---|---:|---:|---:|---:|
+| deterministic | 26 | **6** | 1 | 19 |
+| LLM | 69 | 5 | **26** | 38 |
+
+The LLM attempts 2.7x more and verifies fewer. **26 of its 69 patches changed observable
+behaviour on honest input** — they compile, they silence the detector, and a system that
+verifies with a static analyser ships every one of them. 38 more were behaviour-preserving
+but vacuous: the reorder written, Slither quiet, the adversary still draining the
+contract. The verifier bounds the repair rate, not the patcher, and a stronger model
+raises the attempt count rather than the accept count unless it also becomes more
+faithful. See `docs/EXPERIMENTS.md` for the funnel and the caveats.
 
 ### The graph, live
 
@@ -481,7 +497,13 @@ interacts — so this is a property of the interaction, not of the baseline code
 
 Caveat worth keeping in the thesis: one contract, one antagonistic pair, a rule-based
 patcher. This establishes that the loss is real and reproducible, not how often it
-happens. Frequency needs the LLM patcher and a corpus.
+happens.
+
+Frequency now has a first answer, from a real model over a real corpus: of 69 LLM patches
+on the reentrancy class, **26 changed observable behaviour while still silencing the
+detector**. The interaction above is not a curiosity constructed to make a point — it is
+the common case, and the only reason it is visible here is that something checks
+behaviour rather than detector output.
 
 ## Measurement, validated
 
