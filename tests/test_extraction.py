@@ -287,3 +287,33 @@ def test_packing_offered_at_contract_scope_only_when_co_accessed(packing):
     ret = ConstrainedRetriever(None, load_patterns(), load_preconditions())
     contract = ret.retrieve_contract(packing.for_contract("Packing"))
     assert "gas.struct_packing" in {c.pattern.id for c in contract.candidates}, contract.excluded
+
+
+def test_synthesised_constructors_are_not_planned_against(tmp_path):
+    """Slither manufactures `slitherConstructorVariables` to hold initialisers.
+
+    It carries facts and detector findings like any real function, so the planner plans
+    a repair for it and the loop spends a whole round -- patch, compile, fuzz campaign --
+    on code that exists in no source file. On PERSONAL_BANK that was one of six rounds.
+
+    A state variable with an initialiser is what makes Slither emit it, so the fixture
+    is written here rather than borrowed, keeping the test independent of which corpus
+    files happen to be fetched.
+    """
+    from solsmith.kg.facts import extract_facts
+
+    src = tmp_path / "Init.sol"
+    src.write_text(
+        "// SPDX-License-Identifier: MIT\n"
+        "pragma solidity ^0.8.20;\n"
+        "contract Init {\n"
+        "    uint256 public total = 5;\n"
+        "    address public owner = msg.sender;\n"
+        "    function bump() external { total += 1; }\n"
+        "}\n"
+    )
+    result = extract_facts(str(src))
+    keys = list(result.for_contract("Init"))
+    assert keys, "no functions extracted at all"
+    assert not [k for k in keys if "slitherConstructor" in k], keys
+    assert any("bump" in k for k in keys), keys

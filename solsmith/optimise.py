@@ -328,8 +328,14 @@ def _write_gas_probe(work: Path, contract: str, solc: str | None) -> None:
     eps = harness_gen.entrypoints(target)
     if not eps:
         return
+    # The source decides the deployment strategy: a contract older than forge-std's
+    # 0.8.13 floor cannot be imported, so the probe deploys it from creation bytecode
+    # instead. Without this the *gas harness* failed to build on every legacy contract
+    # and the loop reported it as "patched contract does not compile".
     harness_gen.write_gas_probe(work / "test" / "solsmith_gas", contract, eps,
-                                harness_gen.default_ctor_args(target))
+                                harness_gen.default_ctor_args(target),
+                                source=(work / "src" / f"{contract}.sol").read_text(),
+                                slither_contract=target)
 
 
 def _verify(verifier, work: Path, contract: str, plan, before: str, after: str,

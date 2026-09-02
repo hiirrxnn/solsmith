@@ -203,6 +203,13 @@ class FactExtractor:
             for fn in contract.functions_declared:
                 if fn.is_constructor or fn.is_fallback or fn.is_receive:
                     continue
+                # Slither synthesises `slitherConstructorVariables` to hold
+                # state-variable initialisers. It has facts and detector findings like
+                # any other function, so the planner happily plans a repair for it and
+                # the loop spends a full round -- a patch, a compile, a fuzz campaign --
+                # on code that exists in no source file and can never be rewritten.
+                if fn.is_constructor_variables:
+                    continue
                 key = f"{contract.name}.{fn.full_name}"
                 facts = self._function_facts(
                     contract, fn, key, result.solc_version,
