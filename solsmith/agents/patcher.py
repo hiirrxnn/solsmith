@@ -276,6 +276,7 @@ class DeterministicPatcher:
         self.rules = {
             "gas.storage_to_memory_cache": self._cache_repeated_reads,
             "vuln.cei_reorder": self._reorder_to_cei,
+            "vuln.explicit_overflow_check": self._guard_overflow,
         }
 
     # ---- rules ---------------------------------------------------------------------
@@ -307,6 +308,40 @@ class DeterministicPatcher:
             decl = f"\n        uint256 {local} = {var};"
             return source.replace(head + inner + tail, head + decl + cached + tail)
         return source
+
+    @staticmethod
+    def _guard_overflow(source: str, fn_name: str) -> str:
+        """Insert an overflow guard before an unchecked accumulation.
+
+        `x += y` on solc <0.8 wraps silently, and the idiomatic pre-0.8 repair is the
+        one the corpus itself keeps in a comment: `require(x + y >= x)`. Only `+=` and
+        `-=` on a state variable are handled, which is the shape the SmartBugs
+        `arithmetic` class is built from; anything else is left alone rather than
+        guessed at.
+
+        This exists so the ablation arm covers the class at all. With rules for two
+        patterns the deterministic patcher no-opped through every arithmetic contract,
+        which made the class unmeasurable without spending LLM quota -- and made the
+        arm look like evidence about arithmetic repairs when it was evidence about an
+        empty rule table.
+        """
+        body = DeterministicPatcher._body(source, fn_name)
+        if not body:
+            return source
+        head, inner, tail = body
+        m = re.search(r"^(\s*)([A-Za-z_][A-Za-z0-9_\[\]\.]*)\s*([-+])=\s*([^;]+);",
+                      inner, re.MULTILINE)
+        if not m:
+            return source
+        indent, lhs, op, rhs = m.groups()
+        rhs = rhs.strip()
+        # Addition overflows upward, subtraction underflows downward; the guard differs.
+        guard = (f"{indent}require({lhs} + {rhs} >= {lhs});\n" if op == "+"
+                 else f"{indent}require({lhs} >= {rhs});\n")
+        if guard.strip() in inner:
+            return source
+        guarded = inner[:m.start()] + guard + inner[m.start():]
+        return source.replace(head + inner + tail, head + guarded + tail)
 
     @staticmethod
     def _reorder_to_cei(source: str, fn_name: str) -> str:

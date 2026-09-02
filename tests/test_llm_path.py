@@ -476,3 +476,53 @@ def test_a_per_minute_limit_is_still_retried(monkeypatch):
     agent = PatcherAgent(client=client)
     r = agent.apply(_plan(), _facts(), "contract C {}", "C", set())
     assert client.attempts == 2 and "contract C" in r.source
+
+
+# ────────────────────────────────────────────────── deterministic overflow rule
+
+def test_the_overflow_guard_matches_the_pre_0_8_idiom():
+    """`x += y` wraps silently on solc <0.8; `require(x + y >= x)` is the repair.
+
+    Without this rule the deterministic arm no-opped through every arithmetic contract,
+    which made the class unmeasurable without LLM quota -- and made the arm look like
+    evidence about arithmetic repairs when it was evidence about an empty rule table.
+    """
+    from solsmith.agents.patcher import DeterministicPatcher
+
+    src = ("contract C {\n"
+           "    uint public bal;\n"
+           "    function add(uint v) public {\n"
+           "        bal += v;\n"
+           "    }\n"
+           "}\n")
+    out = DeterministicPatcher._guard_overflow(src, "add")
+    assert "require(bal + v >= bal);" in out
+    assert out.index("require(") < out.index("bal += v")
+
+
+def test_subtraction_gets_an_underflow_guard_not_an_overflow_one():
+    from solsmith.agents.patcher import DeterministicPatcher
+
+    src = ("contract C {\n"
+           "    uint public bal;\n"
+           "    function sub(uint v) public {\n"
+           "        bal -= v;\n"
+           "    }\n"
+           "}\n")
+    out = DeterministicPatcher._guard_overflow(src, "sub")
+    assert "require(bal >= v);" in out
+
+
+def test_the_guard_is_not_applied_twice():
+    """A second round must be a no-op, not a stack of identical requires."""
+    from solsmith.agents.patcher import DeterministicPatcher
+
+    src = ("contract C {\n"
+           "    uint public bal;\n"
+           "    function add(uint v) public {\n"
+           "        bal += v;\n"
+           "    }\n"
+           "}\n")
+    once = DeterministicPatcher._guard_overflow(src, "add")
+    twice = DeterministicPatcher._guard_overflow(once, "add")
+    assert once == twice

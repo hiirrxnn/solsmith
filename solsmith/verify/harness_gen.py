@@ -511,6 +511,49 @@ _DIFF_TEST = """    function testDiff_{fn}({decl}) public {{
     }}
 """
 
+_DIFF_TEST_NARROWING = """    /// Benign equivalence under a repair that *adds a guard*.
+    ///
+    /// The relation is deliberately asymmetric. A repair like an overflow check or a
+    /// return-value check narrows the set of inputs the contract accepts: it reverts
+    /// where the original wrapped or silently continued, and that is the repair
+    /// working, not a divergence. Asserting `okA == okB` makes the two halves of the
+    /// obligation contradict each other for any vulnerability whose adversarial domain
+    /// is characterised by *argument values* rather than by a malicious contract --
+    /// so a correct `SafeMath` repair failed benign equivalence on every fuzz input
+    /// large enough to overflow. It is why `reentrancy` was the only class this ever
+    /// worked for: its adversary is an actor, so plain fuzz inputs stay benign.
+    ///
+    /// What remains forbidden is the other direction. A patch that *succeeds* where the
+    /// original reverted has widened the accepted domain, which is how a repair
+    /// introduces a vulnerability rather than removing one.
+    ///
+    /// The degenerate patch -- revert on everything -- is caught before this runs: the
+    /// seeded benign workload in `setUp` is asserted to behave identically on both
+    /// contracts, so a repair that rejects ordinary traffic never reaches a test.
+    function testDiff_{fn}({decl}) public {{
+        vm.startPrank(BENIGN);
+
+        vm.recordLogs();
+        (bool okA, bytes memory retA) = address(a).call(
+            abi.encodeWithSignature("{sig}"{args}));
+        Vm.Log[] memory logsA = vm.getRecordedLogs();
+
+        vm.recordLogs();
+        (bool okB, bytes memory retB) = address(b).call(
+            abi.encodeWithSignature("{sig}"{args}));
+        Vm.Log[] memory logsB = vm.getRecordedLogs();
+
+        vm.stopPrank();
+
+        assertFalse(!okA && okB, "repair widened the accepted domain");
+        if (okA && okB) {{
+            assertEq(keccak256(retA), keccak256(retB), "returndata divergence");
+            _assertLogsEq(logsA, logsB);
+            _assertStorageEq();
+        }}
+    }}
+"""
+
 _ADV_TEST = """    /// The original must fall to the exploit; the patched must survive it.
     /// Derived from Slither finding: {detector} on {target}
     ///
@@ -600,9 +643,18 @@ def render_check_tests(eps: list[Entrypoint]) -> str:
     )
 
 
-def render_diff_tests(eps: list[Entrypoint]) -> str:
+def render_diff_tests(eps: list[Entrypoint], mode: EquivalenceMode | None = None) -> str:
+    """Benign-domain tests, with the relation the mode calls for.
+
+    STRICT is a true equivalence: the rewrite is supposed to be invisible, so revert
+    status must match exactly. CONDITIONAL is not, and treating it as one is a category
+    error -- the repair is *meant* to change behaviour on the adversarial input, and for
+    most vulnerability classes that input is an ordinary argument value.
+    """
+    template = (_DIFF_TEST_NARROWING if mode is EquivalenceMode.CONDITIONAL
+                else _DIFF_TEST)
     return "\n".join(
-        _DIFF_TEST.format(fn=e.name, decl=e.decl, sig=e.sig, args=e.call_args)
+        template.format(fn=e.name, decl=e.decl, sig=e.sig, args=e.call_args)
         for e in eps
     )
 
@@ -706,7 +758,7 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
     common = dict(pragma=pragma, orig=orig, patched=patched, orig_path=orig_path,
                   patched_path=patched_path, name=name, ctor_args=ctor_args,
                   ctor_value=ctor_value, ctor_value_opt=ctor_value_opt,
-                  diff_tests=render_diff_tests(eps),
+                  diff_tests=render_diff_tests(eps, mode),
                   storage_helper=(_RECEIVE_HELPER + _LOG_HELPER
                                   + _STORAGE_HELPER.format(n_slots=n_slots)))
 
@@ -974,6 +1026,78 @@ contract Attacker {
 # Slither detector id -> adversarial actor. The planner picks the class from the finding
 # that motivated the repair; unknown detectors fall back to reentrancy, the most common
 # and the only one with an unambiguous exploit signature.
+ARITHMETIC_ATTACKER = _ATTACKER_HEADER + """
+contract Attacker {
+    /// Demonstrates an unchecked accumulation by making it wrap.
+    ///
+    /// The exploit is calibrated rather than assumed. A small call establishes *which*
+    /// storage word the entrypoint accumulates into and in which direction; the
+    /// adversarial call then passes a near-maximal argument and the exploit is confirmed
+    /// only if that same word moved the *wrong way*. On solc <0.8 `x += huge` wraps and
+    /// the balance falls; with `require(x + v >= x)` the call reverts and nothing moves.
+    ///
+    /// "The call did not revert" would be far too weak here -- an entrypoint that
+    /// ignores its argument satisfies it -- and a fixed magic value would miss any
+    /// contract whose accumulator starts non-zero. Observing the wrap directly needs no
+    /// per-contract knowledge and no source analysis.
+    function attack(address t, uint256[] memory) external payable returns (bool) {
+        uint256 slot = _probe(t);
+        if (slot == type(uint256).max) return false;      // nothing accumulates
+
+        uint256 before = uint256(vm_load(t, slot));
+        (bool ok, ) = t.call(abi.encodeWithSignature(__ACC_SIG__, type(uint256).max));
+        if (!ok) return false;                            // the guard fired
+        uint256 after_ = uint256(vm_load(t, slot));
+
+        // Adding the largest representable value can only decrease the accumulator by
+        // wrapping. A checked implementation never reaches here.
+        return after_ < before;
+    }
+
+    /// Which slot the entrypoint accumulates into, or max if none does.
+    function _probe(address t) internal returns (uint256) {
+        uint256[8] memory pre;
+        for (uint256 i = 0; i < 8; ++i) pre[i] = uint256(vm_load(t, i));
+        (bool ok, ) = t.call(abi.encodeWithSignature(__ACC_SIG__, uint256(1)));
+        if (!ok) return type(uint256).max;
+        for (uint256 i = 0; i < 8; ++i) {
+            if (uint256(vm_load(t, i)) > pre[i]) return i;
+        }
+        return type(uint256).max;
+    }
+
+    /// `vm.load` without importing forge-std, so the actor stays version-agnostic.
+    function vm_load(address t, uint256 slot) internal returns (bytes32 out) {
+        (bool ok, bytes memory ret) = address(uint160(uint256(keccak256("hevm cheat code"))))
+            .call(abi.encodeWithSignature("load(address,bytes32)", t, bytes32(slot)));
+        require(ok, "vm.load failed");
+        out = abi.decode(ret, (bytes32));
+    }
+
+    receive() external payable {}
+}
+"""
+
+# Chosen by the *repair being attempted*, not by the detector that fired.
+#
+# The detector table cannot cover arithmetic at all: Slither ships no integer-overflow
+# detector for solc 0.4.x, which is exactly the code that has the bug, so a plan built
+# from structural facts arrives with no matching detector and falls through to the
+# reentrancy actor. That actor cannot demonstrate an overflow, so every arithmetic
+# repair was rejected as vacuous -- 12 of 12 on the SmartBugs class -- and the reason
+# looked like a property of the repair rather than of the actor table.
+#
+# The pattern states the intent directly and is always present, so it is consulted first.
+ATTACKER_BY_PATTERN: dict[str, str] = {
+    "vuln.explicit_overflow_check": ARITHMETIC_ATTACKER,
+    "vuln.check_return_value":      UNCHECKED_CALL_ATTACKER,
+    "vuln.cei_reorder":             REENTRANCY_ATTACKER,
+    "vuln.nonreentrant_guard":      REENTRANCY_ATTACKER,
+    "vuln.access_control_modifier": ACCESS_CONTROL_ATTACKER,
+    "vuln.unguarded_initializer":   ACCESS_CONTROL_ATTACKER,
+    "vuln.replace_weak_randomness": WEAK_RANDOMNESS_ATTACKER,
+}
+
 ATTACKER_BY_DETECTOR: dict[str, str] = {
     "reentrancy-eth": REENTRANCY_ATTACKER,
     "reentrancy-no-eth": REENTRANCY_ATTACKER,
@@ -999,7 +1123,9 @@ def select_attacker(findings: list[dict] | None,
                     fund_sig: str = "deposit()", drain_sig: str = "withdraw()",
                     fund_call: str = "", drain_call: str = "",
                     guess_sig: str = "guess(uint256)", stake: str = "1 ether",
-                    probe_payloads: str = "        payloads = new bytes[](0);\n") -> str:
+                    probe_payloads: str = "        payloads = new bytes[](0);\n",
+                    pattern_ids: list[str] | None = None,
+                    acc_sig: str = "") -> str:
     """Choose the adversarial actor, bound to this contract's actual entrypoints.
 
     The signatures used to be literal `deposit()` / `withdraw()`. That works on a fixture
@@ -1013,11 +1139,17 @@ def select_attacker(findings: list[dict] | None,
     of Solidity braces.
     """
     src = REENTRANCY_ATTACKER
-    for f in findings or []:
-        chosen = ATTACKER_BY_DETECTOR.get(finding_facts(f)["detector"])
+    for pid in pattern_ids or []:
+        chosen = ATTACKER_BY_PATTERN.get(pid)
         if chosen:
             src = chosen
             break
+    else:
+        for f in findings or []:
+            chosen = ATTACKER_BY_DETECTOR.get(finding_facts(f)["detector"])
+            if chosen:
+                src = chosen
+                break
     # `__FUND_SIG__` / `__DRAIN_SIG__` interpolate a *bare* signature and are only safe
     # inside an already-quoted context; `__FUND_CALL__` / `__DRAIN_CALL__` are complete
     # `abi.encodeWithSignature(...)` expressions. Mixing them up yields
@@ -1030,6 +1162,7 @@ def select_attacker(findings: list[dict] | None,
                .replace("__DRAIN_SIG__", drain_sig)
                .replace("__PROBE_PAYLOADS__", probe_payloads)
                .replace("__GUESS_SIG__", f'"{guess_sig}"')
+               .replace("__ACC_SIG__", f'"{acc_sig or "add(uint256)"}"')
                .replace("__STAKE__", stake))
 
 
@@ -1086,6 +1219,22 @@ def render_probe_payloads(eps: list[Entrypoint], limit: int = 12) -> str:
         args = "".join(f", {_actor_arg(t, '1 ether')}" for t, _ in e.params)
         lines.append(f'        payloads[{i}] = abi.encodeWithSignature("{e.sig}"{args});\n')
     return "".join(lines)
+
+
+def discover_accumulator(eps: list[Entrypoint]) -> Entrypoint | None:
+    """A non-view entrypoint taking a single unsigned integer -- the accumulator shape.
+
+    This is what `x += v` is reached through, and it is deliberately not restricted to
+    payable functions the way `discover_guess` is: an overflow costs nothing to trigger,
+    so the vulnerable entrypoints in this class take a plain argument and no value.
+    """
+    for e in eps:
+        if e.is_view or len(e.params) != 1:
+            continue
+        t = e.params[0][0]
+        if t.startswith("uint"):
+            return e
+    return None
 
 
 def discover_guess(eps: list[Entrypoint]) -> Entrypoint | None:
@@ -1161,7 +1310,7 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
                original_source: str, patched_source: str,
                slither_contract=None, findings: list[dict] | None = None,
                pragma: str = "^0.8.20", n_slots: int = 16,
-               drain_hint: str = "") -> Path:
+               drain_hint: str = "", pattern_ids: list[str] | None = None) -> Path:
     """Write both contract variants, the attacker, and the harness. Returns its path.
 
     Both variants keep the original contract name and are disambiguated by import alias,
@@ -1200,7 +1349,7 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
             ctor_value=constructor_value(slither_contract),
             orig_code=creation_bytecode(original_source, contract, solc_bin),
             patched_code=creation_bytecode(patched_source, contract, solc_bin),
-            diff_tests=render_diff_tests(eps),
+            diff_tests=render_diff_tests(eps, mode),
             seed_calls=render_etch_calls(original_source) + render_seed_calls(eps),
             deploy_helper=_DEPLOY_HELPER,
             storage_helper=(_RECEIVE_HELPER + _LOG_HELPER
@@ -1211,11 +1360,20 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
                                        + _ATTEMPT_HELPER.format(
                                      warp_window=warp_window_for(findings)))
             fund_ep, drain_ep = discover_actors(eps, drain_hint)
+            # Same grouping and normalisation as `generate`. This branch kept its own
+            # copy reading `f["detector"]` directly, so on the legacy path -- which is
+            # most of a vulnerability corpus -- every adversarial test was still named
+            # `case{i}` and documented as "? on ?", and duplicates were still emitted.
+            grouped: dict[str, dict] = {}
+            for f in findings or []:
+                facts = finding_facts(f)
+                slot = grouped.setdefault(facts["fn"], {**facts, "detectors": []})
+                if facts["detector"] not in slot["detectors"]:
+                    slot["detectors"].append(facts["detector"])
             body["adv_tests"] = "\n".join(
-                _ADV_TEST.format(fn=f.get("fn", f"case{i}"),
-                                 detector=f.get("detector", "?"),
-                                 target=f.get("target", "?"), n_hint_slots=n_slots)
-                for i, f in enumerate(findings or []))
+                _ADV_TEST.format(fn=g["fn"], target=g["target"], n_hint_slots=n_slots,
+                                 detector=", ".join(d for d in g["detectors"] if d) or "?")
+                for g in grouped.values())
             source = template.format(**body)
             return write_harness(
                 out_dir, f"SolSmith{contract}Diff", source, include_attacker=True,
@@ -1224,6 +1382,8 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
                     fund_call=attacker_payload(fund_ep, "deposit()"),
                     drain_call=attacker_payload(drain_ep, "withdraw()"),
                     guess_sig=(g.sig if (g := discover_guess(eps)) else "guess(uint256)"),
+                    acc_sig=(a.sig if (a := discover_accumulator(eps)) else ""),
+                    pattern_ids=pattern_ids,
                     probe_payloads=render_probe_payloads(eps)))
         return write_harness(out_dir, f"SolSmith{contract}Diff", template.format(**body))
 
@@ -1236,6 +1396,8 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
             fund_call=attacker_payload(fund_ep, "deposit()"),
             drain_call=attacker_payload(drain_ep, "withdraw()"),
             guess_sig=(g.sig if (g := discover_guess(eps)) else "guess(uint256)"),
+            acc_sig=(a.sig if (a := discover_accumulator(eps)) else ""),
+            pattern_ids=pattern_ids,
             probe_payloads=render_probe_payloads(eps)),
     )
 

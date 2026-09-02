@@ -574,3 +574,110 @@ def test_the_reentrancy_oracle_requires_reentrancy_to_have_caused_the_profit():
 
     assert "reentered && address(this).balance > before" in REENTRANCY_ATTACKER
     assert "if (ok) reentered = true;" in REENTRANCY_ATTACKER
+
+
+# ─────────────────────── the benign domain of a guard-adding repair
+
+def test_strict_keeps_revert_status_symmetric():
+    """A STRICT rewrite is supposed to be invisible, so a new revert is a divergence."""
+    src = generate("H", EquivalenceMode.STRICT, "V", "V", "./o/V.sol", "./p/V.sol", _eps())
+    assert 'assertEq(okA, okB, "revert status divergence")' in src
+
+
+def test_conditional_permits_the_repair_to_narrow_the_domain():
+    """A repair that adds a guard reverts where the original wrapped. That is the point.
+
+    Asserting `okA == okB` makes the two halves of the obligation contradict each other
+    for any vulnerability whose adversarial domain is characterised by *argument values*
+    rather than by a malicious contract. On the SmartBugs `arithmetic` class it produced
+    16 benign divergences against 7 vacuous repairs -- a correct SafeMath fix failing on
+    every fuzz input large enough to overflow. Reentrancy was the only class this ever
+    worked for, because its adversary is an actor and plain fuzz inputs stay benign.
+    """
+    src = generate("H", EquivalenceMode.CONDITIONAL, "V", "V", "./o/V.sol", "./p/V.sol",
+                   _eps())
+    assert 'assertEq(okA, okB, "revert status divergence")' not in src
+    assert 'assertFalse(!okA && okB, "repair widened the accepted domain")' in src
+
+
+def test_conditional_still_forbids_widening_the_domain():
+    """Succeeding where the original reverted is how a repair *introduces* a bug."""
+    src = generate("H", EquivalenceMode.CONDITIONAL, "V", "V", "./o/V.sol", "./p/V.sol",
+                   _eps())
+    assert "repair widened the accepted domain" in src
+
+
+def test_observables_are_still_compared_when_both_calls_succeed():
+    """The relaxation is only about revert status; agreement elsewhere is unchanged."""
+    src = generate("H", EquivalenceMode.CONDITIONAL, "V", "V", "./o/V.sol", "./p/V.sol",
+                   _eps())
+    body = src.split("function testDiff_")[1]
+    assert "if (okA && okB)" in body
+    for needle in ("returndata divergence", "_assertLogsEq", "_assertStorageEq"):
+        assert needle in body, needle
+
+
+# ─────────────────────── the actor follows the repair, not only the detector
+
+def test_the_pattern_selects_the_actor_when_no_detector_can():
+    """Slither ships no integer-overflow detector for solc 0.4.x -- the code that has
+    the bug. A plan built from structural facts therefore arrives with no matching
+    detector and used to fall through to the reentrancy actor, which cannot demonstrate
+    an overflow, so all 12 arithmetic repairs on SmartBugs were rejected as vacuous.
+    The pattern states the intent directly and is always present."""
+    from solsmith.verify.harness_gen import select_attacker
+
+    marker = "Demonstrates an unchecked accumulation"      # arithmetic actor only
+    assert marker in select_attacker(None, pattern_ids=["vuln.explicit_overflow_check"])
+    assert marker not in select_attacker(None, pattern_ids=["vuln.cei_reorder"])
+    assert marker not in select_attacker(None)
+
+
+def test_the_pattern_wins_over_the_detector():
+    """The plan is a statement of intent; the detector is a symptom that fired."""
+    from solsmith.verify.harness_gen import select_attacker
+
+    chosen = select_attacker([{"check": "reentrancy-eth", "elements": []}],
+                             pattern_ids=["vuln.explicit_overflow_check"])
+    assert "Demonstrates an unchecked accumulation" in chosen
+
+
+def test_the_detector_still_selects_when_no_pattern_maps():
+    from solsmith.verify.harness_gen import select_attacker
+
+    chosen = select_attacker([{"check": "arbitrary-send-eth", "elements": []}],
+                             pattern_ids=["gas.storage_to_memory_cache"])
+    assert "Every state-mutating entrypoint is probed" in chosen
+
+
+def test_the_accumulator_is_a_single_uint_entrypoint():
+    from solsmith.verify.harness_gen import Entrypoint, discover_accumulator
+
+    eps = [Entrypoint(name="view1", sig="v()", params=[], is_view=True),
+           Entrypoint(name="two", sig="t(uint256,uint256)",
+                      params=[("uint256", "a0"), ("uint256", "a1")]),
+           Entrypoint(name="add", sig="add(uint256)", params=[("uint256", "a0")])]
+    assert discover_accumulator(eps).sig == "add(uint256)"
+    assert discover_accumulator([e for e in eps if e.name != "add"]) is None
+
+
+def test_the_legacy_path_names_adversarial_tests_after_their_function():
+    """The bytecode branch kept its own copy of the adversarial rendering, reading the
+    un-normalised keys -- so on legacy contracts, which is most of a vulnerability
+    corpus, every test was still `case{i}` and documented as "? on ?"."""
+    from solsmith.verify.harness_gen import synthesise
+    import tempfile
+
+    legacy = ("// SPDX-License-Identifier: MIT\npragma solidity ^0.4.24;\n"
+              "contract L { uint public b; function add(uint v) public { b += v; } }\n")
+    findings = [{"check": "reentrancy-eth",
+                 "elements": [{"type": "function", "name": "add"}]}]
+    with tempfile.TemporaryDirectory() as d:
+        try:
+            path = synthesise(d, "L", EquivalenceMode.CONDITIONAL, legacy, legacy,
+                              None, findings)
+        except RuntimeError:
+            pytest.skip("no solc installed for this pragma")
+        src = path.read_text()
+    assert "testAdv_add" in src
+    assert "? on ?" not in src

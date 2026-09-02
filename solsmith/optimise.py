@@ -361,7 +361,7 @@ def _verify(verifier, work: Path, contract: str, plan, before: str, after: str,
                            for e in f.get("elements", []))]
         harness = harness_gen.synthesise(
             harness_dir, contract, plan.equivalence_mode, before, after, target, targeted,
-            drain_hint=drain_hint)
+            drain_hint=drain_hint, pattern_ids=plan.pattern_ids)
         return verifier.verify(
             mode=plan.equivalence_mode,
             harness_path=harness.relative_to(work),
