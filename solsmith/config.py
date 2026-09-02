@@ -57,8 +57,15 @@ class LLMConfig:
     api_key: str = field(repr=False,
                          default_factory=lambda: _env("SOLSMITH_LLM_API_KEY", ""))
     model: str = field(default_factory=lambda: _env("SOLSMITH_LLM_MODEL", "deepseek-chat"))
-    temperature: float = 0.2
-    max_tokens: int = 8192
+    # Both settable from the environment, because they are experiment parameters rather
+    # than preferences. Two runs of the same 31-contract class at 0.2 verified six
+    # contracts and then five, which is a range the thesis has to either report or
+    # remove -- and removing it means pinning the temperature, which was not previously
+    # possible without editing the source.
+    temperature: float = field(
+        default_factory=lambda: float(_env("SOLSMITH_LLM_TEMPERATURE", "0.2")))
+    max_tokens: int = field(
+        default_factory=lambda: int(_env("SOLSMITH_LLM_MAX_TOKENS", "8192")))
     # Sent only when set, because it is not universal -- DeepSeek and older OpenAI
     # models reject it. On a thinking model it is close to mandatory: Gemini 3 counts
     # reasoning against `max_tokens`, and on a patch prompt it spent 7,861 tokens
