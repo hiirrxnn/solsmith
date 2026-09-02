@@ -361,3 +361,88 @@ def test_the_api_key_stays_out_of_the_config_repr():
     if not CONFIG.llm.api_key:
         pytest.skip("no key configured")
     assert CONFIG.llm.api_key not in repr(CONFIG.llm)
+
+
+# ────────────────────────────────────────────────── transient failures are not verdicts
+
+class _FlakyClient(FakeClient):
+    """Raises a given exception the first `fail_times` calls, then succeeds."""
+
+    def __init__(self, exc, fail_times: int, **kw):
+        super().__init__(**kw)
+        self.attempts = 0
+        inner = self.chat.completions.create
+
+        def create(**kwargs):
+            self.attempts += 1
+            if self.attempts <= fail_times:
+                raise exc
+            return inner(**kwargs)
+
+        self.chat.completions.create = create
+
+
+def _rate_limit_error(msg: str = "429 quota"):
+    from openai import RateLimitError
+
+    resp = type("R", (), {"status_code": 429, "headers": {},
+                          "request": None})()
+    return RateLimitError(msg, response=resp, body=None)
+
+
+def test_a_rate_limit_is_retried_rather_than_reported_as_a_failed_patch(monkeypatch):
+    """A 429 says nothing about the contract being patched.
+
+    Without retries it propagated out and the corpus runner recorded it against that
+    contract: on a five-contract slice, four rows failed this way and the funnel showed
+    0% patched -- indistinguishable from a model that could not repair any of them.
+    """
+    monkeypatch.setattr("time.sleep", lambda *_: None)
+    client = _FlakyClient(_rate_limit_error(), fail_times=2)
+    agent = PatcherAgent(client=client)
+    r = agent.apply(_plan(), _facts(), "contract C {}", "C", set())
+    assert client.attempts == 3, "should have retried twice then succeeded"
+    assert "contract C" in r.source
+
+
+def test_retries_are_bounded(monkeypatch):
+    """Otherwise an exhausted daily quota becomes an unbounded hang."""
+    import solsmith.config as cfg
+    from openai import RateLimitError
+
+    monkeypatch.setattr("time.sleep", lambda *_: None)
+    llm = cfg.CONFIG.llm
+    original = llm.max_retries
+    try:
+        object.__setattr__(llm, "max_retries", 3)
+        client = _FlakyClient(_rate_limit_error(), fail_times=99)
+        agent = PatcherAgent(client=client)
+        with pytest.raises(RateLimitError):
+            agent.apply(_plan(), _facts(), "contract C {}", "C", set())
+        assert client.attempts == 3
+    finally:
+        object.__setattr__(llm, "max_retries", original)
+
+
+def test_a_client_error_that_will_not_improve_is_not_retried(monkeypatch):
+    """Retrying a 400 wastes the whole budget on a request that cannot succeed."""
+    from openai import APIStatusError
+
+    monkeypatch.setattr("time.sleep", lambda *_: None)
+    resp = type("R", (), {"status_code": 400, "headers": {}, "request": None})()
+    client = _FlakyClient(APIStatusError("bad request", response=resp, body=None),
+                          fail_times=99)
+    agent = PatcherAgent(client=client)
+    with pytest.raises(APIStatusError):
+        agent.apply(_plan(), _facts(), "contract C {}", "C", set())
+    assert client.attempts == 1
+
+
+def test_the_providers_own_retry_hint_is_used():
+    """Gemini reports `retryDelay: '31s'` in the body, not in a Retry-After header,
+    so the SDK's own backoff never sees it."""
+    from solsmith.agents.patcher import _retry_delay_hint
+
+    assert _retry_delay_hint("... 'retryDelay': '31s' ...") == 31.0
+    assert _retry_delay_hint('"retryDelay": "7.5s"') == 7.5
+    assert _retry_delay_hint("no hint here") is None

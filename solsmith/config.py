@@ -68,6 +68,12 @@ class LLMConfig:
     # the cheaper lever. "low" is enough for a rewrite of one function.
     reasoning_effort: str = field(
         default_factory=lambda: _env("SOLSMITH_LLM_REASONING_EFFORT", ""))
+    # A 429 is routine on a free tier and says nothing about the contract being patched.
+    # Without retries a corpus run attributes it to the patcher: on a 5-contract slice,
+    # four rows failed with RateLimitError and the funnel reported 0% patched, which
+    # reads as "the LLM cannot repair these" rather than "we called too fast".
+    max_retries: int = field(
+        default_factory=lambda: int(_env("SOLSMITH_LLM_MAX_RETRIES", "5")))
 
 
 @dataclass(frozen=True)

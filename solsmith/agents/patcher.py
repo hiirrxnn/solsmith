@@ -23,6 +23,16 @@ class PatchResult:
     completion_tokens: int = 0
 
 
+def _retry_delay_hint(message: str) -> float | None:
+    """Seconds the provider asked us to wait, if it said so.
+
+    Gemini reports this as `'retryDelay': '31s'` inside the error body rather than in a
+    `Retry-After` header, so the SDK's own backoff never sees it.
+    """
+    m = re.search(r"retryDelay['\"]?[:=]\s*['\"]?(\d+(?:\.\d+)?)s", message)
+    return float(m.group(1)) if m else None
+
+
 def _looks_like_source(text: str) -> bool:
     """Whether this is a whole Solidity file rather than a fragment of one."""
     return "pragma solidity" in text or re.search(r"\b(contract|library)\s+\w+", text)
@@ -101,7 +111,7 @@ class PatcherAgent:
     def _chat(self, system: str, user: str) -> tuple[str, int, int, str]:
         extra = ({"reasoning_effort": CONFIG.llm.reasoning_effort}
                  if CONFIG.llm.reasoning_effort else {})
-        r = self.client.chat.completions.create(
+        r = self._create_with_retry(
             model=self.model,
             temperature=CONFIG.llm.temperature,
             max_tokens=CONFIG.llm.max_tokens,
@@ -113,6 +123,41 @@ class PatcherAgent:
         return (r.choices[0].message.content or "",
                 getattr(u, "prompt_tokens", 0), getattr(u, "completion_tokens", 0),
                 getattr(r.choices[0], "finish_reason", "") or "")
+
+    def _create_with_retry(self, **kwargs):
+        """Chat completion with backoff on rate limits and transient server errors.
+
+        A 429 is routine on a free tier and carries no information about the contract
+        being patched, but with no retry it propagates out and the corpus runner records
+        it against that contract. On a five-contract slice four rows failed this way and
+        the funnel reported 0% patched -- indistinguishable, in the output, from a model
+        that could not repair any of them.
+
+        Providers return a hint (`retryDelay: '31s'`) more often than they populate
+        `Retry-After`, so the hint is parsed out of the message when present and the
+        exponential schedule is only the fallback.
+        """
+        import random
+        import time
+
+        from openai import APIConnectionError, APIStatusError, RateLimitError
+
+        last: Exception | None = None
+        for attempt in range(max(1, CONFIG.llm.max_retries)):
+            try:
+                return self.client.chat.completions.create(**kwargs)
+            except (RateLimitError, APIConnectionError) as exc:
+                last = exc
+            except APIStatusError as exc:
+                if exc.status_code < 500:          # 4xx other than 429 will not improve
+                    raise
+                last = exc
+            hinted = _retry_delay_hint(str(last))
+            # Jittered, so parallel workers that were throttled together do not all wake
+            # at the same instant and throttle each other again.
+            wait = hinted if hinted is not None else min(60.0, 2.0 ** attempt)
+            time.sleep(wait + random.uniform(0, 0.5))
+        raise last if last else RuntimeError("chat completion failed")
 
     def apply(self, plan: Plan, facts: FunctionFacts, source: str,
               contract: str, holds: set[str], references=None) -> PatchResult:
