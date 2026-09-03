@@ -423,6 +423,19 @@ class DeterministicPatcher:
                   if re.match(r"\s*[A-Za-z_][A-Za-z0-9_\[\]\.]*\s*(=|[-+]=)", lines[i])]
         if not writes:
             return source
+        # Decline when the write sits *inside* the branch that tests the call.
+        #
+        # `if (msg.sender.call.value(_am)()) { balances[msg.sender] -= _am; }` only
+        # debits when the transfer succeeded. Hoisting the debit above the call also
+        # takes it out of that branch, so the patched contract debits on a *failed*
+        # transfer too -- a real behavioural change on honest input, which the benign
+        # half of the obligation correctly refuses. Sound CEI here needs the conditional
+        # turned into a require as well, which is beyond a line-moving rule; emitting
+        # nothing is honest, and emitting a wrong patch is not.
+        call_indent = len(lines[call_at]) - len(lines[call_at].lstrip())
+        if any(len(lines[i]) - len(lines[i].lstrip()) > call_indent for i in writes):
+            return source
+
         moved = [lines[i] for i in writes]
         rest = [ln for i, ln in enumerate(lines) if i not in writes]
         new_inner = "\n".join(rest[:call_at] + moved + rest[call_at:])

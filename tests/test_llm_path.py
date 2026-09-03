@@ -567,3 +567,39 @@ def test_the_owner_guard_is_not_applied_twice():
            "    function f() public { }\n}\n")
     once = D._guard_owner(src, "f")
     assert D._guard_owner(once, "f") == once
+
+
+def test_cei_declines_when_the_write_is_inside_the_success_branch():
+    """`if (target.call.value(x)()) { balances[msg.sender] -= x; }` debits only on
+    success. Hoisting the debit above the call also takes it out of that branch, so the
+    patched contract debits on a *failed* transfer too -- a real behavioural change on
+    honest input, which the benign half of the obligation correctly refused. Sound CEI
+    here needs the conditional turned into a require, which a line-moving rule cannot do.
+    """
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    src = ("contract C {\n"
+           "    mapping(address => uint) balances;\n"
+           "    function cashOut(uint a) public {\n"
+           "        if (a <= balances[msg.sender]) {\n"
+           "            if (msg.sender.call.value(a)()) {\n"
+           "                balances[msg.sender] -= a;\n"
+           "            }\n"
+           "        }\n"
+           "    }\n}\n")
+    assert D._reorder_to_cei(src, "cashOut") == src, "emitted an unsound hoist"
+
+
+def test_cei_still_reorders_a_write_at_the_calls_own_level():
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    src = ("contract C {\n"
+           "    mapping(address => uint) balances;\n"
+           "    function claim(uint a) public {\n"
+           "        (bool ok, ) = msg.sender.call{value: a}(\"\");\n"
+           "        require(ok);\n"
+           "        balances[msg.sender] -= a;\n"
+           "    }\n}\n")
+    out = D._reorder_to_cei(src, "claim")
+    assert out != src
+    assert out.index("balances[msg.sender] -= a;") < out.index("msg.sender.call")
