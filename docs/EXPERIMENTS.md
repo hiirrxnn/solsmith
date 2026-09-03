@@ -1,6 +1,6 @@
 # Experiment plan
 
-## RQ1 — Effectiveness  **corpus-scale: 7 verified repairs, exploit proven closed**
+## RQ1 — Effectiveness  **26 verified repairs, every exploit proven closed**
 
 Full SmartBugs, 143 contracts nobody selected, both patchers. The table below covers
 **nine of the ten classes**; `unchecked_low_level_calls` is excluded because the LLM arm
@@ -64,6 +64,46 @@ roughly 400. The daily cap is reported as a 429 carrying a `retryDelay` hint, so
 `_is_daily_quota` the retry logic waits politely and then records the exhaustion as the
 contract's outcome -- 20 contracts would have appeared as unpatchable rather than
 unattempted.
+
+### Current corpus result
+
+Full SmartBugs, 143 contracts, deterministic patcher:
+
+```
+discovered 143 -> parsed 140 -> compiled 139 -> planned 122 -> patched 26 -> verified 26
+26 exploits demonstrably closed, 29 findings resolved, all at T2_FUZZ
+verified / planned  21.3%
+```
+
+| class | n | planned | verified |
+|---|---:|---:|---:|
+| `access_control` | 18 | 89% | **33%** |
+| `unchecked_low_level_calls` | 52 | 83% | **21%** |
+| `arithmetic` | 15 | 93% | **20%** |
+| `reentrancy` | 31 | 94% | 19% |
+| `denial_of_service` | 6 | 50% | 0% |
+| `bad_randomness` | 8 | 100% | 0% |
+| `time_manipulation` | 5 | 40% | 0% |
+
+Ten verified became twenty-six through three fixes, none of which touched patch
+generation:
+
+1. **`owner = msg.sender` was read as an authorisation check.** `unprotected_mutation`
+   required the function not to touch `msg.sender`, and any read counted -- but assigning
+   it in a public function *is* the vulnerability. `vuln.access_control_modifier` was
+   therefore never proposed for the class named after it, and no improvement to the
+   actors could have mattered. A guard is now a read inside a condition.
+2. **One actor per round forced a false choice.** With an overflow guard and an owner
+   check planned for the same function, ranking the patterns merely moved which class
+   lost: promoting access control took it 0% -> 33% and took `arithmetic` 20% -> 0%. The
+   harness now runs one actor per planned repair, and the existential obligation is
+   discharged if *any* of them demonstrates divergence.
+3. **Actor reach**, below.
+
+Rejections are now `patcher no-op` 222 -- the ablation arm's own limit -- against 95
+undecided, 3 genuinely unclosed exploits and 1 benign divergence. The three unclosed are
+the first repairs this pipeline has ever recorded as demonstrably ineffective rather than
+untested.
 
 ### The bottleneck is actor reach, and it is measurable
 
