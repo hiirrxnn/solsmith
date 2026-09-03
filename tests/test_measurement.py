@@ -218,7 +218,9 @@ def test_entrypoints_come_from_the_real_abi():
     deposit = next(e for e in entrypoints(vault) if e.name == "deposit")
     assert deposit.is_payable
     ratio = next(e for e in entrypoints(vault) if e.name == "ratio")
-    assert ratio.sig == "ratio(uint256)" and ratio.params == [("uint256", "a0")]
+    # The real parameter name, not a synthesised `a0`: the actor's argument heuristics
+    # read it -- a uint called `deadline` must not be funded like a uint called `amount`.
+    assert ratio.sig == "ratio(uint256)" and ratio.params == [("uint256", "x")]
 
 
 # ─────────────────────────────────────────────────── oracle completeness
