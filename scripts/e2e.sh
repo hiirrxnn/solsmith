@@ -69,7 +69,21 @@ fi
 
 echo
 echo "── graph layer (needs Neo4j) ──"
-if [ "$NEO4J" = "1" ] && "$PY" -c "from solsmith.kg.store import GraphStore; GraphStore().close()" 2>/dev/null; then
+# The driver connects lazily, so constructing a GraphStore succeeds against a database
+# that is not running -- the probe has to issue a query. Without that these stages FAIL
+# on an unreachable Neo4j instead of skipping, which reports an absent dependency as a
+# broken pipeline.
+neo4j_up() {
+  "$PY" - <<'PROBE' 2>/dev/null
+from solsmith.kg.store import GraphStore
+s = GraphStore()
+with s.session() as sess:
+    sess.run("RETURN 1").single()
+s.close()
+PROBE
+}
+
+if [ "$NEO4J" = "1" ] && neo4j_up; then
   stage "graph: counts"             "$PY" scripts/graph_report.py
   # `optimise` records an Instance per accepted round, so the portable priors file
   # drifts from the graph through ordinary use -- silently, since it only matters on
