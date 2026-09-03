@@ -5,35 +5,35 @@
       "discovered": 143,
       "parsed": 140,
       "compiled": 139,
-      "planned": 122,
-      "patched": 26,
-      "verified": 26
+      "planned": 121,
+      "patched": 31,
+      "verified": 31
     },
-    "planned_share": 0.8531468531468531,
-    "verified_share": 0.18181818181818182,
-    "verified_of_planned": 0.21311475409836064,
+    "planned_share": 0.8461538461538461,
+    "verified_share": 0.21678321678321677,
+    "verified_of_planned": 0.256198347107438,
     "gas_win_share": 0.0,
-    "security_win_share": 0.11888111888111888,
+    "security_win_share": 0.1048951048951049,
     "joint_share": 0.0,
     "total_runtime_saved": 0,
-    "exploits_closed": 26,
-    "findings_resolved": 29,
+    "exploits_closed": 31,
+    "findings_resolved": 27,
     "tiers": {
-      "T2_FUZZ": 26
+      "T2_FUZZ": 31
     },
     "rejections": {
-      "equivalence: actor blind (undecided)": 95,
+      "equivalence: actor blind (undecided)": 85,
       "patcher no-op": 222,
       "equivalence: exploit not closed": 3,
       "equivalence: benign divergence": 1
     },
     "errors": {
       "RuntimeError": 13,
-      "timeout": 3,
+      "timeout": 4,
       "slither could not parse this contract (AssertionError)": 2,
       "slither could not parse this contract (NotConstant)": 1
     },
-    "wall_clock_s": 5490.473481416702,
+    "wall_clock_s": 7464.474900484085,
     "aborted_quota": false
   },
   "rows": [
@@ -55,7 +55,7 @@
       "reject_reasons": [
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 41.35095691680908
+      "seconds": 41.31496286392212
     },
     {
       "path": "corpus/smartbugs/access_control/incorrect_constructor_name2.sol",
@@ -77,7 +77,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 50.33279299736023
+      "seconds": 51.91226601600647
     },
     {
       "path": "corpus/smartbugs/access_control/incorrect_constructor_name1.sol",
@@ -99,7 +99,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 50.472744941711426
+      "seconds": 52.177769899368286
     },
     {
       "path": "corpus/smartbugs/access_control/multiowned_vulnerable.sol",
@@ -120,7 +120,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 17.443313121795654
+      "seconds": 18.568759202957153
     },
     {
       "path": "corpus/smartbugs/access_control/incorrect_constructor_name3.sol",
@@ -142,7 +142,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 42.998502016067505
+      "seconds": 45.94031596183777
     },
     {
       "path": "corpus/smartbugs/access_control/parity_wallet_bug_1.sol",
@@ -160,7 +160,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 3.4502599239349365
+      "seconds": 6.059333801269531
     },
     {
       "path": "corpus/smartbugs/access_control/mapping_write.sol",
@@ -182,7 +182,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 41.27842903137207
+      "seconds": 50.164828062057495
     },
     {
       "path": "corpus/smartbugs/access_control/parity_wallet_bug_2.sol",
@@ -200,7 +200,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 13.710173845291138
+      "seconds": 21.123522758483887
     },
     {
       "path": "corpus/smartbugs/access_control/arbitrary_location_write_simple.sol",
@@ -223,7 +223,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 103.8171546459198
+      "seconds": 116.08790802955627
     },
     {
       "path": "corpus/smartbugs/access_control/mycontract.sol",
@@ -243,7 +243,7 @@
       "reject_reasons": [
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 38.08049392700195
+      "seconds": 52.893986225128174
     },
     {
       "path": "corpus/smartbugs/access_control/proxy.sol",
@@ -263,7 +263,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 14.422598838806152
+      "seconds": 19.787535190582275
     },
     {
       "path": "corpus/smartbugs/access_control/simple_suicide.sol",
@@ -283,7 +283,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 14.211046934127808
+      "seconds": 16.07241916656494
     },
     {
       "path": "corpus/smartbugs/access_control/phishable.sol",
@@ -303,7 +303,7 @@
       "reject_reasons": [
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 35.582937717437744
+      "seconds": 47.140865087509155
     },
     {
       "path": "corpus/smartbugs/access_control/unprotected0.sol",
@@ -323,7 +323,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 32.12771701812744
+      "seconds": 40.69850206375122
     },
     {
       "path": "corpus/smartbugs/access_control/wallet_02_refund_nosub.sol",
@@ -346,7 +346,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 55.253236055374146
+      "seconds": 69.86166477203369
     },
     {
       "path": "corpus/smartbugs/arithmetic/BECToken.sol",
@@ -367,7 +367,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 26.8990581035614
+      "seconds": 26.230966091156006
     },
     {
       "path": "corpus/smartbugs/access_control/wallet_04_confused_sign.sol",
@@ -389,7 +389,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 65.38252639770508
+      "seconds": 79.69705772399902
     },
     {
       "path": "corpus/smartbugs/access_control/wallet_03_wrong_constructor.sol",
@@ -413,7 +413,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 87.1626501083374
+      "seconds": 106.42071413993835
     },
     {
       "path": "corpus/smartbugs/arithmetic/insecure_transfer.sol",
@@ -433,7 +433,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 13.942380905151367
+      "seconds": 29.896660089492798
     },
     {
       "path": "corpus/smartbugs/arithmetic/integer_overflow_benign_1.sol",
@@ -453,7 +453,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 11.722289085388184
+      "seconds": 18.61227321624756
     },
     {
       "path": "corpus/smartbugs/arithmetic/integer_overflow_1.sol",
@@ -473,7 +473,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 29.90143084526062
+      "seconds": 49.40015268325806
     },
     {
       "path": "corpus/smartbugs/arithmetic/integer_overflow_add.sol",
@@ -493,7 +493,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 29.947937726974487
+      "seconds": 48.75210404396057
     },
     {
       "path": "corpus/smartbugs/arithmetic/integer_overflow_mul.sol",
@@ -513,7 +513,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 11.569129943847656
+      "seconds": 18.94847011566162
     },
     {
       "path": "corpus/smartbugs/access_control/rubixi.sol",
@@ -550,7 +550,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 154.15904808044434
+      "seconds": 210.01365303993225
     },
     {
       "path": "corpus/smartbugs/arithmetic/integer_overflow_mapping_sym_1.sol",
@@ -570,13 +570,13 @@
       "reject_reasons": [
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 30.552971839904785
+      "seconds": 48.10467004776001
     },
     {
       "path": "corpus/smartbugs/arithmetic/overflow_simple_add.sol",
       "label": "arithmetic",
       "stage": "compiled",
-      "error": "RuntimeError: solc failed for Overflow_Add: /var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/tmp6cyksnkz/Overflow_Add.sol:7:1: Error: Source file requires different compiler version (current compiler is 0.4.26+commit.4563c3fc.Darwin.appleclang - note that nightly builds are considered to be strictly",
+      "error": "RuntimeError: solc failed for Overflow_Add: /var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/tmpq6yxxqe1/Overflow_Add.sol:7:1: Error: Source file requires different compiler version (current compiler is 0.4.26+commit.4563c3fc.Darwin.appleclang - note that nightly builds are considered to be strictly",
       "contract": "",
       "rounds": 0,
       "accepted": 0,
@@ -588,7 +588,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 3.863725185394287
+      "seconds": 7.680286884307861
     },
     {
       "path": "corpus/smartbugs/arithmetic/integer_overflow_minimal.sol",
@@ -608,7 +608,7 @@
       "reject_reasons": [
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 30.458948850631714
+      "seconds": 49.35671091079712
     },
     {
       "path": "corpus/smartbugs/arithmetic/integer_overflow_multitx_multifunc_feasible.sol",
@@ -629,7 +629,7 @@
         "patcher no-op",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 30.67573094367981
+      "seconds": 51.575533866882324
     },
     {
       "path": "corpus/smartbugs/arithmetic/integer_overflow_multitx_onefunc_feasible.sol",
@@ -649,7 +649,7 @@
       "reject_reasons": [
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 30.839648008346558
+      "seconds": 52.47950482368469
     },
     {
       "path": "corpus/smartbugs/arithmetic/overflow_single_tx.sol",
@@ -675,7 +675,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 52.446746826171875
+      "seconds": 92.06652903556824
     },
     {
       "path": "corpus/smartbugs/arithmetic/token.sol",
@@ -696,7 +696,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 32.425288915634155
+      "seconds": 58.03153896331787
     },
     {
       "path": "corpus/smartbugs/arithmetic/tokensalechallenge.sol",
@@ -718,7 +718,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 32.542266845703125
+      "seconds": 56.423181772232056
     },
     {
       "path": "corpus/smartbugs/arithmetic/timelock.sol",
@@ -740,7 +740,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 52.00462293624878
+      "seconds": 91.79507613182068
     },
     {
       "path": "corpus/smartbugs/bad_randomness/guess_the_random_number.sol",
@@ -761,7 +761,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 12.18961477279663
+      "seconds": 23.0082528591156
     },
     {
       "path": "corpus/smartbugs/bad_randomness/lottery.sol",
@@ -783,7 +783,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 12.026187896728516
+      "seconds": 21.30084991455078
     },
     {
       "path": "corpus/smartbugs/bad_randomness/old_blockhash.sol",
@@ -804,7 +804,52 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 13.278929948806763
+      "seconds": 20.419342756271362
+    },
+    {
+      "path": "corpus/smartbugs/bad_randomness/etheraffle.sol",
+      "label": "bad_randomness",
+      "stage": "planned",
+      "error": "",
+      "contract": "Ethraffle_v4b",
+      "rounds": 6,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 9,
+      "findings_after": 9,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)",
+        "patcher no-op",
+        "equivalence: actor blind (undecided)",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "seconds": 69.1015088558197
+    },
+    {
+      "path": "corpus/smartbugs/bad_randomness/random_number_generator.sol",
+      "label": "bad_randomness",
+      "stage": "planned",
+      "error": "",
+      "contract": "RandomNumberGenerator",
+      "rounds": 1,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 4,
+      "findings_after": 4,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op"
+      ],
+      "seconds": 16.152178049087524
     },
     {
       "path": "corpus/smartbugs/bad_randomness/blackjack.sol",
@@ -833,52 +878,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 47.928529262542725
-    },
-    {
-      "path": "corpus/smartbugs/bad_randomness/random_number_generator.sol",
-      "label": "bad_randomness",
-      "stage": "planned",
-      "error": "",
-      "contract": "RandomNumberGenerator",
-      "rounds": 1,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 4,
-      "findings_after": 4,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "patcher no-op"
-      ],
-      "seconds": 12.07620096206665
-    },
-    {
-      "path": "corpus/smartbugs/bad_randomness/etheraffle.sol",
-      "label": "bad_randomness",
-      "stage": "planned",
-      "error": "",
-      "contract": "Ethraffle_v4b",
-      "rounds": 6,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 9,
-      "findings_after": 9,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "equivalence: actor blind (undecided)",
-        "patcher no-op",
-        "equivalence: actor blind (undecided)",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "seconds": 44.25736689567566
+      "seconds": 73.25422477722168
     },
     {
       "path": "corpus/smartbugs/denial_of_service/auction.sol",
@@ -898,7 +898,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 13.5503568649292
+      "seconds": 21.46243119239807
     },
     {
       "path": "corpus/smartbugs/denial_of_service/dos_address.sol",
@@ -921,7 +921,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 14.051685094833374
+      "seconds": 24.123589992523193
     },
     {
       "path": "corpus/smartbugs/bad_randomness/smart_billions.sol",
@@ -943,7 +943,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 24.22960114479065
+      "seconds": 37.31465411186218
     },
     {
       "path": "corpus/smartbugs/denial_of_service/dos_simple.sol",
@@ -963,25 +963,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 17.32866406440735
-    },
-    {
-      "path": "corpus/smartbugs/denial_of_service/send_loop.sol",
-      "label": "denial_of_service",
-      "stage": "compiled",
-      "error": "RuntimeError: solc failed for Refunder: n invalid checksum. If this is not used as an address, please prepend '00'. Correct checksummed address: '0x79B483371E87d664cd39491b5f06250165e4b185'. For more information please see https://solidity.readthedocs.io/en/develop/types.html#address-literals\n      ",
-      "contract": "",
-      "rounds": 0,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 0,
-      "findings_after": 0,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [],
-      "seconds": 6.021125316619873
+      "seconds": 30.05594491958618
     },
     {
       "path": "corpus/smartbugs/bad_randomness/lucky_doubler.sol",
@@ -993,7 +975,7 @@
       "accepted": 0,
       "runtime_delta": 0,
       "deploy_delta": 0,
-      "findings_before": 21,
+      "findings_before": 20,
       "findings_after": 21,
       "resolved": [],
       "tiers": [],
@@ -1011,7 +993,25 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 73.68576908111572
+      "seconds": 107.95792293548584
+    },
+    {
+      "path": "corpus/smartbugs/denial_of_service/send_loop.sol",
+      "label": "denial_of_service",
+      "stage": "compiled",
+      "error": "RuntimeError: solc failed for Refunder: n invalid checksum. If this is not used as an address, please prepend '00'. Correct checksummed address: '0x79B483371E87d664cd39491b5f06250165e4b185'. For more information please see https://solidity.readthedocs.io/en/develop/types.html#address-literals\n      ",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "seconds": 15.127209901809692
     },
     {
       "path": "corpus/smartbugs/denial_of_service/list_dos.sol",
@@ -1029,7 +1029,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 27.596752166748047
+      "seconds": 45.05465126037598
     },
     {
       "path": "corpus/smartbugs/front_running/ERC20.sol",
@@ -1053,7 +1053,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 17.883620738983154
+      "seconds": 31.109620809555054
     },
     {
       "path": "corpus/smartbugs/front_running/FindThisHash.sol",
@@ -1073,7 +1073,25 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 13.62005090713501
+      "seconds": 25.228843927383423
+    },
+    {
+      "path": "corpus/smartbugs/front_running/eth_tx_order_dependence_minimal.sol",
+      "label": "front_running",
+      "stage": "compiled",
+      "error": "RuntimeError: forge inspect src/EthTxOrderDependenceMinimal.sol:EthTxOrderDependenceMinimal failed: es address and uint256\nsrc/EthTxOrderDependenceMinimal.sol:22:17: TypeError: Operator == not compatible with types address and uint256\n        require(msg.sender == _owner);\n                ^---------",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "seconds": 45.07911777496338
     },
     {
       "path": "corpus/smartbugs/other/crypto_roulette.sol",
@@ -1095,25 +1113,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 15.305322170257568
-    },
-    {
-      "path": "corpus/smartbugs/front_running/eth_tx_order_dependence_minimal.sol",
-      "label": "front_running",
-      "stage": "compiled",
-      "error": "RuntimeError: forge inspect src/EthTxOrderDependenceMinimal.sol:EthTxOrderDependenceMinimal failed: es address and uint256\nsrc/EthTxOrderDependenceMinimal.sol:22:17: TypeError: Operator == not compatible with types address and uint256\n        require(msg.sender == _owner);\n                ^---------",
-      "contract": "",
-      "rounds": 0,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 0,
-      "findings_after": 0,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [],
-      "seconds": 21.747849225997925
+      "seconds": 30.65525197982788
     },
     {
       "path": "corpus/smartbugs/other/name_registrar.sol",
@@ -1133,7 +1133,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 14.580948114395142
+      "seconds": 27.461230039596558
     },
     {
       "path": "corpus/smartbugs/other/open_address_lottery.sol",
@@ -1157,7 +1157,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 15.747499227523804
+      "seconds": 38.688251972198486
     },
     {
       "path": "corpus/smartbugs/front_running/odds_and_evens.sol",
@@ -1179,7 +1179,25 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 80.2560510635376
+      "seconds": 154.26043605804443
+    },
+    {
+      "path": "corpus/smartbugs/denial_of_service/dos_number.sol",
+      "label": "denial_of_service",
+      "stage": "compiled",
+      "error": "timeout: exceeded 240s",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "seconds": 241.84508395195007
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x01f8c4e3fa3edeb29e514cba738d87ce8c091d3f.sol",
@@ -1192,10 +1210,8 @@
       "runtime_delta": 0,
       "deploy_delta": 15412,
       "findings_before": 23,
-      "findings_after": 22,
-      "resolved": [
-        "reentrancy-eth"
-      ],
+      "findings_after": 23,
+      "resolved": [],
       "tiers": [
         "T2_FUZZ"
       ],
@@ -1206,55 +1222,29 @@
         "patcher no-op",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 70.77056694030762
+      "seconds": 113.91739773750305
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x23a91059fdc9579a9fbd0edc5f2ea0bfdb70deb4.sol",
       "label": "reentrancy",
-      "stage": "planned",
+      "stage": "verified",
       "error": "",
       "contract": "PrivateBank",
       "rounds": 2,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 18,
-      "findings_after": 18,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "equivalence: actor blind (undecided)",
-        "equivalence: actor blind (undecided)"
-      ],
-      "seconds": 73.34863209724426
-    },
-    {
-      "path": "corpus/smartbugs/reentrancy/0x4320e6f8c05b27ab4707cd1f6d5ce6f3e4b3a5a1.sol",
-      "label": "reentrancy",
-      "stage": "verified",
-      "error": "",
-      "contract": "ACCURAL_DEPOSIT",
-      "rounds": 5,
       "accepted": 1,
       "runtime_delta": 0,
       "deploy_delta": 15412,
-      "findings_before": 23,
-      "findings_after": 22,
-      "resolved": [
-        "reentrancy-eth"
-      ],
+      "findings_before": 18,
+      "findings_after": 18,
+      "resolved": [],
       "tiers": [
         "T2_FUZZ"
       ],
       "exploits_closed": 1,
       "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 71.44031405448914
+      "seconds": 101.6352801322937
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x627fa62ccbb1c1b04ffaecd72a53e37fc0e17839.sol",
@@ -1275,73 +1265,82 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 27.359630823135376
+      "seconds": 23.49990487098694
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x4320e6f8c05b27ab4707cd1f6d5ce6f3e4b3a5a1.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "ACCURAL_DEPOSIT",
+      "rounds": 5,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 15412,
+      "findings_before": 23,
+      "findings_after": 23,
+      "resolved": [],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "equivalence: actor blind (undecided)"
+      ],
+      "seconds": 62.71921420097351
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x4e73b32ed6c35f570686b89848e5f39f20ecc106.sol",
       "label": "reentrancy",
-      "stage": "planned",
+      "stage": "verified",
       "error": "",
       "contract": "PRIVATE_ETH_CELL",
       "rounds": 5,
-      "accepted": 0,
+      "accepted": 1,
       "runtime_delta": 0,
-      "deploy_delta": 0,
+      "deploy_delta": 15412,
       "findings_before": 23,
       "findings_after": 23,
       "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
       "reject_reasons": [
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "equivalence: actor blind (undecided)",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 82.83849883079529
+      "seconds": 56.29997992515564
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x561eac93c92360949ab1f1403323e6db345cbf31.sol",
       "label": "reentrancy",
-      "stage": "planned",
+      "stage": "verified",
       "error": "",
       "contract": "BANK_SAFE",
       "rounds": 5,
-      "accepted": 0,
+      "accepted": 1,
       "runtime_delta": 0,
-      "deploy_delta": 0,
+      "deploy_delta": 15412,
       "findings_before": 25,
       "findings_after": 25,
       "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
       "reject_reasons": [
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "equivalence: actor blind (undecided)",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 79.49531817436218
-    },
-    {
-      "path": "corpus/smartbugs/denial_of_service/dos_number.sol",
-      "label": "denial_of_service",
-      "stage": "compiled",
-      "error": "timeout: exceeded 240s",
-      "contract": "",
-      "rounds": 0,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 0,
-      "findings_after": 0,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [],
-      "seconds": 241.38525104522705
+      "seconds": 59.36536693572998
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x7541b76cb60f4c60af330c208b0623b7f54bf615.sol",
@@ -1362,7 +1361,7 @@
         "equivalence: actor blind (undecided)",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 63.56485199928284
+      "seconds": 58.88979697227478
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x7a8721a9d64c74da899424c1b52acbf58ddc9782.sol",
@@ -1384,7 +1383,7 @@
         "equivalence: exploit not closed",
         "equivalence: benign divergence"
       ],
-      "seconds": 59.45363187789917
+      "seconds": 59.95263695716858
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x7b368c4e805c3870b6c49a3f1f49f69af8662cf3.sol",
@@ -1405,7 +1404,7 @@
         "equivalence: actor blind (undecided)",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 60.00364017486572
+      "seconds": 61.85942316055298
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x8c7777c45481dba411450c228cb692ac3d550344.sol",
@@ -1426,7 +1425,7 @@
         "equivalence: actor blind (undecided)",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 57.96759080886841
+      "seconds": 61.07725119590759
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x93c32845fae42c83a70e5f06214c8433665c2ab5.sol",
@@ -1447,7 +1446,7 @@
         "equivalence: actor blind (undecided)",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 48.099384784698486
+      "seconds": 61.14735817909241
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x941d225236464a25eb18076df7da6a91d0f95e9e.sol",
@@ -1468,7 +1467,7 @@
         "equivalence: actor blind (undecided)",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 47.40361285209656
+      "seconds": 58.47825479507446
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x96edbe868531bd23a6c05e9d0c424ea64fb1b78b.sol",
@@ -1492,31 +1491,32 @@
         "equivalence: actor blind (undecided)",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 47.836538314819336
+      "seconds": 62.38655376434326
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xaae1f51cf3339f18b6d3f3bdc75a5facd744b0b8.sol",
       "label": "reentrancy",
-      "stage": "planned",
+      "stage": "verified",
       "error": "",
       "contract": "DEP_BANK",
       "rounds": 5,
-      "accepted": 0,
+      "accepted": 1,
       "runtime_delta": 0,
-      "deploy_delta": 0,
+      "deploy_delta": 15412,
       "findings_before": 25,
       "findings_after": 25,
       "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
       "reject_reasons": [
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "equivalence: actor blind (undecided)",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 43.841776847839355
+      "seconds": 57.452208042144775
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xb5e1b1ee15c6fa0e48fce100125569d430f1bd12.sol",
@@ -1537,28 +1537,29 @@
         "equivalence: actor blind (undecided)",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 40.603736877441406
+      "seconds": 55.358972787857056
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xb93430ce38ac4a6bb47fb1fc085ea669353fd89e.sol",
       "label": "reentrancy",
-      "stage": "planned",
+      "stage": "verified",
       "error": "",
       "contract": "PrivateBank",
       "rounds": 2,
-      "accepted": 0,
+      "accepted": 1,
       "runtime_delta": 0,
-      "deploy_delta": 0,
+      "deploy_delta": 15412,
       "findings_before": 18,
       "findings_after": 18,
       "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
       "reject_reasons": [
-        "equivalence: actor blind (undecided)",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 40.06800079345703
+      "seconds": 51.75948214530945
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xbaf51e761510c1a11bf48dd87c0307ac8a8c8a4f.sol",
@@ -1579,7 +1580,7 @@
         "equivalence: actor blind (undecided)",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 40.88178896903992
+      "seconds": 55.22248029708862
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xbe4041d55db380c5ae9d4a9b9703f1ed4e7e3888.sol",
@@ -1603,7 +1604,7 @@
         "equivalence: actor blind (undecided)",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 43.11833596229553
+      "seconds": 60.213850021362305
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xcead721ef5b11f1a7b530171aab69b16c5e66b6e.sol",
@@ -1624,7 +1625,7 @@
         "equivalence: actor blind (undecided)",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 41.11101722717285
+      "seconds": 63.74013900756836
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xf015c35649c82f5467c9c74b7f28ee67665aad68.sol",
@@ -1645,7 +1646,7 @@
         "equivalence: actor blind (undecided)",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 39.72744703292847
+      "seconds": 68.1027729511261
     },
     {
       "path": "corpus/smartbugs/reentrancy/etherbank.sol",
@@ -1667,43 +1668,27 @@
         "equivalence: actor blind (undecided)",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 46.935739040374756
+      "seconds": 83.78792715072632
     },
     {
-      "path": "corpus/smartbugs/reentrancy/reentrancy_bonus.sol",
+      "path": "corpus/smartbugs/reentrancy/modifier_reentrancy.sol",
       "label": "reentrancy",
-      "stage": "discovered",
-      "error": "slither could not parse this contract (AssertionError)",
-      "contract": "",
-      "rounds": 0,
+      "stage": "planned",
+      "error": "",
+      "contract": "ModifierEntrancy",
+      "rounds": 1,
       "accepted": 0,
       "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 0,
-      "findings_after": 0,
+      "deploy_delta": 0,
+      "findings_before": 5,
+      "findings_after": 5,
       "resolved": [],
       "tiers": [],
       "exploits_closed": 0,
-      "reject_reasons": [],
-      "seconds": 4.693240642547607
-    },
-    {
-      "path": "corpus/smartbugs/reentrancy/reentrancy_cross_function.sol",
-      "label": "reentrancy",
-      "stage": "discovered",
-      "error": "slither could not parse this contract (AssertionError)",
-      "contract": "",
-      "rounds": 0,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 0,
-      "findings_after": 0,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [],
-      "seconds": 3.655089855194092
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)"
+      ],
+      "seconds": 53.277023792266846
     },
     {
       "path": "corpus/smartbugs/reentrancy/etherstore.sol",
@@ -1724,47 +1709,43 @@
         "equivalence: actor blind (undecided)",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 46.317821979522705
+      "seconds": 82.98953986167908
     },
     {
-      "path": "corpus/smartbugs/reentrancy/modifier_reentrancy.sol",
+      "path": "corpus/smartbugs/reentrancy/reentrancy_cross_function.sol",
       "label": "reentrancy",
-      "stage": "planned",
-      "error": "",
-      "contract": "ModifierEntrancy",
-      "rounds": 1,
+      "stage": "discovered",
+      "error": "slither could not parse this contract (AssertionError)",
+      "contract": "",
+      "rounds": 0,
       "accepted": 0,
       "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 5,
-      "findings_after": 5,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
       "resolved": [],
       "tiers": [],
       "exploits_closed": 0,
-      "reject_reasons": [
-        "equivalence: actor blind (undecided)"
-      ],
-      "seconds": 33.1499137878418
+      "reject_reasons": [],
+      "seconds": 8.09129786491394
     },
     {
-      "path": "corpus/smartbugs/reentrancy/reentrancy_insecure.sol",
+      "path": "corpus/smartbugs/reentrancy/reentrancy_bonus.sol",
       "label": "reentrancy",
-      "stage": "planned",
-      "error": "",
-      "contract": "Reentrancy_insecure",
-      "rounds": 1,
+      "stage": "discovered",
+      "error": "slither could not parse this contract (AssertionError)",
+      "contract": "",
+      "rounds": 0,
       "accepted": 0,
       "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 5,
-      "findings_after": 5,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
       "resolved": [],
       "tiers": [],
       "exploits_closed": 0,
-      "reject_reasons": [
-        "equivalence: actor blind (undecided)"
-      ],
-      "seconds": 25.596203088760376
+      "reject_reasons": [],
+      "seconds": 12.653308153152466
     },
     {
       "path": "corpus/smartbugs/reentrancy/reentrance.sol",
@@ -1789,7 +1770,27 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 45.65155100822449
+      "seconds": 82.15159797668457
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/reentrancy_insecure.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "Reentrancy_insecure",
+      "rounds": 1,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 5,
+      "findings_after": 5,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)"
+      ],
+      "seconds": 44.342041969299316
     },
     {
       "path": "corpus/smartbugs/reentrancy/reentrancy_dao.sol",
@@ -1813,7 +1814,7 @@
       "reject_reasons": [
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 43.39683818817139
+      "seconds": 77.02966284751892
     },
     {
       "path": "corpus/smartbugs/reentrancy/reentrancy_simple.sol",
@@ -1838,7 +1839,25 @@
         "patcher no-op",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 44.82485485076904
+      "seconds": 76.87345886230469
+    },
+    {
+      "path": "corpus/smartbugs/time_manipulation/ether_lotto.sol",
+      "label": "time_manipulation",
+      "stage": "compiled",
+      "error": "RuntimeError: forge inspect src/EtherLotto.sol:EtherLotto failed: 45:27: Warning: The provided argument of type uint256 is not implicitly convertible to expected type bytes memory.\n        var random = uint(sha3(block.timestamp)) % 2;\n                          ^-------------------^\nError: Member \"tr",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "seconds": 28.03692865371704
     },
     {
       "path": "corpus/smartbugs/reentrancy/simple_dao.sol",
@@ -1863,13 +1882,13 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 49.55637788772583
+      "seconds": 78.29573726654053
     },
     {
-      "path": "corpus/smartbugs/time_manipulation/ether_lotto.sol",
+      "path": "corpus/smartbugs/time_manipulation/governmental_survey.sol",
       "label": "time_manipulation",
       "stage": "compiled",
-      "error": "RuntimeError: forge inspect src/EtherLotto.sol:EtherLotto failed: 45:27: Warning: The provided argument of type uint256 is not implicitly convertible to expected type bytes memory.\n        var random = uint(sha3(block.timestamp)) % 2;\n                          ^-------------------^\nError: Member \"tr",
+      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-vbadyr07/project/.gas-snapshot: ploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 1.97ms (0.00ns CPU time)\n\nRan 1 test suite in 197.35ms (1",
       "contract": "",
       "rounds": 0,
       "accepted": 0,
@@ -1881,7 +1900,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 24.96900200843811
+      "seconds": 20.092936992645264
     },
     {
       "path": "corpus/smartbugs/short_addresses/short_address_example.sol",
@@ -1902,25 +1921,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 41.940004110336304
-    },
-    {
-      "path": "corpus/smartbugs/time_manipulation/governmental_survey.sol",
-      "label": "time_manipulation",
-      "stage": "compiled",
-      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-qru8dwyp/project/.gas-snapshot: ploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 3.38ms (0.00ns CPU time)\n\nRan 1 test suite in 208.02ms (3",
-      "contract": "",
-      "rounds": 0,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 0,
-      "findings_after": 0,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [],
-      "seconds": 12.45418405532837
+      "seconds": 59.04573321342468
     },
     {
       "path": "corpus/smartbugs/time_manipulation/roulette.sol",
@@ -1938,7 +1939,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 11.686086893081665
+      "seconds": 15.577560901641846
     },
     {
       "path": "corpus/smartbugs/time_manipulation/timed_crowdsale.sol",
@@ -1958,13 +1959,13 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 14.218410015106201
+      "seconds": 20.563931941986084
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x07f7ecb66d788ab01dc93b9b71a88401de7d0f2e.sol",
       "label": "unchecked_low_level_calls",
       "stage": "compiled",
-      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-gmtyz0pp/project/.gas-snapshot: s\n[FAIL: deploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 2.99ms (0.00ns CPU time)\n\nRan 1 test suite in ",
+      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-54et0m6d/project/.gas-snapshot: s\n[FAIL: deploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 1.46ms (0.00ns CPU time)\n\nRan 1 test suite in ",
       "contract": "",
       "rounds": 0,
       "accepted": 0,
@@ -1976,7 +1977,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 10.291873931884766
+      "seconds": 14.647066831588745
     },
     {
       "path": "corpus/smartbugs/time_manipulation/lottopollo.sol",
@@ -1998,7 +1999,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 39.773350954055786
+      "seconds": 59.86889123916626
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x19cf8481ea15427a98ba3cdd6d9e14690011ab10.sol",
@@ -2018,7 +2019,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 20.211007118225098
+      "seconds": 29.04095983505249
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x0cbe050f75bc8f8c2d6c0d249fea125fd6e1acc9.sol",
@@ -2041,7 +2042,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 27.504767894744873
+      "seconds": 36.951860189437866
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x39cfd754c85023648bf003bea2dd498c5612abfa.sol",
@@ -2062,7 +2063,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 12.866602182388306
+      "seconds": 24.312942028045654
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x3a0e9acd953ffc0dd18d63603488846a6b8b2b01.sol",
@@ -2083,7 +2084,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 13.23916482925415
+      "seconds": 25.60912322998047
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x2972d548497286d18e92b5fa1f8f9139e5653fd2.sol",
@@ -2098,8 +2099,8 @@
       "findings_before": 10,
       "findings_after": 7,
       "resolved": [
-        "unchecked-lowlevel",
         "missing-zero-check",
+        "unchecked-lowlevel",
         "missing-zero-check"
       ],
       "tiers": [
@@ -2107,7 +2108,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 27.194891214370728
+      "seconds": 44.37495803833008
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x3e013fc32a54c4c5b6991ba539dcd0ec4355c859.sol",
@@ -2129,7 +2130,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 14.265543937683105
+      "seconds": 25.762022256851196
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x3f2ef511aa6e75231e4deafc7a3d2ecab3741de2.sol",
@@ -2151,7 +2152,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 14.398177146911621
+      "seconds": 23.92577624320984
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x4051334adc52057aca763453820cb0e045076ef3.sol",
@@ -2166,8 +2167,8 @@
       "findings_before": 10,
       "findings_after": 7,
       "resolved": [
-        "unchecked-lowlevel",
         "missing-zero-check",
+        "unchecked-lowlevel",
         "missing-zero-check"
       ],
       "tiers": [
@@ -2175,7 +2176,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 25.94734287261963
+      "seconds": 39.585702896118164
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x4b71ad9c1a84b9b643aa54fdd66e2dec96e8b152.sol",
@@ -2199,7 +2200,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 27.363587141036987
+      "seconds": 38.796515703201294
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x4a66ad0bca2d700f11e1f2fc2c106f7d3264504c.sol",
@@ -2219,7 +2220,45 @@
       "reject_reasons": [
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 31.28540587425232
+      "seconds": 42.66080904006958
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/spank_chain_payment.sol",
+      "label": "reentrancy",
+      "stage": "compiled",
+      "error": "timeout: exceeded 240s",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "seconds": 240.99624013900757
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0x524960d55174d912768678d8c606b4d50b79d7b1.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "planned",
+      "error": "",
+      "contract": "Centra4",
+      "rounds": 1,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 4,
+      "findings_after": 4,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)"
+      ],
+      "seconds": 38.31893873214722
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x5aa88d2901c68fda244f1d0584400368d2c8e739.sol",
@@ -2241,7 +2280,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 16.06988501548767
+      "seconds": 21.363303184509277
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x52d2e0f9b01101a59b38a3d05c80b7618aeed984.sol",
@@ -2262,51 +2301,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 21.95813226699829
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0x524960d55174d912768678d8c606b4d50b79d7b1.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "planned",
-      "error": "",
-      "contract": "Centra4",
-      "rounds": 1,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 4,
-      "findings_after": 4,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "equivalence: actor blind (undecided)"
-      ],
-      "seconds": 36.42410683631897
-    },
-    {
-      "path": "corpus/smartbugs/reentrancy/spank_chain_payment.sol",
-      "label": "reentrancy",
-      "stage": "planned",
-      "error": "",
-      "contract": "Token",
-      "rounds": 5,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 126,
-      "findings_after": 126,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "equivalence: actor blind (undecided)",
-        "equivalence: actor blind (undecided)",
-        "equivalence: actor blind (undecided)",
-        "equivalence: actor blind (undecided)",
-        "equivalence: actor blind (undecided)"
-      ],
-      "seconds": 192.61808800697327
+      "seconds": 28.2004611492157
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x610495793564aed0f9c7fc48dc4c7c9151d34fd6.sol",
@@ -2328,7 +2323,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 20.12617301940918
+      "seconds": 23.0552818775177
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x627fa62ccbb1c1b04ffaecd72a53e37fc0e17839.sol",
@@ -2349,7 +2344,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 18.007669687271118
+      "seconds": 25.385299921035767
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x70f9eddb3931491aab1aeafbc1e7f1ca2a012db4.sol",
@@ -2371,7 +2366,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 17.59230089187622
+      "seconds": 22.418474197387695
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x78c2a1e91b52bca4130b6ed9edd9fbcfd4671c37.sol",
@@ -2393,7 +2388,25 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 15.986694097518921
+      "seconds": 22.780485153198242
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0x7d09edb07d23acb532a82be3da5c17d9d85806b4.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "compiled",
+      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-ibx62t3s/project/.gas-snapshot: s\n[FAIL: deploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 1.87ms (0.00ns CPU time)\n\nRan 1 test suite in ",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "seconds": 15.455135822296143
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x7a4349a749e59a5736efb7826ee3496a2dfd5489.sol",
@@ -2415,43 +2428,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 15.210617065429688
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0x7d09edb07d23acb532a82be3da5c17d9d85806b4.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "compiled",
-      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-utcmm78s/project/.gas-snapshot: s\n[FAIL: deploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 2.35ms (0.00ns CPU time)\n\nRan 1 test suite in ",
-      "contract": "",
-      "rounds": 0,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 0,
-      "findings_after": 0,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [],
-      "seconds": 9.598374843597412
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0x89c1b3807d4c67df034fffb62f3509561218d30b.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "discovered",
-      "error": "slither could not parse this contract (NotConstant)",
-      "contract": "",
-      "rounds": 0,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 0,
-      "findings_after": 0,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [],
-      "seconds": 5.986487865447998
+      "seconds": 28.792846202850342
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x806a6bd219f162442d992bdc4ee6eba1f2c5a707.sol",
@@ -2473,7 +2450,25 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 17.22695803642273
+      "seconds": 28.12138819694519
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0x89c1b3807d4c67df034fffb62f3509561218d30b.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "discovered",
+      "error": "slither could not parse this contract (NotConstant)",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "seconds": 8.466137886047363
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x663e4229142a27f00bafb5d087e1e730648314c3.sol",
@@ -2498,7 +2493,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 47.046289920806885
+      "seconds": 74.26240086555481
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x84d9ec85c9c568eb332b7226a8f826d897e0a4a8.sol",
@@ -2516,7 +2511,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 22.589622974395752
+      "seconds": 38.143792152404785
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x8fd1e427396ddb511533cf9abdbebd0a7e08da35.sol",
@@ -2537,7 +2532,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 15.316630125045776
+      "seconds": 26.898845911026
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x958a8f594101d2c0485a52319f29b2647f2ebc06.sol",
@@ -2555,7 +2550,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 19.940491914749146
+      "seconds": 34.09747314453125
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xa1fceeff3acc57d257b917e30c4df661401d6431.sol",
@@ -2577,31 +2572,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 25.12468194961548
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0xa46edd6a9a93feec36576ee5048146870ea2c3ae.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "EBU",
-      "rounds": 1,
-      "accepted": 1,
-      "runtime_delta": 0,
-      "deploy_delta": 2000,
-      "findings_before": 9,
-      "findings_after": 6,
-      "resolved": [
-        "missing-zero-check",
-        "missing-zero-check",
-        "unchecked-lowlevel"
-      ],
-      "tiers": [
-        "T2_FUZZ"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [],
-      "seconds": 26.63550901412964
+      "seconds": 39.16060495376587
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xb0510d68f210b7db66e8c7c814f22680f2b8d1d6.sol",
@@ -2619,7 +2590,31 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 20.96666193008423
+      "seconds": 31.892591953277588
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0xa46edd6a9a93feec36576ee5048146870ea2c3ae.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "EBU",
+      "rounds": 1,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 2000,
+      "findings_before": 9,
+      "findings_after": 6,
+      "resolved": [
+        "missing-zero-check",
+        "unchecked-lowlevel",
+        "missing-zero-check"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [],
+      "seconds": 42.920246839523315
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xb11b2fed6c9354f7aa2f658d3b4d7b31d8a13b77.sol",
@@ -2640,7 +2635,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 14.21822714805603
+      "seconds": 22.667363166809082
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xb37f18af15bafb869a065b61fc83cfc44ed9cc27.sol",
@@ -2662,7 +2657,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 13.501909971237183
+      "seconds": 22.9988009929657
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x9d06cbafa865037a01d322d3f4222fa3e04e5488.sol",
@@ -2685,7 +2680,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 49.476951122283936
+      "seconds": 80.32856392860413
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xbaa3de6504690efb064420d89e871c27065cdd52.sol",
@@ -2706,7 +2701,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 12.83068585395813
+      "seconds": 19.4686758518219
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xbebbfe5b549f5db6e6c78ca97cac19d1fb03082c.sol",
@@ -2727,7 +2722,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 12.655125617980957
+      "seconds": 19.19315814971924
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xb7c5c5aa4d42967efe906e1b66cb8df9cebf04f7.sol",
@@ -2749,7 +2744,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 24.107167959213257
+      "seconds": 39.60810899734497
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xd2018bfaa266a9ec0a1a84b061640faa009def76.sol",
@@ -2771,7 +2766,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 14.34702205657959
+      "seconds": 22.370992183685303
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xdb1c55f6926e7d847ddf8678905ad871a68199d2.sol",
@@ -2793,7 +2788,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 13.39189624786377
+      "seconds": 22.609033823013306
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xd5967fed03e85d1cce44cab284695b41bc675b5c.sol",
@@ -2808,8 +2803,8 @@
       "findings_before": 10,
       "findings_after": 7,
       "resolved": [
-        "unchecked-lowlevel",
         "missing-zero-check",
+        "unchecked-lowlevel",
         "missing-zero-check"
       ],
       "tiers": [
@@ -2817,29 +2812,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 26.769890785217285
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0xe4eabdca81e31d9acbc4af76b30f532b6ed7f3bf.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "planned",
-      "error": "",
-      "contract": "Honey",
-      "rounds": 3,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 10,
-      "findings_after": 10,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "seconds": 16.493619918823242
+      "seconds": 42.2347571849823
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xb620cee6b52f96f3c6b253e6eea556aa2d214a99.sol",
@@ -2874,7 +2847,29 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 65.04989194869995
+      "seconds": 106.32239007949829
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0xe4eabdca81e31d9acbc4af76b30f532b6ed7f3bf.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "planned",
+      "error": "",
+      "contract": "Honey",
+      "rounds": 3,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 10,
+      "findings_after": 10,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "seconds": 29.625147819519043
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xe82f0742a71a02b9e9ffc142fdcb6eb1ed06fb87.sol",
@@ -2896,7 +2891,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 15.628559827804565
+      "seconds": 30.60020089149475
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xec329ffc97d75fe03428ae155fc7793431487f63.sol",
@@ -2917,7 +2912,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 14.334939241409302
+      "seconds": 23.219141960144043
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xe894d54dca59cb53fe9cbc5155093605c7068220.sol",
@@ -2941,7 +2936,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 29.43081021308899
+      "seconds": 52.78385806083679
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xf29ebe930a539a60279ace72c707cba851a57707.sol",
@@ -2961,7 +2956,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 16.829689979553223
+      "seconds": 35.61488318443298
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xf70d589d76eebdd7c12cc5eec99f8f6fa4233b9e.sol",
@@ -2983,7 +2978,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 19.310948133468628
+      "seconds": 27.02855610847473
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/etherpot_lotto.sol",
@@ -3015,7 +3010,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 81.5577940940857
+      "seconds": 104.61548209190369
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/king_of_the_ether_throne.sol",
@@ -3039,7 +3034,43 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 79.63821911811829
+      "seconds": 107.73666405677795
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0xe09b1ab8111c2729a76f16de96bc86a7af837928.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "compiled",
+      "error": "timeout: exceeded 240s",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "seconds": 240.43770718574524
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/unchecked_return_value.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "compiled",
+      "error": "RuntimeError: solc failed for ReturnValue: res different compiler version (current compiler is 0.4.26+commit.4563c3fc.Darwin.appleclang - note that nightly builds are considered to be strictly less than the released version\npragma solidity 0.4.25;\n^---------------------^\n/var/folders/p_/mh8dt9c56b9_",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "seconds": 9.95858883857727
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/mishandled.sol",
@@ -3061,25 +3092,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 40.4675190448761
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/unchecked_return_value.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "compiled",
-      "error": "RuntimeError: solc failed for ReturnValue: res different compiler version (current compiler is 0.4.26+commit.4563c3fc.Darwin.appleclang - note that nightly builds are considered to be strictly less than the released version\npragma solidity 0.4.25;\n^---------------------^\n/var/folders/p_/mh8dt9c56b9_",
-      "contract": "",
-      "rounds": 0,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 0,
-      "findings_after": 0,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [],
-      "seconds": 4.0914223194122314
+      "seconds": 51.579710960388184
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/lotto.sol",
@@ -3100,25 +3113,7 @@
         "equivalence: actor blind (undecided)",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 68.17201113700867
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0xe09b1ab8111c2729a76f16de96bc86a7af837928.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "compiled",
-      "error": "timeout: exceeded 240s",
-      "contract": "",
-      "rounds": 0,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 0,
-      "findings_after": 0,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [],
-      "seconds": 240.48132491111755
+      "seconds": 75.9094660282135
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xf2570186500a46986f3139f65afedc2afe4f445d.sol",
@@ -3136,7 +3131,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 241.16499590873718
+      "seconds": 241.4597408771515
     }
   ]
 }

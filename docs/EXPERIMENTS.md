@@ -1,6 +1,6 @@
 # Experiment plan
 
-## RQ1 — Effectiveness  **26 verified repairs, every exploit proven closed**
+## RQ1 — Effectiveness  **31 verified repairs, every exploit proven closed**
 
 Full SmartBugs, 143 contracts nobody selected, both patchers. The table below covers
 **nine of the ten classes**; `unchecked_low_level_calls` is excluded because the LLM arm
@@ -70,22 +70,22 @@ unattempted.
 Full SmartBugs, 143 contracts, deterministic patcher:
 
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 122 -> patched 26 -> verified 26
-26 exploits demonstrably closed, 29 findings resolved, all at T2_FUZZ
-verified / planned  21.3%
+discovered 143 -> parsed 140 -> compiled 139 -> planned 121 -> patched 31 -> verified 31
+31 exploits demonstrably closed, 27 findings resolved, all at T2_FUZZ
+verified / planned  25.6%
 ```
 
 | class | n | planned | verified |
 |---|---:|---:|---:|
+| `reentrancy` | 31 | 90% | **35%** |
 | `access_control` | 18 | 89% | **33%** |
 | `unchecked_low_level_calls` | 52 | 83% | **21%** |
 | `arithmetic` | 15 | 93% | **20%** |
-| `reentrancy` | 31 | 94% | 19% |
 | `denial_of_service` | 6 | 50% | 0% |
 | `bad_randomness` | 8 | 100% | 0% |
 | `time_manipulation` | 5 | 40% | 0% |
 
-Ten verified became twenty-six through three fixes, none of which touched patch
+Ten verified became thirty-one through four fixes, none of which touched patch
 generation:
 
 1. **`owner = msg.sender` was read as an authorisation check.** `unprotected_mutation`
@@ -98,9 +98,18 @@ generation:
    lost: promoting access control took it 0% -> 33% and took `arithmetic` 20% -> 0%. The
    harness now runs one actor per planned repair, and the existential obligation is
    discharged if *any* of them demonstrates divergence.
-3. **Actor reach**, below.
+3. **An unset dependency made both contracts inert.** `render_etch_calls` stubbed every
+   hardcoded dependency *address literal*, and missed the shape that dominates: a
+   contract-typed state variable with a setter. `LogFile Log;` alongside
+   `SetLogFile(address)` is zero on a fresh chain, and a typed call to an address with no
+   code reverts -- so `Deposit()` reverted, the attacker could not fund itself, and the
+   round was undecided. SmartBugs' PERSONAL_BANK family is exactly this, and it was 49 of
+   the 85 reentrancy rounds. Etching `address(0)` unconditionally took `reentrancy` from
+   19% to 35%. Both contracts are etched identically, so the comparison stays fair; the
+   alternative was comparing two contracts that both did nothing.
+4. **Actor reach**, below.
 
-Rejections are now `patcher no-op` 222 -- the ablation arm's own limit -- against 95
+Rejections are now `patcher no-op` 222 -- the ablation arm's own limit -- against 85
 undecided, 3 genuinely unclosed exploits and 1 benign divergence. The three unclosed are
 the first repairs this pipeline has ever recorded as demonstrably ineffective rather than
 untested.
