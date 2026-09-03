@@ -261,7 +261,11 @@ def test_each_dependency_is_etched_once():
     from solsmith.verify.harness_gen import render_etch_calls
 
     src = "a = X(0x0486cF65A2F2F3A392CBEa398AFB7F5f0B72FF46); b = X(0x0486cF65A2F2F3A392CBEa398AFB7F5f0B72FF46);"
-    assert render_etch_calls(src).count("vm.etch") == 1
+    out = render_etch_calls(src)
+    # The invariant is about the *literal*, which appears twice in the source. address(0)
+    # is etched unconditionally besides, for the unset-state-variable case.
+    assert out.count("0486cF65A2F2F3A392CBEa398AFB7F5f0B72FF46") == 1
+    assert out.count("vm.etch(address(0)") == 1
 
 
 def test_the_stub_returns_a_word_so_typed_calls_decode():
