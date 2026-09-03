@@ -127,3 +127,27 @@ def test_exploits_closed_and_tiers_are_totalled():
 def test_an_empty_run_does_not_divide_by_zero():
     m = summarise([])
     assert m["n"] == 0 and m["joint_share"] == 0.0
+
+
+# ───────────────────────────────────────── an unrun experiment is not a result
+
+def test_repeated_quota_errors_are_recognised():
+    """An exhausted key produces a complete results file of zeros -- every stage 0%,
+    every class 0% verified -- which reads exactly like a catastrophic failure of the
+    method rather than an experiment that never ran. That is the most dangerous shape a
+    bug can take here, because the output is a table someone might put in a thesis."""
+    from scripts.run_corpus import quota_exhausted
+
+    q = {"error": "RuntimeError: daily free-tier quota exhausted for model 'x'"}
+    assert quota_exhausted([q, q, q])
+    assert not quota_exhausted([q, q])
+
+
+def test_ordinary_failures_do_not_abort_the_run():
+    """A contract Slither cannot parse is a corpus property and the run should continue."""
+    from scripts.run_corpus import quota_exhausted
+
+    other = {"error": "slither could not parse this contract (AssertionError)"}
+    q = {"error": "RuntimeError: daily free-tier quota exhausted for model 'x'"}
+    assert not quota_exhausted([q, q, other])
+    assert not quota_exhausted([{"error": ""}] * 5)

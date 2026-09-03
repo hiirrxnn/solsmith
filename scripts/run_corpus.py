@@ -158,6 +158,24 @@ def _bucket(reason: str) -> str:
     return "other" if reason else "accepted"
 
 
+QUOTA_MARKER = "daily free-tier quota exhausted"
+
+
+def quota_exhausted(rows: list[dict], threshold: int = 3) -> bool:
+    """Whether the run is producing quota errors rather than results.
+
+    An exhausted daily quota yields a complete results file of zeros -- every stage 0%,
+    every class 0% verified -- which reads exactly like a catastrophic failure of the
+    method rather than an experiment that never ran. That is the most dangerous shape a
+    bug can take here, because the output is a table someone might put in a thesis.
+
+    Three consecutive contracts failing this way is not a corpus property; it means the
+    key is spent, and every remaining contract will fail identically.
+    """
+    recent = [r for r in rows[-threshold:] if QUOTA_MARKER in (r.get("error") or "")]
+    return len(recent) >= threshold
+
+
 def summarise(rows: list[dict]) -> dict:
     n = len(rows)
     stages = Counter(r["stage"] for r in rows)
@@ -210,6 +228,7 @@ def main() -> int:
 
     print(f"running {len(files)} contracts, {args.jobs} jobs, patcher={args.patcher}\n")
     rows: list[dict] = []
+    aborted = False
     t0 = time.time()
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
         futures = {pool.submit(run_one, str(f), args.patcher, args.timeout): f
@@ -226,7 +245,25 @@ def main() -> int:
                     extra += f", {row['exploits_closed']} exploit(s) closed"
             print(f"  [{i:>3}/{len(files)}] {mark:<10} {Path(row['path']).name[:44]:<44}{extra}")
 
+            if quota_exhausted(rows):
+                # Abort rather than grind through the remaining contracts producing the
+                # same error. Every one of them would fail identically, and the result
+                # would be a complete file of zeros that reads as a failed method.
+                aborted = True
+                print(f"\n  {'!' * 60}")
+                print("  ABORTED: the LLM daily quota is exhausted. The remaining "
+                      f"{len(files) - i} contracts")
+                print("  would all fail the same way. These results are NOT a "
+                      "measurement of the")
+                print("  pipeline -- they are a record of an experiment that could not "
+                      "run.")
+                print(f"  {'!' * 60}")
+                for f in futures:
+                    f.cancel()
+                break
+
     m = summarise(rows)
+    m["aborted_quota"] = aborted
     print(f"\n{'stage':<14} {'count':>6}  {'share':>7}")
     print("-" * 32)
     for stage, count in m["funnel"].items():
