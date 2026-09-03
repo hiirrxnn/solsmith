@@ -198,23 +198,38 @@ taken has to be explicit.
 
 - the LLM patcher, end to end against a real model, over the full SmartBugs corpus
 
-**RQ1, first corpus-scale result.** On the 31-contract reentrancy class the pipeline
-verifies **6 repairs with the exploit demonstrably closed** — `reentrance`,
-`reentrancy_dao`, `reentrancy_simple`, `simple_dao` and two Etherscan scrapes. The
-comparison against the deterministic patcher is the more interesting number:
+**RQ1, at corpus scale.** Over all 143 SmartBugs contracts the pipeline verifies
+**26 repairs with the exploit demonstrably closed**, every one at `T2_FUZZ`:
 
-| | attempts | verified | benign divergence | exploit not closed |
-|---|---:|---:|---:|---:|
-| deterministic | 26 | **6** | 1 | 19 |
-| LLM | 69 | 5 | **26** | 38 |
+```
+discovered 143 -> parsed 140 -> compiled 139 -> planned 122 -> patched 26 -> verified 26
+26 exploits demonstrably closed, 29 findings resolved
+```
 
-The LLM attempts 2.7x more and verifies fewer. **26 of its 69 patches changed observable
-behaviour on honest input** — they compile, they silence the detector, and a system that
-verifies with a static analyser ships every one of them. 38 more were behaviour-preserving
-but vacuous: the reorder written, Slither quiet, the adversary still draining the
-contract. The verifier bounds the repair rate, not the patcher, and a stronger model
-raises the attempt count rather than the accept count unless it also becomes more
-faithful. See `docs/EXPERIMENTS.md` for the funnel and the caveats.
+| class | n | verified |
+|---|---:|---:|
+| `access_control` | 18 | **33%** |
+| `unchecked_low_level_calls` | 52 | **21%** |
+| `arithmetic` | 15 | **20%** |
+| `reentrancy` | 31 | 19% |
+
+That is with the *deterministic* patcher — a rule-based test double that is explicitly
+not a contribution — so `patcher no-op` is still the dominant rejection at 222. The
+number rose from 10 to 26 without touching patch generation at all: the binding
+constraint was the verifier's ability to *pose* the adversarial question, not the
+patcher's ability to answer it.
+
+The single most useful diagnostic came from splitting one label in two. "Exploit not
+closed" had been 116 rejections, and every one of them turned out to be the actor failing
+to exploit the *original* — the round was undecided, not refuted. Across the whole corpus
+the pipeline had never once produced a patch an actor showed was ineffective. Counting
+those as failed repairs charged the patcher for the actor's blind spots.
+
+An earlier single-class LLM comparison stands and is worth keeping: on `reentrancy` the
+model attempted 2.7x more than the rule-based double and verified fewer, because **26 of
+its 69 patches changed observable behaviour on honest input** while still silencing the
+detector. A system that verifies with a static analyser ships every one of them. See
+`docs/EXPERIMENTS.md` for the funnel, the per-class table and the caveats.
 
 ### The graph, live
 
