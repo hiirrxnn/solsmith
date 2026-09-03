@@ -277,6 +277,8 @@ class DeterministicPatcher:
             "gas.storage_to_memory_cache": self._cache_repeated_reads,
             "vuln.cei_reorder": self._reorder_to_cei,
             "vuln.explicit_overflow_check": self._guard_overflow,
+            "vuln.check_return_value": self._check_return_value,
+            "vuln.access_control_modifier": self._guard_owner,
         }
 
     # ---- rules ---------------------------------------------------------------------
@@ -342,6 +344,58 @@ class DeterministicPatcher:
             return source
         guarded = inner[:m.start()] + guard + inner[m.start():]
         return source.replace(head + inner + tail, head + guarded + tail)
+
+    @staticmethod
+    def _check_return_value(source: str, fn_name: str) -> str:
+        """Require the boolean a low-level send or call discards.
+
+        `owner.send(x);` as a bare statement is the whole vulnerability: the transfer
+        can fail and execution continues as though it succeeded. `require(...)` around
+        the same expression is the minimal repair and is valid on every compiler line in
+        the corpus, which `if (!ok) revert CustomError()` is not -- custom errors need
+        0.8.4 and this class is overwhelmingly 0.4.x.
+        """
+        body = DeterministicPatcher._body(source, fn_name)
+        if not body:
+            return source
+        head, inner, tail = body
+        # A bare statement only: an occurrence already inside require/if/assert is
+        # checked, and wrapping it again changes nothing while breaking the syntax.
+        m = re.search(r"^(\s*)([A-Za-z_][\w\.\[\]]*\.(?:send|call)\s*\([^;]*\));",
+                      inner, re.MULTILINE)
+        if not m:
+            return source
+        indent, expr = m.groups()
+        if re.search(r"\b(require|assert|if)\b", inner[:m.start()].rsplit("\n", 1)[-1]):
+            return source
+        replacement = f"{indent}require({expr});"
+        return source.replace(head + inner + tail,
+                              head + inner[:m.start()] + replacement
+                              + inner[m.end():] + tail)
+
+    @staticmethod
+    def _guard_owner(source: str, fn_name: str) -> str:
+        """Restrict a function to the contract's owner.
+
+        Only applied when the contract already declares an owner-like address: inventing
+        one changes the constructor and the storage layout, which is a different and much
+        larger rewrite than this pattern describes.
+        """
+        m_owner = re.search(r"^\s*address\s+(?:public\s+|internal\s+|private\s+)?"
+                            r"(owner|Owner|_owner|creator|admin)\s*;", source, re.MULTILINE)
+        if not m_owner:
+            return source
+        owner = m_owner.group(1)
+        body = DeterministicPatcher._body(source, fn_name)
+        if not body:
+            return source
+        head, inner, tail = body
+        guard = f"require(msg.sender == {owner});"
+        if guard in inner:
+            return source
+        indent = re.match(r"\n?(\s*)", inner.lstrip("\n")).group(1) or "        "
+        return source.replace(head + inner + tail,
+                              head + f"\n{indent}{guard}" + inner + tail)
 
     @staticmethod
     def _reorder_to_cei(source: str, fn_name: str) -> str:

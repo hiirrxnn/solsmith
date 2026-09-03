@@ -643,6 +643,41 @@ def render_check_tests(eps: list[Entrypoint]) -> str:
     )
 
 
+def group_adversarial_cases(findings: list[dict] | None, fallback_target: str = "",
+                            pattern_ids: list[str] | None = None) -> dict[str, dict]:
+    """One adversarial case per function, from the findings or from the repair itself.
+
+    One test per *function*, not per finding: Slither reports `reentrancy-eth`,
+    `reentrancy-events` and `low-level-calls` for a single bad `claim()`, and the harness
+    carries one actor, so per-finding rendering emitted byte-identical bodies under
+    duplicate names.
+
+    The fallback matters more. The adversarial test used to be emitted only when a
+    finding *named the function under repair*, which quietly makes the existential
+    obligation conditional on a third-party detector having an opinion. Slither ships no
+    integer-overflow detector for solc 0.4.x, so on the whole SmartBugs `arithmetic`
+    class no `testAdv_` was generated at all -- and a missing test cannot pass, so every
+    repair was recorded as "exploit not closed". The reason read as *the repair is
+    vacuous* when it meant *nobody asked*.
+
+    The plan is the statement of intent, and a CONDITIONAL pattern is precisely the claim
+    that some adversarial input distinguishes the two contracts. So when a repair is
+    planned for a function and no finding names it, the obligation is still posed, with
+    the pattern recorded as its provenance.
+    """
+    grouped: dict[str, dict] = {}
+    for f in findings or []:
+        facts = finding_facts(f)
+        slot = grouped.setdefault(facts["fn"], {**facts, "detectors": []})
+        if facts["detector"] not in slot["detectors"]:
+            slot["detectors"].append(facts["detector"])
+    if not grouped and fallback_target:
+        fn = re.sub(r"\W", "_", fallback_target) or "repair"
+        grouped[fn] = {"fn": fn, "target": fallback_target,
+                       "detectors": list(pattern_ids or []) or ["planned repair"]}
+    return grouped
+
+
 def render_diff_tests(eps: list[Entrypoint], mode: EquivalenceMode | None = None) -> str:
     """Benign-domain tests, with the relation the mode calls for.
 
@@ -740,7 +775,8 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
              findings: list[dict] | None = None, pragma: str = "^0.8.20",
              ctor_args: str = "", n_slots: int = 16,
              etch_source: str = "", ctor_value: str = "0",
-             ctor_value_opt: str = "") -> str:
+             ctor_value_opt: str = "", fallback_target: str = "",
+             pattern_ids: list[str] | None = None) -> str:
     """Render a differential harness.
 
     `functions` accepts `Entrypoint`s or the legacy dict form
@@ -781,16 +817,10 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
     # `testAdv_claim` definitions, which is not valid Solidity. The detectors are
     # collected into the comment instead, where they document the obligation without
     # multiplying it.
-    grouped: dict[str, dict] = {}
-    for f in findings or []:
-        facts = finding_facts(f)
-        slot = grouped.setdefault(facts["fn"], {**facts, "detectors": []})
-        if facts["detector"] not in slot["detectors"]:
-            slot["detectors"].append(facts["detector"])
     adv = "\n".join(
         _ADV_TEST.format(fn=g["fn"], target=g["target"], n_hint_slots=n_slots,
                          detector=", ".join(d for d in g["detectors"] if d) or "?")
-        for g in grouped.values()
+        for g in group_adversarial_cases(findings, fallback_target, pattern_ids).values()
     )
     return _CONDITIONAL_TEMPLATE.format(**common, adv_tests=adv)
 
@@ -1333,6 +1363,7 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
         n_slots=n_slots, etch_source=original_source,
         ctor_value=constructor_value(slither_contract),
         ctor_value_opt=constructor_value_option(slither_contract),
+        fallback_target=drain_hint, pattern_ids=pattern_ids,
     )
     if needs_bytecode_deployment(original_source):
         from ..kg.corpus import solc_for_pragma
@@ -1364,16 +1395,11 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
             # copy reading `f["detector"]` directly, so on the legacy path -- which is
             # most of a vulnerability corpus -- every adversarial test was still named
             # `case{i}` and documented as "? on ?", and duplicates were still emitted.
-            grouped: dict[str, dict] = {}
-            for f in findings or []:
-                facts = finding_facts(f)
-                slot = grouped.setdefault(facts["fn"], {**facts, "detectors": []})
-                if facts["detector"] not in slot["detectors"]:
-                    slot["detectors"].append(facts["detector"])
             body["adv_tests"] = "\n".join(
                 _ADV_TEST.format(fn=g["fn"], target=g["target"], n_hint_slots=n_slots,
                                  detector=", ".join(d for d in g["detectors"] if d) or "?")
-                for g in grouped.values())
+                for g in group_adversarial_cases(
+                    findings, drain_hint, pattern_ids).values())
             source = template.format(**body)
             return write_harness(
                 out_dir, f"SolSmith{contract}Diff", source, include_attacker=True,

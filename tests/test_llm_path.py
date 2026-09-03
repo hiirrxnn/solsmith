@@ -526,3 +526,44 @@ def test_the_guard_is_not_applied_twice():
     once = DeterministicPatcher._guard_overflow(src, "add")
     twice = DeterministicPatcher._guard_overflow(once, "add")
     assert once == twice
+
+
+def test_the_return_value_rule_wraps_a_bare_send():
+    """`owner.send(x);` as a statement is the whole vulnerability: the transfer can fail
+    and execution continues as though it succeeded."""
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    src = ("contract C {\n    address public owner;\n"
+           "    function pay(uint v) public {\n        owner.send(v);\n    }\n}\n")
+    assert "require(owner.send(v));" in D._check_return_value(src, "pay")
+
+
+def test_an_already_checked_send_is_left_alone():
+    """Wrapping a checked call again changes nothing and breaks the syntax."""
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    src = ("contract C {\n    address public owner;\n"
+           "    function pay(uint v) public {\n"
+           "        if (!owner.send(v)) revert();\n    }\n}\n")
+    assert D._check_return_value(src, "pay") == src
+
+
+def test_the_owner_guard_needs_an_existing_owner():
+    """Inventing one changes the constructor and the storage layout, which is a much
+    larger rewrite than this pattern describes."""
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    with_owner = ("contract C {\n    address public owner;\n"
+                  "    function f() public { }\n}\n")
+    without = "contract C {\n    function f() public { }\n}\n"
+    assert "require(msg.sender == owner);" in D._guard_owner(with_owner, "f")
+    assert D._guard_owner(without, "f") == without
+
+
+def test_the_owner_guard_is_not_applied_twice():
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    src = ("contract C {\n    address public owner;\n"
+           "    function f() public { }\n}\n")
+    once = D._guard_owner(src, "f")
+    assert D._guard_owner(once, "f") == once
