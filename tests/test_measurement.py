@@ -784,3 +784,21 @@ def test_a_pre_existing_role_is_not_a_takeover():
     src = select_attacker(None, pattern_ids=["vuln.access_control_modifier"])
     assert "_snapshotRoles(t);" in src
     assert "!_wasMine[i]" in src
+
+
+def test_a_specific_repair_outranks_an_ambient_one_for_the_actor():
+    """`vuln.explicit_overflow_check` is proposed for almost any arithmetic on a pre-0.8
+    compiler, so it says little about *this* function, while an access-control
+    precondition is a structural finding about it. Taking the first mapped pattern gave a
+    mistyped-constructor takeover the arithmetic actor, which cannot demonstrate it."""
+    from solsmith.verify.harness_gen import select_attacker
+
+    both = ["vuln.explicit_overflow_check", "vuln.access_control_modifier"]
+    assert "Every state-mutating entrypoint is probed" in select_attacker(
+        None, pattern_ids=both)
+    # order of the plan must not matter
+    assert "Every state-mutating entrypoint is probed" in select_attacker(
+        None, pattern_ids=list(reversed(both)))
+    # and the ambient pattern alone still selects its own actor
+    assert "Demonstrates an unchecked accumulation" in select_attacker(
+        None, pattern_ids=["vuln.explicit_overflow_check"])

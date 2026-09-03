@@ -317,3 +317,29 @@ def test_synthesised_constructors_are_not_planned_against(tmp_path):
     assert keys, "no functions extracted at all"
     assert not [k for k in keys if "slitherConstructor" in k], keys
     assert any("bump" in k for k in keys), keys
+
+
+def test_assigning_msg_sender_is_not_an_authorisation_check(tmp_path):
+    """`owner = msg.sender` in a public function is the vulnerability, not a defence.
+
+    Any read of `msg.sender` used to count as protection, so a mistyped constructor
+    anyone can call to seize the contract -- SmartBugs' `incorrect_constructor_name1` --
+    had `unprotected_mutation` false and `vuln.access_control_modifier` was never
+    proposed for it. The whole access-control class verified at 0% because the repair was
+    never planned.
+    """
+    from solsmith.kg.facts import extract_facts
+
+    src = tmp_path / "Missing.sol"
+    src.write_text(
+        "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\n"
+        "contract Missing {\n"
+        "    address public owner;\n"
+        "    function iamMissing() public { owner = msg.sender; }\n"
+        "    function guarded() public { require(msg.sender == owner); owner = address(0); }\n"
+        "}\n")
+    facts = extract_facts(str(src)).for_contract("Missing")
+    unguarded = next(v for k, v in facts.items() if "iamMissing" in k)
+    guarded = next(v for k, v in facts.items() if "guarded" in k)
+    assert unguarded.unprotected_mutation, "assignment was mistaken for a guard"
+    assert not guarded.unprotected_mutation, "a require on msg.sender is a real guard"

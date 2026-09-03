@@ -1175,6 +1175,26 @@ ATTACKER_BY_PATTERN: dict[str, str] = {
     "vuln.replace_weak_randomness": WEAK_RANDOMNESS_ATTACKER,
 }
 
+# Which repair decides the actor when a round plans several.
+#
+# Plan order does not: `vuln.explicit_overflow_check` is proposed for almost any
+# arithmetic on a pre-0.8 compiler, so it says little about *this* function, while an
+# access-control or reentrancy precondition is a structural finding about it. Taking the
+# first mapped pattern gave `Missing.IamMissing()` -- a mistyped constructor anyone can
+# call to seize the contract -- the arithmetic actor, which cannot demonstrate a
+# takeover, so the round was undecided and the class stayed at 0%.
+#
+# Ambient patterns therefore rank last. Anything unlisted sorts after everything listed.
+ACTOR_PRIORITY: tuple[str, ...] = (
+    "vuln.cei_reorder",
+    "vuln.nonreentrant_guard",
+    "vuln.access_control_modifier",
+    "vuln.unguarded_initializer",
+    "vuln.replace_weak_randomness",
+    "vuln.check_return_value",
+    "vuln.explicit_overflow_check",
+)
+
 ATTACKER_BY_DETECTOR: dict[str, str] = {
     "reentrancy-eth": REENTRANCY_ATTACKER,
     "reentrancy-no-eth": REENTRANCY_ATTACKER,
@@ -1216,11 +1236,11 @@ def select_attacker(findings: list[dict] | None,
     of Solidity braces.
     """
     src = REENTRANCY_ATTACKER
-    for pid in pattern_ids or []:
-        chosen = ATTACKER_BY_PATTERN.get(pid)
-        if chosen:
-            src = chosen
-            break
+    ranked = sorted((p for p in (pattern_ids or []) if p in ATTACKER_BY_PATTERN),
+                    key=lambda p: ACTOR_PRIORITY.index(p) if p in ACTOR_PRIORITY
+                    else len(ACTOR_PRIORITY))
+    if ranked:
+        src = ATTACKER_BY_PATTERN[ranked[0]]
     else:
         for f in findings or []:
             chosen = ATTACKER_BY_DETECTOR.get(finding_facts(f)["detector"])

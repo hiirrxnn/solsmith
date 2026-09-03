@@ -345,7 +345,7 @@ class FactExtractor:
         revert_strings = self._count_revert_strings(nodes)
 
         readonly_params = self._readonly_reference_params(fn)
-        touches_sender = self._reads_msg_sender(nodes)
+        touches_sender = self._checks_msg_sender(nodes)
         mutates_state = bool(fn.state_variables_written)
         externally_callable = fn.visibility in ("public", "external")
         unprotected = (
@@ -445,11 +445,31 @@ class FactExtractor:
         return out
 
     @staticmethod
-    def _reads_msg_sender(nodes) -> bool:
+    def _checks_msg_sender(nodes) -> bool:
+        """Whether `msg.sender` is used to *gate* execution, not merely mentioned.
+
+        Any read used to count as protection, which is wrong in the one case that
+        matters most: `owner = msg.sender` in a public function reads `msg.sender` and
+        is the vulnerability rather than a defence against it. SmartBugs'
+        `incorrect_constructor_name1` is exactly that -- a mistyped constructor anyone
+        may call to seize the contract -- and the read made `unprotected_mutation` false,
+        so `vuln.access_control_modifier` was never proposed for it. The whole
+        access-control class verified at 0% because the repair was never planned, and
+        the adversarial actor chosen for the plan that *was* produced could not
+        demonstrate an access-control bug.
+
+        A guard is a read inside a condition: an `if`, or a `require`/`assert`
+        argument. An assignment is not a guard.
+        """
         for n in nodes:
-            for v in n.solidity_variables_read:
-                if getattr(v, "name", "") == "msg.sender":
-                    return True
+            names = {getattr(v, "name", "") for v in n.solidity_variables_read}
+            if "msg.sender" not in names:
+                continue
+            if n.contains_if() or n.contains_require_or_assert():
+                return True
+            # A `return msg.sender == owner;` in a helper also gates, via its caller.
+            if n.type == NodeType.RETURN:
+                return True
         return False
 
     @staticmethod
