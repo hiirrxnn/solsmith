@@ -105,6 +105,42 @@ undecided, 3 genuinely unclosed exploits and 1 benign divergence. The three uncl
 the first repairs this pipeline has ever recorded as demonstrably ineffective rather than
 untested.
 
+### RQ4 — does the LLM patcher earn its place?
+
+Both arms over all 143 SmartBugs contracts. The LLM arm aborted on the free-tier daily
+quota after 139 contracts, with 3 rows lost at the very end; the runner stops rather than
+grinding out identical failures, so the shortfall is visible instead of silent.
+
+| arm | attempts | no-ops | **verified** | benign divergence | actor blind | unclosed |
+|---|---:|---:|---:|---:|---:|---:|
+| deterministic | 125 | 222 | **26** | 1 | 95 | 3 |
+| LLM (`gemini-flash-lite`, T=0) | 187 | 48 | **14** | **51** | 115 | 7 |
+
+Verified sets: 13 in common, **13 only the rule-based patcher got**, 1 only the model got
+(`simple_suicide`).
+
+**The model's breadth is real and its faithfulness is not.** No-ops fall from 222 to 48 --
+a rule library cannot anticipate the shapes real code takes, and that is the honest case
+for a model. But 51 of its 187 attempts, **27%**, changed observable behaviour on honest
+input, against the rule-based patcher's single instance. Those patches compile and they
+silence the detector. A system that verifies with a static analyser ships all fifty-one.
+
+And the model does not merely add: it *loses* thirteen repairs the rule-based patcher
+verified. Attempting more is not the same as repairing more, and on this corpus a
+patcher's willingness to write is anti-correlated with its patches surviving.
+
+This replicates the single-class reentrancy result (26 of 69 patches behaviour-changing)
+at corpus scale, on nine more vulnerability classes, at temperature 0.
+
+**The metric that follows.** Report *survival rate* -- verified over attempted -- not
+repair count. Deterministic 26/125 = 21%; LLM 14/187 = 7%. A stronger model raises the
+denominator, and only a more faithful one raises the ratio. That is the number a future
+system should be compared on, and it is invisible if you report "repairs produced".
+
+Caveats: the LLM arm is 139/143 contracts, and an LLM is not deterministic even at
+temperature 0 -- an earlier reentrancy-class pair verified 6 and then 5. Treat the
+verified counts as a range of about ±1 per class.
+
 ### The bottleneck is actor reach, and it is measurable
 
 Splitting the adversarial failure by *which assertion failed* changes the reading of the
