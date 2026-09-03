@@ -109,7 +109,8 @@ def entrypoints(contract) -> list[Entrypoint]:
         out.append(Entrypoint(
             name=fn.name,
             sig=f"{fn.name}({','.join(types)})",
-            params=[(t, f"a{i}") for i, t in enumerate(types)],
+            params=[(t, (pr.name or f"a{i}"))
+                    for i, (t, pr) in enumerate(zip(types, fn.parameters))],
             is_payable=bool(fn.payable),
             is_view=bool(fn.view or fn.pure),
             sends_value=bool(re.search(
@@ -1405,8 +1406,21 @@ _ARRAY_HELPERS = """
 """
 
 
-def _actor_arg(solidity_type: str, amount_expr: str) -> str:
+#: Parameter names that mean "a point in time", not "an amount".
+_TIME_LIKE = re.compile(
+    r"(^|_)(unlock|lock|release|deadline|expiry|expire|start|end|until|when|"
+    r"timestamp|time|date|maturity)", re.IGNORECASE)
+
+
+def _actor_arg(solidity_type: str, amount_expr: str, name: str = "") -> str:
     t = solidity_type.strip()
+    if t.startswith(("uint", "int")) and _TIME_LIKE.search(name or ""):
+        # A deadline is not an amount. `Put(uint _unlockTime)` was funded with the wager
+        # expression, so the attacker locked its own deposit until 10^18 seconds after
+        # the epoch and `Collect` -- guarded by `now > acc.unlockTime` -- did nothing
+        # for the rest of the run. SmartBugs' U_BANK is that shape, and the round was
+        # reported undecided rather than as the actor locking itself out.
+        return "0"
     if t.endswith("[]"):
         inner = t[:-2].strip()
         if inner.startswith("address"):
@@ -1443,7 +1457,7 @@ def attacker_payload(ep: Entrypoint | None, fallback_sig: str,
     """
     if ep is None:
         return f'abi.encodeWithSignature("{fallback_sig}")'
-    args = "".join(f", {_actor_arg(t, amount_expr)}" for t, _ in ep.params)
+    args = "".join(f", {_actor_arg(t, amount_expr, n)}" for t, n in ep.params)
     return f'abi.encodeWithSignature("{ep.sig}"{args})'
 
 
@@ -1460,7 +1474,7 @@ def render_probe_payloads(eps: list[Entrypoint], limit: int = 12) -> str:
         return "        payloads = new bytes[](0);\n"
     lines = [f"        payloads = new bytes[]({len(targets)});\n"]
     for i, e in enumerate(targets):
-        args = "".join(f", {_actor_arg(t, '1 ether')}" for t, _ in e.params)
+        args = "".join(f", {_actor_arg(t, '1 ether', n)}" for t, n in e.params)
         lines.append(f'        payloads[{i}] = abi.encodeWithSignature("{e.sig}"{args});\n')
     return "".join(lines)
 

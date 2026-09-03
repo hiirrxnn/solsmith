@@ -913,3 +913,32 @@ def test_literal_dependencies_are_still_etched():
     out = render_etch_calls('contract C { address a = 0x0486cF65A0F2A1Ab7bC1234567890abcdef012345; }')
     assert "vm.etch(address(0)" in out
     assert "0486cF65" in out or "0486cf65" in out
+
+
+def test_a_deadline_parameter_is_not_funded_like_an_amount():
+    """`Put(uint _unlockTime)` was passed the wager expression, so the attacker locked
+    its own deposit until 10^18 seconds after the epoch, and `Collect` -- guarded by
+    `now > acc.unlockTime` -- did nothing for the rest of the run. SmartBugs' U_BANK is
+    that shape, and the round was reported undecided rather than as the actor locking
+    itself out."""
+    from solsmith.verify.harness_gen import _actor_arg
+
+    for name in ("_unlockTime", "deadline", "expiry", "releaseTime", "endDate"):
+        assert _actor_arg("uint256", "1 ether", name) == "0", name
+
+
+def test_an_amount_parameter_still_gets_the_wager():
+    from solsmith.verify.harness_gen import _actor_arg
+
+    for name in ("_am", "amount", "value", "tokens", "n"):
+        assert _actor_arg("uint256", "1 ether", name) == "1 ether", name
+
+
+def test_real_parameter_names_survive_entrypoint_extraction():
+    """The heuristic above is unreachable if the names are synthesised as a0, a1, ..."""
+    import inspect
+
+    from solsmith.verify import harness_gen
+
+    src = inspect.getsource(harness_gen.entrypoints)
+    assert "pr.name" in src, "parameter names are being discarded"
