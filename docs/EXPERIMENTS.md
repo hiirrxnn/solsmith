@@ -237,11 +237,28 @@ Over all 114 SmartBugs contracts in the five classes with an actor:
 
 | class | n | fires | blind | undecided | reach |
 |---|---|---|---|---|---|
-| `access_control` | 18 | **6** | 11 | 1 | 35% |
-| `unchecked_low_level_calls` | 52 | **16** | 31 | 5 | 34% |
+| `access_control` | 18 | **9** | 8 | 1 | **53%** (was 35%) |
+| `unchecked_low_level_calls` | 52 | **23** | 24 | 5 | **49%** (was 34%) |
 | `reentrancy` | 31 | **7** | 22 | 2 | 24% |
 | `bad_randomness` | 8 | **2** | 5 | 1 | 29% |
 | `time_manipulation` | 5 | 0 | 2 | 3 | **0%** |
+
+The two largest classes improved after reach was shown to be the binding constraint on
+the whole pipeline. Three causes, each found by reading the contracts the actor could not
+exploit rather than by guessing:
+
+* **Array arguments were encoded as scalars.** `_actor_arg` returned a bare
+  `address(this)` for `address[]`; `abi.encodeWithSignature` is untyped, so it compiled
+  and then encoded a scalar where the callee decodes a dynamic array. The call reverted on
+  decode and the actor was blind to every entrypoint taking a list -- which is where batch
+  transfers live, and a batch transfer sends to an address the *caller* supplies, the
+  strongest position an attacker can hold.
+* **The targets were deployed broke.** Value was sent only when the constructor was
+  payable, so contracts collecting through a fallback (`phishable`, `mycontract`) held
+  nothing and a drain oracle could prove nothing about them.
+* **A seized role registered as nothing happening.** `unprotected0.changeOwner(address)`
+  hands the contract over without moving a wei, and the oracle checked only destruction,
+  emptied balance and profit.
 
 **31 exploits demonstrated, 102 of 114 contracts decided.** The first pass decided 61 and
 fired on 20; the gain is almost entirely synthesis defects removed, not cleverer actors.
