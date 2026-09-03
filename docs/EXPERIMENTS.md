@@ -141,6 +141,40 @@ Caveats: the LLM arm is 139/143 contracts, and an LLM is not deterministic even 
 temperature 0 -- an earlier reentrancy-class pair verified 6 and then 5. Treat the
 verified counts as a range of about ±1 per class.
 
+### The classes that stay at zero, and why
+
+Four classes verify nothing, and they do so for two quite different reasons. Only one of
+them is a limitation of this pipeline.
+
+**`front_running` and `denial_of_service` have no repair pattern at all.** The library
+defines seven `vuln.*` patterns and neither class is among them, so no repair is ever
+planned and none can be verified. This is a scope statement, not a failure: SolSmith does
+not claim to repair these classes, and inventing a pattern to make a table look complete
+would be worse than the zero. They belong in Threats to Validity as declared scope.
+
+**`bad_randomness` and `time_manipulation` have a pattern and an actor, and are limited
+by both arms in turn.** The deterministic patcher has no rule for
+`vuln.replace_weak_randomness` and cannot sensibly have one -- the repair is commit-reveal
+or an external oracle, not a line move -- so the ablation arm is structurally 0% there and
+the number says nothing. The LLM arm attempts them (14 rounds on `bad_randomness`) and is
+refused, 9 of 14 for actor blindness.
+
+Two actor capabilities were added for the shapes that blindness came from, and neither is
+yet measured end to end -- the free-tier daily quota was spent on the full-corpus run:
+
+* **The adversary chooses the block number, not only the timestamp.** A proposer picks the
+  block it produces, so `block.number % 2 == 0` is arranged rather than waited for.
+  `lottery` pays out on exactly that, and the attempt loop rolled only the clock.
+* **`replace_weak_randomness` now emits two actors**, because the class covers two shapes:
+  a wager taking a number to guess, and a game with no argument at all. `lottery`'s
+  `makeBet()` takes no argument, so there is nothing to guess and the wager-shaped probe
+  found no entrypoint; the timestamp actor already knows how to place a bare bet.
+
+**Free-tier quota is now the binding constraint on iteration**, not compute. 500 requests
+per day covers roughly one full-corpus LLM arm, so a fix and its measurement cannot happen
+on the same day. That is a statement about the evaluation loop rather than the system, and
+it is the reason to move to a paid key before the next round of experiments.
+
 ### The bottleneck is actor reach, and it is measurable
 
 Splitting the adversarial failure by *which assertion failed* changes the reading of the

@@ -851,3 +851,42 @@ def test_one_adversarial_test_per_actor():
     assert "function testAdv_withdraw_0()" in src
     assert "function testAdv_withdraw_1()" in src
     assert "atkA0" in src and "atkA1" in src
+
+
+# ─────────────────────── the adversary chooses when, and "when" is both clocks
+
+def test_the_adversary_chooses_the_block_number_too():
+    """A proposer picks the block it produces as well as the timestamp.
+
+    `block.number % 2 == 0` is therefore a condition arranged rather than waited for --
+    SmartBugs' `lottery` pays out on exactly that. Rolling only the timestamp left every
+    block-number lottery reported un-exploitable, and the actor had no other way in:
+    `makeBet()` takes no argument, so there is nothing to guess and the wager-shaped
+    probe finds no entrypoint at all.
+    """
+    src = generate("H", EquivalenceMode.CONDITIONAL, "V", "V", "./o/V.sol", "./p/V.sol",
+                   _eps(), findings=[{"check": "weak-prng",
+                                      "elements": [{"type": "function", "name": "bet"}]}])
+    assert "vm.roll(b0 + i);" in src
+    assert "vm.warp(t0 + i);" in src
+
+
+def test_both_clocks_are_restored_after_an_attempt():
+    """A leaked warp or roll would silently change the block state the next test sees."""
+    src = generate("H", EquivalenceMode.CONDITIONAL, "V", "V", "./o/V.sol", "./p/V.sol",
+                   _eps(), findings=[{"check": "weak-prng", "elements": []}])
+    body = src.split("function _attempt")[1]
+    assert body.count("vm.roll(b0);") == 2      # success path and fall-through
+    assert body.count("vm.warp(t0);") == 2
+
+
+def test_weak_randomness_gets_both_wager_shapes():
+    """Two shapes need different approaches: a wager taking a number to guess, and a
+    game with no argument at all. The obligation is existential, so either suffices."""
+    from solsmith.verify.harness_gen import select_attackers
+
+    actors = select_attackers(None, ["vuln.replace_weak_randomness"])
+    assert len(actors) == 2
+    joined = " ".join(src for _, src in actors)
+    assert "Timestamp dependence pays out" in joined, "no bare-bet actor"
+    assert "_guess(" in joined, "no wager actor"

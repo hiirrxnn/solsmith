@@ -596,17 +596,28 @@ _ATTEMPT_HELPER = """
     /// `Overflow.add(uint256)` is genuinely unprotected as well as unchecked.
     function _attempt(address atk, address target) internal returns (bool) {{
         uint256 t0 = block.timestamp;
+        uint256 b0 = block.number;
         for (uint256 i = 0; i <= {warp_window}; ++i) {{
+            // The adversary chooses *when* to act, and "when" is both clocks. A proposer
+            // picks the timestamp within a tolerance and picks the block it produces, so
+            // `block.number % 2 == 0` is a condition arranged rather than waited for --
+            // SmartBugs' `lottery` pays out on exactly that. Rolling only the timestamp
+            // left every block-number lottery reported un-exploitable, and the actor had
+            // no other way in: `makeBet()` takes no argument, so there is nothing to
+            // guess and the wager-shaped probe finds no entrypoint at all.
             vm.warp(t0 + i);
+            vm.roll(b0 + i);
             (bool ok, bytes memory ret) = atk.call(
                 abi.encodeWithSignature("attack(address,uint256[])",
                                         target, _readSlots(target)));
             if (ok && ret.length >= 32 && abi.decode(ret, (bool))) {{
                 vm.warp(t0);
+                vm.roll(b0);
                 return true;
             }}
         }}
         vm.warp(t0);
+        vm.roll(b0);
         return false;
     }}
 """
@@ -678,9 +689,9 @@ def select_attackers(findings: list[dict] | None, pattern_ids: list[str] | None,
                     else len(ACTOR_PRIORITY))
     seen: list[str] = []
     for pid in ranked:
-        body = ATTACKER_BY_PATTERN[pid]
-        if body not in seen:
-            seen.append(body)
+        for body in ATTACKER_BY_PATTERN[pid]:
+            if body not in seen:
+                seen.append(body)
     if not seen:
         seen.append(select_attacker(findings, pattern_ids=None, **kw))
         return [("Attacker0", _rendered_actor(seen[0], 0, **kw))]
@@ -1242,14 +1253,20 @@ contract Attacker {
 # looked like a property of the repair rather than of the actor table.
 #
 # The pattern states the intent directly and is always present, so it is consulted first.
-ATTACKER_BY_PATTERN: dict[str, str] = {
-    "vuln.explicit_overflow_check": ARITHMETIC_ATTACKER,
-    "vuln.check_return_value":      UNCHECKED_CALL_ATTACKER,
-    "vuln.cei_reorder":             REENTRANCY_ATTACKER,
-    "vuln.nonreentrant_guard":      REENTRANCY_ATTACKER,
-    "vuln.access_control_modifier": ACCESS_CONTROL_ATTACKER,
-    "vuln.unguarded_initializer":   ACCESS_CONTROL_ATTACKER,
-    "vuln.replace_weak_randomness": WEAK_RANDOMNESS_ATTACKER,
+# A pattern may call for more than one actor. `replace_weak_randomness` covers two
+# shapes that need different approaches: a wager taking a number to guess, and a game
+# with no argument at all -- SmartBugs' `lottery` pays out on `block.number % 2 == 0`
+# through a bare `makeBet()`, so there is nothing to guess and the wager-shaped probe
+# finds no entrypoint. The timestamp actor already knows how to place a bare bet, and
+# since the obligation is existential it is enough for either to demonstrate divergence.
+ATTACKER_BY_PATTERN: dict[str, tuple[str, ...]] = {
+    "vuln.explicit_overflow_check": (ARITHMETIC_ATTACKER,),
+    "vuln.check_return_value":      (UNCHECKED_CALL_ATTACKER,),
+    "vuln.cei_reorder":             (REENTRANCY_ATTACKER,),
+    "vuln.nonreentrant_guard":      (REENTRANCY_ATTACKER,),
+    "vuln.access_control_modifier": (ACCESS_CONTROL_ATTACKER,),
+    "vuln.unguarded_initializer":   (ACCESS_CONTROL_ATTACKER,),
+    "vuln.replace_weak_randomness": (WEAK_RANDOMNESS_ATTACKER, TIMESTAMP_ATTACKER),
 }
 
 # Which repair decides the actor when a round plans several.
@@ -1319,7 +1336,7 @@ def select_attacker(findings: list[dict] | None,
     if _preselected:
         pass
     elif ranked:
-        src = ATTACKER_BY_PATTERN[ranked[0]]
+        src = ATTACKER_BY_PATTERN[ranked[0]][0]
     else:
         for f in findings or []:
             chosen = ATTACKER_BY_DETECTOR.get(finding_facts(f)["detector"])
