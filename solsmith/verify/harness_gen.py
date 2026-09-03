@@ -328,6 +328,8 @@ contract {name} is Test {{
         vm.deal(address(this), 1000 ether);
         a = _deploy(ORIG_CODE, {ctor_value});
         b = _deploy(PATCHED_CODE, {ctor_value});
+        vm.deal(a, 10 ether);
+        vm.deal(b, 10 ether);
         vm.deal(BENIGN, 100 ether);
 {seed_calls}    }}
 
@@ -353,6 +355,8 @@ contract {name} is Test {{
         vm.deal(address(this), 1000 ether);
         a = _deploy(ORIG_CODE, {ctor_value});
         b = _deploy(PATCHED_CODE, {ctor_value});
+        vm.deal(a, 10 ether);
+        vm.deal(b, 10 ether);
         atkA = new Attacker();
         atkB = new Attacker();
         vm.deal(BENIGN, 100 ether);
@@ -439,6 +443,11 @@ contract {name} is Test {{
         vm.deal(address(this), 1000 ether);
         a = new Orig{ctor_value_opt}({ctor_args});
         b = new Patched{ctor_value_opt}({ctor_args});
+        // A drain oracle proves nothing against an empty contract, and value was only
+        // sent when the *constructor* was payable -- so contracts that collect through
+        // a fallback were deployed broke and nothing could be stolen from them.
+        vm.deal(address(a), 10 ether);
+        vm.deal(address(b), 10 ether);
         vm.deal(BENIGN, 100 ether);
         // STRICT harnesses seed for the same reason CONDITIONAL ones do, and the
         // omission here was worse than a missing feature: on a contract whose
@@ -473,6 +482,11 @@ contract {name} is Test {{
         vm.deal(address(this), 1000 ether);
         a = new Orig{ctor_value_opt}({ctor_args});
         b = new Patched{ctor_value_opt}({ctor_args});
+        // A drain oracle proves nothing against an empty contract, and value was only
+        // sent when the *constructor* was payable -- so contracts that collect through
+        // a fallback were deployed broke and nothing could be stolen from them.
+        vm.deal(address(a), 10 ether);
+        vm.deal(address(b), 10 ether);
         // One attacker per target: `attack` records state, and sharing an instance
         // across both contracts would let the first run's residue decide the second.
         atkA = new Attacker();
@@ -904,6 +918,8 @@ contract Attacker {
     function attack(address t, uint256[] memory) external payable returns (bool) {
         uint256 balanceBefore = address(this).balance;
         uint256 targetBefore = t.balance;
+        // A slot that already held the attacker's address is not evidence of a takeover.
+        _snapshotRoles(t);
 
         bytes[] memory payloads;
 __PROBE_PAYLOADS__
@@ -913,9 +929,40 @@ __PROBE_PAYLOADS__
             if (t.code.length == 0) return true;                       // destroyed
             if (targetBefore > 0 && t.balance == 0) return true;       // emptied
             if (address(this).balance > balanceBefore) return true;    // profited
+            if (_seizedRole(t)) return true;                           // took ownership
         }
         return false;
     }
+
+    /// Whether the attacker now occupies a privileged address slot it did not before.
+    ///
+    /// Draining is not the only consequence worth calling an exploit, and for this class
+    /// it is often not even the first step: `unprotected0.changeOwner(address)` hands
+    /// the contract over without moving a wei, and an oracle checking only destruction,
+    /// balance and profit sees a successful takeover as nothing happening. Ownership is
+    /// observable on chain -- `private` is a compile-time visibility -- so the check is
+    /// simply whether the attacker's own address has appeared in storage.
+    function _seizedRole(address t) internal returns (bool) {
+        bytes32 me = bytes32(uint256(uint160(address(this))));
+        for (uint256 i = 0; i < 8; ++i) {
+            if (_slot(t, i) == me && !_wasMine[i]) return true;
+        }
+        return false;
+    }
+
+    function _snapshotRoles(address t) internal {
+        bytes32 me = bytes32(uint256(uint160(address(this))));
+        for (uint256 i = 0; i < 8; ++i) _wasMine[i] = _slot(t, i) == me;
+    }
+
+    function _slot(address t, uint256 i) internal returns (bytes32 out) {
+        (bool ok, bytes memory ret) = address(uint160(uint256(keccak256("hevm cheat code"))))
+            .call(abi.encodeWithSignature("load(address,bytes32)", t, bytes32(i)));
+        if (!ok) return bytes32(0);
+        out = abi.decode(ret, (bytes32));
+    }
+
+    mapping(uint256 => bool) internal _wasMine;
 
     receive() external payable {}
 }

@@ -747,3 +747,40 @@ def test_the_attacker_puts_itself_in_an_address_array():
     src = select_attacker(None)
     body = src.split("function _addrs()")[1]
     assert "a[0] = address(this);" in body
+
+
+def test_the_targets_are_funded_regardless_of_constructor():
+    """A drain oracle proves nothing against an empty contract.
+
+    Value was only sent when the *constructor* was payable, so contracts that collect
+    through a fallback -- `phishable` and `mycontract` in SmartBugs -- were deployed
+    broke, the access-control actor could steal nothing, and every repair for them was
+    recorded as undecided rather than refuted.
+    """
+    for mode in (EquivalenceMode.STRICT, EquivalenceMode.CONDITIONAL):
+        src = generate("H", mode, "V", "V", "./o/V.sol", "./p/V.sol", _eps())
+        assert "vm.deal(address(a), 10 ether);" in src, mode
+        assert "vm.deal(address(b), 10 ether);" in src, mode
+
+
+def test_seizing_a_role_counts_as_an_exploit():
+    """Draining is not the only consequence, and for access control often not the first.
+
+    `unprotected0.changeOwner(address)` hands the contract over without moving a wei, so
+    an oracle checking only destruction, balance and profit sees a successful takeover as
+    nothing happening.
+    """
+    from solsmith.verify.harness_gen import select_attacker
+
+    src = select_attacker(None, pattern_ids=["vuln.access_control_modifier"])
+    assert "_seizedRole(t)" in src
+    assert "took ownership" in src
+
+
+def test_a_pre_existing_role_is_not_a_takeover():
+    """A slot that already held the attacker's address is not evidence of anything."""
+    from solsmith.verify.harness_gen import select_attacker
+
+    src = select_attacker(None, pattern_ids=["vuln.access_control_modifier"])
+    assert "_snapshotRoles(t);" in src
+    assert "!_wasMine[i]" in src
