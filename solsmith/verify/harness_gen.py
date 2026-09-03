@@ -829,10 +829,19 @@ def render_etch_calls(source: str) -> str:
     found in real source frequently are not -- so copying them through verbatim turns a
     dependency stub into a compile error. A hex string literal carries no checksum rule.
     """
-    return "".join(
+    # address(0) always, because the commonest unset dependency is not a literal at all.
+    # `LogFile Log;` with a `SetLogFile(address)` setter is zero on a fresh chain, and a
+    # typed call to an address with no code reverts -- so `Deposit()` reverts, the
+    # attacker cannot even fund itself, and every round on the contract is undecided.
+    # SmartBugs' PERSONAL_BANK family is exactly this shape and it is 49 of the 85
+    # reentrancy rounds. Both contracts are etched identically, so the differential
+    # comparison stays fair; the alternative is comparing two contracts that do nothing.
+    out = [f'        vm.etch(address(0), hex"{_PERMISSIVE_STUB}");\n']
+    out += [
         f'        vm.etch(address(bytes20(hex"{addr[2:]}")), hex"{_PERMISSIVE_STUB}");\n'
         for addr in external_addresses(source)
-    )
+    ]
+    return "".join(out)
 
 
 def render_seed_calls(eps: list[Entrypoint], amount: str = "20 ether") -> str:

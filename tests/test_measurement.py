@@ -890,3 +890,26 @@ def test_weak_randomness_gets_both_wager_shapes():
     joined = " ".join(src for _, src in actors)
     assert "Timestamp dependence pays out" in joined, "no bare-bet actor"
     assert "_guess(" in joined, "no wager actor"
+
+
+def test_address_zero_is_etched_even_with_no_literal_dependency():
+    """The commonest unset dependency is not an address literal at all.
+
+    `LogFile Log;` with a `SetLogFile(address)` setter is zero on a fresh chain, and a
+    typed call to an address with no code reverts -- so `Deposit()` reverts, the attacker
+    cannot even fund itself, and every round on the contract is undecided. SmartBugs'
+    PERSONAL_BANK family is exactly this shape, and it accounted for 49 of the 85
+    reentrancy rounds.
+    """
+    from solsmith.verify.harness_gen import render_etch_calls
+
+    plain = render_etch_calls("contract C { uint x; }")
+    assert "vm.etch(address(0)" in plain
+
+
+def test_literal_dependencies_are_still_etched():
+    from solsmith.verify.harness_gen import render_etch_calls
+
+    out = render_etch_calls('contract C { address a = 0x0486cF65A0F2A1Ab7bC1234567890abcdef012345; }')
+    assert "vm.etch(address(0)" in out
+    assert "0486cF65" in out or "0486cf65" in out
