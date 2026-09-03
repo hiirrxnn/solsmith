@@ -802,3 +802,52 @@ def test_a_specific_repair_outranks_an_ambient_one_for_the_actor():
     # and the ambient pattern alone still selects its own actor
     assert "Demonstrates an unchecked accumulation" in select_attacker(
         None, pattern_ids=["vuln.explicit_overflow_check"])
+
+
+# ─────────────────────── one actor per planned repair, not one per round
+
+def test_several_planned_repairs_get_several_actors():
+    """A round routinely plans an overflow guard *and* an owner check on the same
+    function. One actor per harness means the other repair's obligation is posed to an
+    actor that cannot demonstrate it -- and ranking the patterns only moves which class
+    loses: promoting access control fixed that class and took `arithmetic` from 20% to 0%,
+    because `Overflow.add(uint256)` is genuinely unprotected as well as unchecked."""
+    from solsmith.verify.harness_gen import select_attackers
+
+    actors = select_attackers(
+        None, ["vuln.explicit_overflow_check", "vuln.access_control_modifier"])
+    assert len(actors) == 2, [n for n, _ in actors]
+    assert [n for n, _ in actors] == ["Attacker0", "Attacker1"]
+    joined = " ".join(src for _, src in actors)
+    assert "Demonstrates an unchecked accumulation" in joined
+    assert "Every state-mutating entrypoint is probed" in joined
+
+
+def test_actors_sharing_a_template_are_not_duplicated():
+    """`cei_reorder` and `nonreentrant_guard` both map to the reentrancy actor."""
+    from solsmith.verify.harness_gen import select_attackers
+
+    actors = select_attackers(None, ["vuln.cei_reorder", "vuln.nonreentrant_guard"])
+    assert len(actors) == 1
+
+
+def test_the_actor_file_has_one_licence_header():
+    """Concatenating two actor templates gives a file solc rejects outright:
+    "Multiple SPDX license identifiers found"."""
+    from solsmith.verify.harness_gen import join_actors, select_attackers
+
+    actors = select_attackers(
+        None, ["vuln.explicit_overflow_check", "vuln.access_control_modifier"])
+    joined = join_actors([src for _, src in actors])
+    assert joined.count("SPDX-License-Identifier") == 1
+    assert joined.count("pragma solidity") == 1
+    assert joined.count("contract Attacker") == 2
+
+
+def test_one_adversarial_test_per_actor():
+    src = generate("H", EquivalenceMode.CONDITIONAL, "V", "V", "./o/V.sol", "./p/V.sol",
+                   _eps(), fallback_target="withdraw",
+                   actor_names=["Attacker0", "Attacker1"])
+    assert "function testAdv_withdraw_0()" in src
+    assert "function testAdv_withdraw_1()" in src
+    assert "atkA0" in src and "atkA1" in src
