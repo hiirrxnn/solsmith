@@ -1186,6 +1186,12 @@ def select_attacker(findings: list[dict] | None,
     # `abi.encodeWithSignature(deposit())`, which does not compile.
     fund_call = fund_call or f'abi.encodeWithSignature("{fund_sig}")'
     drain_call = drain_call or f'abi.encodeWithSignature("{drain_sig}")'
+    # Every actor gets the array helpers, since any of them may be handed an entrypoint
+    # taking a list. Inserted before the contract's closing brace.
+    if "_addrs()" not in src:
+        src = src.rstrip()
+        assert src.endswith("}"), "actor template must end with the contract's brace"
+        src = src[:-1] + _ARRAY_HELPERS + "}\n"
     return (src.replace("__FUND_CALL__", fund_call)
                .replace("__DRAIN_CALL__", drain_call)
                .replace("__FUND_SIG__", fund_sig)
@@ -1200,8 +1206,44 @@ def select_attacker(findings: list[dict] | None,
 # crediting itself passes its own address; a withdrawal passes the amount it deposited.
 # Both are the values a real exploit would use, which is why this is a heuristic worth
 # having rather than a placeholder.
+_ARRAY_HELPERS = """
+    /// One-element arrays, so a parameter of array type is encoded as an array.
+    ///
+    /// `_actor_arg` returned a bare `address(this)` for `address[]`. Because
+    /// `abi.encodeWithSignature` is untyped that compiles, then encodes a scalar where
+    /// the callee decodes a dynamic array -- so the call reverts on decode and the actor
+    /// is blind to every entrypoint taking a list. That is not a rare shape: batch
+    /// transfer functions like `transfer(address,address,address[],uint[])` are exactly
+    /// where an unchecked call hides, and the vulnerable call goes to an address the
+    /// *caller* supplies, which is the attacker's best position.
+    function _addrs() internal view returns (address[] memory a) {
+        a = new address[](1);
+        a[0] = address(this);
+    }
+
+    function _uints(uint256 v) internal pure returns (uint256[] memory a) {
+        a = new uint256[](1);
+        a[0] = v;
+    }
+
+    function _bools() internal pure returns (bool[] memory a) {
+        a = new bool[](1);
+        a[0] = true;
+    }
+"""
+
+
 def _actor_arg(solidity_type: str, amount_expr: str) -> str:
     t = solidity_type.strip()
+    if t.endswith("[]"):
+        inner = t[:-2].strip()
+        if inner.startswith("address"):
+            return "_addrs()"
+        if inner.startswith(("uint", "int")):
+            return f"_uints({amount_expr})"
+        if inner == "bool":
+            return "_bools()"
+        return f"new {t}(0)"          # correctly typed, even if empty
     if t.startswith("address"):
         return "address(this)"
     if t.startswith(("uint", "int")):

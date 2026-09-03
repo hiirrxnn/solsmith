@@ -695,3 +695,55 @@ def test_a_blind_actor_is_recorded_separately_from_a_failed_repair():
     assert "adversarial_blind=True" in blind.summary()
     assert "adversarial_blind" not in failed.summary()
     assert not blind.verified and not failed.verified
+
+
+# ─────────────────────── array arguments must be encoded as arrays
+
+def test_array_parameters_are_encoded_as_arrays():
+    """`_actor_arg` returned a bare `address(this)` for `address[]`.
+
+    `abi.encodeWithSignature` is untyped, so that compiles, then encodes a scalar where
+    the callee decodes a dynamic array -- the call reverts on decode and the actor is
+    blind to every entrypoint taking a list. Batch transfers like
+    `transfer(address,address,address[],uint[])` are exactly where an unchecked call
+    hides, and there the vulnerable call goes to an address the *caller* supplies.
+    """
+    from solsmith.verify.harness_gen import _actor_arg
+
+    assert _actor_arg("address[]", "1 ether") == "_addrs()"
+    assert _actor_arg("uint256[]", "1 ether") == "_uints(1 ether)"
+    assert _actor_arg("bool[]", "1 ether") == "_bools()"
+    assert _actor_arg("address", "1 ether") == "address(this)"
+
+
+def test_an_unhandled_array_type_is_still_correctly_typed():
+    """An empty array of the right type decodes; a scalar does not."""
+    from solsmith.verify.harness_gen import _actor_arg
+
+    assert _actor_arg("bytes32[]", "1 ether") == "new bytes32[](0)"
+
+
+def test_every_actor_carries_the_array_helpers():
+    """Any actor may be handed an entrypoint taking a list."""
+    from solsmith.verify.harness_gen import ATTACKER_BY_PATTERN, select_attacker
+
+    for pid in ATTACKER_BY_PATTERN:
+        src = select_attacker(None, pattern_ids=[pid])
+        assert "function _addrs()" in src, pid
+        assert src.rstrip().endswith("}"), pid
+
+
+def test_the_helpers_are_not_inserted_twice():
+    from solsmith.verify.harness_gen import select_attacker
+
+    src = select_attacker(None)
+    assert src.count("function _addrs()") == 1
+
+
+def test_the_attacker_puts_itself_in_an_address_array():
+    """The point of the helper is that the batch call routes back to the attacker."""
+    from solsmith.verify.harness_gen import select_attacker
+
+    src = select_attacker(None)
+    body = src.split("function _addrs()")[1]
+    assert "a[0] = address(this);" in body
