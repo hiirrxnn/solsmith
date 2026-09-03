@@ -65,6 +65,39 @@ roughly 400. The daily cap is reported as a 429 carrying a `retryDelay` hint, so
 contract's outcome -- 20 contracts would have appeared as unpatchable rather than
 unattempted.
 
+### The bottleneck is actor reach, and it is measurable
+
+Splitting the adversarial failure by *which assertion failed* changes the reading of the
+whole corpus. The harness asserts the original is exploitable before asserting the patch
+closes it, and only the second is evidence about the repair:
+
+```
+patcher no-op                          245     (ablation arm has no rule)
+equivalence: actor blind (undecided)   116     (actor could not exploit the ORIGINAL)
+equivalence: benign divergence            2
+```
+
+**All 116 were actor blindness. None was a failed repair.** Across 143 contracts the
+pipeline has not once produced a patch that an actor demonstrated was ineffective — every
+unverified CONDITIONAL round was undecided because the question could not be posed.
+
+That is consistent with the independently measured reach in RQ2b (34% on
+`unchecked_low_level_calls`, 35% on `access_control`) and it reframes the headline. Ten
+verified repairs out of 143 contracts is not "the method fails on 90% of code". It is:
+
+* where an actor can demonstrate the exploit, the repair verifies or is correctly refused;
+* where it cannot, nothing is claimed either way — and that is most of the corpus.
+
+**So the ceiling on verified repairs is set by adversarial actor synthesis, not by patch
+generation or by the equivalence check.** That is the single highest-value direction for
+further work, and it is a more useful conclusion than a repair rate, because it names the
+component to improve. It also means the honest denominator for a repair-rate claim is
+*contracts whose exploit an actor can demonstrate*, not *contracts in the corpus* —
+reporting the latter charges the patcher for the actor's blind spots.
+
+Reporting both outcomes under one label was doing exactly that, and at 116 rejections it
+was the largest single misattribution in the evaluation.
+
 ### What the funnel used to measure
 
 Before the gas probe stopped importing the contract by type, the reentrancy class produced

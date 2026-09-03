@@ -23,7 +23,7 @@
     },
     "rejections": {
       "patcher no-op": 245,
-      "equivalence: exploit not closed": 116,
+      "equivalence: actor blind (undecided)": 116,
       "equivalence: benign divergence": 2
     },
     "errors": {
@@ -31,30 +31,10 @@
       "slither could not parse this contract (AssertionError)": 2,
       "slither could not parse this contract (NotConstant)": 1
     },
-    "wall_clock_s": 8265.122919082642
+    "wall_clock_s": 5620.865002632141,
+    "aborted_quota": false
   },
   "rows": [
-    {
-      "path": "corpus/smartbugs/access_control/incorrect_constructor_name1.sol",
-      "label": "access_control",
-      "stage": "planned",
-      "error": "",
-      "contract": "Missing",
-      "rounds": 2,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 3,
-      "findings_after": 3,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "seconds": 23.231690168380737
-    },
     {
       "path": "corpus/smartbugs/access_control/incorrect_constructor_name2.sol",
       "label": "access_control",
@@ -74,7 +54,28 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 22.74387788772583
+      "seconds": 13.039752960205078
+    },
+    {
+      "path": "corpus/smartbugs/access_control/incorrect_constructor_name1.sol",
+      "label": "access_control",
+      "stage": "planned",
+      "error": "",
+      "contract": "Missing",
+      "rounds": 2,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 3,
+      "findings_after": 3,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "seconds": 13.041869163513184
     },
     {
       "path": "corpus/smartbugs/access_control/FibonacciBalance.sol",
@@ -92,9 +93,9 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 41.46449160575867
+      "seconds": 24.061172246932983
     },
     {
       "path": "corpus/smartbugs/access_control/incorrect_constructor_name3.sol",
@@ -115,7 +116,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 19.24277400970459
+      "seconds": 11.268446922302246
     },
     {
       "path": "corpus/smartbugs/access_control/multiowned_vulnerable.sol",
@@ -136,7 +137,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 21.188467025756836
+      "seconds": 10.333952903747559
     },
     {
       "path": "corpus/smartbugs/access_control/parity_wallet_bug_1.sol",
@@ -154,7 +155,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 3.6685791015625
+      "seconds": 2.1553218364715576
     },
     {
       "path": "corpus/smartbugs/access_control/mapping_write.sol",
@@ -172,11 +173,11 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 48.485779762268066
+      "seconds": 27.465189218521118
     },
     {
       "path": "corpus/smartbugs/access_control/parity_wallet_bug_2.sol",
@@ -194,7 +195,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 13.502500295639038
+      "seconds": 9.29102110862732
     },
     {
       "path": "corpus/smartbugs/access_control/mycontract.sol",
@@ -212,9 +213,9 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 42.09252309799194
+      "seconds": 25.888688325881958
     },
     {
       "path": "corpus/smartbugs/access_control/proxy.sol",
@@ -234,7 +235,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 11.349250793457031
+      "seconds": 10.429935932159424
     },
     {
       "path": "corpus/smartbugs/access_control/arbitrary_location_write_simple.sol",
@@ -252,12 +253,12 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 98.61269307136536
+      "seconds": 61.478511810302734
     },
     {
       "path": "corpus/smartbugs/access_control/simple_suicide.sol",
@@ -277,7 +278,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 11.273977994918823
+      "seconds": 9.365923166275024
     },
     {
       "path": "corpus/smartbugs/access_control/phishable.sol",
@@ -295,9 +296,9 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 31.75558114051819
+      "seconds": 25.461411237716675
     },
     {
       "path": "corpus/smartbugs/access_control/unprotected0.sol",
@@ -315,9 +316,32 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 44.51356887817383
+      "seconds": 27.989851236343384
+    },
+    {
+      "path": "corpus/smartbugs/access_control/wallet_02_refund_nosub.sol",
+      "label": "access_control",
+      "stage": "planned",
+      "error": "",
+      "contract": "Wallet",
+      "rounds": 4,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 4,
+      "findings_after": 4,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "seconds": 52.98632597923279
     },
     {
       "path": "corpus/smartbugs/access_control/wallet_03_wrong_constructor.sol",
@@ -336,34 +360,11 @@
       "exploits_closed": 0,
       "reject_reasons": [
         "patcher no-op",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 68.87865710258484
-    },
-    {
-      "path": "corpus/smartbugs/access_control/wallet_02_refund_nosub.sol",
-      "label": "access_control",
-      "stage": "planned",
-      "error": "",
-      "contract": "Wallet",
-      "rounds": 4,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 4,
-      "findings_after": 4,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "seconds": 69.92833805084229
+      "seconds": 52.675820112228394
     },
     {
       "path": "corpus/smartbugs/arithmetic/insecure_transfer.sol",
@@ -383,7 +384,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 13.162536144256592
+      "seconds": 11.807256937026978
     },
     {
       "path": "corpus/smartbugs/arithmetic/BECToken.sol",
@@ -404,7 +405,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 18.55878710746765
+      "seconds": 16.819732189178467
     },
     {
       "path": "corpus/smartbugs/access_control/wallet_04_confused_sign.sol",
@@ -422,11 +423,11 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 54.361685037612915
+      "seconds": 51.956151723861694
     },
     {
       "path": "corpus/smartbugs/arithmetic/integer_overflow_benign_1.sol",
@@ -446,7 +447,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 11.115740060806274
+      "seconds": 11.704052925109863
     },
     {
       "path": "corpus/smartbugs/arithmetic/integer_overflow_1.sol",
@@ -466,7 +467,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 29.04978895187378
+      "seconds": 29.949419021606445
     },
     {
       "path": "corpus/smartbugs/access_control/rubixi.sol",
@@ -485,11 +486,11 @@
       "exploits_closed": 0,
       "reject_reasons": [
         "patcher no-op",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
@@ -502,7 +503,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 131.543555021286
+      "seconds": 110.35543012619019
     },
     {
       "path": "corpus/smartbugs/arithmetic/integer_overflow_add.sol",
@@ -522,7 +523,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 27.977155208587646
+      "seconds": 30.22575283050537
     },
     {
       "path": "corpus/smartbugs/arithmetic/integer_overflow_mul.sol",
@@ -542,7 +543,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 10.684274911880493
+      "seconds": 11.649394035339355
     },
     {
       "path": "corpus/smartbugs/arithmetic/integer_overflow_mapping_sym_1.sol",
@@ -560,15 +561,15 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 28.824849128723145
+      "seconds": 29.478585958480835
     },
     {
       "path": "corpus/smartbugs/arithmetic/overflow_simple_add.sol",
       "label": "arithmetic",
       "stage": "compiled",
-      "error": "RuntimeError: solc failed for Overflow_Add: /var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/tmp1jkxlmtq/Overflow_Add.sol:7:1: Error: Source file requires different compiler version (current compiler is 0.4.26+commit.4563c3fc.Darwin.appleclang - note that nightly builds are considered to be strictly",
+      "error": "RuntimeError: solc failed for Overflow_Add: /var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/tmp3uh9zf6d/Overflow_Add.sol:7:1: Error: Source file requires different compiler version (current compiler is 0.4.26+commit.4563c3fc.Darwin.appleclang - note that nightly builds are considered to be strictly",
       "contract": "",
       "rounds": 0,
       "accepted": 0,
@@ -580,7 +581,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 3.6518049240112305
+      "seconds": 3.831315755844116
     },
     {
       "path": "corpus/smartbugs/arithmetic/integer_overflow_minimal.sol",
@@ -598,9 +599,9 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 28.229374885559082
+      "seconds": 29.857231855392456
     },
     {
       "path": "corpus/smartbugs/arithmetic/integer_overflow_multitx_multifunc_feasible.sol",
@@ -619,9 +620,9 @@
       "exploits_closed": 0,
       "reject_reasons": [
         "patcher no-op",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 28.828381776809692
+      "seconds": 29.72559928894043
     },
     {
       "path": "corpus/smartbugs/arithmetic/integer_overflow_multitx_onefunc_feasible.sol",
@@ -639,9 +640,9 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 28.288059949874878
+      "seconds": 30.25692892074585
     },
     {
       "path": "corpus/smartbugs/arithmetic/token.sol",
@@ -659,10 +660,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 28.565611839294434
+      "seconds": 31.335768222808838
     },
     {
       "path": "corpus/smartbugs/arithmetic/tokensalechallenge.sol",
@@ -681,10 +682,10 @@
       "exploits_closed": 0,
       "reject_reasons": [
         "patcher no-op",
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 29.362777948379517
+      "seconds": 31.78431487083435
     },
     {
       "path": "corpus/smartbugs/arithmetic/overflow_single_tx.sol",
@@ -705,12 +706,12 @@
       "exploits_closed": 1,
       "reject_reasons": [
         "patcher no-op",
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 48.58275389671326
+      "seconds": 51.41224789619446
     },
     {
       "path": "corpus/smartbugs/arithmetic/timelock.sol",
@@ -728,11 +729,11 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 47.321693897247314
+      "seconds": 50.44348406791687
     },
     {
       "path": "corpus/smartbugs/bad_randomness/guess_the_random_number.sol",
@@ -753,7 +754,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 10.929755926132202
+      "seconds": 12.308235168457031
     },
     {
       "path": "corpus/smartbugs/bad_randomness/lottery.sol",
@@ -775,7 +776,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 10.82271695137024
+      "seconds": 12.11599087715149
     },
     {
       "path": "corpus/smartbugs/bad_randomness/old_blockhash.sol",
@@ -796,7 +797,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 11.289493083953857
+      "seconds": 11.41725206375122
     },
     {
       "path": "corpus/smartbugs/bad_randomness/blackjack.sol",
@@ -816,16 +817,16 @@
       "reject_reasons": [
         "patcher no-op",
         "patcher no-op",
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
         "patcher no-op",
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 40.92250609397888
+      "seconds": 41.8525550365448
     },
     {
       "path": "corpus/smartbugs/bad_randomness/etheraffle.sol",
@@ -843,14 +844,14 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
         "patcher no-op",
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 35.912050008773804
+      "seconds": 38.30032205581665
     },
     {
       "path": "corpus/smartbugs/bad_randomness/random_number_generator.sol",
@@ -870,7 +871,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 8.685614109039307
+      "seconds": 9.467607021331787
     },
     {
       "path": "corpus/smartbugs/denial_of_service/auction.sol",
@@ -890,7 +891,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 11.623195171356201
+      "seconds": 10.925112009048462
     },
     {
       "path": "corpus/smartbugs/denial_of_service/dos_address.sol",
@@ -913,7 +914,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 14.001443147659302
+      "seconds": 11.79170036315918
     },
     {
       "path": "corpus/smartbugs/bad_randomness/smart_billions.sol",
@@ -935,7 +936,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 20.64421796798706
+      "seconds": 19.013639211654663
     },
     {
       "path": "corpus/smartbugs/denial_of_service/dos_simple.sol",
@@ -955,7 +956,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 13.348105907440186
+      "seconds": 12.935760259628296
     },
     {
       "path": "corpus/smartbugs/denial_of_service/send_loop.sol",
@@ -973,7 +974,37 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 4.549060821533203
+      "seconds": 4.2767767906188965
+    },
+    {
+      "path": "corpus/smartbugs/bad_randomness/lucky_doubler.sol",
+      "label": "bad_randomness",
+      "stage": "planned",
+      "error": "",
+      "contract": "LuckyDoubler",
+      "rounds": 11,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 21,
+      "findings_after": 21,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "seconds": 57.12589073181152
     },
     {
       "path": "corpus/smartbugs/denial_of_service/list_dos.sol",
@@ -991,37 +1022,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 21.626564025878906
-    },
-    {
-      "path": "corpus/smartbugs/bad_randomness/lucky_doubler.sol",
-      "label": "bad_randomness",
-      "stage": "planned",
-      "error": "",
-      "contract": "LuckyDoubler",
-      "rounds": 11,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 20,
-      "findings_after": 20,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "seconds": 61.09385704994202
+      "seconds": 21.974019050598145
     },
     {
       "path": "corpus/smartbugs/front_running/ERC20.sol",
@@ -1045,7 +1046,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 15.730491876602173
+      "seconds": 14.79053807258606
     },
     {
       "path": "corpus/smartbugs/front_running/FindThisHash.sol",
@@ -1065,7 +1066,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 13.004518032073975
+      "seconds": 12.792990922927856
     },
     {
       "path": "corpus/smartbugs/front_running/eth_tx_order_dependence_minimal.sol",
@@ -1083,7 +1084,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 19.44946002960205
+      "seconds": 19.673564910888672
     },
     {
       "path": "corpus/smartbugs/other/crypto_roulette.sol",
@@ -1105,7 +1106,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 14.214671850204468
+      "seconds": 14.808966159820557
     },
     {
       "path": "corpus/smartbugs/other/name_registrar.sol",
@@ -1125,7 +1126,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 13.334949016571045
+      "seconds": 13.789133071899414
     },
     {
       "path": "corpus/smartbugs/other/open_address_lottery.sol",
@@ -1149,7 +1150,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 14.637115001678467
+      "seconds": 14.691394090652466
     },
     {
       "path": "corpus/smartbugs/front_running/odds_and_evens.sol",
@@ -1168,10 +1169,10 @@
       "exploits_closed": 0,
       "reject_reasons": [
         "patcher no-op",
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 35.08459806442261
+      "seconds": 35.81146168708801
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x01f8c4e3fa3edeb29e514cba738d87ce8c091d3f.sol",
@@ -1196,9 +1197,9 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 53.00591492652893
+      "seconds": 55.23344111442566
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x23a91059fdc9579a9fbd0edc5f2ea0bfdb70deb4.sol",
@@ -1216,10 +1217,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 57.69113278388977
+      "seconds": 60.51187705993652
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x4320e6f8c05b27ab4707cd1f6d5ce6f3e4b3a5a1.sol",
@@ -1244,9 +1245,9 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 60.242690086364746
+      "seconds": 61.199212074279785
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x627fa62ccbb1c1b04ffaecd72a53e37fc0e17839.sol",
@@ -1267,7 +1268,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 28.920756101608276
+      "seconds": 17.48823308944702
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x4e73b32ed6c35f570686b89848e5f39f20ecc106.sol",
@@ -1288,10 +1289,10 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 81.88153076171875
+      "seconds": 60.65606069564819
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x561eac93c92360949ab1f1403323e6db345cbf31.sol",
@@ -1312,10 +1313,10 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 85.01716303825378
+      "seconds": 60.153631925582886
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x7541b76cb60f4c60af330c208b0623b7f54bf615.sol",
@@ -1333,10 +1334,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 73.80473685264587
+      "seconds": 57.91749405860901
     },
     {
       "path": "corpus/smartbugs/denial_of_service/dos_number.sol",
@@ -1354,13 +1355,13 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 256.9407958984375
+      "seconds": 215.99621486663818
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x7a8721a9d64c74da899424c1b52acbf58ddc9782.sol",
@@ -1382,7 +1383,7 @@
         "equivalence: benign divergence",
         "equivalence: benign divergence"
       ],
-      "seconds": 60.17824578285217
+      "seconds": 46.09383511543274
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x7b368c4e805c3870b6c49a3f1f49f69af8662cf3.sol",
@@ -1400,10 +1401,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 55.86013102531433
+      "seconds": 42.147767066955566
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x8c7777c45481dba411450c228cb692ac3d550344.sol",
@@ -1421,10 +1422,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 47.44832897186279
+      "seconds": 32.86839485168457
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x93c32845fae42c83a70e5f06214c8433665c2ab5.sol",
@@ -1442,10 +1443,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 46.34412980079651
+      "seconds": 32.567644119262695
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x941d225236464a25eb18076df7da6a91d0f95e9e.sol",
@@ -1463,10 +1464,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 45.66115927696228
+      "seconds": 32.08857607841492
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x96edbe868531bd23a6c05e9d0c424ea64fb1b78b.sol",
@@ -1487,10 +1488,10 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 48.54398202896118
+      "seconds": 33.82618498802185
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xaae1f51cf3339f18b6d3f3bdc75a5facd744b0b8.sol",
@@ -1511,10 +1512,10 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 46.47952723503113
+      "seconds": 34.41123008728027
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xb5e1b1ee15c6fa0e48fce100125569d430f1bd12.sol",
@@ -1532,10 +1533,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 49.05715298652649
+      "seconds": 32.6217200756073
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xb93430ce38ac4a6bb47fb1fc085ea669353fd89e.sol",
@@ -1553,10 +1554,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 48.70692300796509
+      "seconds": 32.80856919288635
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xbaf51e761510c1a11bf48dd87c0307ac8a8c8a4f.sol",
@@ -1574,10 +1575,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 48.99945282936096
+      "seconds": 31.79721713066101
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xbe4041d55db380c5ae9d4a9b9703f1ed4e7e3888.sol",
@@ -1598,10 +1599,10 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 50.94816994667053
+      "seconds": 35.75652599334717
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xcead721ef5b11f1a7b530171aab69b16c5e66b6e.sol",
@@ -1619,10 +1620,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 46.88861298561096
+      "seconds": 34.92491102218628
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xf015c35649c82f5467c9c74b7f28ee67665aad68.sol",
@@ -1640,10 +1641,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 46.90583086013794
+      "seconds": 35.35271596908569
     },
     {
       "path": "corpus/smartbugs/reentrancy/etherbank.sol",
@@ -1662,10 +1663,10 @@
       "exploits_closed": 0,
       "reject_reasons": [
         "patcher no-op",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 56.31657314300537
+      "seconds": 42.57452917098999
     },
     {
       "path": "corpus/smartbugs/reentrancy/reentrancy_bonus.sol",
@@ -1683,7 +1684,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 4.502219915390015
+      "seconds": 3.5239202976226807
     },
     {
       "path": "corpus/smartbugs/reentrancy/reentrancy_cross_function.sol",
@@ -1701,28 +1702,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 4.716928958892822
-    },
-    {
-      "path": "corpus/smartbugs/reentrancy/etherstore.sol",
-      "label": "reentrancy",
-      "stage": "planned",
-      "error": "",
-      "contract": "EtherStore",
-      "rounds": 2,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 7,
-      "findings_after": 7,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed"
-      ],
-      "seconds": 56.19974398612976
+      "seconds": 3.482983112335205
     },
     {
       "path": "corpus/smartbugs/reentrancy/modifier_reentrancy.sol",
@@ -1740,9 +1720,30 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 39.84846806526184
+      "seconds": 28.07657790184021
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/etherstore.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "EtherStore",
+      "rounds": 2,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 7,
+      "findings_after": 7,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
+      ],
+      "seconds": 40.23905396461487
     },
     {
       "path": "corpus/smartbugs/reentrancy/reentrance.sol",
@@ -1764,10 +1765,10 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 55.4276978969574
+      "seconds": 38.49309992790222
     },
     {
       "path": "corpus/smartbugs/reentrancy/reentrancy_insecure.sol",
@@ -1785,9 +1786,9 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 30.73690891265869
+      "seconds": 21.315839052200317
     },
     {
       "path": "corpus/smartbugs/reentrancy/reentrancy_dao.sol",
@@ -1809,9 +1810,9 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 51.62896013259888
+      "seconds": 35.73657298088074
     },
     {
       "path": "corpus/smartbugs/reentrancy/reentrancy_simple.sol",
@@ -1834,9 +1835,9 @@
       "exploits_closed": 1,
       "reject_reasons": [
         "patcher no-op",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 52.91919422149658
+      "seconds": 35.927876710891724
     },
     {
       "path": "corpus/smartbugs/reentrancy/simple_dao.sol",
@@ -1858,10 +1859,10 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 52.29695677757263
+      "seconds": 37.561665058135986
     },
     {
       "path": "corpus/smartbugs/time_manipulation/ether_lotto.sol",
@@ -1879,13 +1880,13 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 21.638683080673218
+      "seconds": 16.312354803085327
     },
     {
       "path": "corpus/smartbugs/time_manipulation/governmental_survey.sol",
       "label": "time_manipulation",
       "stage": "compiled",
-      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-ypnxlwie/project/.gas-snapshot: eploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 2.24ms (0.00ns CPU time)\n\nRan 1 test suite in 29.24ms (2",
+      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-pjhur860/project/.gas-snapshot: eploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 1.85ms (0.00ns CPU time)\n\nRan 1 test suite in 66.45ms (1",
       "contract": "",
       "rounds": 0,
       "accepted": 0,
@@ -1897,7 +1898,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 9.807291746139526
+      "seconds": 6.960062026977539
     },
     {
       "path": "corpus/smartbugs/short_addresses/short_address_example.sol",
@@ -1915,10 +1916,10 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 39.7397780418396
+      "seconds": 29.172346115112305
     },
     {
       "path": "corpus/smartbugs/time_manipulation/roulette.sol",
@@ -1936,7 +1937,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 10.535468101501465
+      "seconds": 8.012216091156006
     },
     {
       "path": "corpus/smartbugs/time_manipulation/timed_crowdsale.sol",
@@ -1956,13 +1957,13 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 13.36257290840149
+      "seconds": 9.978888034820557
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x07f7ecb66d788ab01dc93b9b71a88401de7d0f2e.sol",
       "label": "unchecked_low_level_calls",
       "stage": "compiled",
-      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-pgm8_pyy/project/.gas-snapshot: s\n[FAIL: deploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 2.47ms (0.00ns CPU time)\n\nRan 1 test suite in ",
+      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-raaqddxx/project/.gas-snapshot: s\n[FAIL: deploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 1.67ms (0.00ns CPU time)\n\nRan 1 test suite in ",
       "contract": "",
       "rounds": 0,
       "accepted": 0,
@@ -1974,7 +1975,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 9.094123601913452
+      "seconds": 6.654577255249023
     },
     {
       "path": "corpus/smartbugs/time_manipulation/lottopollo.sol",
@@ -1992,11 +1993,11 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 38.43562698364258
+      "seconds": 28.707491874694824
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x19cf8481ea15427a98ba3cdd6d9e14690011ab10.sol",
@@ -2016,7 +2017,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 22.269663095474243
+      "seconds": 15.950921058654785
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x0cbe050f75bc8f8c2d6c0d249fea125fd6e1acc9.sol",
@@ -2034,9 +2035,9 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 40.368972063064575
+      "seconds": 22.417333126068115
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x39cfd754c85023648bf003bea2dd498c5612abfa.sol",
@@ -2057,7 +2058,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 30.746876001358032
+      "seconds": 10.457751989364624
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x3a0e9acd953ffc0dd18d63603488846a6b8b2b01.sol",
@@ -2078,7 +2079,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 25.922488927841187
+      "seconds": 12.11009931564331
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x2972d548497286d18e92b5fa1f8f9139e5653fd2.sol",
@@ -2096,9 +2097,9 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 53.223504066467285
+      "seconds": 24.009629011154175
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x3e013fc32a54c4c5b6991ba539dcd0ec4355c859.sol",
@@ -2120,7 +2121,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 22.35590672492981
+      "seconds": 11.98372197151184
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x3f2ef511aa6e75231e4deafc7a3d2ecab3741de2.sol",
@@ -2142,7 +2143,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 20.006961822509766
+      "seconds": 11.294652938842773
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x4051334adc52057aca763453820cb0e045076ef3.sol",
@@ -2160,9 +2161,9 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 40.08333420753479
+      "seconds": 24.108734130859375
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x4a66ad0bca2d700f11e1f2fc2c106f7d3264504c.sol",
@@ -2180,9 +2181,9 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 45.19173288345337
+      "seconds": 24.39668107032776
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x4b71ad9c1a84b9b643aa54fdd66e2dec96e8b152.sol",
@@ -2200,9 +2201,9 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 43.9920871257782
+      "seconds": 25.063732147216797
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x52d2e0f9b01101a59b38a3d05c80b7618aeed984.sol",
@@ -2223,7 +2224,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 22.95659589767456
+      "seconds": 13.426642894744873
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x5aa88d2901c68fda244f1d0584400368d2c8e739.sol",
@@ -2245,7 +2246,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 19.17127799987793
+      "seconds": 10.75024676322937
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x524960d55174d912768678d8c606b4d50b79d7b1.sol",
@@ -2263,9 +2264,9 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 43.75179100036621
+      "seconds": 22.998400926589966
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x610495793564aed0f9c7fc48dc4c7c9151d34fd6.sol",
@@ -2287,7 +2288,31 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 18.752667903900146
+      "seconds": 11.263705730438232
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/spank_chain_payment.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "Token",
+      "rounds": 5,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 126,
+      "findings_after": 126,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
+      ],
+      "seconds": 142.26737117767334
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x627fa62ccbb1c1b04ffaecd72a53e37fc0e17839.sol",
@@ -2308,31 +2333,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 18.455372095108032
-    },
-    {
-      "path": "corpus/smartbugs/reentrancy/spank_chain_payment.sol",
-      "label": "reentrancy",
-      "stage": "planned",
-      "error": "",
-      "contract": "Token",
-      "rounds": 5,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 126,
-      "findings_after": 126,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed"
-      ],
-      "seconds": 240.95678687095642
+      "seconds": 10.623943090438843
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x70f9eddb3931491aab1aeafbc1e7f1ca2a012db4.sol",
@@ -2354,7 +2355,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 19.220108032226562
+      "seconds": 10.923756122589111
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x78c2a1e91b52bca4130b6ed9edd9fbcfd4671c37.sol",
@@ -2376,7 +2377,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 17.369871139526367
+      "seconds": 10.774657726287842
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x7a4349a749e59a5736efb7826ee3496a2dfd5489.sol",
@@ -2398,13 +2399,13 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 18.352967023849487
+      "seconds": 10.807615041732788
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x7d09edb07d23acb532a82be3da5c17d9d85806b4.sol",
       "label": "unchecked_low_level_calls",
       "stage": "compiled",
-      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-j8gaqcfl/project/.gas-snapshot: \n[FAIL: deploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 4.87ms (0.00ns CPU time)\n\nRan 1 test suite in 1",
+      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-5x2iqfgj/project/.gas-snapshot: s\n[FAIL: deploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 1.55ms (0.00ns CPU time)\n\nRan 1 test suite in ",
       "contract": "",
       "rounds": 0,
       "accepted": 0,
@@ -2416,7 +2417,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 11.906827926635742
+      "seconds": 6.741618871688843
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x89c1b3807d4c67df034fffb62f3509561218d30b.sol",
@@ -2434,7 +2435,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 5.806336879730225
+      "seconds": 3.6130738258361816
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x806a6bd219f162442d992bdc4ee6eba1f2c5a707.sol",
@@ -2456,7 +2457,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 18.36265206336975
+      "seconds": 11.582216024398804
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x663e4229142a27f00bafb5d087e1e730648314c3.sol",
@@ -2481,7 +2482,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 54.567867040634155
+      "seconds": 31.92101287841797
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x84d9ec85c9c568eb332b7226a8f826d897e0a4a8.sol",
@@ -2499,7 +2500,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 27.155874013900757
+      "seconds": 16.179649114608765
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x8fd1e427396ddb511533cf9abdbebd0a7e08da35.sol",
@@ -2520,7 +2521,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 18.80878710746765
+      "seconds": 11.2344331741333
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x958a8f594101d2c0485a52319f29b2647f2ebc06.sol",
@@ -2538,7 +2539,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 26.242649793624878
+      "seconds": 15.696110010147095
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xa1fceeff3acc57d257b917e30c4df661401d6431.sol",
@@ -2556,29 +2557,9 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 34.770403146743774
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0xa46edd6a9a93feec36576ee5048146870ea2c3ae.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "planned",
-      "error": "",
-      "contract": "EBU",
-      "rounds": 1,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 9,
-      "findings_after": 9,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "equivalence: exploit not closed"
-      ],
-      "seconds": 35.29372525215149
+      "seconds": 23.109391927719116
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xb0510d68f210b7db66e8c7c814f22680f2b8d1d6.sol",
@@ -2596,30 +2577,27 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 24.168614149093628
+      "seconds": 16.758888959884644
     },
     {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0x9d06cbafa865037a01d322d3f4222fa3e04e5488.sol",
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0xa46edd6a9a93feec36576ee5048146870ea2c3ae.sol",
       "label": "unchecked_low_level_calls",
       "stage": "planned",
       "error": "",
-      "contract": "Delta",
-      "rounds": 4,
+      "contract": "EBU",
+      "rounds": 1,
       "accepted": 0,
       "runtime_delta": 0,
       "deploy_delta": 0,
-      "findings_before": 20,
-      "findings_after": 20,
+      "findings_before": 9,
+      "findings_after": 9,
       "resolved": [],
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
-        "patcher no-op",
-        "patcher no-op"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 57.98684906959534
+      "seconds": 23.605581998825073
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xb11b2fed6c9354f7aa2f658d3b4d7b31d8a13b77.sol",
@@ -2640,7 +2618,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 15.463252067565918
+      "seconds": 10.806400060653687
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xb37f18af15bafb869a065b61fc83cfc44ed9cc27.sol",
@@ -2662,7 +2640,30 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 15.899445056915283
+      "seconds": 11.264314889907837
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0x9d06cbafa865037a01d322d3f4222fa3e04e5488.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "planned",
+      "error": "",
+      "contract": "Delta",
+      "rounds": 4,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 20,
+      "findings_after": 20,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "seconds": 40.34390687942505
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xb620cee6b52f96f3c6b253e6eea556aa2d214a99.sol",
@@ -2697,7 +2698,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 21.45881986618042
+      "seconds": 14.74396276473999
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xbaa3de6504690efb064420d89e871c27065cdd52.sol",
@@ -2718,7 +2719,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 16.555373191833496
+      "seconds": 11.431057929992676
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xbebbfe5b549f5db6e6c78ca97cac19d1fb03082c.sol",
@@ -2739,7 +2740,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 15.784013986587524
+      "seconds": 11.226179122924805
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xd2018bfaa266a9ec0a1a84b061640faa009def76.sol",
@@ -2761,7 +2762,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 15.174654960632324
+      "seconds": 10.610291957855225
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xb7c5c5aa4d42967efe906e1b66cb8df9cebf04f7.sol",
@@ -2783,7 +2784,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 30.029489040374756
+      "seconds": 20.377182960510254
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xdb1c55f6926e7d847ddf8678905ad871a68199d2.sol",
@@ -2805,7 +2806,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 15.148740768432617
+      "seconds": 10.918123006820679
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xe4eabdca81e31d9acbc4af76b30f532b6ed7f3bf.sol",
@@ -2827,7 +2828,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 15.255197286605835
+      "seconds": 10.720307111740112
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xe82f0742a71a02b9e9ffc142fdcb6eb1ed06fb87.sol",
@@ -2849,7 +2850,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 15.675452947616577
+      "seconds": 11.20035696029663
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xd5967fed03e85d1cce44cab284695b41bc675b5c.sol",
@@ -2867,9 +2868,9 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 33.05686116218567
+      "seconds": 23.464543104171753
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xec329ffc97d75fe03428ae155fc7793431487f63.sol",
@@ -2890,7 +2891,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 19.084821939468384
+      "seconds": 12.481612920761108
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xe894d54dca59cb53fe9cbc5155093605c7068220.sol",
@@ -2908,9 +2909,9 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 42.44918990135193
+      "seconds": 29.686194896697998
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xf29ebe930a539a60279ace72c707cba851a57707.sol",
@@ -2930,7 +2931,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 20.68288779258728
+      "seconds": 14.815264701843262
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xf70d589d76eebdd7c12cc5eec99f8f6fa4233b9e.sol",
@@ -2952,7 +2953,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 19.484837293624878
+      "seconds": 14.888958930969238
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/etherpot_lotto.sol",
@@ -2974,17 +2975,17 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 83.37042117118835
+      "seconds": 60.78466606140137
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/king_of_the_ether_throne.sol",
@@ -3003,11 +3004,11 @@
       "exploits_closed": 0,
       "reject_reasons": [
         "patcher no-op",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 92.4354350566864
+      "seconds": 66.0431399345398
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/mishandled.sol",
@@ -3025,27 +3026,9 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 48.068482875823975
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/unchecked_return_value.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "compiled",
-      "error": "RuntimeError: solc failed for ReturnValue: res different compiler version (current compiler is 0.4.26+commit.4563c3fc.Darwin.appleclang - note that nightly builds are considered to be strictly less than the released version\npragma solidity 0.4.25;\n^---------------------^\n/var/folders/p_/mh8dt9c56b9_",
-      "contract": "",
-      "rounds": 0,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 0,
-      "findings_after": 0,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [],
-      "seconds": 5.031997919082642
+      "seconds": 30.99416494369507
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/lotto.sol",
@@ -3063,10 +3046,28 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 79.07747292518616
+      "seconds": 52.74439215660095
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/unchecked_return_value.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "compiled",
+      "error": "RuntimeError: solc failed for ReturnValue: res different compiler version (current compiler is 0.4.26+commit.4563c3fc.Darwin.appleclang - note that nightly builds are considered to be strictly less than the released version\npragma solidity 0.4.25;\n^---------------------^\n/var/folders/p_/mh8dt9c56b9_",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "seconds": 3.7389779090881348
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xe09b1ab8111c2729a76f16de96bc86a7af837928.sol",
@@ -3086,26 +3087,26 @@
       "reject_reasons": [
         "patcher no-op",
         "patcher no-op",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
         "patcher no-op",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
-        "patcher no-op",
-        "patcher no-op",
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
         "patcher no-op",
         "patcher no-op",
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
+        "equivalence: actor blind (undecided)",
+        "patcher no-op",
+        "patcher no-op",
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 315.0957262516022
+      "seconds": 221.47648525238037
     },
     {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0xf2570186500a46986f3139f65afedc2afe4f445d.sol",
@@ -3123,9 +3124,9 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [
-        "equivalence: exploit not closed"
+        "equivalence: actor blind (undecided)"
       ],
-      "seconds": 2834.941265821457
+      "seconds": 1571.492663860321
     }
   ]
 }
