@@ -70,13 +70,34 @@ class ContractRow:
                 and self.findings_after <= self.findings_before)
 
 
+class _Timeout(Exception):
+    pass
+
+
 def run_one(path_str: str, patcher: str, timeout: float) -> dict:
-    """Run the pipeline on one contract. Never raises: a crash is a datum."""
+    """Run the pipeline on one contract. Never raises: a crash is a datum.
+
+    `timeout` was accepted and never applied, so a single pathological contract could
+    stall a whole corpus run: one file held a 143-contract sweep for over an hour after
+    the other 142 had finished, and the run appeared hung rather than slow. A wall-clock
+    alarm bounds each contract and records the overrun as the datum it is.
+    """
+    import signal
+
     from solsmith.optimise import optimise
 
     path = Path(path_str)
     row = ContractRow(path=path_str, label=label_for(path))
     t0 = time.time()
+
+    def _fire(signum, frame):
+        raise _Timeout(f"exceeded {timeout:.0f}s")
+
+    # SIGALRM interrupts whatever the worker is blocked in, including a `forge` call,
+    # which is exactly where these runs stall.
+    if timeout > 0 and hasattr(signal, "SIGALRM"):
+        signal.signal(signal.SIGALRM, _fire)
+        signal.setitimer(signal.ITIMER_REAL, timeout)
     try:
         report = optimise(path, patcher_kind=patcher,
                           index_path=Path(".kgindex"),
@@ -99,6 +120,9 @@ def run_one(path_str: str, patcher: str, timeout: float) -> dict:
             row.stage = "planned"
         if row.accepted:
             row.stage = "verified"
+    except _Timeout as exc:
+        row.error = f"timeout: {exc}"
+        row.stage = "compiled"
     except Exception as exc:                                  # noqa: BLE001
         import traceback
 
@@ -117,6 +141,9 @@ def run_one(path_str: str, patcher: str, timeout: float) -> dict:
             row.stage = "parsed"
         else:
             row.stage = "compiled"
+    finally:
+        if timeout > 0 and hasattr(signal, "SIGALRM"):
+            signal.setitimer(signal.ITIMER_REAL, 0)
     row.seconds = time.time() - t0
     return row.__dict__
 

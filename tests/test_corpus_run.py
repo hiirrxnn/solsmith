@@ -168,3 +168,18 @@ def test_actor_blindness_is_undecided_not_a_failed_repair():
     assert _bucket("equivalence not established: mode=CONDITIONAL tier=T2_FUZZ "
                    "benign_equiv=True adversarial_divergent=False") \
         == "equivalence: exploit not closed"
+
+
+def test_a_timeout_is_recorded_as_its_own_outcome():
+    """`--timeout` was accepted and never applied, so one pathological contract could
+    stall a whole sweep -- a single file held a 143-contract run for over an hour after
+    the other 142 had finished, and the run looked hung rather than slow."""
+    import inspect
+
+    from scripts import run_corpus
+
+    src = inspect.getsource(run_corpus.run_one)
+    assert "setitimer" in src, "the timeout argument is still ignored"
+    assert "_Timeout" in src
+    # and it must be cancelled, or the alarm leaks into the next contract on the worker
+    assert "ITIMER_REAL, 0" in src
