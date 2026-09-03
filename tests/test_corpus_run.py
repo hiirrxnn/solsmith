@@ -151,3 +151,20 @@ def test_ordinary_failures_do_not_abort_the_run():
     q = {"error": "RuntimeError: daily free-tier quota exhausted for model 'x'"}
     assert not quota_exhausted([q, q, other])
     assert not quota_exhausted([{"error": ""}] * 5)
+
+
+def test_actor_blindness_is_undecided_not_a_failed_repair():
+    """"original was not exploitable" and "patched remains exploitable" are opposites.
+
+    The first means the actor could not reach the bug, so nothing was learned about the
+    repair. The second means the actor did reach it and the repair failed to close it.
+    Reporting both as "exploit not closed" attributes actor blindness to repairs -- 116
+    rejections on this corpus wearing the wrong label, against a measured actor reach of
+    only 34-35% on the classes concerned.
+    """
+    assert _bucket("equivalence not established: mode=CONDITIONAL tier=T2_FUZZ "
+                   "benign_equiv=True adversarial_divergent=False "
+                   "adversarial_blind=True") == "equivalence: actor blind (undecided)"
+    assert _bucket("equivalence not established: mode=CONDITIONAL tier=T2_FUZZ "
+                   "benign_equiv=True adversarial_divergent=False") \
+        == "equivalence: exploit not closed"

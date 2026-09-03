@@ -143,6 +143,11 @@ def _bucket(reason: str) -> str:
             return "equivalence: inconclusive"
         if "benign_equiv=false" in r:
             return "equivalence: benign divergence"
+        if "adversarial_blind=true" in r:
+            # The actor never exploited the *original*, so the round is undecided. It is
+            # not evidence about the repair, and counting it as one turns an actor's
+            # blind spot into a claim about patch quality.
+            return "equivalence: actor blind (undecided)"
         if "adversarial_divergent=false" in r:
             return "equivalence: exploit not closed"
         return "equivalence: other"

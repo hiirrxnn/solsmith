@@ -681,3 +681,17 @@ def test_the_legacy_path_names_adversarial_tests_after_their_function():
         src = path.read_text()
     assert "testAdv_add" in src
     assert "? on ?" not in src
+
+
+def test_a_blind_actor_is_recorded_separately_from_a_failed_repair():
+    """The harness asserts the original is exploitable before asserting the patch closes
+    it, and only the second is evidence about the repair."""
+    from solsmith.verify.equivalence import EquivalenceReport
+
+    blind = EquivalenceReport(mode=EquivalenceMode.CONDITIONAL, benign_equivalent=True,
+                              adversarial_divergent=False, adversarial_blind=True)
+    failed = EquivalenceReport(mode=EquivalenceMode.CONDITIONAL, benign_equivalent=True,
+                               adversarial_divergent=False)
+    assert "adversarial_blind=True" in blind.summary()
+    assert "adversarial_blind" not in failed.summary()
+    assert not blind.verified and not failed.verified

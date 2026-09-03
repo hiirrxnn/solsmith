@@ -91,6 +91,11 @@ class EquivalenceReport:
     tiers: list[TierResult] = field(default_factory=list)
     benign_equivalent: bool = False
     adversarial_divergent: bool | None = None   # only meaningful in CONDITIONAL mode
+    # True when the actor could not exploit the *original*. The obligation is then
+    # undecided rather than refuted: nothing was learned about the repair, and treating
+    # it as a failed repair is how an actor's blind spot becomes a claim about patch
+    # quality.
+    adversarial_blind: bool = False
 
     @property
     def strongest_conclusive(self) -> Tier | None:
@@ -119,6 +124,8 @@ class EquivalenceReport:
                 f"benign_equiv={self.benign_equivalent}"]
         if self.mode is EquivalenceMode.CONDITIONAL:
             bits.append(f"adversarial_divergent={self.adversarial_divergent}")
+            if self.adversarial_blind:
+                bits.append("adversarial_blind=True")
         if tier is None:
             # Nothing concluded. The interesting fact is then *why* -- nearly always a
             # harness that failed to compile or a solver that gave up -- and it lives in
@@ -184,6 +191,9 @@ class EquivalenceVerifier:
             report.adversarial_divergent = bool(
                 (t2.counterexample or {}).get("adversarial_divergence")
             )
+            report.adversarial_blind = bool(
+                (t2.counterexample or {}).get("adversarial_blind")
+            )
 
         # ---- T3: symbolic, only when the function is inside the budget -------------
         if symbolic_eligible:
@@ -225,6 +235,7 @@ class EquivalenceVerifier:
                               detail=(proc.stderr or proc.stdout)[-2000:], elapsed_s=elapsed)
 
         benign_ok, adv_seen, ce = True, False, None
+        adv_blind = False
         for _suite, payload in results.items():
             for name, r in payload.get("test_results", {}).items():
                 ok = r.get("status") == "Success"
@@ -232,8 +243,18 @@ class EquivalenceVerifier:
                     benign_ok = False
                     ce = {"test": name, "reason": r.get("reason"),
                           "counterexample": r.get("counterexample")}
-                if name.startswith("testAdv") and ok:
-                    adv_seen = True
+                if name.startswith("testAdv"):
+                    if ok:
+                        adv_seen = True
+                    # Which assertion failed decides what was learned, and the two are
+                    # opposite. "original was not exploitable" means the actor could not
+                    # reach the bug, so the round is *undecided* -- it says nothing about
+                    # the repair. "patched contract remains exploitable" means the actor
+                    # did reach it and the repair failed to close it. Reporting both as
+                    # "exploit not closed" attributes actor blindness to repairs, and on
+                    # this corpus that is 116 rejections wearing the wrong label.
+                    elif "not exploitable" in (r.get("reason") or ""):
+                        adv_blind = True
 
         if not benign_ok:
             return TierResult(Tier.T2_FUZZ, Outcome.VIOLATED,
@@ -242,7 +263,8 @@ class EquivalenceVerifier:
         return TierResult(
             Tier.T2_FUZZ, Outcome.HOLDS,
             detail=f"{self.fuzz_runs} runs, no benign divergence",
-            counterexample={"adversarial_divergence": adv_seen}
+            counterexample={"adversarial_divergence": adv_seen,
+                            "adversarial_blind": adv_blind}
             if mode is EquivalenceMode.CONDITIONAL else None,
             elapsed_s=elapsed,
         )
