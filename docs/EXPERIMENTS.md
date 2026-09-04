@@ -150,6 +150,32 @@ Caveats: the LLM arm is 139/143 contracts, and an LLM is not deterministic even 
 temperature 0 -- an earlier reentrancy-class pair verified 6 and then 5. Treat the
 verified counts as a range of about ±1 per class.
 
+### A correct fix that bought nothing, and what that says about the numbers
+
+`_actor_arg` gave every uint parameter the wager expression, so `Put(uint _unlockTime)`
+was funded with `1 ether` *as a timestamp*: the attacker locked its own deposit until
+10^18 seconds after the epoch, and `Collect` -- guarded by `now > acc.unlockTime` -- did
+nothing for the rest of the run. The generated payload is now `Put(uint256), 0`, which is
+right, and it is verified at the payload level.
+
+**It did not move the corpus number.** Verified went 31 -> 30 and blindness 85 -> 82.
+U_BANK stays blind for a further reason not yet diagnosed, and the classes moved by less
+than a contract each (`unchecked_low_level_calls` 21% -> 19%, which is 11 contracts
+against 10).
+
+Two things follow, and both belong in the write-up.
+
+**Single-run corpus numbers carry run-to-run variation of roughly ±1 verified.** The fuzz
+campaign is stochastic and several contracts sit near the boundary. Differences of one or
+two should not be reported as effects. The gains worth claiming from this sequence are the
+ones that moved a class by a third or more -- `access_control` 0 -> 33%,
+`unchecked_low_level_calls` 2 -> 21%, `reentrancy` 19 -> 35% -- not the totals.
+
+**Being right about a mechanism does not make it the binding one.** A deadline is not an
+amount and the old behaviour was a defect; fixing it simply revealed that something else
+holds U_BANK. Committing it with an honest "no measured effect" is better than quietly
+folding it into a headline it did not earn.
+
 ### The classes that stay at zero, and why
 
 Four classes verify nothing, and they do so for two quite different reasons. Only one of
