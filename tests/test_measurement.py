@@ -973,3 +973,35 @@ def test_the_stake_clears_a_minimum_read_from_storage():
     assert "function _stake(" in src
     assert "_stake(hint)" in src, "the stake must be computed from the storage hints"
     assert "100 ether" in src, "implausibly large slots must be ignored"
+
+
+def test_bytecode_deployment_appends_constructor_arguments():
+    """The typed path writes `new Orig(address(this))`; the bytecode path appended
+    nothing, so a constructor expecting arguments read zeros. `Phishable(address _owner)`
+    was deployed with `owner == address(0)`, its `require(tx.origin == owner)` could
+    never pass, and the contract was reported un-exploitable -- when in fact nobody owned
+    it. `address(this)` is only known at run time, so it cannot be baked into the hex
+    literal and has to be concatenated."""
+    import inspect
+
+    from solsmith.verify import harness_gen
+
+    src = inspect.getsource(harness_gen)
+    assert "bytes.concat(ORIG_CODE, {ctor_encoded})" in src
+    assert "bytes.concat(PATCHED_CODE, {ctor_encoded})" in src
+
+
+def test_encoded_ctor_args_are_empty_without_a_constructor():
+    from solsmith.verify.harness_gen import ctor_encoded_args
+
+    assert ctor_encoded_args(None) == '""'
+
+
+def test_the_victim_initiates_the_transaction():
+    """`require(tx.origin == owner)` is a vulnerability precisely because the owner can
+    be induced to call an attacker's contract, which then calls the target with
+    `tx.origin` still the owner. Foundry's default `tx.origin` is its own sender, so the
+    check simply failed and every tx.origin contract reported its exploit unreachable."""
+    src = generate("H", EquivalenceMode.CONDITIONAL, "V", "V", "./o/V.sol", "./p/V.sol",
+                   _eps(), fallback_target="withdraw")
+    assert "vm.prank(address(this), address(this));" in src

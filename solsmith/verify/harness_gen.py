@@ -125,6 +125,25 @@ _CTOR_DEFAULTS = {
 }
 
 
+def ctor_encoded_args(contract) -> str:
+    """The constructor's arguments as appended calldata, for bytecode deployment.
+
+    The typed path writes `new Orig(address(this))`; the bytecode path called
+    `_deploy(ORIG_CODE, 0)` and appended nothing, so a constructor expecting arguments
+    read zeros. `Phishable(address _owner)` was therefore deployed with `owner ==
+    address(0)`, its `require(tx.origin == owner)` could never pass, and the contract was
+    reported un-exploitable -- when in fact nobody owned it.
+
+    Creation bytecode takes its arguments as ABI-encoded bytes appended to the code,
+    which is what `bytes.concat` does here, and `address(this)` is only known at run time
+    so it cannot be baked into the hex literal.
+    """
+    if contract is None:
+        return '""'
+    args = default_ctor_args(contract)
+    return f"abi.encode({args})" if args else '""'
+
+
 def constructor_value_option(contract) -> str:
     """The value call option for `new C{value: 1 ether}()`, or empty when non-payable.
 
@@ -327,8 +346,8 @@ contract {name} is Test {{
 
     function setUp() public {{
         vm.deal(address(this), 1000 ether);
-        a = _deploy(ORIG_CODE, {ctor_value});
-        b = _deploy(PATCHED_CODE, {ctor_value});
+        a = _deploy(bytes.concat(ORIG_CODE, {ctor_encoded}), {ctor_value});
+        b = _deploy(bytes.concat(PATCHED_CODE, {ctor_encoded}), {ctor_value});
         vm.deal(a, 10 ether);
         vm.deal(b, 10 ether);
         vm.deal(BENIGN, 100 ether);
@@ -353,8 +372,8 @@ contract {name} is Test {{
 
     function setUp() public {{
         vm.deal(address(this), 1000 ether);
-        a = _deploy(ORIG_CODE, {ctor_value});
-        b = _deploy(PATCHED_CODE, {ctor_value});
+        a = _deploy(bytes.concat(ORIG_CODE, {ctor_encoded}), {ctor_value});
+        b = _deploy(bytes.concat(PATCHED_CODE, {ctor_encoded}), {ctor_value});
         vm.deal(a, 10 ether);
         vm.deal(b, 10 ether);
 {actor_init}        vm.deal(BENIGN, 100 ether);
@@ -608,6 +627,18 @@ _ATTEMPT_HELPER = """
             // guess and the wager-shaped probe finds no entrypoint at all.
             vm.warp(t0 + i);
             vm.roll(b0 + i);
+            // The victim initiates the transaction that reaches the attacker.
+            //
+            // `require(tx.origin == owner)` is a vulnerability precisely because the
+            // owner can be induced to call an attacker's contract, which then calls the
+            // target with `tx.origin` still the owner. Foundry's default `tx.origin` is
+            // its own sender, so the check simply failed and every `tx.origin` contract
+            // -- `phishable`, `mycontract` -- reported its exploit unreachable. Setting
+            // both sender and origin to this harness, which deploys and therefore owns
+            // the target, is what poses the question the class is about. A repair that
+            // moves to `msg.sender` still refuses the attacker, so the two contracts
+            // remain distinguishable, which is the point.
+            vm.prank(address(this), address(this));
             (bool ok, bytes memory ret) = atk.call(
                 abi.encodeWithSignature("attack(address,uint256[])",
                                         target, _readSlots(target)));
@@ -880,6 +911,9 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
              findings: list[dict] | None = None, pragma: str = "^0.8.20",
              ctor_args: str = "", n_slots: int = 16,
              etch_source: str = "", ctor_value: str = "0",
+             # Only the bytecode templates consume this; the typed path writes the
+             # arguments straight into `new Orig(...)`.
+             ctor_encoded: str = '""',
              ctor_value_opt: str = "", fallback_target: str = "",
              pattern_ids: list[str] | None = None,
              actor_names: list[str] | None = None) -> str:
@@ -1635,6 +1669,7 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
         functions=eps, findings=findings, pragma=pragma, ctor_args=ctor_args,
         n_slots=n_slots, etch_source=original_source,
         ctor_value=constructor_value(slither_contract),
+        ctor_encoded=ctor_encoded_args(slither_contract),
         ctor_value_opt=constructor_value_option(slither_contract),
         fallback_target=drain_hint, pattern_ids=pattern_ids,
     )
@@ -1651,6 +1686,7 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
         body = dict(
             pragma="^0.8.20", name=f"SolSmith{contract}Diff",
             ctor_value=constructor_value(slither_contract),
+            ctor_encoded=ctor_encoded_args(slither_contract),
             orig_code=creation_bytecode(original_source, contract, solc_bin),
             patched_code=creation_bytecode(patched_source, contract, solc_bin),
             diff_tests=render_diff_tests(eps, mode),
