@@ -1,0 +1,109 @@
+# Demo script
+
+Fifteen minutes, three acts. Each act answers one question, and each ends on a
+number rather than a claim.
+
+## Before she arrives
+
+```bash
+docker start solsmith-neo4j            # the graph; ~40s to accept connections
+.venv/bin/python -m solsmith.cli serve # http://127.0.0.1:8000
+```
+
+Check both are up:
+
+```bash
+.venv/bin/python scripts/graph_report.py | tail -20
+```
+
+Have a second terminal open at the repo root. Have `docs/EXPERIMENTS.md` open in
+an editor for the follow-up questions.
+
+---
+
+## Act 1 — "What does it do?"  (5 min, the browser)
+
+Load **Staking** from the dropdown and press **Optimise**. Talk over the ~90s.
+
+The contract is built so the two rewrites genuinely interfere: `claim()` is both a
+storage-caching candidate *and* a CEI violation, and applying both naively breaks an
+event. Say that before it finishes, so the result lands.
+
+Point at, in order:
+
+1. **PIPELINE** — it scaffolds a real Foundry project, measures a real gas baseline,
+   runs Slither. Nothing is simulated.
+2. **The plan, and the exclusions.** Every pattern it *didn't* apply is listed with the
+   precondition that failed. This is the knowledge graph reasoning, visible.
+3. **Retrieved from the knowledge graph** — real functions from real Etherscan
+   contracts, with a trust score from how often that construction appears across the
+   corpus.
+4. **The verdict.** `claim()` accepts as CONDITIONAL with **exploit-closed** at
+   `T2_FUZZ`; `shareOf()` accepts as STRICT at `T3_SYMBOLIC` for -88 gas.
+5. **VERIFIED DIFF** — and the word *verified* is the point of act 2.
+
+## Act 2 — "Why should I believe the fix is real?"  (5 min)
+
+The argument, in order:
+
+- Everyone else checks a repair by re-running a **scanner**. We tested that:
+  five different fix strategies on one contract, **all five report Slither 1 -> 0
+  findings**, and three of them ship a contract with a broken feature. A scanner
+  cannot tell a working fix from a broken one.
+- So we compare **behaviour** instead. Two obligations:
+  - *forall benign inputs*, the two contracts agree — thousands of fuzzed inputs,
+    same outputs, same balances, same events;
+  - *exists an adversarial input* where they differ — an attacker contract that
+    **actually robs the original and actually fails against the patch**.
+- The second half is the contribution. Without it, deleting a function is a "fix":
+  the scanner is happy, nothing is broken, and nothing has been proven.
+
+Then the number that makes the case:
+
+> Of 187 patches a real LLM produced, **51 changed observable behaviour for honest
+> users** while still silencing the scanner. A scanner-based tool ships all fifty-one.
+
+## Act 3 — "Does it work at scale?"  (5 min, terminal)
+
+```bash
+.venv/bin/python -c "
+import json; d=json.load(open('rq1-smartbugs-deterministic.json'))
+print(json.dumps(d['summary']['funnel'], indent=2))"
+```
+
+143 real hacked contracts from SmartBugs. Report the funnel honestly -- the losses
+before any patch is attempted are Slither's and the corpus's, not the tool's.
+
+Headline: **every verified repair has its exploit demonstrated and then demonstrably
+blocked.** No repair is claimed on a scanner's say-so.
+
+If she asks what is *not* done, answer straight -- it is the strongest thing you can
+say:
+
+- `front_running` and `denial_of_service` have **no repair pattern defined**. Declared
+  scope, not a silent gap.
+- The binding constraint is the **attacker's reach**, not the patcher. When the actor
+  cannot rob the original we record *undecided*, never *fixed*. Most recent work has
+  been teaching it to get in, which took reentrancy from 19% to 65%.
+- The LLM arm needs a paid key to iterate; the free tier is ~one corpus run per day.
+
+---
+
+## If something breaks
+
+| symptom | cause | fix |
+|---|---|---|
+| graph stages fail | Neo4j container stopped | `docker start solsmith-neo4j`, wait 40s |
+| `ServiceUnavailable` | Docker Desktop not running | `open -a Docker`, then the above |
+| LLM patcher errors | free-tier quota spent | demo with `--patcher deterministic` |
+| a shell script dies on an arm64 wheel | Intel Homebrew bash under Rosetta | scripts re-exec themselves; see `scripts/e2e.sh` |
+
+**Fall back to `--patcher deterministic` for the live demo.** It needs no API key, no
+network, and produces the same verified result on `Staking` and `Vault`. Show the LLM
+only if quota is confirmed available that morning.
+
+## One-liner if she asks for the thesis in a sentence
+
+> An LLM optimises gas and repairs vulnerabilities using a knowledge graph of 97,000
+> real functions, and every change is kept only if honest users cannot tell the
+> difference *and* an attacker who could rob the original no longer can.
