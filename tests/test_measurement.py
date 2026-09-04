@@ -958,7 +958,7 @@ def test_the_actor_can_let_time_pass_between_funding_and_draining():
     assert "function _tick()" in src
     assert 'warp(uint256)' in src
     # The placeholder is already substituted here, so anchor on the rendered fund call.
-    fund = src.index("_stake(hint)}")
+    fund = src.index("t.call{value: wager}")
     assert 0 < src.index("_tick();", fund) - fund < 200, "tick must follow the fund call"
 
 
@@ -970,9 +970,24 @@ def test_the_stake_clears_a_minimum_read_from_storage():
     from solsmith.verify.harness_gen import select_attackers
 
     src = select_attackers(None, ["vuln.cei_reorder"])[0][1]
-    assert "function _stake(" in src
-    assert "_stake(hint)" in src, "the stake must be computed from the storage hints"
+    assert "function _threshold(" in src
+    assert "_threshold(hint)" in src, "the escalation must come from the storage hints"
     assert "100 ether" in src, "implausibly large slots must be ignored"
+
+
+def test_the_default_wager_is_tried_before_the_threshold():
+    """Order matters and the obvious order is wrong. Deriving the stake from storage and
+    using it *instead of* the default overshoots on any pool-shaped contract: the
+    qualifying slot is `totalDeposits`, the attacker matches the whole pool, and a
+    proportional payout leaves no profit to show. Both `Vault` and `Staking` stopped
+    being exploitable that way."""
+    from solsmith.verify.harness_gen import select_attackers
+
+    src = select_attackers(None, ["vuln.cei_reorder"])[0][1]
+    wagers = src.index("wagers = [")
+    line = src[wagers:wagers + 120]
+    assert line.index("1 ether") < line.index("_threshold("), \
+        "the default wager must be attempted first"
 
 
 def test_bytecode_deployment_appends_constructor_arguments():
