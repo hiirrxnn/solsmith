@@ -245,11 +245,19 @@ to exploit the *original* — the round was undecided, not refuted. Across the w
 the pipeline had never once produced a patch an actor showed was ineffective. Counting
 those as failed repairs charged the patcher for the actor's blind spots.
 
-An earlier single-class LLM comparison stands and is worth keeping: on `reentrancy` the
-model attempted 2.7x more than the rule-based double and verified fewer, because **26 of
-its 69 patches changed observable behaviour on honest input** while still silencing the
-detector. A system that verifies with a static analyser ships every one of them. See
-`docs/EXPERIMENTS.md` for the funnel, the per-class table and the caveats.
+**RQ4, both arms over the same 143 contracts.** The rule-based ablation verifies 41 of
+117 attempts (**35%**); the LLM verifies 31 of 191 (**16%**). The model attempts 1.6x as
+often and repairs 24% fewer, because **50 of its 191 patches changed observable behaviour
+on honest input** while still silencing the detector — against the rule-based patcher's
+2. A system that verifies with a static analyser ships all fifty.
+
+It still earns its place: no-ops fall from 221 to 44, and three contracts verify that no
+hand-written rule reaches — including one whose state write sits inside the call's
+success branch, a shape the deterministic CEI rule correctly refuses to touch.
+
+The metric that follows is **survival rate, not repair count**. A stronger model raises
+the denominator; only a more faithful one raises the ratio. See `docs/EXPERIMENTS.md`
+for the funnel, the per-class table and the caveats.
 
 ### The graph, live
 

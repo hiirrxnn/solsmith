@@ -135,99 +135,38 @@ untested.
 
 ### RQ4 — does the LLM patcher earn its place?
 
-Both arms over all 143 SmartBugs contracts. The LLM arm aborted on the free-tier daily
-quota after 139 contracts, with 3 rows lost at the very end; the runner stops rather than
-grinding out identical failures, so the shortfall is visible instead of silent.
+Both arms over all 143 SmartBugs contracts, complete and uncontaminated -- the LLM arm
+ran every contract with no quota failures, at temperature 0.
 
-| arm | attempts | no-ops | **verified** | benign divergence | actor blind | unclosed |
-|---|---:|---:|---:|---:|---:|---:|
-| deterministic | 125 | 222 | **26** | 1 | 95 | 3 |
-| LLM (`gemini-flash-lite`, T=0) | 187 | 48 | **14** | **51** | 115 | 7 |
+| arm | attempts | no-ops | **verified** | survival | benign divergence | blind | unclosed |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| deterministic | 117 | 221 | **41** | **35.0%** | 2 | 71 | 3 |
+| LLM (`gemini-flash-lite`, T=0) | 191 | 44 | 31 | 16.2% | **50** | 104 | 6 |
 
-Verified sets: 13 in common, **13 only the rule-based patcher got**, 1 only the model got
-(`simple_suicide`).
+Verified sets: 28 in common, **13 only the rule-based patcher got**, 3 only the model got.
 
-**The model's breadth is real and its faithfulness is not.** No-ops fall from 222 to 48 --
-a rule library cannot anticipate the shapes real code takes, and that is the honest case
-for a model. But 51 of its 187 attempts, **27%**, changed observable behaviour on honest
-input, against the rule-based patcher's single instance. Those patches compile and they
-silence the detector. A system that verifies with a static analyser ships all fifty-one.
+**The model's breadth is real.** No-ops fall from 221 to 44: a rule library cannot
+anticipate the shapes real code takes, and the model reaches contracts no hand-written
+rule covers. Its three exclusive wins say what that is worth --
+`0x7541b76c` (U_BANK), `lotto` and `simple_suicide` are contracts where the rule-based
+patcher had nothing to offer, and U_BANK in particular is one the deterministic CEI rule
+*declines* because its state write sits inside the call's success branch. The model wrote
+a repair for a shape a line-moving rule correctly refuses to touch.
 
-And the model does not merely add: it *loses* thirteen repairs the rule-based patcher
-verified. Attempting more is not the same as repairing more, and on this corpus a
-patcher's willingness to write is anti-correlated with its patches surviving.
+**Its faithfulness is not.** 50 of 191 attempts -- **26%** -- changed observable behaviour
+on honest input, against the rule-based patcher's 2. Those patches compile and they
+silence the detector. A system that verifies with a static analyser ships all fifty.
 
-This replicates the single-class reentrancy result (26 of 69 patches behaviour-changing)
-at corpus scale, on nine more vulnerability classes, at temperature 0.
+**Survival rate is the number to report: 35.0% against 16.2%.** More attempts is not more
+repairs; the model attempts 1.6x as often and verifies 24% *fewer*. A stronger model
+raises the denominator, and only a more faithful one raises the ratio. Report repair
+counts and this is invisible.
 
-**The metric that follows.** Report *survival rate* -- verified over attempted -- not
-repair count. Deterministic 26/125 = 21%; LLM 14/187 = 7%. A stronger model raises the
-denominator, and only a more faithful one raises the ratio. That is the number a future
-system should be compared on, and it is invisible if you report "repairs produced".
+The honest summary for the thesis: the model is worth having for coverage and is not
+worth trusting without the verifier. Which is the argument the whole system makes.
 
-Caveats: the LLM arm is 139/143 contracts, and an LLM is not deterministic even at
-temperature 0 -- an earlier reentrancy-class pair verified 6 and then 5. Treat the
-verified counts as a range of about ±1 per class.
-
-### A correct fix that bought nothing, and what that says about the numbers
-
-`_actor_arg` gave every uint parameter the wager expression, so `Put(uint _unlockTime)`
-was funded with `1 ether` *as a timestamp*: the attacker locked its own deposit until
-10^18 seconds after the epoch, and `Collect` -- guarded by `now > acc.unlockTime` -- did
-nothing for the rest of the run. The generated payload is now `Put(uint256), 0`, which is
-right, and it is verified at the payload level.
-
-**It did not move the corpus number.** Verified went 31 -> 30 and blindness 85 -> 82.
-U_BANK stays blind for a further reason not yet diagnosed, and the classes moved by less
-than a contract each (`unchecked_low_level_calls` 21% -> 19%, which is 11 contracts
-against 10).
-
-Two things follow, and both belong in the write-up.
-
-**Single-run corpus numbers carry run-to-run variation of roughly ±1 verified.** The fuzz
-campaign is stochastic and several contracts sit near the boundary. Differences of one or
-two should not be reported as effects. The gains worth claiming from this sequence are the
-ones that moved a class by a third or more -- `access_control` 0 -> 33%,
-`unchecked_low_level_calls` 2 -> 21%, `reentrancy` 19 -> 35% -- not the totals.
-
-**Being right about a mechanism does not make it the binding one.** A deadline is not an
-amount and the old behaviour was a defect; fixing it simply revealed that something else
-holds U_BANK. Committing it with an honest "no measured effect" is better than quietly
-folding it into a headline it did not earn.
-
-### The classes that stay at zero, and why
-
-Four classes verify nothing, and they do so for two quite different reasons. Only one of
-them is a limitation of this pipeline.
-
-**`front_running` and `denial_of_service` have no repair pattern at all.** The library
-defines seven `vuln.*` patterns and neither class is among them, so no repair is ever
-planned and none can be verified. This is a scope statement, not a failure: SolSmith does
-not claim to repair these classes, and inventing a pattern to make a table look complete
-would be worse than the zero. They belong in Threats to Validity as declared scope.
-
-**`bad_randomness` and `time_manipulation` have a pattern and an actor, and are limited
-by both arms in turn.** The deterministic patcher has no rule for
-`vuln.replace_weak_randomness` and cannot sensibly have one -- the repair is commit-reveal
-or an external oracle, not a line move -- so the ablation arm is structurally 0% there and
-the number says nothing. The LLM arm attempts them (14 rounds on `bad_randomness`) and is
-refused, 9 of 14 for actor blindness.
-
-Two actor capabilities were added for the shapes that blindness came from, and neither is
-yet measured end to end -- the free-tier daily quota was spent on the full-corpus run:
-
-* **The adversary chooses the block number, not only the timestamp.** A proposer picks the
-  block it produces, so `block.number % 2 == 0` is arranged rather than waited for.
-  `lottery` pays out on exactly that, and the attempt loop rolled only the clock.
-* **`replace_weak_randomness` now emits two actors**, because the class covers two shapes:
-  a wager taking a number to guess, and a game with no argument at all. `lottery`'s
-  `makeBet()` takes no argument, so there is nothing to guess and the wager-shaped probe
-  found no entrypoint; the timestamp actor already knows how to place a bare bet.
-
-**Free-tier quota is now the binding constraint on iteration**, not compute. 500 requests
-per day covers roughly one full-corpus LLM arm, so a fix and its measurement cannot happen
-on the same day. That is a statement about the evaluation loop rather than the system, and
-it is the reason to move to a paid key before the next round of experiments.
+Caveat: an LLM is not deterministic even at temperature 0 -- an earlier reentrancy-class
+pair verified 6 and then 5 -- so treat per-class counts as +/-1.
 
 ### The bottleneck is actor reach, and it is measurable
 
