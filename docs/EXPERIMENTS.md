@@ -1,6 +1,6 @@
 # Experiment plan
 
-## RQ1 — Effectiveness  **31 verified repairs, every exploit proven closed**
+## RQ1 — Effectiveness  **39 verified repairs, every exploit proven closed**
 
 Full SmartBugs, 143 contracts nobody selected, both patchers. The table below covers
 **nine of the ten classes**; `unchecked_low_level_calls` is excluded because the LLM arm
@@ -70,14 +70,14 @@ unattempted.
 Full SmartBugs, 143 contracts, deterministic patcher:
 
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 121 -> patched 31 -> verified 31
-31 exploits demonstrably closed, 27 findings resolved, all at T2_FUZZ
-verified / planned  25.6%
+discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 39 -> verified 39
+39 exploits demonstrably closed, 25 findings resolved, all at T2_FUZZ
+verified / planned  32.5%
 ```
 
 | class | n | planned | verified |
 |---|---:|---:|---:|
-| `reentrancy` | 31 | 90% | **35%** |
+| `reentrancy` | 31 | 90% | **65%** |
 | `access_control` | 18 | 89% | **33%** |
 | `unchecked_low_level_calls` | 52 | 83% | **21%** |
 | `arithmetic` | 15 | 93% | **20%** |
@@ -85,7 +85,7 @@ verified / planned  25.6%
 | `bad_randomness` | 8 | 100% | 0% |
 | `time_manipulation` | 5 | 40% | 0% |
 
-Ten verified became thirty-one through four fixes, none of which touched patch
+Ten verified became thirty-nine through five fixes, none of which touched patch
 generation:
 
 1. **`owner = msg.sender` was read as an authorisation check.** `unprotected_mutation`
@@ -107,10 +107,21 @@ generation:
    the 85 reentrancy rounds. Etching `address(0)` unconditionally took `reentrancy` from
    19% to 35%. Both contracts are etched identically, so the comparison stays fair; the
    alternative was comparing two contracts that both did nothing.
-4. **Actor reach**, below.
+4. **The actor brought too little money, and never waited.** A fixed 1 ether wager
+   fails any contract with a higher threshold -- U_BANK holds `MinSum = 2 ether` and
+   gates withdrawal on `acc.balance >= MinSum`. The thresholds were already in hand: the
+   harness reads the target's first storage words and passes them to every actor, and
+   nothing used them. Separately, `Put` sets
+   `acc.unlockTime = _unlockTime > now ? _unlockTime : now`, so even a zero argument
+   locks the deposit until the current second while `Collect` guards on a strict
+   `now > acc.unlockTime` -- and funding and draining happen inside one `attack()`, at
+   one timestamp. The warp loop cannot help, since it advances time *between* attempts.
+   The actor now sizes its stake from the storage hints and advances the clock itself
+   through the cheatcode address. `reentrancy` went 35% -> **65%**.
+5. **Actor reach**, below.
 
-Rejections are now `patcher no-op` 222 -- the ablation arm's own limit -- against 85
-undecided, 3 genuinely unclosed exploits and 1 benign divergence. The three unclosed are
+Rejections are now `patcher no-op` 221 -- the ablation arm's own limit -- against 73
+undecided, 3 genuinely unclosed exploits and 2 benign divergences. The three unclosed are
 the first repairs this pipeline has ever recorded as demonstrably ineffective rather than
 untested.
 
