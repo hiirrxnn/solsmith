@@ -1,6 +1,6 @@
 # Experiment plan
 
-## RQ1 — Effectiveness  **39 verified repairs, every exploit proven closed**
+## RQ1 — Effectiveness  **41 verified repairs, every exploit proven closed**
 
 Full SmartBugs, 143 contracts nobody selected, both patchers. The table below covers
 **nine of the ten classes**; `unchecked_low_level_calls` is excluded because the LLM arm
@@ -70,22 +70,22 @@ unattempted.
 Full SmartBugs, 143 contracts, deterministic patcher:
 
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 39 -> verified 39
-39 exploits demonstrably closed, 25 findings resolved, all at T2_FUZZ
-verified / planned  32.5%
+discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 41 -> verified 41
+41 exploits demonstrably closed, 27 findings resolved, all at T2_FUZZ
+verified / planned  34.2%
 ```
 
 | class | n | planned | verified |
 |---|---:|---:|---:|
 | `reentrancy` | 31 | 90% | **65%** |
-| `access_control` | 18 | 89% | **33%** |
+| `access_control` | 18 | 83% | **44%** |
 | `unchecked_low_level_calls` | 52 | 83% | **21%** |
 | `arithmetic` | 15 | 93% | **20%** |
 | `denial_of_service` | 6 | 50% | 0% |
 | `bad_randomness` | 8 | 100% | 0% |
 | `time_manipulation` | 5 | 40% | 0% |
 
-Ten verified became thirty-nine through five fixes, none of which touched patch
+Ten verified became forty-one through six fixes, none of which touched patch
 generation:
 
 1. **`owner = msg.sender` was read as an authorisation check.** `unprotected_mutation`
@@ -118,9 +118,17 @@ generation:
    one timestamp. The warp loop cannot help, since it advances time *between* attempts.
    The actor now sizes its stake from the storage hints and advances the clock itself
    through the cheatcode address. `reentrancy` went 35% -> **65%**.
-5. **Actor reach**, below.
+5. **Legacy contracts were deployed without their constructor arguments, and the
+   attacker rather than the victim sent the transaction.** Creation bytecode takes its
+   arguments as ABI-encoded bytes appended to the code and nothing was appended, so
+   `Phishable(address _owner)` was deployed with `owner == address(0)` and its
+   `require(tx.origin == owner)` could never pass. Separately, a `tx.origin` check is a
+   vulnerability *because* the owner can be induced to call an attacker's contract --
+   the harness now sends as itself, since it deploys the target and therefore owns it.
+   `access_control` went 33% -> **44%**.
+6. **Actor reach**, below.
 
-Rejections are now `patcher no-op` 221 -- the ablation arm's own limit -- against 73
+Rejections are now `patcher no-op` 221 -- the ablation arm's own limit -- against 71
 undecided, 3 genuinely unclosed exploits and 2 benign divergences. The three unclosed are
 the first repairs this pipeline has ever recorded as demonstrably ineffective rather than
 untested.

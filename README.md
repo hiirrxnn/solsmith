@@ -219,23 +219,23 @@ taken has to be explicit.
 - the LLM patcher, end to end against a real model, over the full SmartBugs corpus
 
 **RQ1, at corpus scale.** Over all 143 SmartBugs contracts the pipeline verifies
-**26 repairs with the exploit demonstrably closed**, every one at `T2_FUZZ`:
+**41 repairs with the exploit demonstrably closed**, every one at `T2_FUZZ`:
 
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 122 -> patched 26 -> verified 26
-26 exploits demonstrably closed, 29 findings resolved
+discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 41 -> verified 41
+41 exploits demonstrably closed, 27 findings resolved
 ```
 
 | class | n | verified |
 |---|---:|---:|
-| `access_control` | 18 | **33%** |
-| `unchecked_low_level_calls` | 52 | **21%** |
-| `arithmetic` | 15 | **20%** |
-| `reentrancy` | 31 | 19% |
+| `reentrancy` | 31 | **65%** |
+| `access_control` | 18 | **44%** |
+| `arithmetic` | 15 | 20% |
+| `unchecked_low_level_calls` | 52 | 19% |
 
 That is with the *deterministic* patcher — a rule-based test double that is explicitly
-not a contribution — so `patcher no-op` is still the dominant rejection at 222. The
-number rose from 10 to 26 without touching patch generation at all: the binding
+not a contribution — so `patcher no-op` is still the dominant rejection at 221. The
+number rose from 10 to 41 without touching patch generation at all: the binding
 constraint was the verifier's ability to *pose* the adversarial question, not the
 patcher's ability to answer it.
 
