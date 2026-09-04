@@ -3,11 +3,18 @@
 Knowledge-graph-guided, dual-loop verified **joint gas optimization and security repair**
 for Solidity.
 
-M.Tech project skeleton. The core claim: post-generation contract refinement is a
-*constrained optimization* problem, not a rewriting problem —
+M.Tech project. The core claim: post-generation contract refinement is a *constrained
+optimization* problem, not a rewriting problem —
 
 > minimise gas **and** eliminate vulnerabilities, subject to behavioural-equivalence
 > constraints that differ per patch type.
+
+Running end to end on 143 historically vulnerable contracts from SmartBugs, against a
+211,941-node knowledge graph built from 97,013 functions of real Etherscan Solidity.
+**Every repair it accepts has had its exploit demonstrated against the original and then
+demonstrably blocked by the patch** — no repair is claimed on a static analyser's
+say-so. `docs/EXPERIMENTS.md` carries the funnel, the per-class table and the caveats;
+`docs/DEMO.md` is a fifteen-minute walkthrough.
 
 ## Why this is not just "GasAgent + SCPatcher"
 
