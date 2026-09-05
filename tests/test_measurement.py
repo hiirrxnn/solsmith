@@ -1106,3 +1106,20 @@ def test_a_contract_that_can_be_paid_into_is_not_seeded():
     assert not has_funding_path(inert_eps)
     assert render_balance_seeds(_C(), 1, eps=payable_eps) == ""
     assert render_balance_seeds(_C(), 1, eps=inert_eps) != ""
+
+
+def test_the_arithmetic_actor_detects_subtractive_accumulators():
+    """Looking only for a slot that *increased* halves the vulnerability class.
+
+    `count -= input` decreases it, so the probe reported "nothing accumulates" and every
+    underflow in SmartBugs -- `integer_overflow_minimal` is
+    `uint count = 1; count -= input;` -- was called un-exploitable. Underflow is not a
+    different bug from overflow, it is the same missing check on the other operator.
+    """
+    from solsmith.verify.harness_gen import select_attackers
+
+    src = select_attackers(None, ["vuln.explicit_overflow_check"])[0][1]
+    assert "accUp" in src, "the probe does not record a direction"
+    assert "now_ > pre[i]" in src and "now_ == pre[i]) continue" in src
+    # the verdict must depend on the observed direction, not assume growth
+    assert "accUp ? after_ < before : after_ > before" in src
