@@ -70,14 +70,14 @@ unattempted.
 Full SmartBugs, 143 contracts, deterministic patcher:
 
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 43 -> verified 43
-43 exploits demonstrably closed, 27 findings resolved, all at T2_FUZZ
+discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 44 -> verified 44
+44 exploits demonstrably closed, 27 findings resolved, all at T2_FUZZ
 verified / planned  35.8%
 ```
 
 | class | n | planned | verified |
 |---|---:|---:|---:|
-| `reentrancy` | 31 | 90% | **68%** |
+| `reentrancy` | 31 | 94% | **71%** |
 | `access_control` | 18 | 83% | **44%** |
 | `unchecked_low_level_calls` | 52 | 83% | **21%** |
 | `arithmetic` | 15 | 93% | **27%** |
@@ -85,7 +85,7 @@ verified / planned  35.8%
 | `bad_randomness` | 8 | 100% | 0% |
 | `time_manipulation` | 5 | 40% | 0% |
 
-Ten verified became forty-three through eight fixes, none of which touched patch
+Ten verified became forty-four through nine fixes, none of which touched patch
 generation:
 
 1. **`owner = msg.sender` was read as an authorisation check.** `unprotected_mutation`
@@ -136,8 +136,8 @@ generation:
    accumulates" and gave up before trying anything. `arithmetic` went 20% -> **27%**.
 8. **Actor reach**, below.
 
-Rejections are now `patcher no-op` 221 -- the ablation arm's own limit -- against 45
-undecided, 24 genuinely unclosed exploits and 5 benign divergences. The twenty-five unclosed are repairs
+Rejections are now `patcher no-op` 221 -- the ablation arm's own limit -- against 57
+undecided, 25 genuinely unclosed exploits and 6 benign divergences. The twenty-five unclosed are repairs
 demonstrably ineffective rather than untested -- a bucket that read as empty until one
 actor's blindness stopped speaking for the whole round.
 
@@ -216,9 +216,9 @@ closes it, and only the second is evidence about the repair:
 
 ```
 patcher no-op                          221     (ablation arm has no rule)
-equivalence: actor blind (undecided)    45     (no actor could exploit the ORIGINAL)
-equivalence: exploit not closed         24     (an actor did; the patch did not stop it)
-equivalence: benign divergence            5
+equivalence: actor blind (undecided)    57     (no actor could exploit the ORIGINAL)
+equivalence: exploit not closed         25     (an actor did; the patch did not stop it)
+equivalence: benign divergence            6
 ```
 
 Splitting the adversarial failure by *which* assertion fired is what makes this readable
@@ -236,9 +236,9 @@ as undecided. Requiring that *no* actor reached the bug moves 22 of them into
 
 So the honest picture is not "the verifier has never refuted a repair". It is:
 
-* **45 rounds undecided** — no actor could pose the question, and nothing is claimed;
-* **24 rounds refuted** — an actor robbed the original and the patch did not stop it;
-* **5 benign divergences** — the patch changed what honest users see.
+* **57 rounds undecided** — no actor could pose the question, and nothing is claimed;
+* **25 rounds refuted** — an actor robbed the original and the patch did not stop it;
+* **6 benign divergences** — the patch changed what honest users see.
 
 The first bucket is still the largest, so actor reach remains the binding constraint and
 the honest denominator for any repair-rate claim is *contracts whose exploit an actor can
