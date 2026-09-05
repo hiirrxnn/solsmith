@@ -219,30 +219,30 @@ taken has to be explicit.
 - the LLM patcher, end to end against a real model, over the full SmartBugs corpus
 
 **RQ1, at corpus scale.** Over all 143 SmartBugs contracts the pipeline verifies
-**41 repairs with the exploit demonstrably closed**, every one at `T2_FUZZ`:
+**43 repairs with the exploit demonstrably closed**, every one at `T2_FUZZ`:
 
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 41 -> verified 41
-41 exploits demonstrably closed, 27 findings resolved
+discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 43 -> verified 43
+43 exploits demonstrably closed, 27 findings resolved
 ```
 
 | class | n | verified |
 |---|---:|---:|
 | `reentrancy` | 31 | **65%** |
 | `access_control` | 18 | **44%** |
-| `arithmetic` | 15 | 20% |
+| `arithmetic` | 15 | **27%** |
 | `unchecked_low_level_calls` | 52 | 19% |
 
 That is with the *deterministic* patcher — a rule-based test double that is explicitly
 not a contribution — so `patcher no-op` is still the dominant rejection at 221. The
-number rose from 10 to 41 without touching patch generation at all: the binding
+number rose from 10 to 43 without touching patch generation at all: the binding
 constraint was the verifier's ability to *pose* the adversarial question, not the
 patcher's ability to answer it.
 
 The single most useful diagnostic came from splitting one label in two. "Exploit not
 closed" conflated *the patch did not work* with *no actor could test it*, and counting the
 second as the first charges the patcher for the actor's blind spots. Separated, the
-corpus reads **58 undecided, 25 refuted, 6 benign divergences** — the undecided bucket is
+corpus reads **45 undecided, 24 refuted, 5 benign divergences** — the undecided bucket is
 still the largest, so actor reach remains the binding constraint.
 
 An earlier revision of this file claimed the refuted bucket was *empty*. It was not; the
