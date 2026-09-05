@@ -176,6 +176,38 @@ worth trusting without the verifier. Which is the argument the whole system make
 Caveat: an LLM is not deterministic even at temperature 0 -- an earlier reentrancy-class
 pair verified 6 and then 5 -- so treat per-class counts as +/-1.
 
+### Two classes where every repair is vacuous, and the verifier says so
+
+`bad_randomness` and `time_manipulation` verify nothing **with the LLM patcher either**,
+and the reason is now visible rather than assumed. Run on those classes alone, at
+temperature 0:
+
+```
+bad_randomness       0 verified   17 undecided   2 refuted   1 benign divergence   15 no-op
+time_manipulation    0 verified    2 undecided   1 refuted                          2 no-op
+```
+
+The refutations are the interesting part. On the contracts where the actor *can*
+demonstrate the exploit, the model writes a patch and the adversary still wins.
+
+That is a property of the class rather than of the model. `ether_lotto` decides its
+winner with `uint(sha3(block.timestamp)) % 2`, and the adversary **chooses the
+timestamp** -- a proposer picks it within a tolerance. No rewrite confined to that
+function can close it: the entropy has to come from somewhere the attacker does not
+control, which means commit-reveal, a VRF or an oracle, and all three are structural
+changes spanning several functions and at least two transactions. A single-function
+patcher will always produce something vacuous here, and a detector will always be
+satisfied by it, because the pattern it matched on is gone.
+
+**This is the existential obligation earning its place on a class where nothing else
+would.** Slither stops complaining. Behaviour on honest input is unchanged. Every check
+short of "can the attacker still win?" passes. The only thing that refuses these patches
+is running the attack.
+
+For the thesis this is a bounded, honest scope statement: SolSmith repairs classes whose
+fix is expressible as a local rewrite, and correctly refuses to claim the others rather
+than reporting them fixed.
+
 ### The bottleneck is actor reach, and it is measurable
 
 Splitting the adversarial failure by *which assertion failed* changes the reading of the
