@@ -928,6 +928,70 @@ def render_etch_calls(source: str) -> str:
     return "".join(out)
 
 
+def balance_mapping_slots(contract) -> list[int]:
+    """Storage slots holding a `mapping(address => uint)`, in declaration order.
+
+    Mappings occupy a whole slot each and are never packed, so declaration order is the
+    slot index for any contract whose earlier variables are also whole-slot -- which
+    covers the shapes here. Returning a best-effort list is deliberate: seeding a slot
+    that turns out to hold something else is harmless, because both contracts are seeded
+    identically and the comparison is differential.
+    """
+    if contract is None:
+        return []
+    out: list[int] = []
+    for i, v in enumerate(getattr(contract, "storage_variables_ordered", []) or []):
+        t = str(v.type).replace(" ", "")
+        if t.startswith("mapping(address=>uint"):
+            out.append(i)
+    return out
+
+
+def has_funding_path(eps: list[Entrypoint]) -> bool:
+    """Whether the contract offers any way to pay money in through its ABI."""
+    return any(e.is_payable and not e.is_view for e in eps)
+
+
+def render_balance_seeds(contract, n_actors: int, eps: list[Entrypoint] | None = None,
+                        bytecode: bool = False, amount: str = "10 ether") -> str:
+    """Make each attacker an existing depositor, by writing the balance directly.
+
+    Some contracts offer no way to acquire a balance at all. `Reentrancy_insecure` has
+    only `withdrawBalance()`, and `EtherBank.addToBalance()` is not marked `payable`, so
+    under 0.4.0 and later it rejects ether outright. The actor deposits, gets nothing,
+    withdraws nothing, and the round is recorded as the exploit being unreachable -- when
+    the real precondition is simply that the attacker already had money in the contract,
+    which is what every victim of these bugs did.
+
+    `vm.store` writes the balance where a deposit would have. The mapping slot for a key
+    is `keccak256(abi.encode(key, slot))`, which is Solidity's own layout rule.
+    """
+    # Only where the ABI offers no way to pay in.
+    #
+    # Gifting a balance to an attacker that *could* have deposited manufactures profit
+    # that is not an exploit: it withdraws money it never paid, the patched contract
+    # allows that too because it is a legitimate withdrawal, and the repair is reported
+    # as failing to close anything. `Vault` and `Staking` both went to 0 accepted that
+    # way. The precondition is only realistic for a contract nobody can pay into.
+    if eps is not None and has_funding_path(eps):
+        return ""
+    slots = balance_mapping_slots(contract)
+    if not slots:
+        return ""
+    # The bytecode path holds the deployments as plain addresses; the typed path holds
+    # them as contract references.
+    out = []
+    for slot in slots:
+        for i in range(max(n_actors, 1)):
+            for target, actor in (("a", f"atkA{i}"), ("b", f"atkB{i}")):
+                where = target if bytecode else f"address({target})"
+                out.append(
+                    f"        vm.store({where}, "
+                    f"keccak256(abi.encode(address({actor}), uint256({slot}))), "
+                    f"bytes32(uint256({amount})));\n")
+    return "".join(out)
+
+
 def render_seed_calls(eps: list[Entrypoint], amount: str = "20 ether") -> str:
     """Have a benign actor fund both contracts through their own payable entrypoints.
 
@@ -966,6 +1030,9 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
              # Only the bytecode templates consume this; the typed path writes the
              # arguments straight into `new Orig(...)`.
              ctor_encoded: str = '""',
+             # Needed to read the storage layout for balance seeding; optional so the
+             # hand-written harness tests can keep calling this without a Slither object.
+             slither_contract=None,
              ctor_value_opt: str = "", fallback_target: str = "",
              pattern_ids: list[str] | None = None,
              actor_names: list[str] | None = None) -> str:
@@ -990,7 +1057,10 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
                   storage_helper=(_RECEIVE_HELPER + _LOG_HELPER
                                   + _STORAGE_HELPER.format(n_slots=n_slots)))
 
-    common["seed_calls"] = render_etch_calls(etch_source) + render_seed_calls(eps)
+    common["seed_calls"] = (render_etch_calls(etch_source)
+                           + render_balance_seeds(slither_contract,
+                                                  len(actor_names or []), eps=eps)
+                           + render_seed_calls(eps))
 
     if mode is EquivalenceMode.STRICT:
         # Only STRICT carries symbolic twins. CONDITIONAL's obligation is existential
@@ -1751,6 +1821,7 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
         ctor_value=constructor_value(slither_contract),
         ctor_encoded=ctor_encoded_args(slither_contract),
         ctor_value_opt=constructor_value_option(slither_contract),
+        slither_contract=slither_contract,
         fallback_target=drain_hint, pattern_ids=pattern_ids,
     )
     if needs_bytecode_deployment(original_source):
@@ -1770,7 +1841,10 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
             orig_code=creation_bytecode(original_source, contract, solc_bin),
             patched_code=creation_bytecode(patched_source, contract, solc_bin),
             diff_tests=render_diff_tests(eps, mode),
-            seed_calls=render_etch_calls(original_source) + render_seed_calls(eps),
+            seed_calls=(render_etch_calls(original_source)
+                        + render_balance_seeds(slither_contract, len(actors),
+                                               eps=eps, bytecode=True)
+                        + render_seed_calls(eps)),
             deploy_helper=_DEPLOY_HELPER,
             storage_helper=(_RECEIVE_HELPER + _LOG_HELPER
                             + _STORAGE_HELPER.format(n_slots=n_slots)),

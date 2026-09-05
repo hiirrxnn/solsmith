@@ -235,7 +235,7 @@ class EquivalenceVerifier:
                               detail=(proc.stderr or proc.stdout)[-2000:], elapsed_s=elapsed)
 
         benign_ok, adv_seen, ce = True, False, None
-        adv_blind = False
+        adv_blind = adv_reached = False
         for _suite, payload in results.items():
             for name, r in payload.get("test_results", {}).items():
                 ok = r.get("status") == "Success"
@@ -255,6 +255,11 @@ class EquivalenceVerifier:
                     # this corpus that is 116 rejections wearing the wrong label.
                     elif "not exploitable" in (r.get("reason") or ""):
                         adv_blind = True
+                    else:
+                        # "patched contract remains exploitable" -- this actor got past
+                        # the first assertion, so the original *was* robbed. That is a
+                        # refutation of the repair, not silence about it.
+                        adv_reached = True
 
         if not benign_ok:
             return TierResult(Tier.T2_FUZZ, Outcome.VIOLATED,
@@ -263,8 +268,13 @@ class EquivalenceVerifier:
         return TierResult(
             Tier.T2_FUZZ, Outcome.HOLDS,
             detail=f"{self.fuzz_runs} runs, no benign divergence",
+            # One actor's blind spot is not the round's. With several actors a harness
+            # routinely has one that cannot reach this contract's bug and one that can,
+            # and reporting the round undecided because *some* actor was blind buries a
+            # real refutation: on `Reentrancy_insecure` actor 1 robbed the original and
+            # the patch failed to stop it, which is a verdict about the repair.
             counterexample={"adversarial_divergence": adv_seen,
-                            "adversarial_blind": adv_blind}
+                            "adversarial_blind": adv_blind and not adv_reached}
             if mode is EquivalenceMode.CONDITIONAL else None,
             elapsed_s=elapsed,
         )

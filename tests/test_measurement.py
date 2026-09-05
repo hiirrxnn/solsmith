@@ -1033,3 +1033,76 @@ def test_the_chain_starts_on_a_plausible_date():
         assert "vm.warp(1700000000);" in src, mode
         # and it must precede the deploys, or the constructor still sees timestamp 1
         assert src.index("vm.warp(1700000000);") < src.index("new Orig"), mode
+
+
+def test_a_contract_with_no_funding_path_is_seeded_directly():
+    """Some contracts offer no way to acquire a balance at all.
+
+    `Reentrancy_insecure` has only `withdrawBalance()`, and `EtherBank.addToBalance()`
+    is not marked `payable`, so under 0.4.0 and later it rejects ether outright. The
+    actor deposits, gets nothing and withdraws nothing, and the round is recorded as the
+    exploit being unreachable -- when the real precondition is that the attacker already
+    had money in the contract, which is what every victim of these bugs did.
+    """
+    from solsmith.verify.harness_gen import render_balance_seeds
+
+    class _V:
+        def __init__(self, t): self.type = t
+
+    class _C:
+        storage_variables_ordered = [_V("mapping(address => uint256)")]
+
+    out = render_balance_seeds(_C(), 1)
+    assert "vm.store(address(a)" in out and "vm.store(address(b)" in out
+    assert "keccak256(abi.encode(address(atkA0), uint256(0)))" in out
+    assert render_balance_seeds(_C(), 1, bytecode=True).startswith("        vm.store(a,")
+
+
+def test_only_address_to_uint_mappings_are_seeded():
+    from solsmith.verify.harness_gen import balance_mapping_slots
+
+    class _V:
+        def __init__(self, t): self.type = t
+
+    class _C:
+        storage_variables_ordered = [_V("address"), _V("mapping(address => uint256)"),
+                                     _V("mapping(address => bool)")]
+
+    assert balance_mapping_slots(_C()) == [1]
+    assert balance_mapping_slots(None) == []
+
+
+def test_one_actors_blindness_is_not_the_rounds():
+    """With several actors a harness routinely has one that cannot reach this contract's
+    bug and one that can. Reporting the round undecided because *some* actor was blind
+    buries a real refutation: on `Reentrancy_insecure` actor 1 robbed the original and
+    the patch failed to stop it, which is a verdict about the repair, not silence."""
+    import inspect
+
+    from solsmith.verify import equivalence
+
+    src = inspect.getsource(equivalence)
+    assert "adv_blind and not adv_reached" in src
+    assert "adv_reached = True" in src
+
+
+def test_a_contract_that_can_be_paid_into_is_not_seeded():
+    """Gifting a balance to an attacker that *could* have deposited manufactures profit
+    that is not an exploit: it withdraws money it never paid, the patched contract allows
+    that too because it is a legitimate withdrawal, and the repair is reported as failing
+    to close anything. `Vault` and `Staking` both went to 0 accepted that way."""
+    from solsmith.verify.harness_gen import Entrypoint, has_funding_path, render_balance_seeds
+
+    class _V:
+        def __init__(self, t): self.type = t
+
+    class _C:
+        storage_variables_ordered = [_V("mapping(address => uint256)")]
+
+    payable_eps = [Entrypoint(name="deposit", sig="deposit()", is_payable=True)]
+    inert_eps = [Entrypoint(name="withdraw", sig="withdraw()")]
+
+    assert has_funding_path(payable_eps)
+    assert not has_funding_path(inert_eps)
+    assert render_balance_seeds(_C(), 1, eps=payable_eps) == ""
+    assert render_balance_seeds(_C(), 1, eps=inert_eps) != ""
