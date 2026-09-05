@@ -70,14 +70,14 @@ unattempted.
 Full SmartBugs, 143 contracts, deterministic patcher:
 
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 41 -> verified 41
-41 exploits demonstrably closed, 27 findings resolved, all at T2_FUZZ
-verified / planned  34.2%
+discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 42 -> verified 42
+42 exploits demonstrably closed, 27 findings resolved, all at T2_FUZZ
+verified / planned  35.0%
 ```
 
 | class | n | planned | verified |
 |---|---:|---:|---:|
-| `reentrancy` | 31 | 90% | **65%** |
+| `reentrancy` | 31 | 90% | **68%** |
 | `access_control` | 18 | 83% | **44%** |
 | `unchecked_low_level_calls` | 52 | 83% | **21%** |
 | `arithmetic` | 15 | 93% | **20%** |
