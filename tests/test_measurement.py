@@ -1020,3 +1020,16 @@ def test_the_victim_initiates_the_transaction():
     src = generate("H", EquivalenceMode.CONDITIONAL, "V", "V", "./o/V.sol", "./p/V.sol",
                    _eps(), fallback_target="withdraw")
     assert "vm.prank(address(this), address(this));" in src
+
+
+def test_the_chain_starts_on_a_plausible_date():
+    """Foundry begins at `block.timestamp == 1`, and a cooldown written as
+    `now >= lastWithdraw[msg.sender] + 1 weeks` compares against a zero-valued mapping
+    entry -- so the guard needs `now >= 604800` and fails for the whole run.
+    SmartBugs' `etherstore` is exactly that shape, and at timestamp 1 no contract gating
+    on an interval since "never" is reachable at all."""
+    for mode in (EquivalenceMode.STRICT, EquivalenceMode.CONDITIONAL):
+        src = generate("H", mode, "V", "V", "./o/V.sol", "./p/V.sol", _eps())
+        assert "vm.warp(1700000000);" in src, mode
+        # and it must precede the deploys, or the constructor still sees timestamp 1
+        assert src.index("vm.warp(1700000000);") < src.index("new Orig"), mode

@@ -345,6 +345,16 @@ contract {name} is Test {{
     bytes internal constant PATCHED_CODE = hex"{patched_code}";
 
     function setUp() public {{
+        // Start on a plausible date, not at timestamp 1.
+        //
+        // Foundry begins at `block.timestamp == 1`, and a cooldown written as
+        // `now >= lastWithdraw[msg.sender] + 1 weeks` compares against a zero-valued
+        // mapping entry -- so the guard needs `now >= 604800` and fails for the whole
+        // run. `etherstore` is exactly that shape. Contracts that gate on an elapsed
+        // interval since "never" are common, and at timestamp 1 none of them are
+        // reachable. The warp loop saves and restores `block.timestamp`, so a large
+        // base is harmless to it.
+        vm.warp(1700000000);            // 2023-11-14, comfortably past any epoch offset
         vm.deal(address(this), 1000 ether);
         a = _deploy(bytes.concat(ORIG_CODE, {ctor_encoded}), {ctor_value});
         b = _deploy(bytes.concat(PATCHED_CODE, {ctor_encoded}), {ctor_value});
@@ -371,6 +381,16 @@ contract {name} is Test {{
     bytes internal constant PATCHED_CODE = hex"{patched_code}";
 
     function setUp() public {{
+        // Start on a plausible date, not at timestamp 1.
+        //
+        // Foundry begins at `block.timestamp == 1`, and a cooldown written as
+        // `now >= lastWithdraw[msg.sender] + 1 weeks` compares against a zero-valued
+        // mapping entry -- so the guard needs `now >= 604800` and fails for the whole
+        // run. `etherstore` is exactly that shape. Contracts that gate on an elapsed
+        // interval since "never" are common, and at timestamp 1 none of them are
+        // reachable. The warp loop saves and restores `block.timestamp`, so a large
+        // base is harmless to it.
+        vm.warp(1700000000);            // 2023-11-14, comfortably past any epoch offset
         vm.deal(address(this), 1000 ether);
         a = _deploy(bytes.concat(ORIG_CODE, {ctor_encoded}), {ctor_value});
         b = _deploy(bytes.concat(PATCHED_CODE, {ctor_encoded}), {ctor_value});
@@ -467,6 +487,16 @@ contract {name} is Test {{
     address internal constant BENIGN = address(0xB0B);
 
     function setUp() public {{
+        // Start on a plausible date, not at timestamp 1.
+        //
+        // Foundry begins at `block.timestamp == 1`, and a cooldown written as
+        // `now >= lastWithdraw[msg.sender] + 1 weeks` compares against a zero-valued
+        // mapping entry -- so the guard needs `now >= 604800` and fails for the whole
+        // run. `etherstore` is exactly that shape. Contracts that gate on an elapsed
+        // interval since "never" are common, and at timestamp 1 none of them are
+        // reachable. The warp loop saves and restores `block.timestamp`, so a large
+        // base is harmless to it.
+        vm.warp(1700000000);            // 2023-11-14, comfortably past any epoch offset
         vm.deal(address(this), 1000 ether);
         a = new Orig{ctor_value_opt}({ctor_args});
         b = new Patched{ctor_value_opt}({ctor_args});
@@ -505,6 +535,16 @@ contract {name} is Test {{
     address internal constant BENIGN = address(0xB0B);
 
     function setUp() public {{
+        // Start on a plausible date, not at timestamp 1.
+        //
+        // Foundry begins at `block.timestamp == 1`, and a cooldown written as
+        // `now >= lastWithdraw[msg.sender] + 1 weeks` compares against a zero-valued
+        // mapping entry -- so the guard needs `now >= 604800` and fails for the whole
+        // run. `etherstore` is exactly that shape. Contracts that gate on an elapsed
+        // interval since "never" are common, and at timestamp 1 none of them are
+        // reachable. The warp loop saves and restores `block.timestamp`, so a large
+        // base is harmless to it.
+        vm.warp(1700000000);            // 2023-11-14, comfortably past any epoch offset
         vm.deal(address(this), 1000 ether);
         a = new Orig{ctor_value_opt}({ctor_args});
         b = new Patched{ctor_value_opt}({ctor_args});
@@ -1822,6 +1862,16 @@ contract SolSmith{contract}Gas is Test {{
     bytes internal constant CODE = hex"{code}";
 
     function setUp() public {{
+        // Start on a plausible date, not at timestamp 1.
+        //
+        // Foundry begins at `block.timestamp == 1`, and a cooldown written as
+        // `now >= lastWithdraw[msg.sender] + 1 weeks` compares against a zero-valued
+        // mapping entry -- so the guard needs `now >= 604800` and fails for the whole
+        // run. `etherstore` is exactly that shape. Contracts that gate on an elapsed
+        // interval since "never" are common, and at timestamp 1 none of them are
+        // reachable. The warp loop saves and restores `block.timestamp`, so a large
+        // base is harmless to it.
+        vm.warp(1700000000);            // 2023-11-14, comfortably past any epoch offset
         vm.deal(address(this), 1000 ether);
         c = _deploy(CODE, {ctor_value});
         vm.deal(USER, 100 ether);
