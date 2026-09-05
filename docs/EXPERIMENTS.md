@@ -128,10 +128,10 @@ generation:
    `access_control` went 33% -> **44%**.
 6. **Actor reach**, below.
 
-Rejections are now `patcher no-op` 221 -- the ablation arm's own limit -- against 71
-undecided, 3 genuinely unclosed exploits and 2 benign divergences. The three unclosed are
-the first repairs this pipeline has ever recorded as demonstrably ineffective rather than
-untested.
+Rejections are now `patcher no-op` 221 -- the ablation arm's own limit -- against 58
+undecided, 25 genuinely unclosed exploits and 6 benign divergences. The twenty-five unclosed are repairs
+demonstrably ineffective rather than untested -- a bucket that read as empty until one
+actor's blindness stopped speaking for the whole round.
 
 ### RQ4 — does the LLM patcher earn its place?
 
@@ -175,31 +175,36 @@ whole corpus. The harness asserts the original is exploitable before asserting t
 closes it, and only the second is evidence about the repair:
 
 ```
-patcher no-op                          245     (ablation arm has no rule)
-equivalence: actor blind (undecided)   116     (actor could not exploit the ORIGINAL)
-equivalence: benign divergence            2
+patcher no-op                          221     (ablation arm has no rule)
+equivalence: actor blind (undecided)    58     (no actor could exploit the ORIGINAL)
+equivalence: exploit not closed         25     (an actor did; the patch did not stop it)
+equivalence: benign divergence            6
 ```
 
-**All 116 were actor blindness. None was a failed repair.** Across 143 contracts the
-pipeline has not once produced a patch that an actor demonstrated was ineffective — every
-unverified CONDITIONAL round was undecided because the question could not be posed.
+Splitting the adversarial failure by *which* assertion fired is what makes this readable
+at all. The harness asserts the original is exploitable before asserting the patch closes
+it, and only the second is evidence about the repair.
 
-That is consistent with the independently measured reach in RQ2b (34% on
-`unchecked_low_level_calls`, 35% on `access_control`) and it reframes the headline. Ten
-verified repairs out of 143 contracts is not "the method fails on 90% of code". It is:
+**A correction worth recording, because it was mine.** An earlier revision of this
+section read "all 116 were actor blindness, none was a failed repair", and that was wrong
+for a reason that had nothing to do with the patcher. `adversarial_blind` was set by *any*
+actor reporting "original was not exploitable" — and a multi-actor harness routinely has
+one actor that cannot reach a given contract's bug alongside one that can. Rounds where a
+second actor **did** rob the original and the patch **failed to stop it** were still filed
+as undecided. Requiring that *no* actor reached the bug moves 22 of them into
+`exploit not closed`, where they belong.
 
-* where an actor can demonstrate the exploit, the repair verifies or is correctly refused;
-* where it cannot, nothing is claimed either way — and that is most of the corpus.
+So the honest picture is not "the verifier has never refuted a repair". It is:
 
-**So the ceiling on verified repairs is set by adversarial actor synthesis, not by patch
-generation or by the equivalence check.** That is the single highest-value direction for
-further work, and it is a more useful conclusion than a repair rate, because it names the
-component to improve. It also means the honest denominator for a repair-rate claim is
-*contracts whose exploit an actor can demonstrate*, not *contracts in the corpus* —
-reporting the latter charges the patcher for the actor's blind spots.
+* **58 rounds undecided** — no actor could pose the question, and nothing is claimed;
+* **25 rounds refuted** — an actor robbed the original and the patch did not stop it;
+* **6 benign divergences** — the patch changed what honest users see.
 
-Reporting both outcomes under one label was doing exactly that, and at 116 rejections it
-was the largest single misattribution in the evaluation.
+The first bucket is still the largest, so actor reach remains the binding constraint and
+the honest denominator for any repair-rate claim is *contracts whose exploit an actor can
+demonstrate*, not *contracts in the corpus*. But the second bucket is not empty, and
+saying it was overstated the verifier's record. A measurement that never refutes anything
+should have been suspicious rather than reassuring.
 
 ### What the funnel used to measure
 

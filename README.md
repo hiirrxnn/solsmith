@@ -240,10 +240,16 @@ constraint was the verifier's ability to *pose* the adversarial question, not th
 patcher's ability to answer it.
 
 The single most useful diagnostic came from splitting one label in two. "Exploit not
-closed" had been 116 rejections, and every one of them turned out to be the actor failing
-to exploit the *original* — the round was undecided, not refuted. Across the whole corpus
-the pipeline had never once produced a patch an actor showed was ineffective. Counting
-those as failed repairs charged the patcher for the actor's blind spots.
+closed" conflated *the patch did not work* with *no actor could test it*, and counting the
+second as the first charges the patcher for the actor's blind spots. Separated, the
+corpus reads **58 undecided, 25 refuted, 6 benign divergences** — the undecided bucket is
+still the largest, so actor reach remains the binding constraint.
+
+An earlier revision of this file claimed the refuted bucket was *empty*. It was not; the
+blindness flag was being set by any one actor of several failing to reach the bug, so
+rounds where another actor robbed the original and the patch failed to stop it were filed
+as undecided. A verifier that never refutes anything should have read as suspicious
+rather than reassuring.
 
 **RQ4, both arms over the same 143 contracts.** The rule-based ablation verifies 41 of
 117 attempts (**35%**); the LLM verifies 31 of 191 (**16%**). The model attempts 1.6x as
