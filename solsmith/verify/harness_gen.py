@@ -1603,8 +1603,14 @@ _ARRAY_HELPERS = """
     /// within one. Waiting a block is not an exotic capability, and the cheatcode
     /// address is already reachable from here -- `_slot` reads storage through it.
     function _tick() internal {
-        address(uint160(uint256(keccak256("hevm cheat code")))).call(
-            abi.encodeWithSignature("warp(uint256)", block.timestamp + 1));
+        address vm_ = address(uint160(uint256(keccak256("hevm cheat code"))));
+        (bool w, ) = vm_.call(abi.encodeWithSignature("warp(uint256)", block.timestamp + 1));
+        // A block later is a block later: waiting advances the number as well as the
+        // clock. `ETH_FUND.CashOut` gates on `block.number > lastBlock`, where
+        // `lastBlock` was set by the attacker's own deposit, so advancing only the
+        // timestamp left the withdrawal shut for the whole run.
+        (bool r, ) = vm_.call(abi.encodeWithSignature("roll(uint256)", block.number + 1));
+        w; r;                                  // cheatcodes; failure is not actionable
     }
 
     /// A deposit large enough to clear whatever minimum the contract enforces.

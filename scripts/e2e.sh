@@ -27,6 +27,14 @@ fi
 cd "$(dirname "$0")/.."
 
 PY="${PY:-.venv/bin/python}"
+# Slither shells out to `solc` by name, so the venv's bin has to be reachable. A shell
+# that has not activated the venv finds no compiler and every Slither-backed stage fails
+# with "No such file or directory: 'solc'" -- which reads as a broken pipeline rather
+# than an unset PATH.
+case ":$PATH:" in
+  *":$PWD/.venv/bin:"*) ;;
+  *) PATH="$PWD/.venv/bin:$PATH"; export PATH ;;
+esac
 INDEX="${INDEX:-.kgindex}"
 NEO4J="${NEO4J:-1}"
 FORGE="${FORGE:-1}"

@@ -1123,3 +1123,15 @@ def test_the_arithmetic_actor_detects_subtractive_accumulators():
     assert "now_ > pre[i]" in src and "now_ == pre[i]) continue" in src
     # the verdict must depend on the observed direction, not assume growth
     assert "accUp ? after_ < before : after_ > before" in src
+
+
+def test_waiting_advances_the_block_number_as_well_as_the_clock():
+    """A block later is a block later. `ETH_FUND.CashOut` gates on
+    `block.number > lastBlock`, where `lastBlock` was set by the attacker's own deposit,
+    so advancing only the timestamp left the withdrawal shut for the whole run."""
+    from solsmith.verify.harness_gen import select_attackers
+
+    src = select_attackers(None, ["vuln.cei_reorder"])[0][1]
+    tick = src[src.index("function _tick()"):]
+    assert 'warp(uint256)' in tick[:600]
+    assert 'roll(uint256)' in tick[:600]
