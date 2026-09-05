@@ -1,0 +1,129 @@
+# Results
+
+Draft chapter. Every number here is produced by `scripts/results_table.py` from the
+committed artefacts, so it can be regenerated rather than transcribed.
+
+## Setup
+
+**Corpus.** SmartBugs-curated: 143 Solidity contracts, each annotated with the
+vulnerability class it is known to contain, drawn from real incidents and the SWC
+registry. 142 of the 143 are Solidity 0.4.x, which is a property of the population and
+not of the sample — this is what historically exploited code looks like.
+
+**Arms.** Two patchers over the identical pipeline, differing only in who writes the
+patch:
+
+* **deterministic** — a rule library. Explicitly not a contribution; it exists to
+  separate what the *pipeline* achieves from what the *model* achieves.
+* **LLM** — `gemini-flash-lite`, temperature 0, with knowledge-graph retrieval.
+
+**Acceptance.** A round is accepted only if the patched contract is behaviourally
+indistinguishable from the original on fuzzed benign input **and** an adversarial actor
+that demonstrably robs the original demonstrably fails against the patch. Slither's
+verdict is recorded but is never the acceptance criterion.
+
+## RQ1 — how many repairs verify?
+
+```
+discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 44 -> verified 44
+```
+
+**44 repairs, every one with its exploit demonstrated against the original and then
+demonstrably blocked.** All at tier T2 (differential fuzzing).
+
+The funnel losses before `planned` are worth stating plainly, because they are not the
+tool's: 3 contracts Slither cannot parse, 1 that no installed compiler accepts, and 19
+where no pattern's preconditions hold. Reporting only "44 of 143" would attribute a
+third-party parser limit to the patcher.
+
+| class | n | planned | verified | rate |
+|---|---:|---:|---:|---:|
+| `reentrancy` | 31 | 29 | 22 | **71%** |
+| `access_control` | 18 | 15 | 8 | **44%** |
+| `arithmetic` | 15 | 14 | 4 | 27% |
+| `unchecked_low_level_calls` | 52 | 44 | 10 | 19% |
+| `bad_randomness` | 8 | 8 | 0 | 0% |
+| `denial_of_service` | 6 | 4 | 0 | 0% |
+| `front_running` | 4 | 3 | 0 | 0% |
+| `time_manipulation` | 5 | 2 | 0 | 0% |
+
+The zeros divide into two kinds, and only one is a limitation:
+
+* `front_running` and `denial_of_service` have **no repair pattern defined**. Declared
+  scope, not a silent gap.
+* `bad_randomness` and `time_manipulation` have a pattern, an actor, and refutations —
+  the model writes patches and the adversary still wins. Discussed under RQ4.
+
+## RQ2 — is the joint formulation necessary?
+
+Five arms over one contract carrying an antagonistic pair (a storage-caching candidate
+that is also a CEI violation):
+
+| arm | author tests | runtime gas | Slither findings |
+|---|---|---:|---|
+| `joint` | **7/7 ok** | **−88** | 1 → 0 |
+| `gas_first` | 6/7 **broken** | +0 | 1 → 0 |
+| `vuln_first` | 6/7 **broken** | +0 | 1 → 0 |
+| `gas_first_guarded` | 6/7 **broken** | +0 | 1 → 0 |
+| `vuln_first_guarded` | 7/7 ok | −88 | 1 → 0 |
+
+Two results. Sequential composition is lossy **in both directions** — neither order
+survives, because the gas pass hoists a repeated read into a local, the repair pass moves
+the state writes ahead of the external call, and the surviving `emit` then reports the
+pre-decrement value forever. Each rewrite is correct alone.
+
+And **every arm reports 1 → 0 findings**, including the three that ship a broken
+contract. A detector-based verifier cannot distinguish the working contract from the
+broken one. This is the empirical case for the differential oracle, on a contract small
+enough to check by hand.
+
+## RQ4 — does the LLM patcher earn its place?
+
+| arm | attempts | no-op | verified | survival | exploits closed |
+|---|---:|---:|---:|---:|---:|
+| deterministic | 132 | 236 | **44** | **33.3%** | 44 |
+| LLM | 191 | 44 | 31 | 16.2% | 31 |
+
+| why a round was rejected | deterministic | LLM |
+|---|---:|---:|
+| no rule / no change | 236 | 44 |
+| undecided (actor could not exploit the original) | 57 | 104 |
+| refuted — patch left the exploit open | 25 | 6 |
+| refuted — behaviour changed on honest input | 6 | **50** |
+
+**The model's breadth is real.** No-ops fall from 236 to 44: a rule library cannot
+anticipate the shapes real code takes.
+
+**Its faithfulness is not.** 50 of 191 attempts — **26%** — changed observable behaviour
+on honest input, against the rule library's 6. Those patches compile and they silence the
+detector. A system that verifies with a static analyser ships all fifty.
+
+**Survival rate is the metric that follows.** More attempts is not more repairs: the model
+attempts 1.4x as often and verifies 30% fewer. A stronger model raises the denominator;
+only a more faithful one raises the ratio. Reporting repair counts hides this entirely.
+
+## Threats to validity
+
+**The binding constraint is the adversarial actor, not the patcher.** 57 rounds are
+undecided because no actor could rob the original. The honest denominator for a
+repair-rate claim is therefore *contracts whose exploit an actor can demonstrate*, not
+*contracts in the corpus*. Most of this project's measured gains — 10 verified repairs
+became 44 — came from actor synthesis, with **no change to patch generation at any
+point**.
+
+**Single-run totals carry roughly ±1 verified.** The fuzz campaign is stochastic and
+several contracts sit near the boundary. Claims worth making are the ones that move a
+class by a third or more.
+
+**An LLM is not deterministic even at temperature 0.** An earlier single-class pair
+verified 6 and then 5.
+
+**Two classes are structurally out of reach of a single-function patcher.**
+`ether_lotto` decides its winner with `uint(sha3(block.timestamp)) % 2` and the adversary
+chooses the timestamp; closing that needs entropy the attacker does not control —
+commit-reveal, a VRF or an oracle — which spans several functions and at least two
+transactions. Every patch confined to the function is vacuous, a detector accepts all of
+them, and only running the attack refuses them.
+
+**The corpus is 0.4.x.** Conclusions about repair difficulty may not transfer to modern
+Solidity, where the compiler removes the arithmetic class outright.
