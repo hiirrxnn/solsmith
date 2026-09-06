@@ -1415,16 +1415,33 @@ contract Attacker {
     /// every underflow in SmartBugs -- `integer_overflow_minimal` is
     /// `uint count = 1; count -= input;` -- was called un-exploitable. Underflow is not
     /// a different bug from overflow, it is the same missing check on the other operator.
+    /// Which slot the entrypoint accumulates into, and in which direction.
+    ///
+    /// Poked twice, because an accumulator responds to *every* call and a one-shot flag
+    /// does not. Some contracts do not accumulate until a first transaction has set them
+    /// up:
+    ///
+    ///     if (initialized == 0) { initialized = 1; return; }
+    ///     count -= input;
+    ///
+    /// A single-call probe sees `initialized` move, calibrates on it, and then watches a
+    /// slot the attack never touches -- reporting the contract clean. SmartBugs'
+    /// `integer_overflow_multitx_*` are exactly that shape. Comparing the second call
+    /// against the first ignores the flag, which by then has stopped moving, and finds
+    /// the word that keeps changing.
     function _probe(address t) internal returns (bool) {
-        uint256[8] memory pre;
-        for (uint256 i = 0; i < 8; ++i) pre[i] = uint256(vm_load(t, i));
         (bool ok, ) = t.call(abi.encodeWithSignature(__ACC_SIG__, uint256(1)));
         if (!ok) return false;
+        uint256[8] memory mid;
+        for (uint256 i = 0; i < 8; ++i) mid[i] = uint256(vm_load(t, i));
+
+        (ok, ) = t.call(abi.encodeWithSignature(__ACC_SIG__, uint256(1)));
+        if (!ok) return false;
         for (uint256 i = 0; i < 8; ++i) {
-            uint256 now_ = uint256(vm_load(t, i));
-            if (now_ == pre[i]) continue;
+            uint256 post = uint256(vm_load(t, i));
+            if (post == mid[i]) continue;
             accSlot = i;
-            accUp = now_ > pre[i];
+            accUp = post > mid[i];
             return true;
         }
         return false;

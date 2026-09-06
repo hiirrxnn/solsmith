@@ -1120,9 +1120,28 @@ def test_the_arithmetic_actor_detects_subtractive_accumulators():
 
     src = select_attackers(None, ["vuln.explicit_overflow_check"])[0][1]
     assert "accUp" in src, "the probe does not record a direction"
-    assert "now_ > pre[i]" in src and "now_ == pre[i]) continue" in src
     # the verdict must depend on the observed direction, not assume growth
     assert "accUp ? after_ < before : after_ > before" in src
+
+
+def test_the_arithmetic_probe_ignores_a_one_shot_flag():
+    """An accumulator responds to every call; a setup flag does not.
+
+        if (initialized == 0) { initialized = 1; return; }
+        count -= input;
+
+    A single-call probe sees `initialized` move, calibrates on it, and then watches a
+    slot the attack never touches -- reporting the contract clean. SmartBugs'
+    `integer_overflow_multitx_*` are exactly that shape.
+    """
+    from solsmith.verify.harness_gen import select_attackers
+
+    src = select_attackers(None, ["vuln.explicit_overflow_check"])[0][1]
+    probe = src[src.index("function _probe("):]
+    probe = probe[:probe.index("function ", 20)]
+    # The signature placeholder is already substituted here, so count the rendered calls.
+    assert probe.count("t.call(abi.encodeWithSignature(") == 2, "the probe must poke twice"
+    assert "post == mid[i]) continue" in probe, "it must compare the second call to the first"
 
 
 def test_waiting_advances_the_block_number_as_well_as_the_clock():
