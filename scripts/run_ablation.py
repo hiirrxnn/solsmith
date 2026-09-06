@@ -285,12 +285,18 @@ def main() -> int:
                 continue
         res = run_arm(files, arm, args.patcher, args.jobs, args.timeout)
         results[arm] = res
+        # Recreated before every write, not once at startup. A sweep is hours long and
+        # the directory can go away underneath it -- ours did, and an arm that had just
+        # finished 31 contracts died on `FileNotFoundError` at the write, taking the six
+        # completed arms in the same directory with it.
+        args.out_dir.mkdir(parents=True, exist_ok=True)
         path = args.out_dir / f"rq4-{arm}.json"
         path.write_text(json.dumps(res, indent=2, default=str))
         print(f"  -> {path}\n")
 
     text = report(results, args.patcher)
     print(text)
+    args.out_dir.mkdir(parents=True, exist_ok=True)
     (args.out_dir / "rq4-table.md").write_text(text)
     print(f"{time.time() - t0:.0f}s wall clock, wrote {args.out_dir}/rq4-table.md")
     return 0
