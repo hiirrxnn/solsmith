@@ -70,8 +70,8 @@ unattempted.
 Full SmartBugs, 143 contracts, deterministic patcher:
 
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 45 -> verified 45
-45 exploits demonstrably closed, 27 findings resolved, all at T2_FUZZ
+discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 48 -> verified 48
+48 exploits demonstrably closed, 27 findings resolved, all at T2_FUZZ
 verified / planned  35.8%
 ```
 
@@ -148,7 +148,7 @@ ran every contract with no quota failures, at temperature 0.
 
 | arm | attempts | no-ops | **verified** | survival | benign divergence | blind | unclosed |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| deterministic | 123 | 225 | **45** | **36.6%** | 6 | 48 | 24 |
+| deterministic | 139 | 199 | **48** | **34.5%** | 5 | 57 | 29 |
 | LLM (`gemini-flash-lite`, T=0) | 223 | 58 | 39 | 17.5% | **56** | 104 | 24 |
 
 Verified sets: 37 in common, **7 only the rule library**, 2 only the model.
@@ -237,7 +237,7 @@ not what establishes by how much.
 
 **RQ4's shape survives, its precision does not.** The finding is that the model attempts
 far more and verifies fewer, with a quarter of its patches breaking honest behaviour --
-a gap of 37% survival against 18%, which is much larger than this variance. Reporting
+a gap of 35% survival against 18%, which is much larger than this variance. Reporting
 "the LLM verified 39" as a point estimate is not defensible; reporting "roughly half the
 survival rate of the rule library, across every run we have" is.
 

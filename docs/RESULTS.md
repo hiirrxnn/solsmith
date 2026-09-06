@@ -25,7 +25,7 @@ verdict is recorded but is never the acceptance criterion.
 ## RQ1 — how many repairs verify?
 
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 45 -> verified 45
+discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 48 -> verified 48
 ```
 
 **44 repairs, every one with its exploit demonstrated against the original and then
@@ -84,7 +84,7 @@ with no quota failures.
 
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 123 | 225 | **45** | **36.6%** | 45 |
+| deterministic | 139 | 199 | **48** | **34.5%** | 48 |
 | LLM | 223 | 58 | 39 | 17.5% | 39 |
 
 Verified sets: 37 in common, 7 only the rule library, 2 only the model.
@@ -98,10 +98,10 @@ not its third significant figure.
 
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
-| no rule / no change | 225 | 58 |
-| undecided (actor could not exploit the original) | 48 | 104 |
-| refuted — patch left the exploit open | 24 | 24 |
-| refuted — behaviour changed on honest input | 6 | **56** |
+| no rule / no change | 199 | 58 |
+| undecided (actor could not exploit the original) | 57 | 104 |
+| refuted — patch left the exploit open | 29 | 24 |
+| refuted — behaviour changed on honest input | 5 | **56** |
 
 **The model's breadth is real.** No-ops fall from 236 to 44: a rule library cannot
 anticipate the shapes real code takes.
