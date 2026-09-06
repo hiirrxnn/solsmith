@@ -679,18 +679,6 @@ _ATTEMPT_HELPER = """
             // guess and the wager-shaped probe finds no entrypoint at all.
             vm.warp(t0 + i);
             vm.roll(b0 + i);
-            // The victim initiates the transaction that reaches the attacker.
-            //
-            // `require(tx.origin == owner)` is a vulnerability precisely because the
-            // owner can be induced to call an attacker's contract, which then calls the
-            // target with `tx.origin` still the owner. Foundry's default `tx.origin` is
-            // its own sender, so the check simply failed and every `tx.origin` contract
-            // -- `phishable`, `mycontract` -- reported its exploit unreachable. Setting
-            // both sender and origin to this harness, which deploys and therefore owns
-            // the target, is what poses the question the class is about. A repair that
-            // moves to `msg.sender` still refuses the attacker, so the two contracts
-            // remain distinguishable, which is the point.
-            vm.prank(address(this), address(this));
             (bool ok, bytes memory ret) = atk.call(
                 abi.encodeWithSignature("attack(address,uint256[])",
                                         target, _readSlots(target)));
@@ -1189,7 +1177,27 @@ contract Attacker {
     ///   * the contract no longer has code -- an unprotected `selfdestruct`;
     ///   * its balance was emptied;
     ///   * the attacker came out ahead.
-    function attack(address t, uint256[] memory) external payable returns (bool) {
+    function attack(address t, uint256[] memory hint) external payable returns (bool) {
+        if (_probeAll(t)) return true;
+
+        // Retry as each address the contract stores.
+        //
+        // `require(tx.origin == owner)` is a vulnerability *because* the owner can be
+        // induced to call an attacker's contract, which then reaches the target with
+        // `tx.origin` still the owner -- `phishable` and `mycontract` are that shape and
+        // are unreachable while the actor can only be itself.
+        for (uint256 i = 0; i < hint.length; ++i) {
+            address who = address(uint160(hint[i]));
+            if (!_isUsableActor(who)) continue;
+            _actAsOrigin(who);
+            bool won = _probeAll(t);
+            _stopActing();
+            if (won) return true;
+        }
+        return false;
+    }
+
+    function _probeAll(address t) internal returns (bool) {
         uint256 balanceBefore = address(this).balance;
         uint256 targetBefore = t.balance;
         // A slot that already held the attacker's address is not evidence of a takeover.
@@ -1272,10 +1280,10 @@ contract Attacker {
         // the target's first storage words, and an owner lives in one of them.
         for (uint256 i = 0; i < hint.length; ++i) {
             address who = address(uint160(hint[i]));
-            if (who == address(0) || who == address(this)) continue;
-            _prank(who);
+            if (!_isUsableActor(who)) continue;
+            _actAs(who);
             bool won = _tryDrain(t);
-            _stopPrank();
+            _stopActing();
             if (won) return true;
         }
         return false;
@@ -1291,17 +1299,7 @@ contract Attacker {
         return reported && address(this).balance == before;
     }
 
-    function _prank(address who) internal {
-        _vm().call(abi.encodeWithSignature("startPrank(address)", who));
-    }
 
-    function _stopPrank() internal {
-        _vm().call(abi.encodeWithSignature("stopPrank()"));
-    }
-
-    function _vm() internal pure returns (address) {
-        return address(uint160(uint256(keccak256("hevm cheat code"))));
-    }
 
     receive() external payable {
         if (reject) revert("refuse");
@@ -1622,6 +1620,53 @@ def select_attacker(findings: list[dict] | None,
 # Both are the values a real exploit would use, which is why this is a heuristic worth
 # having rather than a placeholder.
 _ARRAY_HELPERS = """
+    /// Act as somebody else, sender and origin together.
+    ///
+    /// Two vulnerability classes need this and neither can be reached without it.
+    /// `require(tx.origin == owner)` is a vulnerability precisely because the owner can
+    /// be induced to call an attacker's contract, which then calls the target with
+    /// `tx.origin` still the owner. And in the unchecked-call class the payout is
+    /// triggered by a legitimate, often owner-only operation, so an actor confined to
+    /// calling as itself is stopped before the send is ever attempted.
+    ///
+    /// Doing it here rather than in the harness matters. An earlier version pranked
+    /// once around the whole attempt, and a prank that also sets `tx.origin` stays
+    /// active for the rest of the transaction -- so an actor's own `startPrank` was
+    /// refused with "cannot override an ongoing prank" and its impersonation silently
+    /// never happened. Owning the prank inside the actor keeps exactly one in play.
+    function _actAs(address who) internal {
+        _stopActing();
+        _vmAddr().call(abi.encodeWithSignature(
+            "startPrank(address,address)", who, who));
+    }
+
+    /// Somebody else's *transaction*, still the attacker's *call*.
+    ///
+    /// This is what phishing is, and the distinction decides the verdict.
+    /// `require(tx.origin == owner)` passes because the owner started the transaction;
+    /// a repair that moves to `msg.sender` still refuses, because the caller is the
+    /// attacker. Impersonating the sender as well makes the *patched* contract accept
+    /// too, and a correct repair is then reported as leaving the exploit open --
+    /// `phishable` verified, and then stopped verifying, on exactly that mistake.
+    function _actAsOrigin(address who) internal {
+        _stopActing();
+        _vmAddr().call(abi.encodeWithSignature(
+            "startPrank(address,address)", address(this), who));
+    }
+
+    function _stopActing() internal {
+        _vmAddr().call(abi.encodeWithSignature("stopPrank()"));
+    }
+
+    function _vmAddr() internal pure returns (address) {
+        return address(uint160(uint256(keccak256("hevm cheat code"))));
+    }
+
+    /// The addresses a contract stores, which is where an owner lives.
+    function _isUsableActor(address who) internal view returns (bool) {
+        return who != address(0) && who != address(this);
+    }
+
     /// One-element arrays, so a parameter of array type is encoded as an array.
     ///
     /// `_actor_arg` returned a bare `address(this)` for `address[]`. Because

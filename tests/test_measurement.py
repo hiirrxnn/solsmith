@@ -1012,14 +1012,32 @@ def test_encoded_ctor_args_are_empty_without_a_constructor():
     assert ctor_encoded_args(None) == '""'
 
 
-def test_the_victim_initiates_the_transaction():
-    """`require(tx.origin == owner)` is a vulnerability precisely because the owner can
-    be induced to call an attacker's contract, which then calls the target with
-    `tx.origin` still the owner. Foundry's default `tx.origin` is its own sender, so the
-    check simply failed and every tx.origin contract reported its exploit unreachable."""
+def test_the_victim_initiates_the_transaction_but_the_attacker_makes_the_call():
+    """Phishing is the owner's *transaction* and the attacker's *call*.
+
+    `require(tx.origin == owner)` passes because the owner started the transaction; a
+    repair that moves to `msg.sender` still refuses, because the caller is the attacker.
+    Impersonating the sender as well makes the *patched* contract accept too, and a
+    correct repair is then reported as leaving the exploit open -- `phishable` verified,
+    then stopped verifying, on exactly that mistake.
+    """
+    from solsmith.verify.harness_gen import select_attackers
+
+    src = select_attackers(None, ["vuln.access_control_modifier"])[0][1]
+    assert "_actAsOrigin(who)" in src, "the access-control actor must impersonate"
+    body = src[src.index("function _actAsOrigin("):]
+    body = body[:body.index("}")]
+    assert "address(this), who" in body, "the attacker must remain the caller"
+
+
+def test_the_harness_does_not_hold_an_uncancellable_prank():
+    """A prank that also sets `tx.origin` stays active for the rest of the transaction,
+    so an actor's own `startPrank` is refused with "cannot override an ongoing prank" and
+    its impersonation silently never happens. Exactly one prank must be in play, and the
+    actor owns it."""
     src = generate("H", EquivalenceMode.CONDITIONAL, "V", "V", "./o/V.sol", "./p/V.sol",
                    _eps(), fallback_target="withdraw")
-    assert "vm.prank(address(this), address(this));" in src
+    assert "vm.prank(address(this), address(this));" not in src
 
 
 def test_the_chain_starts_on_a_plausible_date():
