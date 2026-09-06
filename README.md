@@ -225,28 +225,39 @@ taken has to be explicit.
 **RQ1, at corpus scale.** Over all 143 SmartBugs contracts the pipeline verifies
 **48 repairs with the exploit demonstrably closed**, every one at `T2_FUZZ`:
 
+<!-- BEGIN GENERATED: funnel -->
 ```
 discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 48 -> verified 48
-48 exploits demonstrably closed, 27 findings resolved
 ```
+<!-- END GENERATED: funnel -->
 
-| class | n | verified |
-|---|---:|---:|
-| `reentrancy` | 31 | **65%** |
-| `access_control` | 18 | **44%** |
-| `arithmetic` | 15 | **33%** |
-| `unchecked_low_level_calls` | 52 | **25%** |
+48 exploits demonstrably closed, 27 findings resolved.
+
+<!-- BEGIN GENERATED: per_class -->
+| class | n | planned | verified | rate |
+|---|---:|---:|---:|---:|
+| `reentrancy` | 31 | 28 | 22 | **71%** |
+| `unchecked_low_level_calls` | 52 | 43 | 13 | **25%** |
+| `access_control` | 18 | 15 | 8 | **44%** |
+| `arithmetic` | 15 | 14 | 5 | **33%** |
+| `bad_randomness` | 8 | 8 | 0 | 0% |
+| `denial_of_service` | 6 | 3 | 0 | 0% |
+| `front_running` | 4 | 3 | 0 | 0% |
+| `other` | 3 | 3 | 0 | 0% |
+| `short_addresses` | 1 | 1 | 0 | 0% |
+| `time_manipulation` | 5 | 2 | 0 | 0% |
+<!-- END GENERATED: per_class -->
 
 That is with the *deterministic* patcher — a rule-based test double that is explicitly
-not a contribution — so `patcher no-op` is still the dominant rejection at 221. The
-number rose from 10 to 44 without touching patch generation at all: the binding
+not a contribution — so `patcher no-op` is still the dominant rejection at 199. The
+number rose from 10 to 48 without touching patch generation at all: the binding
 constraint was the verifier's ability to *pose* the adversarial question, not the
 patcher's ability to answer it.
 
 The single most useful diagnostic came from splitting one label in two. "Exploit not
 closed" conflated *the patch did not work* with *no actor could test it*, and counting the
 second as the first charges the patcher for the actor's blind spots. Separated, the
-corpus reads **57 undecided, 25 refuted, 6 benign divergences** — the undecided bucket is
+corpus reads **57 undecided, 29 refuted, 5 benign divergences** — the undecided bucket is
 still the largest, so actor reach remains the binding constraint.
 
 An earlier revision of this file claimed the refuted bucket was *empty*. It was not; the
@@ -255,15 +266,21 @@ rounds where another actor robbed the original and the patch failed to stop it w
 as undecided. A verifier that never refutes anything should have read as suspicious
 rather than reassuring.
 
-**RQ4, both arms over the same 143 contracts.** The rule-based ablation verifies 48 of
+**RQ4a, both arms over the same 143 contracts.** The rule-based ablation verifies 48 of
 139 attempts (**35%**); the LLM verifies 39 of 223 (**18%**). The model attempts 1.6x as
-often and repairs 24% fewer, because **56 of its 223 patches changed observable behaviour
+often and repairs 19% fewer, because **56 of its 223 patches changed observable behaviour
 on honest input** while still silencing the detector — against the rule-based patcher's
-2. A system that verifies with a static analyser ships all fifty-six.
+5. A system that verifies with a static analyser ships all fifty-six.
 
-It still earns its place: no-ops fall from 221 to 44, and three contracts verify that no
+It still earns its place: no-ops fall from 199 to 58, and two contracts verify that no
 hand-written rule reaches — including one whose state write sits inside the call's
 success branch, a shape the deterministic CEI rule correctly refuses to touch.
+
+**RQ4b, component ablations.** `scripts/run_ablation.py` runs the corpus once per arm,
+each disabling one mechanism and nothing else. Two arms weaken what gets *accepted* and
+their verified counts therefore compare with nothing — `no_outer_loop` runs the full
+oracle anyway and reports how many of its acceptances that oracle refutes, which is the
+correctness guarantee prior work offers, priced.
 
 The metric that follows is **survival rate, not repair count**. A stronger model raises
 the denominator; only a more faithful one raises the ratio. See `docs/EXPERIMENTS.md`

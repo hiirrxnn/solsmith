@@ -178,6 +178,10 @@ DOCS: dict[Path, tuple[str, ...]] = {
     # stay as it was recorded. Only the section that calls itself the *current* result is
     # generated; its headline said 41 verified against an artefact reading 48.
     Path("docs/EXPERIMENTS.md"): ("funnel", "per_class"),
+    # The most-read file, and the one that had drifted furthest: it quoted reentrancy at
+    # 65% against an artefact reading 71%, no-ops at 221 against 199, and "10 to 44"
+    # against a funnel of 48 four lines above.
+    Path("README.md"): ("funnel", "per_class"),
 }
 
 

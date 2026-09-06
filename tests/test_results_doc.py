@@ -30,20 +30,39 @@ def test_results_chapter_matches_the_committed_artefacts():
     proc = subprocess.run([sys.executable, str(SCRIPT), "--check"],
                           cwd=ROOT, capture_output=True, text=True, check=False)
     assert proc.returncode == 0, (
-        "docs/RESULTS.md disagrees with the corpus artefacts. "
+        "a document disagrees with the corpus artefacts. "
         "Run `python scripts/results_table.py --write`.\n\n" + proc.stdout
     )
 
 
-def test_every_generated_block_is_closed():
+@pytest.mark.parametrize("doc", ["docs/RESULTS.md", "docs/EXPERIMENTS.md", "README.md"])
+def test_every_generated_block_is_closed(doc):
     """An unclosed marker makes `--write` a no-op and `--check` pass on a stale doc."""
-    text = DOC.read_text()
+    text = (ROOT / doc).read_text()
     opened = [ln.split(":")[1].split("-->")[0].strip()
               for ln in text.splitlines() if ln.startswith("<!-- BEGIN GENERATED")]
     closed = [ln.split(":")[1].split("-->")[0].strip()
               for ln in text.splitlines() if ln.startswith("<!-- END GENERATED")]
-    assert opened, "the results chapter has no generated blocks at all"
+    assert opened, f"{doc} has no generated blocks at all"
     assert opened == closed, f"markers do not pair: opened={opened} closed={closed}"
+
+
+def test_the_generator_covers_every_doc_that_carries_markers():
+    """A doc with markers that `results_table.py` does not know about is never written.
+
+    It would pass `--check` forever while going stale, which is the failure mode the
+    whole mechanism exists to remove -- one file quietly exempt from it is worse than
+    none, because the marker reads as a guarantee.
+    """
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from results_table import DOCS
+
+    registered = {p.as_posix() for p in DOCS}
+    with_markers = {p.relative_to(ROOT).as_posix()
+                    for p in [*ROOT.glob("*.md"), *(ROOT / "docs").glob("*.md")]
+                    if "<!-- BEGIN GENERATED" in p.read_text()}
+    assert with_markers <= registered, (
+        f"unregistered docs carry generated blocks: {sorted(with_markers - registered)}")
 
 
 def test_the_generator_refuses_to_write_a_block_the_doc_lacks():
