@@ -82,6 +82,11 @@ def run(req: OptimiseRequest) -> StreamingResponse:
                 "rounds": [asdict(r) for r in report.rounds],
                 "summary": report.summary(),
                 "changed": report.changed,
+                # Properties, so `asdict` does not carry them. `usd_cost` is `null` for
+                # a model with no entry in the price table -- the front end must render
+                # that as unknown rather than as free.
+                "usd_cost": report.usd_cost,
+                "verification_broken": report.verification_broken,
             }})
         except Exception as exc:                          # noqa: BLE001
             # Surfaced rather than swallowed: "your contract does not compile" is the
