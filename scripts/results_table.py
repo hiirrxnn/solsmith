@@ -127,7 +127,7 @@ def splice(doc: str, block: str, body: str, where: Path | str = "docs/RESULTS.md
 def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
     """The doc's generated blocks, keyed by marker name."""
     det = arms.get("deterministic")
-    out: dict[str, str] = {}
+    out: dict[str, str] = {name: imported_block(name) for name in IMPORTED}
     if det:
         f = det["summary"]["funnel"]
         out["funnel"] = "```\n" + " -> ".join(
@@ -172,8 +172,33 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
 # find", so a renamed or misspelled marker fails instead of quietly generating nothing --
 # a doc whose markers no longer match would otherwise pass `--check` while stale, which
 # is the exact failure this mechanism exists to prevent.
+# Tables produced by another script, spliced in rather than recomputed. Each owns its
+# own question and its own artefact; duplicating the rendering here is how two versions
+# of one number come to exist.
+IMPORTED = {
+    "rq4": (Path("rq4/rq4-table.md"),
+            "scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy"),
+    "rq5": (Path("rq5-table.md"),
+            ("scripts/run_pipeline.py --bench ./bench --pareto && "
+             "scripts/pareto_table.py --out rq5-table.md")),
+}
+
+
+def imported_block(name: str) -> str:
+    """The other script's table, or a line saying it has not been run.
+
+    "Not yet run" is a real state and it must look different from "run, and found
+    nothing". A blank section reads as the second.
+    """
+    path, how = IMPORTED[name]
+    if path.exists():
+        return path.read_text().strip()
+    return (f"*Not yet run.* This section is generated from `{path}`, which does not "
+            f"exist in this checkout. Produce it with:\n\n```bash\n{how}\n```")
+
+
 DOCS: dict[Path, tuple[str, ...]] = {
-    Path("docs/RESULTS.md"): ("funnel", "per_class", "arms", "rejections"),
+    Path("docs/RESULTS.md"): ("funnel", "per_class", "arms", "rejections", "rq4", "rq5"),
     # EXPERIMENTS.md is a lab notebook and most of its tables are history that should
     # stay as it was recorded. Only the section that calls itself the *current* result is
     # generated; its headline said 41 verified against an artefact reading 48.

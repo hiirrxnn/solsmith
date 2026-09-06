@@ -141,6 +141,30 @@ outright — its state write sits inside the call's success branch, so hoisting 
 debit on a failed transfer — and the model wrote a repair for a shape a line-moving rule
 correctly refuses to touch.
 
+## RQ4b — which components are load-bearing?
+
+Each arm disables exactly one mechanism, holding corpus, pattern library, patcher and
+compiler fixed. `--patcher deterministic`, so the table reproduces exactly; the LLM arm's
+run-to-run variance is wider than most of the differences here.
+
+<!-- BEGIN GENERATED: rq4 -->
+*Not yet run.* This section is generated from `rq4/rq4-table.md`, which does not exist in this checkout. Produce it with:
+
+```bash
+scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy
+```
+<!-- END GENERATED: rq4 -->
+
+## RQ5 — the gas/security frontier
+
+<!-- BEGIN GENERATED: rq5 -->
+*Not yet run.* This section is generated from `rq5-table.md`, which does not exist in this checkout. Produce it with:
+
+```bash
+scripts/run_pipeline.py --bench ./bench --pareto && scripts/pareto_table.py --out rq5-table.md
+```
+<!-- END GENERATED: rq5 -->
+
 ## Threats to validity
 
 **The binding constraint is the adversarial actor, not the patcher.** 57 rounds are
