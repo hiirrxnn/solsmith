@@ -13,6 +13,7 @@ Two departures from prior practice worth stating in the thesis:
 """
 from __future__ import annotations
 
+import hashlib
 import statistics
 from dataclasses import dataclass, field
 
@@ -79,6 +80,29 @@ def measure_delta(before: ForgeFeedback, after: ForgeFeedback) -> GasDelta:
     return gd
 
 
+def instance_id(pattern_id: str, code_before: str, code_after: str) -> str:
+    """A content address for one observation, stable across processes.
+
+    `add_instance` does `MERGE (i:Instance {id:$id})`, so this id is the deduplication
+    key: the same rewrite measured twice must be one node, updated. It was built from
+    Python's `hash()`, which is seeded per process (PEP 456) -- so the identical
+    before/after pair produced a different id on every run and, with `--jobs N`, a
+    different one per worker inside a single run.
+
+    Nothing merged. Every re-run appended a fresh copy of the same evidence, and
+    `empirical_saving_score` both counts those rows and damps by `log1p(len(rows))` --
+    so the Empirical Saving Score grew with how many times the experiment had been run
+    rather than with how much had been measured. That is precisely the quantity
+    docs/BUILD_ORDER.md step 7 still has to show converges.
+
+    Latent for every committed figure, because no corpus run attaches a graph. Live for
+    the experiment that has not been run yet, which is why it is worth fixing now.
+    """
+    digest = hashlib.blake2b(
+        f"{code_before}\x00{code_after}".encode(), digest_size=8).hexdigest()
+    return f"{pattern_id}:{digest}"
+
+
 def feed_evidence(store: GraphStore, pattern_ids: list[str], delta: GasDelta,
                   code_before: str, code_after: str, solc: str,
                   equivalence_verified: bool, equivalence_tier: str | None,
@@ -96,7 +120,7 @@ def feed_evidence(store: GraphStore, pattern_ids: list[str], delta: GasDelta,
         return
     for pid in pattern_ids:
         store.add_instance(Instance(
-            id=f"{pid}:{abs(hash((code_before, code_after))) & 0xFFFFFFFF:08x}",
+            id=instance_id(pid, code_before, code_after),
             pattern_id=pid,
             code_before=code_before,
             code_after=code_after,
