@@ -15,12 +15,18 @@ has no gas term, so each of them is a single point on one axis.
 
 ## What a flat curve would mean, and why it is worth printing anyway
 
-A frontier is only interesting if the two objectives actually trade off *on the contracts
-measured*. Where a contract's gas candidate and its repair land on different functions
-they do not compete, the planner takes both at every alpha, and the curve is a single
-point drawn eleven times. That is the `bench/vault` control in RQ2, and it is a real
-result about the corpus rather than a failure of the sweep -- so this script says which
-of the two it is instead of leaving a flat line to be read as a broken experiment.
+A frontier is only interesting if the two objectives actually trade off *on the runs
+measured*, and two quite different things flatten it. The plan may never change -- one
+applicable pattern per function, or a gas candidate and a repair sitting on separate
+functions where they never compete. Or the plan may change while the *patcher* cannot act
+on the difference, which is a statement about the patcher rather than the contracts.
+
+These rows cannot tell the two apart, so this script says so and points at the plan trace
+that can (`solsmith frontier`), rather than asserting a mechanism it has no evidence for.
+An earlier version of this file did assert one, and it was the wrong one: on `bench/vault`
+the plan *does* shift at alpha=1.0, dropping `vuln.access_control_modifier` from
+`Vault.withdraw` -- and nothing moves, because the rule-based patcher declines that
+pattern on a contract with no owner-like state variable to guard against.
 """
 from __future__ import annotations
 
@@ -49,6 +55,18 @@ def spark(values: list[float], width: int = 24) -> str:
                    for v in values)
 
 
+def pct(value, digits: int = 0) -> str:
+    """A percentage, or `n/a` when the rate had an empty denominator.
+
+    `Metrics.orr` is `None` where no repair round ran at all, which is a different fact
+    from every repair failing -- and printing the second when the first is true is the
+    defect that made this distinction necessary. Formatting `None` with `:.0%` raises,
+    so a renderer that has not thought about it fails loudly rather than quietly, which
+    is the right way round but not a reason to leave it.
+    """
+    return "n/a" if value is None else f"{value:.{digits}%}"
+
+
 def render(rows: list[dict]) -> str:
     out: list[str] = []
     w = out.append
@@ -59,31 +77,46 @@ def render(rows: list[dict]) -> str:
     w("|---:|---:|---:|---:|---:|---:|")
     for r in rows:
         w(f"| {r['alpha']:.1f} | {r['mean_runtime_ratio']:+.4%} "
-          f"| {r['mean_deploy_ratio']:+.4%} | {r['orr']:.0%} "
-          f"| {1 - r['regression_share']:.0%} | {r['jor']:.0%} |")
+          f"| {r['mean_deploy_ratio']:+.4%} | {pct(r['orr'])} "
+          f"| {pct(1 - r['regression_share'])} | {pct(r['jor'])} |")
 
     gas = [r["mean_runtime_ratio"] for r in rows]
-    sec = [r["orr"] for r in rows]
+    # An unmeasured rate is not a zero on the curve; drop those points rather than
+    # drawing them at the bottom of the axis.
+    sec = [r["orr"] for r in rows if r["orr"] is not None]
     w("")
     w(f"    gas      {spark(gas)}   alpha 0 -> 1")
-    w(f"    repairs  {spark(sec)}")
+    w(f"    repairs  {spark(sec) if sec else '(no repair round ran at any weighting)'}")
     w("")
 
     moved_gas = max(gas) - min(gas) > 1e-9
-    moved_sec = max(sec) - min(sec) > 1e-9
+    moved_sec = bool(sec) and max(sec) - min(sec) > 1e-9
     if moved_gas or moved_sec:
         w("**The objectives trade off.** Moving weight from security to gas changes what "
           "the planner selects and therefore what is measured, which is the curve this "
           "question asks for.")
     else:
-        w("**Flat, and that is a property of these contracts rather than of the sweep.** "
-          "Where a contract's gas candidate and its repair land on *different* functions "
-          "they never compete for a slot, so the planner takes both at every alpha and "
-          "every weighting produces the same plan. `bench/vault` is exactly that shape "
-          "-- it is the control in RQ2, chosen because nothing interacts on it. A "
-          "frontier needs contracts where one function is simultaneously a gas candidate "
-          "and a repair site, which is `bench/staking` and, at scale, a corpus. Reporting "
-          "the flat line is honest; reporting it as *the* frontier would not be.")
+        w("**Flat.** Every weighting produced the same measured outcome. Two different "
+          "things produce that, they are not distinguishable from these rows, and this "
+          "script does not have the evidence to choose between them:\n")
+        w("1. **The plan never changed.** Where only one pattern is applicable to a "
+          "function, or where a contract's gas candidate and its repair sit on different "
+          "functions and never compete for a slot, the planner selects the same set at "
+          "every alpha. `bench/vault` is that shape by design -- it is RQ2's control, "
+          "chosen because nothing interacts on it.")
+        w("2. **The plan changed and the patcher could not act on the difference.** A "
+          "weighting that drops a pattern changes nothing measurable if that pattern was "
+          "a no-op on this contract anyway. This is the live case on `bench/vault`: "
+          "`solsmith frontier` shows `Vault.withdraw` dropping "
+          "`vuln.access_control_modifier` at alpha=1.0, and the rule-based patcher "
+          "declines that pattern here regardless, because Vault declares no owner-like "
+          "state variable for the guard to reference.")
+        w("\nThe second is a statement about the *patcher*, not about the contracts, and "
+          "it is the one that bites: a frontier cannot appear until the weighting moves "
+          "a pattern the patcher will actually apply. Run `solsmith frontier <file>` to "
+          "see which case holds -- it prints the plan per alpha and costs no Foundry "
+          "time. Reporting the flat line is honest; asserting a cause this data cannot "
+          "show would not be.")
     w("")
     return "\n".join(out)
 

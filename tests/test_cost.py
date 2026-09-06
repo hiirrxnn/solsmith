@@ -102,3 +102,36 @@ def test_the_shipped_price_file_is_usable(tmp_path, monkeypatch):
     # Matching is by substring, so an unskipped `_comment` key would match the literal
     # string "_comment" and then blow up reading `entry["prompt"]` off a string.
     assert price_for("_comment") is None
+
+
+# ------------------------------------------------------------------ empty denominators
+
+def test_a_rate_over_zero_rounds_is_unknown_not_zero():
+    """`sepr = 0.0` reads as the strict-equivalence relation never once holding.
+
+    On the bench sweep that is exactly what it printed, and the truth was that no
+    pure-optimization round had been attempted. Same defect as `usd_cost`, in the metric
+    that names the thesis's core claim.
+    """
+    m = aggregate([ContractResult(name="a", compiled=True)])
+    assert m.sepr is None
+    assert m.cepr is None
+    assert m.orr is None
+    assert m.err is None
+
+
+def test_a_rate_over_real_rounds_is_a_number():
+    ok = ContractResult(name="b", compiled=True, equivalence_mode="STRICT",
+                        equivalence_verified=True)
+    bad = ContractResult(name="c", compiled=True, equivalence_mode="STRICT",
+                         equivalence_verified=False)
+    assert aggregate([ok, bad]).sepr == pytest.approx(0.5)
+
+
+def test_an_unverified_contract_is_not_counted_as_a_failed_strict_check():
+    """`equivalence_mode` defaulted to "STRICT", so a contract whose rounds were all
+    rejected joined SEPR's denominator and dragged it down without ever running one."""
+    rejected = ContractResult(name="d", compiled=True)          # no mode established
+    ok = ContractResult(name="e", compiled=True, equivalence_mode="STRICT",
+                        equivalence_verified=True)
+    assert aggregate([rejected, ok]).sepr == pytest.approx(1.0)

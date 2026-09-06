@@ -40,7 +40,11 @@ class ContractResult:
     targeted_detectors: list[str] = field(default_factory=list)
     targeted_resolved: list[str] = field(default_factory=list)
 
-    equivalence_mode: str = "STRICT"
+    # "" until a round actually established a mode. Defaulting to "STRICT" put every
+    # contract whose rounds were all *rejected* into SEPR's denominator as a failed
+    # strict check -- so the rate for the thesis's own strict-equivalence relation was
+    # depressed by contracts that never ran one.
+    equivalence_mode: str = ""
     equivalence_verified: bool = False
     equivalence_tier: str | None = None
     adversarial_divergent: bool | None = None
@@ -94,14 +98,19 @@ class ContractResult:
 class Metrics:
     n: int = 0
     cpr: float = 0.0        # Compilation Pass Rate            (SCPatcher)
-    err: float = 0.0        # Effective Repair Rate            (SCPatcher)
-    orr: float = 0.0        # Overall Repair Rate              (SCPatcher)
+    # `None` where the denominator is empty, and that is not pedantry. A rate over zero
+    # rounds printed as `0.0` says "every repair failed" when the truth is "no repair was
+    # attempted" -- and on the bench sweep it printed `sepr = 0.0`, which reads as the
+    # thesis's own strict-equivalence relation never once holding. Same defect as
+    # `usd_cost`: a permissive default turning a missing measurement into a damning one.
+    err: float | None = None        # Effective Repair Rate    (SCPatcher)
+    orr: float | None = None        # Overall Repair Rate      (SCPatcher)
     mean_deploy_ratio: float = 0.0     # (GasAgent)
     mean_runtime_ratio: float = 0.0    # new: GasAgent reports deployment only
     optimized_share: float = 0.0
     regression_share: float = 0.0
-    sepr: float = 0.0       # new
-    cepr: float = 0.0       # new
+    sepr: float | None = None       # new; None when no STRICT round ran
+    cepr: float | None = None       # new; None when no CONDITIONAL round ran
     jor: float = 0.0        # new -- headline
     t3_share: float = 0.0   # share verified at the symbolic tier
     mean_rounds: float = 0.0
@@ -125,7 +134,7 @@ def aggregate(results: list[ContractResult]) -> Metrics:
         fixed = [r for r in repairs
                  if set(r.targeted_detectors) <= set(r.targeted_resolved)]
         comp_repairs = [r for r in repairs if r.compiled]
-        m.err = len(fixed) / len(comp_repairs) if comp_repairs else 0.0
+        m.err = len(fixed) / len(comp_repairs) if comp_repairs else None
         m.orr = len(fixed) / len(repairs)
 
     dr = [r.deploy_ratio for r in results if r.deploy_ratio is not None]
@@ -138,9 +147,9 @@ def aggregate(results: list[ContractResult]) -> Metrics:
 
     strict = [r for r in results if r.equivalence_mode == "STRICT"]
     cond = [r for r in results if r.equivalence_mode == "CONDITIONAL"]
-    m.sepr = (sum(r.equivalence_verified for r in strict) / len(strict)) if strict else 0.0
+    m.sepr = (sum(r.equivalence_verified for r in strict) / len(strict)) if strict else None
     m.cepr = (sum(r.equivalence_verified and bool(r.adversarial_divergent)
-                  for r in cond) / len(cond)) if cond else 0.0
+                  for r in cond) / len(cond)) if cond else None
 
     m.jor = sum(r.joint_success for r in results) / len(results)
     m.t3_share = sum(r.equivalence_tier == "T3_SYMBOLIC" for r in results) / len(results)
