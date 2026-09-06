@@ -208,6 +208,39 @@ For the thesis this is a bounded, honest scope statement: SolSmith repairs class
 fix is expressible as a local rewrite, and correctly refuses to claim the others rather
 than reporting them fixed.
 
+### How much a single LLM run is worth: not much
+
+Two runs of `unchecked_low_level_calls` (52 contracts), **identical pipeline code,
+identical corpus, temperature 0, neither truncated by quota**:
+
+| run | rounds | no-op | undecided | refuted | benign div | verified |
+|---|---:|---:|---:|---:|---:|---:|
+| A | 70 | 16 | 38 | 7 | 4 | **5** |
+| B | 56 | 8 | 33 | 4 | 4 | **7** |
+
+**Verified varies by 40% and the number of rounds attempted by 25%.** Temperature 0 does
+not make this pipeline deterministic: the provider's sampling is not reproducible, and
+every different patch changes what the next round plans, so the divergence compounds
+down the funnel rather than averaging out.
+
+Three consequences, and they are not small.
+
+**A single-run LLM number is not evidence of anything at class granularity.** An earlier
+revision of this file compared 10 verified in one run against 5 in another and read a
+regression into it; the range across identical-code runs covers both. Any claim about
+the LLM arm needs repeated runs and a reported range.
+
+**The deterministic arm is the load-bearing measurement**, and that is a feature rather
+than an apology. It is exactly reproducible, so a change of one verified contract in it
+is a real change; the LLM arm is what establishes that a model behaves the same *way*,
+not what establishes by how much.
+
+**RQ4's shape survives, its precision does not.** The finding is that the model attempts
+far more and verifies fewer, with a quarter of its patches breaking honest behaviour --
+a gap of 37% survival against 18%, which is much larger than this variance. Reporting
+"the LLM verified 39" as a point estimate is not defensible; reporting "roughly half the
+survival rate of the rule library, across every run we have" is.
+
 ### The largest class, and an unmeasured fix
 
 `unchecked_low_level_calls` is 52 contracts -- 36% of the corpus -- and sits at 19%. The

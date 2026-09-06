@@ -89,6 +89,13 @@ with no quota failures.
 
 Verified sets: 37 in common, 7 only the rule library, 2 only the model.
 
+**Read the LLM column as approximate.** Two runs of one class on identical code at
+temperature 0 gave 5 and 7 verified from 70 and 56 rounds -- the provider's sampling is
+not reproducible and each different patch changes what the next round plans, so the
+divergence compounds down the funnel. The deterministic arm is exactly reproducible and
+is the load-bearing measurement; the LLM arm establishes the *shape* of the difference,
+not its third significant figure.
+
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
 | no rule / no change | 225 | 58 |
