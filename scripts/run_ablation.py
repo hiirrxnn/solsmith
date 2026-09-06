@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""RQ4: run the corpus once per component ablation and report what each one costs.
+
+    python scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy
+    python scripts/run_ablation.py --corpus corpus/smartbugs --arms full,no_planner
+    python scripts/run_ablation.py --corpus corpus/smartbugs --out-dir rq4/
+
+Seven components are claimed as contributions. `eval/metrics.ABLATIONS` named them and
+nothing ran them, so "is the planner necessary?" had no answer -- and a component whose
+removal is never tried is a design decision, not a finding.
+
+Each arm disables exactly one mechanism (`solsmith/eval/ablation.py`) and holds the
+corpus, the pattern library, the patcher and the compiler fixed. Use `--patcher
+deterministic` for a result that reproduces exactly; the LLM arm's run-to-run variance is
+40% on verified counts (docs/EXPERIMENTS.md), which is wider than most of the differences
+this table is trying to resolve.
+
+## Reading the table
+
+Four arms weaken what gets *proposed*. Their `verified` column compares directly with the
+full system's, because acceptance is untouched: a repair verified under `no_planner` is
+verified in exactly the sense it is under `full`.
+
+Two arms weaken what gets *accepted*, and their `verified` column does not compare with
+anything. `no_outer_loop` accepts every patch that compiles, passes the author's tests
+and satisfies Slither -- so of course it accepts more, and reporting that as a better
+funnel is precisely the error the whole project exists to refuse. What it reports instead
+is **unsound**: patches it accepted that the full oracle refutes. That column is the
+correctness guarantee prior work actually offers, priced.
+
+`no_feedback` is marked N/A on a single pass. A `FAILED_IN` edge written while running
+contract 40 can only change retrieval on contract 41 onwards, and only if a graph is
+attached, so a one-pass no-graph run measures nothing. Saying so beats printing a zero
+that reads as "self-improvement contributes nothing".
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from run_corpus import run_one, summarise
+
+from solsmith.eval.ablation import ABLATIONS
+from solsmith.eval.ablation import get as get_ablation
+
+DEFAULT_ARMS = ["full", "no_code_rag", "no_constraints", "no_safety_edges",
+                "no_planner", "no_outer_loop", "no_symbolic"]
+
+
+def run_arm(files: list[Path], arm: str, patcher: str, jobs: int,
+            timeout: float) -> dict:
+    rows: list[dict] = []
+    with ProcessPoolExecutor(max_workers=jobs) as pool:
+        futures = [pool.submit(run_one, str(f), patcher, timeout, arm) for f in files]
+        for i, fut in enumerate(as_completed(futures), 1):
+            row = fut.result()
+            rows.append(row)
+            mark = ("verified" if row["accepted"] else
+                    "planned" if row["rounds"] else row["stage"])
+            flag = ""
+            if row.get("unsound"):
+                flag = f"  UNSOUND x{row['unsound']}"
+            elif row.get("conflicts_ignored"):
+                flag = f"  conflict x{row['conflicts_ignored']}"
+            print(f"  [{arm:<16} {i:>3}/{len(files)}] {mark:<10} "
+                  f"{Path(row['path']).name[:38]:<38}{flag}")
+    m = summarise(rows)
+    m["ablation"] = arm
+    return {"summary": m, "rows": rows}
+
+
+def delta(value: int, base: int) -> str:
+    """Signed difference from the full system, or a dash when this *is* it."""
+    d = value - base
+    return "--" if d == 0 else f"{d:+d}"
+
+
+def report(results: dict[str, dict], patcher: str) -> str:
+    out: list[str] = []
+    w = out.append
+    base = results.get("full", {}).get("summary")
+
+    w("\n## RQ4 -- component ablations\n")
+    w(f"Corpus fixed, pattern library fixed, patcher = `{patcher}`. "
+      "Each arm disables one mechanism and nothing else.\n")
+    w("| arm | planned | verified | vs full | unsound | undecided | conflicts | disabled |")
+    w("|---|---:|---:|---:|---:|---:|---:|---|")
+    for arm, res in results.items():
+        m = res["summary"]
+        ab = get_ablation(arm)
+        planned = m["funnel"]["planned"]
+        ver = m["funnel"]["verified"]
+        vs = "--" if base is None or arm == "full" else delta(ver, base["funnel"]["verified"])
+        if ab.weakens_acceptance:
+            # The comparison is not available, and an empty cell says that better than a
+            # number nobody should read.
+            vs = "n/c"
+        unsound = str(m["unsound_accepted"]) if m["unsound_accepted"] else "--"
+        undec = str(m["unchecked_accepted"]) if m["unchecked_accepted"] else "--"
+        confl = str(m["conflicts_ignored"]) if m["conflicts_ignored"] else "--"
+        w(f"| `{arm}` | {planned} | {ver} | {vs} | {unsound} | {undec} | {confl} "
+          f"| {ab.disabled} |")
+
+    w("\n`vs full` is the change in verified repairs against the complete system. "
+      "`n/c` means **not comparable**: that arm checks less, so its `verified` column "
+      "counts a weaker claim and the honest number is `unsound` instead -- patches it "
+      "accepted that the full oracle **refutes**. `undecided` is held apart from that "
+      "and never folded into it: those are patches the oracle could not judge, usually "
+      "because no actor could exploit the original, and calling them refutations would "
+      "let infrastructure failure inflate the finding.\n")
+
+    for arm, res in results.items():
+        m = res["summary"]
+        ab = get_ablation(arm)
+        if ab.needs_graph:
+            w(f"* `{arm}`: **not measured.** {ab.description}")
+        elif m["unsound_accepted"]:
+            w(f"* `{arm}`: shipped **{m['unsound_accepted']} patches the oracle "
+              f"refutes**. Every one compiles, passes the author's tests and satisfies "
+              f"Slither. A further {m['unchecked_accepted']} it accepted are undecided "
+              f"rather than wrong.")
+        elif m["conflicts_ignored"]:
+            w(f"* `{arm}`: selected **{m['conflicts_ignored']} antagonistic plans** -- "
+              f"pattern pairs the graph joins with CONFLICTS_WITH. RQ2 shows one such "
+              f"pair ships a broken contract that every detector calls repaired.")
+    w("")
+    return "\n".join(out)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--corpus", type=Path, required=True)
+    ap.add_argument("--arms", default=",".join(DEFAULT_ARMS),
+                    help=f"comma-separated; known: {','.join(ABLATIONS)}")
+    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--patcher", choices=["llm", "deterministic"],
+                    default="deterministic")
+    ap.add_argument("--timeout", type=float, default=300.0)
+    ap.add_argument("--out-dir", type=Path, default=Path("rq4"))
+    args = ap.parse_args()
+
+    arms = [a.strip() for a in args.arms.split(",") if a.strip()]
+    for a in arms:
+        get_ablation(a)          # fail on a typo now, not after an hour of Foundry
+
+    files = sorted(args.corpus.rglob("*.sol"))
+    if args.limit:
+        files = files[:args.limit]
+    if not files:
+        print(f"no .sol files under {args.corpus}", file=sys.stderr)
+        return 1
+
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    print(f"{len(files)} contracts x {len(arms)} arms, patcher={args.patcher}\n")
+
+    results: dict[str, dict] = {}
+    t0 = time.time()
+    for arm in arms:
+        res = run_arm(files, arm, args.patcher, args.jobs, args.timeout)
+        results[arm] = res
+        path = args.out_dir / f"rq4-{arm}.json"
+        path.write_text(json.dumps(res, indent=2, default=str))
+        print(f"  -> {path}\n")
+
+    text = report(results, args.patcher)
+    print(text)
+    (args.out_dir / "rq4-table.md").write_text(text)
+    print(f"{time.time() - t0:.0f}s wall clock, wrote {args.out_dir}/rq4-table.md")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

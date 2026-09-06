@@ -1,7 +1,15 @@
 # Results
 
-Draft chapter. Every number here is produced by `scripts/results_table.py` from the
-committed artefacts, so it can be regenerated rather than transcribed.
+Draft chapter. Every table between `<!-- BEGIN GENERATED -->` markers is written by
+`scripts/results_table.py --write` from the committed artefacts, and
+`scripts/results_table.py --check` -- which `tests/test_results_doc.py` runs -- fails if
+this file and those artefacts disagree.
+
+That check exists because the previous version of this sentence claimed the numbers were
+generated when they had been generated *once*. A rerun moved `unchecked_low_level_calls`
+from 10 verified to 13 and `arithmetic` from 4 to 5, two classes were missing from the
+table entirely, and the headline said 44 repairs directly beneath a funnel reading 48. A
+convention that everyone means to follow is not a mechanism.
 
 ## Setup
 
@@ -24,31 +32,40 @@ verdict is recorded but is never the acceptance criterion.
 
 ## RQ1 — how many repairs verify?
 
+<!-- BEGIN GENERATED: funnel -->
 ```
 discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 48 -> verified 48
 ```
+<!-- END GENERATED: funnel -->
 
-**44 repairs, every one with its exploit demonstrated against the original and then
+**48 repairs, every one with its exploit demonstrated against the original and then
 demonstrably blocked.** All at tier T2 (differential fuzzing).
 
 The funnel losses before `planned` are worth stating plainly, because they are not the
 tool's: 3 contracts Slither cannot parse, 1 that no installed compiler accepts, and 19
-where no pattern's preconditions hold. Reporting only "44 of 143" would attribute a
+where no pattern's preconditions hold. Reporting only "48 of 143" would attribute a
 third-party parser limit to the patcher.
 
+<!-- BEGIN GENERATED: per_class -->
 | class | n | planned | verified | rate |
 |---|---:|---:|---:|---:|
-| `reentrancy` | 31 | 29 | 22 | **71%** |
+| `reentrancy` | 31 | 28 | 22 | **71%** |
+| `unchecked_low_level_calls` | 52 | 43 | 13 | **25%** |
 | `access_control` | 18 | 15 | 8 | **44%** |
-| `arithmetic` | 15 | 14 | 4 | 27% |
-| `unchecked_low_level_calls` | 52 | 44 | 10 | 19% |
+| `arithmetic` | 15 | 14 | 5 | **33%** |
 | `bad_randomness` | 8 | 8 | 0 | 0% |
-| `denial_of_service` | 6 | 4 | 0 | 0% |
+| `denial_of_service` | 6 | 3 | 0 | 0% |
 | `front_running` | 4 | 3 | 0 | 0% |
+| `other` | 3 | 3 | 0 | 0% |
+| `short_addresses` | 1 | 1 | 0 | 0% |
 | `time_manipulation` | 5 | 2 | 0 | 0% |
+<!-- END GENERATED: per_class -->
 
-The zeros divide into two kinds, and only one is a limitation:
+The zeros divide into three kinds, and only one is a limitation:
 
+* `other` and `short_addresses` are SmartBugs' residual categories, four contracts
+  between them. They are listed because the table is generated from the corpus and
+  omitting a class because it verified nothing is how a funnel becomes a highlight reel.
 * `front_running` and `denial_of_service` have **no repair pattern defined**. Declared
   scope, not a silent gap.
 * `bad_randomness` and `time_manipulation` have a pattern, an actor, and refutations —
@@ -82,10 +99,12 @@ enough to check by hand.
 Both arms over the same 143 contracts, on identical pipeline code, LLM at temperature 0
 with no quota failures.
 
+<!-- BEGIN GENERATED: arms -->
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
 | deterministic | 139 | 199 | **48** | **34.5%** | 48 |
 | LLM | 223 | 58 | 39 | 17.5% | 39 |
+<!-- END GENERATED: arms -->
 
 Verified sets: 37 in common, 7 only the rule library, 2 only the model.
 
@@ -96,22 +115,24 @@ divergence compounds down the funnel. The deterministic arm is exactly reproduci
 is the load-bearing measurement; the LLM arm establishes the *shape* of the difference,
 not its third significant figure.
 
+<!-- BEGIN GENERATED: rejections -->
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
 | no rule / no change | 199 | 58 |
 | undecided (actor could not exploit the original) | 57 | 104 |
-| refuted — patch left the exploit open | 29 | 24 |
-| refuted — behaviour changed on honest input | 5 | **56** |
+| refuted -- patch left the exploit open | 29 | 24 |
+| refuted -- behaviour changed on honest input | 5 | 56 |
+<!-- END GENERATED: rejections -->
 
-**The model's breadth is real.** No-ops fall from 236 to 44: a rule library cannot
+**The model's breadth is real.** No-ops fall from 199 to 58: a rule library cannot
 anticipate the shapes real code takes.
 
 **Its faithfulness is not.** 56 of 223 attempts — **25%** — changed observable behaviour
-on honest input, against the rule library's 6. Those patches compile and they silence the
+on honest input, against the rule library's 5. Those patches compile and they silence the
 detector. A system that verifies with a static analyser ships all fifty-six.
 
 **Survival rate is the metric that follows.** More attempts is not more repairs: the model
-attempts 1.8x as often and verifies 13% fewer. A stronger model raises the denominator;
+attempts 1.6x as often and verifies 19% fewer. A stronger model raises the denominator;
 only a more faithful one raises the ratio. Reporting repair counts hides this entirely.
 
 The two contracts only the model repairs are worth naming, because they show what the
@@ -126,7 +147,7 @@ correctly refuses to touch.
 undecided because no actor could rob the original. The honest denominator for a
 repair-rate claim is therefore *contracts whose exploit an actor can demonstrate*, not
 *contracts in the corpus*. Most of this project's measured gains — 10 verified repairs
-became 44 — came from actor synthesis, with **no change to patch generation at any
+became 48 — came from actor synthesis, with **no change to patch generation at any
 point**.
 
 **Single-run totals carry roughly ±1 verified.** The fuzz campaign is stochastic and

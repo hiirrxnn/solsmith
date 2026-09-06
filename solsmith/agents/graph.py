@@ -29,6 +29,7 @@ from typing import Any, Literal, TypedDict
 
 from ..config import CONFIG
 from ..kg.schema import EquivalenceMode
+from ..kg.store import failure_context
 
 
 class Reject(str, Enum):
@@ -90,6 +91,10 @@ class SolSmithState(TypedDict, total=False):
     best_objective: float
     stop_reason: Stop | None
     tokens: int
+    # Split as well as summed: prompt and completion tokens carry different prices, and
+    # RQ6's cost column cannot be recovered from the total alone.
+    prompt_tokens: int
+    completion_tokens: int
 
 
 # ---------------------------------------------------------------------- stopping
@@ -156,6 +161,8 @@ def make_nodes(retriever, planner, patcher, forge, verifier, store,
         baseline = s.get("candidate_source", s["source"]) if s.get("reject") else s["source"]
         s["candidate_source"] = r.source
         s["patch_changed_source"] = r.source.strip() != baseline.strip()
+        s["prompt_tokens"] = s.get("prompt_tokens", 0) + r.prompt_tokens
+        s["completion_tokens"] = s.get("completion_tokens", 0) + r.completion_tokens
         s["tokens"] = s.get("tokens", 0) + r.prompt_tokens + r.completion_tokens
         s["round"] = s.get("round", 0) + 1
         if persist is not None:
@@ -240,7 +247,7 @@ def make_nodes(retriever, planner, patcher, forge, verifier, store,
             # The store is optional throughout -- analysis and the deterministic loop
             # both run without a database -- so a missing one means "do not record",
             # not "crash the round".
-            ctx = sorted(s["retrieval"].active_preconditions)[:1]
+            ctx = failure_context(s["retrieval"].active_preconditions)
             for pid in s["plan"].pattern_ids:
                 for cid in ctx:
                     store.record_failure(pid, cid, s["reject"].value)

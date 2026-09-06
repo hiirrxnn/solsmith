@@ -1,0 +1,23 @@
+{
+  "_comment": "USD per 1,000,000 tokens. Recorded 2026-09-06 from each provider's public pricing page. Verify before quoting a cost in the write-up: these exist so a run is reproducible, not because they stay true. Keys match by longest substring, so a pinned snapshot id is priced by its family entry. Override the file with SOLSMITH_MODEL_PRICES.",
+  "deepseek-chat": {
+    "prompt": 0.27,
+    "completion": 1.1
+  },
+  "deepseek-reasoner": {
+    "prompt": 0.55,
+    "completion": 2.19
+  },
+  "gemini-flash-lite": {
+    "prompt": 0.075,
+    "completion": 0.3
+  },
+  "gemini-2.0-flash": {
+    "prompt": 0.1,
+    "completion": 0.4
+  },
+  "gpt-4o-mini": {
+    "prompt": 0.15,
+    "completion": 0.6
+  }
+}

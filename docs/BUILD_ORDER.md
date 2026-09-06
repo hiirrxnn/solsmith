@@ -60,19 +60,38 @@ exercised against a real exploit so far.
 `build_dual_loop` runs over `bench/vault`, single-pattern plans, JOR 1.0. Still to do:
 run it with the real LLM patcher (needs a key), and enable multi-pattern rounds.
 
-### 7. Evidence feedback  *(week 16–18)*  — **mechanism working, not yet measured**
+### 7. Evidence feedback  *(week 16–18)*  — **mechanism working, now reachable from the corpus**
+
+Correction to the note below: the mechanism ran only in the LangGraph dual loop, which no
+experiment drives. `optimise` -- the entry point every corpus run uses -- called
+`feed_evidence` on success and never `record_failure` on rejection, so every number in
+docs/EXPERIMENTS.md was produced by a system that learned in one direction only and whose
+contextual blacklist could not fire. Both directions now run from `optimise`, gated by
+the `no_feedback` ablation. Convergence is still unmeasured; it needs Neo4j and two
+passes over one corpus.
+
 `record_failure` runs live: two `PATCH_VACUOUS` rounds on `gas.short_circuit_ordering`
 produced a `FAILED_IN` edge with count 2, and `failure_penalty` returns 0.333 in that
 precondition context while returning 1.0 in a different one — contextual, not global,
 which is the distinction from GasAgent's flat blacklist. Still to measure: whether ESS
 values converge and whether the penalty reduces wasted rounds across a real corpus.
 
-### 8. Baselines and ablations  *(week 18–22)*  — **RQ2 DONE**
+### 8. Baselines and ablations  *(week 18–22)*  — **RQ2 DONE, RQ4b RUNNABLE**
 `scripts/run_baseline.py` runs five arms (joint, gas_first, vuln_first and their
 guarded variants). Both faithful sequential orders ship a broken contract while
-Slither reports success in every arm; see docs/EXPERIMENTS.md RQ2. Remaining:
-raw_llm, self_refine and the per-component ablations, all of which need the LLM
-patcher. Original note follows.
+Slither reports success in every arm; see docs/EXPERIMENTS.md RQ2.
+
+The component ablations are now runnable rather than merely named:
+`solsmith/eval/ablation.py` defines the arms and `scripts/run_ablation.py` runs the
+corpus once per arm. They work with `--patcher deterministic`, so the whole table
+reproduces exactly and needs no API key. Two design points that took the most thought:
+an arm that weakens *acceptance* is not comparable on verified counts, so
+`no_outer_loop` runs the full oracle anyway and reports how many of its acceptances that
+oracle refutes; and a refutation is held apart from an undecided round, because a harness
+that will not compile is infrastructure and counting it would inflate the finding.
+
+Remaining: `raw_llm` and `self_refine`, which need the LLM patcher, and `no_feedback`,
+which needs Neo4j and two passes. Original note follows.
 
 Reproduce the five baselines. Build `sequential` carefully; it carries the argument.
 

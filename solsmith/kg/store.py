@@ -12,6 +12,23 @@ from .schema import (
 )
 
 
+def failure_context(active_precondition_ids: Iterable[str]) -> list[str]:
+    """The context key a `FAILED_IN` edge is attached to.
+
+    One definition, used by both writers -- the LangGraph dual loop and `optimise` --
+    because `failure_penalty` sums over every edge whose precondition is currently
+    active, so two writers disagreeing about how many edges a failure earns would make
+    the penalty depend on which loop produced the evidence rather than on the evidence.
+
+    A single precondition, so one failed round costs one edge. Which one is admittedly
+    arbitrary: it is the alphabetically first active precondition, not the one that best
+    explains the failure, and a better key would be the subset the pattern actually
+    `REQUIRES`. That change is deferred rather than smuggled in, because the convergence
+    figures already recorded in docs/BUILD_ORDER.md were measured under this key.
+    """
+    return sorted(active_precondition_ids)[:1]
+
+
 class GraphStore:
     def __init__(self, uri: str | None = None, user: str | None = None, password: str | None = None):
         # Imported lazily so the pure-logic modules (planner, metrics, equivalence

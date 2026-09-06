@@ -67,7 +67,10 @@ patterns/      seed library: 9 gas + 7 vuln patterns, 21 preconditions, 6 proper
 scripts/       build_kg.py, run_pipeline.py, fetch_corpus.sh, eval_retrieval.py
                validate_measurement.py, calibrate_ess.py, run_baseline.py
                run_corpus.py  unattended corpus runs, reported as a funnel
+               run_ablation.py  RQ4b, one corpus run per component ablation
                validate_attackers.py  adversarial reach, per vulnerability class
+               results_table.py  regenerates the tables in docs/, and --check fails
+                                 the build when a doc has drifted from the artefacts
 docs/          BUILD_ORDER.md, EXPERIMENTS.md
 ```
 
@@ -106,6 +109,7 @@ python scripts/run_pipeline.py --project bench/vault --contract Vault \
        --patcher deterministic -v                                # full dual loop, no API key
 python scripts/calibrate_ess.py --project bench/vault --contract Vault
 python scripts/run_baseline.py --project bench/staking --contract Staking   # RQ2
+python scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy         # RQ4b
 pip install halmos                                               # tier 3 symbolic
 ```
 

@@ -60,7 +60,7 @@ class RetrievalResult:
 class ConstrainedRetriever:
     def __init__(self, store: GraphStore | None, patterns: list[Pattern],
                  preconditions: list[Precondition], priors=None,
-                 safety_edges: bool = True):
+                 safety_edges: bool = True, constraints: bool = True):
         self.store = store
         self.patterns = patterns
         self.preconds = {c.id: c for c in preconditions}
@@ -73,6 +73,12 @@ class ConstrainedRetriever:
         # gas. This is the `no_safety_edges` ablation in eval/metrics.ABLATIONS, and the
         # sequential baseline in scripts/run_baseline.py depends on it to be faithful.
         self.safety_edges = safety_edges
+        # Set False for the `no_constraints` ablation: stage S1 stops *filtering* and
+        # every in-scope pattern reaches the ranker, which is what similarity-only
+        # retrieval does. The exclusion reasons are still recorded, so the arm reports
+        # which patterns it proposed on functions that cannot host them rather than only
+        # how many -- a list of names is diagnosable and a count is not.
+        self.constraints = constraints
 
     # ------------------------------------------------------------------ scoring
     def empirical_saving_score(self, pattern_id: str, solc: str) -> tuple[float, int]:
@@ -137,7 +143,12 @@ class ConstrainedRetriever:
             missing = [r for r in p.requires if r not in res.active_preconditions]
             if missing:
                 res.excluded[p.id] = f"unmet preconditions: {', '.join(missing)}"
-                continue
+                if self.constraints:
+                    continue
+                # `no_constraints`: the reason is recorded and then ignored, so the arm
+                # can name the patterns it proposed anyway. A pattern is both excluded
+                # and a candidate here, which is exactly the state similarity-only
+                # retrieval is in and has no vocabulary to describe.
             survivors.append(p)
 
         # --- S2: safety exclusion ---------------------------------------------------
@@ -213,7 +224,8 @@ class ConstrainedRetriever:
             missing = [r for r in p.requires if r not in union]
             if missing:
                 res.excluded[p.id] = f"unmet preconditions: {', '.join(missing)}"
-                continue
+                if self.constraints:
+                    continue
             endangered = [gv.property for gv in p.may_violate
                           if gv.property in held and gv.fires(union)]
             if self.safety_edges and p.family is PatternFamily.GAS and endangered:

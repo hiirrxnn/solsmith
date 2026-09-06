@@ -33,6 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from solsmith.eval.ablation import get as get_ablation
 from solsmith.kg.corpus import label_for
 
 
@@ -54,6 +55,15 @@ class ContractRow:
     exploits_closed: int = 0
     reject_reasons: list[str] = field(default_factory=list)
     seconds: float = 0.0
+    ablation: str = "full"
+    # Rounds this arm accepted that the full oracle refutes. Zero on the full system by
+    # construction; on `no_outer_loop` it is the measurement.
+    unsound: int = 0
+    # Accepted rounds the oracle could not decide. Kept apart from `unsound` because a
+    # harness that would not compile is infrastructure, not a finding about the patch.
+    unchecked: int = 0
+    # Rounds whose plan contained a CONFLICTS_WITH pair. Zero unless the planner is off.
+    conflicts_ignored: int = 0
 
     @property
     def improved_gas(self) -> bool:
@@ -74,7 +84,8 @@ class _Timeout(Exception):
     pass
 
 
-def run_one(path_str: str, patcher: str, timeout: float) -> dict:
+def run_one(path_str: str, patcher: str, timeout: float,
+            ablation: str = "full") -> dict:
     """Run the pipeline on one contract. Never raises: a crash is a datum.
 
     `timeout` was accepted and never applied, so a single pathological contract could
@@ -87,7 +98,7 @@ def run_one(path_str: str, patcher: str, timeout: float) -> dict:
     from solsmith.optimise import optimise
 
     path = Path(path_str)
-    row = ContractRow(path=path_str, label=label_for(path))
+    row = ContractRow(path=path_str, label=label_for(path), ablation=ablation)
     t0 = time.time()
 
     def _fire(signum, frame):
@@ -101,7 +112,8 @@ def run_one(path_str: str, patcher: str, timeout: float) -> dict:
     try:
         report = optimise(path, patcher_kind=patcher,
                           index_path=Path(".kgindex"),
-                          priors_path=Path(".ess-priors.json"))
+                          priors_path=Path(".ess-priors.json"),
+                          ablation=ablation)
         row.stage = "patched" if report.rounds else "compiled"
         row.contract = report.contract
         row.rounds = len(report.rounds)
@@ -116,6 +128,9 @@ def run_one(path_str: str, patcher: str, timeout: float) -> dict:
         row.exploits_closed = sum(bool(r.adversarial_divergent)
                                   for r in report.accepted_rounds)
         row.reject_reasons = [_bucket(r.reason) for r in report.rounds if not r.accepted]
+        row.unsound = len(report.unsound_rounds)
+        row.unchecked = len(report.unchecked_rounds)
+        row.conflicts_ignored = sum(r.conflict_ignored for r in report.rounds)
         if row.rounds:
             row.stage = "planned"
         if row.accepted:
@@ -233,6 +248,12 @@ def summarise(rows: list[dict]) -> dict:
         "joint_share": len(joint) / n if n else 0.0,
         "total_runtime_saved": sum(r["runtime_delta"] for r in verified),
         "exploits_closed": sum(r["exploits_closed"] for r in rows),
+        # Both are zero for the full system and are the point of an ablation run.
+        # `.get` because artefacts written before ablation support exist and reading
+        # them must not crash the table generator.
+        "unsound_accepted": sum(r.get("unsound", 0) for r in rows),
+        "unchecked_accepted": sum(r.get("unchecked", 0) for r in rows),
+        "conflicts_ignored": sum(r.get("conflicts_ignored", 0) for r in rows),
         "findings_resolved": sum(len(r["resolved"]) for r in rows),
         "tiers": dict(Counter(t for r in rows for t in r["tiers"])),
         "rejections": dict(Counter(x for r in rows for x in r["reject_reasons"])),
@@ -247,6 +268,8 @@ def main() -> int:
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--patcher", choices=["llm", "deterministic"], default="deterministic")
+    ap.add_argument("--ablation", default="full",
+                    help="RQ4 arm; see solsmith/eval/ablation.py")
     ap.add_argument("--timeout", type=float, default=300.0)
     ap.add_argument("--out", type=Path, default=Path("rq1.json"))
     args = ap.parse_args()
@@ -258,12 +281,18 @@ def main() -> int:
         print(f"no .sol files under {args.corpus}", file=sys.stderr)
         return 1
 
-    print(f"running {len(files)} contracts, {args.jobs} jobs, patcher={args.patcher}\n")
+    # Fail here rather than after an hour of Foundry: an unknown arm would otherwise
+    # fall through to the full system and produce a duplicate column labelled as an
+    # ablation, which is worse than no result.
+    get_ablation(args.ablation)
+    print(f"running {len(files)} contracts, {args.jobs} jobs, "
+          f"patcher={args.patcher}, ablation={args.ablation}\n")
     rows: list[dict] = []
     aborted = False
     t0 = time.time()
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
-        futures = {pool.submit(run_one, str(f), args.patcher, args.timeout): f
+        futures = {pool.submit(run_one, str(f), args.patcher, args.timeout,
+                               args.ablation): f
                    for f in files}
         for i, fut in enumerate(as_completed(futures), 1):
             row = fut.result()
@@ -307,6 +336,15 @@ def main() -> int:
     print(f"joint (gas & no regr.)  {m['joint_share']:.1%}")
     print(f"total runtime gas saved {m['total_runtime_saved']:+d}")
     print(f"exploits demonstrably closed {m['exploits_closed']}")
+    if m["unsound_accepted"]:
+        print(f"UNSOUND acceptances     {m['unsound_accepted']}  "
+              f"(accepted here, refuted by the full oracle)")
+    if m["unchecked_accepted"]:
+        print(f"unchecked acceptances   {m['unchecked_accepted']}  "
+              f"(accepted here, oracle could not decide -- not a refutation)")
+    if m["conflicts_ignored"]:
+        print(f"antagonistic plans      {m['conflicts_ignored']}  "
+              f"(CONFLICTS_WITH pair selected)")
     print(f"findings resolved       {m['findings_resolved']}")
     if m["tiers"]:
         print(f"verification tiers      {m['tiers']}")

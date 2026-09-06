@@ -1,6 +1,6 @@
 # Experiment plan
 
-## RQ1 — Effectiveness  **41 verified repairs, every exploit proven closed**
+## RQ1 — Effectiveness  **48 verified repairs, every exploit proven closed**
 
 Full SmartBugs, 143 contracts nobody selected, both patchers. The table below covers
 **nine of the ten classes**; `unchecked_low_level_calls` is excluded because the LLM arm
@@ -69,23 +69,30 @@ unattempted.
 
 Full SmartBugs, 143 contracts, deterministic patcher:
 
+<!-- BEGIN GENERATED: funnel -->
 ```
 discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 48 -> verified 48
-48 exploits demonstrably closed, 27 findings resolved, all at T2_FUZZ
-verified / planned  35.8%
 ```
+<!-- END GENERATED: funnel -->
 
-| class | n | planned | verified |
-|---|---:|---:|---:|
-| `reentrancy` | 31 | 94% | **71%** |
-| `access_control` | 18 | 83% | **44%** |
-| `unchecked_low_level_calls` | 52 | 83% | **21%** |
-| `arithmetic` | 15 | 93% | **33%** |
-| `denial_of_service` | 6 | 50% | 0% |
-| `bad_randomness` | 8 | 100% | 0% |
-| `time_manipulation` | 5 | 40% | 0% |
+48 exploits demonstrably closed, 27 findings resolved, all at T2_FUZZ.
 
-Ten verified became forty-four through nine fixes, none of which touched patch
+<!-- BEGIN GENERATED: per_class -->
+| class | n | planned | verified | rate |
+|---|---:|---:|---:|---:|
+| `reentrancy` | 31 | 28 | 22 | **71%** |
+| `unchecked_low_level_calls` | 52 | 43 | 13 | **25%** |
+| `access_control` | 18 | 15 | 8 | **44%** |
+| `arithmetic` | 15 | 14 | 5 | **33%** |
+| `bad_randomness` | 8 | 8 | 0 | 0% |
+| `denial_of_service` | 6 | 3 | 0 | 0% |
+| `front_running` | 4 | 3 | 0 | 0% |
+| `other` | 3 | 3 | 0 | 0% |
+| `short_addresses` | 1 | 1 | 0 | 0% |
+| `time_manipulation` | 5 | 2 | 0 | 0% |
+<!-- END GENERATED: per_class -->
+
+Ten verified became forty-eight through nine fixes, none of which touched patch
 generation:
 
 1. **`owner = msg.sender` was read as an authorisation check.** `unprotected_mutation`
@@ -141,7 +148,7 @@ undecided, 25 genuinely unclosed exploits and 6 benign divergences. The twenty-f
 demonstrably ineffective rather than untested -- a bucket that read as empty until one
 actor's blindness stopped speaking for the whole round.
 
-### RQ4 — does the LLM patcher earn its place?
+### RQ4a — does the LLM patcher earn its place?
 
 Both arms over all 143 SmartBugs contracts, complete and uncontaminated -- the LLM arm
 ran every contract with no quota failures, at temperature 0.
@@ -645,18 +652,83 @@ Re-score the baselines under our equivalence oracle. GasAgent reports 82/100 con
 optimized; the question is how many of those survive differential fuzzing. Any gap here
 is a result in itself and is the strongest possible motivation for the outer loop.
 
-## RQ4 — Component necessity (ablations)
-`no_kg`, `no_constraints`, `no_safety_edges`, `no_planner`, `no_outer_loop`,
-`no_symbolic`, `no_feedback`. Each isolates one claimed contribution.
+## RQ4b — Component necessity (ablations)
+
+**Runnable, and this file used to say otherwise by omission.** `eval/metrics.ABLATIONS`
+listed seven arms as a dictionary of English descriptions with nothing behind it, so
+"does the planner matter?" had no answer and the seven claimed contributions were seven
+design decisions. `solsmith/eval/ablation.py` is the arm definitions;
+`scripts/run_ablation.py` runs the corpus once per arm:
+
+```bash
+python scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy --jobs 4
+```
+
+Each arm disables exactly one mechanism, holding corpus, pattern library, patcher and
+compiler fixed. Use `--patcher deterministic`: it reproduces exactly, and the LLM arm's
+run-to-run variance (40% on verified counts, measured above) is wider than most of the
+differences this table is trying to resolve.
+
+**Two kinds of arm, and the distinction decides how to read the table.**
+`no_code_rag`, `no_constraints`, `no_safety_edges` and `no_planner` weaken what gets
+*proposed*; acceptance is untouched, so their verified counts compare directly with the
+full system's. `no_outer_loop` and `no_symbolic` weaken what gets *accepted*, and theirs
+do not compare with anything — an arm that checks less accepts more, and reporting that
+as a better funnel is the exact error this project exists to refuse.
+
+So `no_outer_loop` runs the full oracle anyway and simply does not let it decide. What it
+reports is not how many patches it accepted but **how many of those the oracle refutes**:
+patches that compile, pass the author's tests, satisfy Slither and are still wrong. That
+is the correctness guarantee prior work actually offers, priced in the currency this
+thesis argues for. Likewise `no_planner` records every plan containing a `CONFLICTS_WITH`
+pair rather than leaving the reader to infer the mechanism from a worse funnel.
+
+**There is deliberately no `no_kg` arm.** The old list named one, described as "flat RAG
+over pattern text, no graph". It cannot be built honestly: the pattern layer *is* the
+graph, so removing it leaves no preconditions to filter on, no `MAY_VIOLATE`, no
+`CONFLICTS_WITH` and no per-family equivalence mode — the arm would measure the
+difference between SolSmith and a text file and attribute all of it to "the KG". What the
+graph contributes is separable into five mechanisms and each has its own arm:
+`no_constraints` (REQUIRES), `no_safety_edges` (MAY_VIOLATE), `no_planner`
+(CONFLICTS_WITH, ENABLES), `no_code_rag` (the code layer's k-NN), `no_feedback`
+(FAILED_IN). Five specific losses are a stronger claim than one vague one.
+
+`no_feedback` needs Neo4j and two passes over the same corpus — a `FAILED_IN` edge
+written on contract 40 can only change retrieval from contract 41 — so a single no-graph
+pass measures nothing and the runner says so rather than printing a zero.
+
+A defect found while building this: **the corpus pipeline only ever learned from
+success.** `feed_evidence` ran on every accepted round, while `record_failure` was
+reachable only from the LangGraph dual loop, which no experiment drives. Every number in
+this file was produced by a system whose contextual blacklist could not fire, and the
+`no_feedback` arm would have ablated a component that was already off. `optimise` now
+records failures too.
 
 ## RQ5 — The gas/security frontier
 Sweep α ∈ [0,1] in `PatchPlanner.pareto_frontier`. Plot gas saved against high/medium
 findings resolved. No prior system can produce this curve because none optimises both.
 
+Two levels of this exist. `solsmith frontier <file>` shows the *plan* the system would
+choose at each α without running it — cheap, and enough to show the family mix shifts.
+`scripts/run_pipeline.py --pareto` measures it: eleven values of α, each running the full
+pipeline over the bench and reporting the aggregated metrics for that weighting. The
+curve for the write-up comes from the second.
+
 ## RQ6 — Cost
 Tokens and USD per contract, rounds to convergence, wall clock. Run the primary
 configuration on an open-weight model; Heimdallr's result on GPT-oss-120B is the
 precedent for claiming proprietary models are not required.
+
+Cost is now actually computed. `ContractResult.usd_cost` was declared, averaged into
+`Metrics.mean_usd` and printed in every row of the Pareto sweep — and never assigned, so
+the cost of a repair read `$0.00` at every α. `solsmith/eval/cost.py` prices a run from
+its prompt and completion tokens, which are now kept separate because they carry
+different rates and a blended total cannot be taken apart afterwards. An unpriced model
+yields `None`, and one unpriced contract makes the run's mean `None` rather than an
+average over the priced subset: *free* and *unknown* are different answers and only one
+of them is a number. Prices live in `.model-prices.json` (override with
+`SOLSMITH_MODEL_PRICES`) rather than in source, because a rate baked into code is the
+same silent-rot failure in slower motion.
 
 ## Threats to validity — write these down now
 

@@ -117,6 +117,31 @@ class EquivalenceReport:
             return self.adversarial_divergent is True
         return True
 
+    @property
+    def verdict(self) -> str:
+        """`upheld`, `refuted` or `undecided` -- three answers, not two.
+
+        `verified` is a bool and therefore conflates "the oracle says no" with "the
+        oracle could not say", which is the same conflation that had 22 real refutations
+        filed as actor blindness (see docs/EXPERIMENTS.md). Gating acceptance on a bool
+        is right -- an unverified patch is not applied either way -- but *counting* is
+        not: an arm that reports "patches the oracle refutes" must not include rounds
+        where the harness failed to compile, or infrastructure failure inflates a
+        headline finding.
+
+          upheld     the relation was checked and holds
+          refuted    a counterexample exists: honest behaviour changed, or an actor
+                     robbed the original and the patch did not stop it
+          undecided  no tier concluded, or no actor could pose the question at all
+        """
+        if any(r.outcome is Outcome.VIOLATED for r in self.tiers):
+            return "refuted"
+        if self.strongest_conclusive is None:
+            return "undecided"
+        if self.mode is EquivalenceMode.CONDITIONAL and self.adversarial_blind:
+            return "undecided"
+        return "upheld" if self.verified else "refuted"
+
     def summary(self) -> str:
         tier = self.strongest_conclusive
         bits = [f"mode={self.mode.value}",

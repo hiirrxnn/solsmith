@@ -72,10 +72,16 @@ class Plan:
 
 class PatchPlanner:
     def __init__(self, alpha: float | None = None, beta: float | None = None,
-                 gamma: float = SYNERGY_BONUS):
+                 gamma: float = SYNERGY_BONUS, conflict_aware: bool = True):
         self.alpha = CONFIG.loop.alpha_gas if alpha is None else alpha
         self.beta = CONFIG.loop.beta_security if beta is None else beta
         self.gamma = gamma
+        # `no_planner`: select greedily by score and let CONFLICTS_WITH go unread, which
+        # is what both source systems do -- GasAgent applies Seeker patterns then
+        # Innovator patterns on top, SCPatcher runs a knowledge pass then a CoT pass, and
+        # neither asks whether the second rewrite invalidates the first. The plan this
+        # produces is the one prior work would have produced from the same candidates.
+        self.conflict_aware = conflict_aware
 
     # ------------------------------------------------------------------ objective
     def _value(self, subset: tuple[ScoredPattern, ...]) -> float:
@@ -101,7 +107,9 @@ class PatchPlanner:
             return Plan(notes=["no applicable patterns after constrained retrieval"])
 
         best: tuple[float, tuple[ScoredPattern, ...]] = (float("-inf"), ())
-        if len(cands) <= EXACT_SEARCH_LIMIT:
+        if not self.conflict_aware:
+            best = self._greedy(cands)
+        elif len(cands) <= EXACT_SEARCH_LIMIT:
             for r in range(1, len(cands) + 1):
                 for subset in itertools.combinations(cands, r):
                     if not self._feasible(subset):
@@ -115,15 +123,42 @@ class PatchPlanner:
         plan = Plan(patches=list(best[1]), objective=best[0])
         plan.equivalence_mode = plan.required_mode()
 
+        selected = set(plan.pattern_ids)
         for sp in plan.patches:
             blocked = set(sp.pattern.conflicts_with) & set(
                 c.pattern.id for c in cands)
-            if blocked:
+            if not blocked:
+                continue
+            if self.conflict_aware:
                 plan.notes.append(
                     f"{sp.pattern.id} selected; mutually exclusive with {sorted(blocked)} "
                     f"which were therefore dropped from this round"
                 )
+            elif blocked & selected:
+                # The note the ablated arm owes the reader: this plan contains a pair the
+                # graph says cannot coexist, and it was selected anyway. Recording it here
+                # is what lets `run_ablation.py` count antagonistic plans rather than
+                # inferring them from a worse funnel -- the mechanism, not just the score.
+                plan.notes.append(
+                    f"CONFLICT IGNORED: {sp.pattern.id} planned alongside "
+                    f"{sorted(blocked & selected)}"
+                )
         return plan
+
+    def _greedy(self, cands: list[ScoredPattern]):
+        """Highest score first, keep anything that improves the objective, never check
+        feasibility. Note this is not simply "take everything": a pattern whose measured
+        gas cost outweighs its security value still lowers the objective, and prior work
+        would not apply it either. The only thing given up is the independence
+        constraint."""
+        chosen: tuple[ScoredPattern, ...] = ()
+        value = 0.0
+        for sp in sorted(cands, key=lambda c: c.score, reverse=True):
+            trial = chosen + (sp,)
+            v = self._value(trial)
+            if v > value:
+                chosen, value = trial, v
+        return value, chosen
 
     def _beam(self, cands: list[ScoredPattern], width: int):
         beam: list[tuple[float, tuple[ScoredPattern, ...]]] = [(0.0, ())]

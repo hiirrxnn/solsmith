@@ -1,0 +1,291 @@
+"""RQ4 ablation arms: does each switch actually disable the mechanism it names?
+
+An ablation that silently changes nothing is worse than no ablation, because the
+resulting table -- seven arms, identical columns -- reads as "no component matters" and
+is unfalsifiable. So every test here names a *specific* pattern that must appear or must
+not, on a candidate set built to contain the mechanism under test. Asserting that the arm
+returns a list, or that two arms differ somewhere, would pass against a switch wired to
+nothing.
+"""
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from solsmith.eval.ablation import ABLATIONS, Ablation
+from solsmith.eval.ablation import get as get_ablation
+from solsmith.kg.patterns import load_patterns, load_preconditions
+from solsmith.kg.schema import EquivalenceMode
+from solsmith.optimise import RoundOutcome, _record_failure
+from solsmith.retrieval.constraints import FunctionFacts
+from solsmith.retrieval.planner import PatchPlanner
+from solsmith.retrieval.retriever import (
+    ConstrainedRetriever,
+    RetrievalResult,
+    ScoredPattern,
+)
+from solsmith.verify.equivalence import (
+    EquivalenceReport,
+    Outcome,
+    Tier,
+    TierResult,
+)
+
+CACHE = "gas.storage_to_memory_cache"
+CEI = "vuln.cei_reorder"
+
+
+def _p(pid):
+    return next(p for p in load_patterns() if p.id == pid)
+
+
+def _conflicting_candidates() -> RetrievalResult:
+    """The antagonistic pair from RQ2: caching a read the repair is about to invalidate."""
+    return RetrievalResult(
+        facts=FunctionFacts("f", "f()", "public", "0.8.20"),
+        candidates=[ScoredPattern(_p(CACHE), score=0.9, gas_component=0.9),
+                    ScoredPattern(_p(CEI), score=0.8, security_component=0.8)],
+    )
+
+
+# ------------------------------------------------------------------ registry
+
+def test_every_arm_disables_exactly_one_mechanism():
+    """`full` disables nothing; every other arm turns off one switch and only one.
+
+    Two switches in one arm would make the resulting difference unattributable, which is
+    the entire failure mode an ablation exists to avoid.
+    """
+    assert ABLATIONS["full"].disabled == "(nothing)"
+    for name, ab in ABLATIONS.items():
+        if name == "full":
+            continue
+        assert len(ab.disabled.split(", ")) == 1, f"{name} disables {ab.disabled}"
+
+
+# Which switch each arm is supposed to move. Written out rather than derived from the
+# name, because `no_code_rag` deliberately does not disable "the KG" -- the pattern layer
+# is the graph and every arm keeps it -- and a name-based check would either force a
+# misleading rename or quietly accept an arm wired to the wrong flag.
+ARM_SWITCH = {
+    "no_code_rag": "code_rag",
+    "no_constraints": "constraints",
+    "no_safety_edges": "safety_edges",
+    "no_planner": "planner",
+    "no_outer_loop": "outer_loop",
+    "no_symbolic": "symbolic",
+    "no_feedback": "feedback",
+}
+
+
+def test_every_arm_is_wired_to_the_switch_it_claims():
+    assert set(ARM_SWITCH) | {"full"} == set(ABLATIONS)
+    for name, field in ARM_SWITCH.items():
+        assert ABLATIONS[name].disabled == field, name
+
+
+def test_a_typo_raises_rather_than_falling_back_to_full():
+    """A silent fallback would print the full system's column under an ablation's name."""
+    with pytest.raises(KeyError, match="unknown ablation"):
+        get_ablation("no_planer")
+
+
+def test_only_the_acceptance_arms_are_marked_incomparable():
+    """`verified` means a weaker thing under these two, and the runner must know it."""
+    weak = {n for n, ab in ABLATIONS.items() if ab.weakens_acceptance}
+    assert weak == {"no_outer_loop", "no_symbolic"}
+
+
+# ------------------------------------------------------------------ no_planner
+
+def test_no_planner_selects_the_pair_the_full_planner_refuses():
+    """The mechanism, not a proxy for it.
+
+    `gas.storage_to_memory_cache` and `vuln.cei_reorder` are joined by CONFLICTS_WITH,
+    and RQ2 shows that applying both ships a contract every detector calls repaired and
+    whose author's tests fail. The full planner must drop one; the ablated planner must
+    select both, or it is not reproducing what prior work does.
+    """
+    r = _conflicting_candidates()
+
+    full = PatchPlanner(alpha=0.5, beta=0.5).plan(r)
+    assert not {CACHE, CEI} <= set(full.pattern_ids)
+
+    ablated = PatchPlanner(alpha=0.5, beta=0.5, conflict_aware=False).plan(r)
+    assert {CACHE, CEI} <= set(ablated.pattern_ids)
+
+
+def test_no_planner_records_the_conflict_it_ignored():
+    """The arm reports the mechanism firing, so the finding is not inferred from a funnel."""
+    ablated = PatchPlanner(conflict_aware=False).plan(_conflicting_candidates())
+    notes = [n for n in ablated.notes if n.startswith("CONFLICT IGNORED")]
+    assert notes, ablated.notes
+    assert CEI in notes[0] or CACHE in notes[0]
+
+
+def test_greedy_still_declines_a_pattern_that_lowers_the_objective():
+    """`no_planner` drops the independence constraint, not the objective.
+
+    Taking everything regardless of value would make the arm a straw man: prior work
+    ranks candidates and applies the good ones, it does not apply patterns it scores as
+    harmful.
+    """
+    good = ScoredPattern(_p(CEI), score=0.8, security_component=0.8)
+    harmful = ScoredPattern(_p(CACHE), score=-0.5, gas_component=-0.5)
+    r = RetrievalResult(facts=FunctionFacts("f", "f()", "public", "0.8.20"),
+                        candidates=[good, harmful])
+    plan = PatchPlanner(alpha=0.5, beta=0.5, conflict_aware=False).plan(r)
+    assert plan.pattern_ids == [CEI]
+
+
+# ------------------------------------------------------------------ no_constraints
+
+def _retriever(**kw) -> ConstrainedRetriever:
+    return ConstrainedRetriever(None, load_patterns(), load_preconditions(), **kw)
+
+
+def test_no_constraints_proposes_a_pattern_whose_preconditions_are_unmet():
+    """A function with no external call cannot host a CEI reorder, and says so.
+
+    The full retriever excludes it at S1. The ablated one must propose it anyway --
+    that is what similarity-only retrieval does, and the exclusion reason must still be
+    recorded so the arm can name what it proposed rather than only count it.
+    """
+    facts = FunctionFacts("f", "f()", "public", "0.8.20")   # no calls, no state writes
+
+    full = _retriever().retrieve(facts)
+    assert CEI not in {c.pattern.id for c in full.candidates}
+    assert CEI in full.excluded
+
+    ablated = _retriever(constraints=False).retrieve(facts)
+    assert CEI in {c.pattern.id for c in ablated.candidates}
+    assert CEI in ablated.excluded, "the reason must survive so the arm can report it"
+
+
+def test_constraints_switch_leaves_the_safety_stage_alone():
+    """One switch, one mechanism: S2 must keep excluding when only S1 is off."""
+    facts = FunctionFacts("f", "f()", "public", "0.8.20")
+    ablated = _retriever(constraints=False).retrieve(facts)
+    reasons = " ".join(ablated.excluded.values())
+    assert "unmet preconditions" in reasons
+
+
+# ------------------------------------------------------------------ no_feedback
+
+class _RecordingStore:
+    def __init__(self):
+        self.calls: list[tuple] = []
+
+    def record_failure(self, pattern_id, precondition_id, reason):
+        self.calls.append((pattern_id, precondition_id, reason))
+
+
+def test_rejected_rounds_write_failure_edges():
+    """The corpus pipeline learned from success only; this is the other direction.
+
+    `feed_evidence` ran on every accepted round while `record_failure` was reachable
+    from the LangGraph loop alone, which no experiment drives -- so the contextual
+    blacklist could not fire during any measured run.
+    """
+    store = _RecordingStore()
+    r = RetrievalResult(facts=FunctionFacts("f", "f()", "public", "0.8.20"))
+    r.active_preconditions = {"pre.z_last", "pre.a_first"}
+
+    _record_failure(store, ABLATIONS["full"], [CEI], r, "patcher returned the source unchanged")
+
+    assert store.calls == [(CEI, "pre.a_first", "patcher returned the source unchanged")]
+
+
+def test_no_feedback_writes_nothing():
+    store = _RecordingStore()
+    r = RetrievalResult(facts=FunctionFacts("f", "f()", "public", "0.8.20"))
+    r.active_preconditions = {"pre.a_first"}
+    _record_failure(store, ABLATIONS["no_feedback"], [CEI], r, "rejected")
+    assert store.calls == []
+
+
+def test_no_store_is_not_an_error():
+    """Analysis and the deterministic arm both run without a database."""
+    r = RetrievalResult(facts=FunctionFacts("f", "f()", "public", "0.8.20"))
+    r.active_preconditions = {"pre.a_first"}
+    _record_failure(None, ABLATIONS["full"], [CEI], r, "rejected")
+
+
+# ------------------------------------------------------------------ counterfactual
+
+def test_unsound_means_accepted_here_and_refuted_by_the_full_oracle():
+    assert RoundOutcome("f", [CEI], "CONDITIONAL", accepted=True,
+                        oracle_verdict="refuted").unsound
+    assert not RoundOutcome("f", [CEI], "CONDITIONAL", accepted=True,
+                            oracle_verdict="upheld").unsound
+    # A rejected round cannot ship anything, and a round that never reached the verifier
+    # is not evidence in either direction.
+    assert not RoundOutcome("f", [CEI], "CONDITIONAL", accepted=True).unsound
+    assert not RoundOutcome("f", [CEI], "CONDITIONAL", accepted=False,
+                            oracle_verdict="refuted").unsound
+
+
+def test_an_undecided_round_is_not_counted_as_a_refutation():
+    """The distinction that cost this project 22 misfiled rounds once already.
+
+    A harness that will not compile and a patch that demonstrably breaks honest
+    behaviour are both "not verified". Only the second is a finding, and folding the
+    first into `no_outer_loop`'s headline would let infrastructure failure inflate it.
+    """
+    undecided = RoundOutcome("f", [CEI], "CONDITIONAL", accepted=True,
+                             oracle_verdict="undecided")
+    assert not undecided.unsound
+
+
+# ------------------------------------------------------------------ oracle verdict
+
+def _report(**kw) -> EquivalenceReport:
+    r = EquivalenceReport(mode=kw.pop("mode", EquivalenceMode.CONDITIONAL))
+    for k, v in kw.items():
+        setattr(r, k, v)
+    return r
+
+
+def test_a_harness_that_concluded_nothing_is_undecided_not_refuted():
+    r = _report(tiers=[TierResult(Tier.T2_FUZZ, Outcome.INCONCLUSIVE,
+                                  detail="harness did not compile")])
+    assert r.verified is False
+    assert r.verdict == "undecided"
+
+
+def test_a_blind_actor_leaves_the_repair_undecided():
+    """No actor could rob the original, so nothing was learned about the patch."""
+    r = _report(tiers=[TierResult(Tier.T2_FUZZ, Outcome.HOLDS)],
+                benign_equivalent=True, adversarial_divergent=False,
+                adversarial_blind=True)
+    assert r.verdict == "undecided"
+
+
+def test_a_vacuous_repair_is_refuted():
+    """An actor robbed the original and the patch did not stop it."""
+    r = _report(tiers=[TierResult(Tier.T2_FUZZ, Outcome.HOLDS)],
+                benign_equivalent=True, adversarial_divergent=False,
+                adversarial_blind=False)
+    assert r.verdict == "refuted"
+
+
+def test_benign_divergence_is_refuted():
+    r = _report(tiers=[TierResult(Tier.T2_FUZZ, Outcome.VIOLATED,
+                                  detail="benign-domain divergence")])
+    assert r.verdict == "refuted"
+
+
+def test_a_real_repair_is_upheld():
+    r = _report(tiers=[TierResult(Tier.T2_FUZZ, Outcome.HOLDS)],
+                benign_equivalent=True, adversarial_divergent=True)
+    assert r.verified is True
+    assert r.verdict == "upheld"
+
+
+def test_full_arm_is_the_default_everywhere():
+    """`optimise()` must not require an ablation argument to behave as the full system."""
+    from solsmith.optimise import FULL
+    assert FULL is ABLATIONS["full"]
+    assert isinstance(FULL, Ablation)

@@ -6,6 +6,11 @@ produces a number the thesis would report.
 """
 from __future__ import annotations
 
+# One test skips itself when no solc matches a 0.4.x pragma, and called `pytest.skip`
+# without this import -- so the skip path raised NameError instead of skipping. A branch
+# taken only on a machine missing a compiler is exactly the kind that never runs in CI.
+import pytest
+
 from solsmith.kg.schema import EquivalenceMode
 from solsmith.measure.gas import measure_delta
 from solsmith.verify.forge import ForgeFeedback, ForgeRunner

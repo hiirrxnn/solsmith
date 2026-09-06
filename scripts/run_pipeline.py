@@ -28,6 +28,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from solsmith.agents.graph import build_dual_loop
 from solsmith.agents.patcher import DeterministicPatcher, PatcherAgent
+from solsmith.config import CONFIG
+from solsmith.eval.cost import usd_cost
 from solsmith.eval.metrics import ContractResult, aggregate
 from solsmith.kg.facts import extract_facts
 from solsmith.kg.patterns import load_patterns, load_preconditions
@@ -189,6 +191,8 @@ def run_one(project: Path, contract: str, solc: str | None, alpha: float, beta: 
 
             res.rounds += final.get("round", 0)
             res.tokens += final.get("tokens", 0)
+            res.prompt_tokens += final.get("prompt_tokens", 0)
+            res.completion_tokens += final.get("completion_tokens", 0)
             res.stop_reason = str(final.get("stop_reason"))
 
             if verbose:
@@ -241,6 +245,13 @@ def run_one(project: Path, contract: str, solc: str | None, alpha: float, beta: 
     finally:
         shutil.rmtree(work_root, ignore_errors=True)
         res.wall_clock_s = time.time() - t0
+        # Was never set, so `Metrics.mean_usd` averaged a field nobody wrote and every
+        # Pareto row reported $0.00 per contract. The deterministic arm really is free
+        # (it spends no tokens); an unpriced model yields None, which propagates through
+        # `aggregate` as an unknown rather than as a zero.
+        res.usd_cost = usd_cost(
+            "" if patcher_kind == "deterministic" else CONFIG.llm.model,
+            res.prompt_tokens, res.completion_tokens)
     return res
 
 

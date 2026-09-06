@@ -48,7 +48,12 @@ class ContractResult:
     rounds: int = 0
     stop_reason: str = ""
     tokens: int = 0
-    usd_cost: float = 0.0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    # None means "not priced", which is not the same as free. Nothing set this field at
+    # all until RQ6 needed it, so every Pareto sweep row reported a cost of $0.00 for
+    # every alpha -- a number that looks measured and was not.
+    usd_cost: float | None = None
     wall_clock_s: float = 0.0
 
     # ------------------------------------------------------------------ derived
@@ -101,7 +106,7 @@ class Metrics:
     t3_share: float = 0.0   # share verified at the symbolic tier
     mean_rounds: float = 0.0
     mean_tokens: float = 0.0
-    mean_usd: float = 0.0
+    mean_usd: float | None = None      # None when any contract's model is unpriced
 
     def as_row(self) -> dict:
         return self.__dict__.copy()
@@ -141,25 +146,18 @@ def aggregate(results: list[ContractResult]) -> Metrics:
     m.t3_share = sum(r.equivalence_tier == "T3_SYMBOLIC" for r in results) / len(results)
     m.mean_rounds = statistics.mean(r.rounds for r in results)
     m.mean_tokens = statistics.mean(r.tokens for r in results)
-    m.mean_usd = statistics.mean(r.usd_cost for r in results)
+    # One unpriced contract makes the mean unknowable, and averaging over the rest would
+    # quietly report the cost of a subset as the cost of the run.
+    costs = [r.usd_cost for r in results]
+    m.mean_usd = None if any(c is None for c in costs) else statistics.mean(costs)
     return m
 
 
 # ------------------------------------------------------------------ ablations
-ABLATIONS = {
-    "full":            "complete SolSmith",
-    "no_kg":           "flat RAG over pattern text, no graph -- isolates the KG itself",
-    "no_constraints":  "cosine retrieval without REQUIRES filtering -- the GasAgent-style"
-                       " retrieval baseline",
-    "no_safety_edges": "keep MAY_VIOLATE out of retrieval; catch damage post-hoc instead"
-                       " -- isolates the gas/security tension modelling",
-    "no_planner":      "apply candidates greedily by score, ignore CONFLICTS_WITH --"
-                       " isolates joint planning",
-    "no_outer_loop":   "compile + tests only, no equivalence check -- reproduces the"
-                       " correctness guarantee prior work actually offers",
-    "no_symbolic":     "T1+T2 only -- isolates the value of tier 3",
-    "no_feedback":     "never write FAILED_IN edges -- isolates self-improvement",
-}
+# The arms themselves live in `eval/ablation.py`, which is what threads them through the
+# pipeline. Re-exported here because this is where the reader looking for "how is this
+# evaluated" arrives, and two copies of the list would drift.
+from .ablation import ABLATIONS, Ablation  # noqa: E402,F401
 
 BASELINES = {
     "raw_llm":          "single-pass generation, no tools",

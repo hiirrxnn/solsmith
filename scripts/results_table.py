@@ -3,10 +3,22 @@
 
     python scripts/results_table.py                       # both arms, markdown
     python scripts/results_table.py --format latex
+    python scripts/results_table.py --write               # update docs/RESULTS.md
+    python scripts/results_table.py --check               # fail if the doc has drifted
 
 Reads the committed `rq1-smartbugs-*.json` rather than re-running anything, so the
 numbers in the write-up and the numbers in the repository cannot drift apart. Every
 figure below is a count from those files; nothing here is typed by hand.
+
+That claim was false when it was written. `docs/RESULTS.md` said its numbers were
+generated and they were transcribed: a rerun moved `unchecked_low_level_calls` from 10
+verified to 13 and `arithmetic` from 4 to 5, the doc's headline stayed at 44 against a
+funnel line of 48 two paragraphs above it, and two whole classes were missing from the
+table. Nobody had lied -- the tables were generated once and then the artefacts changed.
+
+So `--write` fills the marked blocks in the doc and `--check` fails when the committed
+doc disagrees with the committed artefacts. `tests/test_results_doc.py` runs `--check`,
+which turns "remember to regenerate" from a convention into a failing test.
 """
 from __future__ import annotations
 
@@ -24,10 +36,13 @@ ARMS = {
 }
 BUCKETS = [
     ("patcher no-op", "no rule / no change"),
-    ("equivalence: actor blind (undecided)", "undecided (actor could not exploit)"),
-    ("equivalence: exploit not closed", "refuted (patch left it open)"),
-    ("equivalence: benign divergence", "refuted (behaviour changed)"),
+    ("equivalence: actor blind (undecided)",
+     "undecided (actor could not exploit the original)"),
+    ("equivalence: exploit not closed", "refuted -- patch left the exploit open"),
+    ("equivalence: benign divergence", "refuted -- behaviour changed on honest input"),
 ]
+# How an arm is named in the write-up, as against the artefact filename it is keyed by.
+DISPLAY = {"deterministic": "deterministic", "llm": "LLM"}
 
 
 def load(path: Path) -> dict | None:
@@ -59,15 +74,156 @@ def per_class(d: dict) -> dict[str, tuple[int, int, int]]:
     return {k: tuple(v) for k, v in out.items()}
 
 
+def facts(arms: dict[str, dict | None]) -> dict:
+    """The handful of figures the prose quotes, derived rather than typed.
+
+    Every one of these appeared in `docs/RESULTS.md` as a hand-written number and every
+    one of them was stale.
+    """
+    det, llm = arms.get("deterministic"), arms.get("llm")
+    out: dict[str, object] = {}
+    if det:
+        d = arm_stats(det)
+        out["det_verified"] = d["verified"]
+        out["det_noop"] = d["no_op"]
+        out["det_attempts"] = d["attempts"]
+        out["det_survival"] = d["survival"]
+        out["det_benign_divergence"] = d["buckets"]["equivalence: benign divergence"]
+        out["funnel"] = det["summary"]["funnel"]
+    if llm:
+        l = arm_stats(llm)
+        out["llm_verified"] = l["verified"]
+        out["llm_noop"] = l["no_op"]
+        out["llm_attempts"] = l["attempts"]
+        out["llm_survival"] = l["survival"]
+        out["llm_benign_divergence"] = l["buckets"]["equivalence: benign divergence"]
+    if det and llm:
+        out["attempt_ratio"] = out["llm_attempts"] / max(out["det_attempts"], 1)
+        out["verified_shortfall"] = 1 - out["llm_verified"] / max(out["det_verified"], 1)
+        out["llm_unfaithful_share"] = (out["llm_benign_divergence"]
+                                       / max(out["llm_attempts"], 1))
+    return out
+
+
+BEGIN = "<!-- BEGIN GENERATED: {} -->"
+END = "<!-- END GENERATED: {} -->"
+
+
+def splice(doc: str, block: str, body: str, where: Path | str = "docs/RESULTS.md") -> str:
+    """Replace one marked block, refusing to guess if the markers are not there.
+
+    A silent no-op here would leave the doc stale while the check passed, which is the
+    failure this whole mechanism exists to prevent.
+    """
+    b, e = BEGIN.format(block), END.format(block)
+    if b not in doc or e not in doc:
+        raise SystemExit(f"{where} has no {block!r} block "
+                         f"(expected {b} ... {e})")
+    head, rest = doc.split(b, 1)
+    _, tail = rest.split(e, 1)
+    return f"{head}{b}\n{body.strip()}\n{e}{tail}"
+
+
+def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
+    """The doc's generated blocks, keyed by marker name."""
+    det = arms.get("deterministic")
+    out: dict[str, str] = {}
+    if det:
+        f = det["summary"]["funnel"]
+        out["funnel"] = "```\n" + " -> ".join(
+            f"{k} {v}" for k, v in f.items()) + "\n```"
+        rows = ["| class | n | planned | verified | rate |", "|---|---:|---:|---:|---:|"]
+        for cls, (n, planned, ver) in sorted(
+                per_class(det).items(), key=lambda kv: (-kv[1][2], kv[0])):
+            rate = f"**{ver / max(n, 1):.0%}**" if ver else f"{ver / max(n, 1):.0%}"
+            rows.append(f"| `{cls}` | {n} | {planned} | {ver} | {rate} |")
+        out["per_class"] = "\n".join(rows)
+
+    live = {k: v for k, v in arms.items() if v}
+    if live:
+        stats = {n: arm_stats(d) for n, d in live.items()}
+        # Bold the leader in each column, the usual convention -- and note it lands on
+        # the *rule library* here, which is the finding rather than an accident of
+        # formatting.
+        best_ver = max(s["verified"] for s in stats.values())
+        best_surv = max(s["survival"] for s in stats.values())
+        rows = ["| arm | attempts | no-op | verified | survival | exploits closed |",
+                "|---|---:|---:|---:|---:|---:|"]
+        for name, st in stats.items():
+            ver = (f"**{st['verified']}**" if st["verified"] == best_ver
+                   else str(st["verified"]))
+            surv = (f"**{st['survival']:.1%}**" if st["survival"] == best_surv
+                    else f"{st['survival']:.1%}")
+            rows.append(f"| {DISPLAY.get(name, name)} | {st['attempts']} | "
+                        f"{st['no_op']} | {ver} | {surv} | {st['closed']} |")
+        out["arms"] = "\n".join(rows)
+
+        rows = ["| why a round was rejected | "
+                + " | ".join(DISPLAY.get(n, n) for n in live) + " |",
+                "|---|" + "---:|" * len(live)]
+        for key, label in BUCKETS:
+            cells = " | ".join(str(arm_stats(d)["buckets"][key]) for d in live.values())
+            rows.append(f"| {label} | {cells} |")
+        out["rejections"] = "\n".join(rows)
+    return out
+
+
+# Which blocks each document owns. Explicit rather than "splice whatever markers you
+# find", so a renamed or misspelled marker fails instead of quietly generating nothing --
+# a doc whose markers no longer match would otherwise pass `--check` while stale, which
+# is the exact failure this mechanism exists to prevent.
+DOCS: dict[Path, tuple[str, ...]] = {
+    Path("docs/RESULTS.md"): ("funnel", "per_class", "arms", "rejections"),
+    # EXPERIMENTS.md is a lab notebook and most of its tables are history that should
+    # stay as it was recorded. Only the section that calls itself the *current* result is
+    # generated; its headline said 41 verified against an artefact reading 48.
+    Path("docs/EXPERIMENTS.md"): ("funnel", "per_class"),
+}
+
+
+def write_or_check(arms: dict[str, dict | None], check: bool) -> int:
+    blocks = render_blocks(arms)
+    stale = 0
+    for path, names in DOCS.items():
+        if not path.exists():
+            continue
+        doc = updated = path.read_text()
+        for name in names:
+            if name in blocks:
+                updated = splice(updated, name, blocks[name], path)
+        if updated == doc:
+            print(f"{path}: up to date")
+            continue
+        if check:
+            import difflib
+            stale = 1
+            print(f"\n{path} has DRIFTED from the artefacts. Run:\n"
+                  f"    python scripts/results_table.py --write\n")
+            sys.stdout.writelines(difflib.unified_diff(
+                doc.splitlines(keepends=True), updated.splitlines(keepends=True),
+                fromfile=f"{path} (committed)", tofile=f"{path} (regenerated)"))
+            continue
+        path.write_text(updated)
+        print(f"{path}: updated")
+    return stale
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--format", choices=["markdown", "latex"], default="markdown")
+    ap.add_argument("--write", action="store_true",
+                    help="update the generated blocks in docs/RESULTS.md in place")
+    ap.add_argument("--check", action="store_true",
+                    help="exit non-zero if docs/RESULTS.md disagrees with the artefacts")
     args = ap.parse_args()
 
     arms = {name: load(p) for name, p in ARMS.items()}
     if not any(arms.values()):
         print("no artefacts found; run scripts/run_corpus.py first")
         return 1
+
+    if args.write or args.check:
+        return write_or_check(arms, check=args.check)
 
     sep = " & " if args.format == "latex" else " | "
     end = r" \\" if args.format == "latex" else " |"
@@ -103,6 +259,16 @@ def main() -> int:
         for cls, (n, planned, ver) in sorted(
                 per_class(det).items(), key=lambda kv: -kv[1][2]):
             print(row(cls, str(n), str(planned), str(ver), f"{ver / max(n, 1):.0%}"))
+
+    f = facts(arms)
+    if "attempt_ratio" in f:
+        print("\n## Figures the prose quotes\n")
+        print(f"  attempts, LLM / deterministic   {f['attempt_ratio']:.1f}x")
+        print(f"  verified shortfall, LLM         {f['verified_shortfall']:.0%}")
+        print(f"  LLM patches breaking benign     {f['llm_benign_divergence']}"
+              f" of {f['llm_attempts']}  ({f['llm_unfaithful_share']:.0%})")
+        print(f"  same, deterministic             {f['det_benign_divergence']}"
+              f" of {f['det_attempts']}")
 
     print("\nEvery figure is a count from the artefacts in the repository root; "
           "nothing here is typed by hand.")

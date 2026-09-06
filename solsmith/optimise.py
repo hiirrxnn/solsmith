@@ -31,10 +31,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .agents.patcher import DeterministicPatcher, PatcherAgent
+from .config import CONFIG
+from .eval.ablation import FULL, Ablation
+from .eval.ablation import get as get_ablation
 from .kg.facts import extract_facts
 from .kg.patterns import load_patterns, load_preconditions
 from .kg.priors import PriorSet
 from .kg.schema import EquivalenceMode
+from .kg.store import failure_context
 from .measure.gas import feed_evidence, measure_delta
 from .retrieval.planner import PatchPlanner
 from .retrieval.retriever import ConstrainedRetriever
@@ -56,6 +60,27 @@ class RoundOutcome:
     deploy_delta: int | None = None
     tier: str | None = None
     adversarial_divergent: bool | None = None
+    # What the FULL oracle says about this round, regardless of what this arm did with
+    # it: "upheld", "refuted", "undecided", or None if verification never ran. On
+    # `no_outer_loop` this is the whole measurement -- that arm accepts patches the
+    # oracle refutes, and the interesting quantity is how many.
+    #
+    # Three values rather than a bool, because a harness that will not compile and a
+    # patch that demonstrably breaks honest behaviour are both "not verified" and only
+    # one of them is a finding. Counting infrastructure failures as refutations would
+    # inflate the headline number of the arm that exists to produce it.
+    oracle_verdict: str | None = None
+    # True when the planner selected two patterns the graph joins with CONFLICTS_WITH.
+    # Impossible under the full system by construction, so it is the `no_planner` arm's
+    # direct evidence: the mechanism firing, not a worse funnel from which a mechanism is
+    # inferred. RQ2 shows one such pair ships a broken contract; this counts how often a
+    # planner-free system would select one at corpus scale.
+    conflict_ignored: bool = False
+
+    @property
+    def unsound(self) -> bool:
+        """Accepted by this arm and *conclusively refuted* by the full oracle."""
+        return self.accepted and self.oracle_verdict == "refuted"
 
 
 @dataclass
@@ -72,6 +97,19 @@ class OptimiseReport:
     total_runtime_delta: int = 0
     wall_clock_s: float = 0.0
     tokens: int = 0
+    # Kept split because prompt and completion tokens are priced differently and a
+    # blended total cannot be taken apart again -- which is why RQ6's cost column could
+    # not be computed from `tokens` alone.
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    ablation: str = "full"
+    model: str = ""
+
+    @property
+    def usd_cost(self) -> float | None:
+        """None when the model is unpriced -- never 0.0, which reads as "free"."""
+        from .eval.cost import usd_cost
+        return usd_cost(self.model, self.prompt_tokens, self.completion_tokens)
 
     @property
     def changed(self) -> bool:
@@ -80,6 +118,29 @@ class OptimiseReport:
     @property
     def accepted_rounds(self) -> list[RoundOutcome]:
         return [r for r in self.rounds if r.accepted]
+
+    @property
+    def unsound_rounds(self) -> list[RoundOutcome]:
+        """Rounds this arm accepted that the full oracle *refutes*.
+
+        Always empty on the full system, by construction. On `no_outer_loop` it is the
+        result: contracts that compile, pass the author's tests and satisfy Slither,
+        shipped by a verifier that asks nothing further.
+        """
+        return [r for r in self.rounds if r.unsound]
+
+    @property
+    def unchecked_rounds(self) -> list[RoundOutcome]:
+        """Accepted rounds the oracle could not decide either way.
+
+        Reported separately from `unsound_rounds` and never folded into it. These are
+        patches nobody has evidence against -- they may well be correct -- and counting
+        them as refutations would let a harness that failed to compile masquerade as a
+        finding about patch quality. The same distinction cost this project 22
+        misfiled rounds once already.
+        """
+        return [r for r in self.rounds
+                if r.accepted and r.oracle_verdict == "undecided"]
 
     @property
     def verification_broken(self) -> bool:
@@ -117,13 +178,20 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
              index_path: Path | str | None = None,
              priors_path: Path | str = ".ess-priors.json",
              store=None, keep_workdir: Path | None = None,
-             verbose: bool = False, on_event=None) -> OptimiseReport:
+             verbose: bool = False, on_event=None,
+             ablation: Ablation | str = FULL) -> OptimiseReport:
     """Optimise one contract file. Returns a report; does not modify the input.
 
     `on_event(dict)` is called as each stage completes. A full run takes tens of seconds
     -- scaffolding, a baseline measure, then a compile plus a fuzz campaign per round --
     and a caller with no visibility into that can only show a spinner.
+
+    `ablation` disables exactly one mechanism for RQ4 (see `eval/ablation.py`). The
+    equivalence check runs in every arm including `no_outer_loop`, which simply does not
+    let it decide -- so `RoundOutcome.oracle_verdict` records what the full criterion
+    would have said and the arm's unsound acceptances can be counted rather than assumed.
     """
+    ab = get_ablation(ablation) if isinstance(ablation, str) else ablation
     def emit(**payload):
         if on_event is not None:
             on_event(payload)
@@ -132,18 +200,24 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
     original = source_path.read_text()
     contract = _contract_name(original, source_path.stem)
 
-    report = OptimiseReport(contract=contract, original_source=original,
-                            final_source=original)
+    report = OptimiseReport(
+        contract=contract, original_source=original, final_source=original,
+        ablation=ab.name,
+        # The deterministic arm spends nothing, and recording "" for it is what lets
+        # `usd_cost` distinguish a free run from an unpriced one.
+        model="" if patcher_kind == "deterministic" else CONFIG.llm.model)
 
     code_index = None
-    if index_path and Path(index_path).exists():
+    if ab.code_rag and index_path and Path(index_path).exists():
         from .retrieval.rag import CodeIndex
         code_index = CodeIndex.load(index_path)
 
     patcher = DeterministicPatcher() if patcher_kind == "deterministic" else PatcherAgent()
     retriever = ConstrainedRetriever(store, load_patterns(), load_preconditions(),
-                                     priors=PriorSet.load(priors_path))
-    planner = PatchPlanner(alpha=alpha, beta=beta)
+                                     priors=PriorSet.load(priors_path),
+                                     safety_edges=ab.safety_edges,
+                                     constraints=ab.constraints)
+    planner = PatchPlanner(alpha=alpha, beta=beta, conflict_aware=ab.planner)
 
     emit(stage="scaffold", contract=contract)
     work_root = Path(tempfile.mkdtemp(prefix="solsmith-opt-"))
@@ -183,8 +257,11 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                 continue
 
             before_source = src.read_text()
-            outcome = RoundOutcome(function=key, patterns=list(plan.pattern_ids),
-                                   mode=plan.equivalence_mode.value, accepted=False)
+            outcome = RoundOutcome(
+                function=key, patterns=list(plan.pattern_ids),
+                mode=plan.equivalence_mode.value, accepted=False,
+                conflict_ignored=any(n.startswith("CONFLICT IGNORED")
+                                     for n in plan.notes))
             emit(stage="round_start", function=key, patterns=list(plan.pattern_ids),
                  mode=plan.equivalence_mode.value,
                  excluded=dict(retrieval.excluded))
@@ -206,10 +283,13 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
 
             result = patcher.apply(plan, facts, before_source, contract,
                                    facts.holds_properties, references=references)
+            report.prompt_tokens += result.prompt_tokens
+            report.completion_tokens += result.completion_tokens
             report.tokens += result.prompt_tokens + result.completion_tokens
 
             if result.source.strip() == before_source.strip():
                 outcome.reason = "patcher returned the source unchanged"
+                _record_failure(store, ab, plan.pattern_ids, retrieval, outcome.reason)
                 report.rounds.append(outcome)
                 # This branch `continue`s past the emit below, so a vacuous round used
                 # to report a start and never a finish -- a caller tracking progress
@@ -235,11 +315,17 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                 eq = _verify(verifier, work, contract, plan, before_source,
                              result.source, baseline_findings, facts, solc,
                              drain_hint=facts.signature.split(".")[-1],
-                             keep=bool(keep_workdir))
+                             keep=bool(keep_workdir), symbolic=ab.symbolic)
                 outcome.tier = (eq.strongest_conclusive.value
                                 if eq.strongest_conclusive else None)
                 outcome.adversarial_divergent = eq.adversarial_divergent
-                if not eq.verified:
+                outcome.oracle_verdict = eq.verdict
+                # `no_outer_loop` reproduces what prior work guarantees: it has already
+                # required a clean compile, the author's tests and no new Slither finding,
+                # and it asks nothing further. The verdict above is still recorded, which
+                # is the entire point of running that arm -- an ablation that merely
+                # accepted more would show a bigger funnel and prove nothing.
+                if ab.outer_loop and not eq.verified:
                     outcome.reason = f"equivalence not established: {eq.summary()}"
                     raise _Reject
 
@@ -252,7 +338,12 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                     raise _Reject
 
                 outcome.accepted = True
-                outcome.reason = "verified"
+                # An arm that skipped the equivalence gate must not label its output
+                # "verified": that word is the whole claim, and applying it to a patch
+                # nothing checked is how the ablation would end up quoted as a result.
+                outcome.reason = ("verified" if ab.outer_loop
+                                  else f"accepted without equivalence "
+                                       f"(oracle: {eq.verdict})")
                 report.total_runtime_delta += gas.total_delta
                 latest = after
 
@@ -267,7 +358,11 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                 # number of successful runs the graph still held the single `Instance`
                 # that calibration had put there. A system described as self-improving
                 # was improving in one direction only.
-                if store is not None:
+                # Gated on the oracle rather than on `outcome.accepted`: under
+                # `no_outer_loop` an accepted round may be one the verifier refutes, and
+                # writing its gas delta as evidence would let an ablation arm poison the
+                # priors the full system reads.
+                if store is not None and eq.verdict == "upheld":
                     feed_evidence(
                         store, plan.pattern_ids, gas,
                         code_before=before_source, code_after=result.source,
@@ -284,6 +379,7 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
             except _Reject:
                 src.write_text(before_source)
                 forge.build()
+                _record_failure(store, ab, plan.pattern_ids, retrieval, outcome.reason)
             report.rounds.append(outcome)
             emit(stage="round_done", **outcome.__dict__)
             if verbose:
@@ -307,6 +403,27 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
 
 class _Reject(Exception):
     """Round rejected; the caller reverts the source."""
+
+
+def _record_failure(store, ab, pattern_ids, retrieval, reason: str) -> None:
+    """Attribute a rejected round to its patterns, in the context they were proposed in.
+
+    This pipeline learned in one direction only. `feed_evidence` runs on every accepted
+    round, so the graph accumulated successes, while `record_failure` was called from
+    exactly one place -- the LangGraph dual loop in `agents/graph.py`, which no
+    experiment drives. Every corpus number in docs/EXPERIMENTS.md was therefore produced
+    by a system whose contextual blacklist could never fire, and the `no_feedback`
+    ablation would have measured a component that was already off.
+
+    A missing store means "do not record", not "crash the round": analysis and the
+    deterministic arm both run without a database.
+    """
+    if store is None or not ab.feedback or not pattern_ids:
+        return
+    ctx = failure_context(retrieval.active_preconditions)
+    for pid in pattern_ids:
+        for cid in ctx:
+            store.record_failure(pid, cid, reason[:120])
 
 
 def _function_source(source: str, key: str) -> str | None:
@@ -340,7 +457,7 @@ def _write_gas_probe(work: Path, contract: str, solc: str | None) -> None:
 
 def _verify(verifier, work: Path, contract: str, plan, before: str, after: str,
             findings: list[dict], facts, solc, drain_hint: str = "",
-            keep: bool = False):
+            keep: bool = False, symbolic: bool = True):
     """Synthesise the differential harness and run the tiered check.
 
     `keep` leaves the generated harness on disk. It is otherwise deleted in a `finally`
@@ -366,7 +483,7 @@ def _verify(verifier, work: Path, contract: str, plan, before: str, after: str,
             mode=plan.equivalence_mode,
             harness_path=harness.relative_to(work),
             policy=ComparisonPolicy.for_plan(plan.pattern_ids),
-            symbolic_eligible=symbolic_eligible(facts),
+            symbolic_eligible=symbolic and symbolic_eligible(facts),
         )
     finally:
         if not keep:
