@@ -41,3 +41,9 @@ include = ["solsmith*"]
 
 [tool.ruff]
 line-length = 100
+# Must track `requires-python` above. Without it ruff checks against its own default and
+# 3.12-only syntax passes review: `solsmith/cli.py` used a line break inside an f-string
+# replacement field (PEP 701, 3.12), so on 3.10 or 3.11 `pip install` succeeded and the
+# CLI then failed to import with a SyntaxError naming neither the version nor the
+# feature. `tests/test_packaging.py` asserts the two stay in step.
+target-version = "py310"

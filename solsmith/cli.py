@@ -371,6 +371,7 @@ def cmd_retrieve(args) -> int:
 
 def cmd_optimise(args) -> int:
     """The user-facing path: a bare contract in, a verified optimised contract out."""
+    from solsmith.config import CONFIG
     from solsmith.optimise import optimise
 
     store = None
@@ -404,7 +405,13 @@ def cmd_optimise(args) -> int:
     print(f"  {BOLD(report.summary())}")
     if report.resolved:
         print(f"  {GREEN('resolved')}  {', '.join(sorted(set(report.resolved)))}")
-    print(f"  {DIM(f'{report.wall_clock_s:.1f}s, {report.tokens} tokens')}")
+    # "unpriced" rather than "$0.00" when the model is not in the price table: free and
+    # unknown are different answers, and only one of them is a number.
+    cost = report.usd_cost
+    money = (" free" if cost == 0 and not report.tokens
+             else f" ${cost:.4f}" if cost is not None
+             else f" (cost unpriced for {CONFIG.llm.model})")
+    print(f"  {DIM(f'{report.wall_clock_s:.1f}s, {report.tokens} tokens,{money}')}")
 
     if report.verification_broken:
         # Every round that reached the verifier came back with no tier at all. That is
@@ -413,8 +420,14 @@ def cmd_optimise(args) -> int:
         # would not compile passed for a clean no-op result.
         print(f"\n  {RED('verification never concluded')} -- every round that reached "
               f"the verifier returned tier=NONE.")
-        print(f"  {DIM('This is a harness or toolchain failure, not a result. Re-run '
-                       'with --keep-workdir')}")
+        # Built outside the f-string: a line break inside a replacement field is PEP 701
+        # syntax, new in 3.12, and pyproject declares >= 3.10. On 3.10 or 3.11 this file
+        # raises SyntaxError at import -- so `pip install` succeeds and then the CLI, the
+        # entry point of the whole tool, fails with an error that names neither the
+        # version nor the feature.
+        _rerun = ('This is a harness or toolchain failure, not a result. Re-run '
+                  'with --keep-workdir')
+        print(f"  {DIM(_rerun)}")
         print(f"  {DIM('and compile test/solsmith/*.t.sol to see the error.')}\n")
         return 2
 

@@ -21,6 +21,12 @@ The correctness relation is per patch type: gas rewrites owe STRICT equivalence,
 repairs owe CONDITIONAL -- identical on benign inputs, provably different on the exploit.
 A round that fails its relation is rejected and the source reverts, so the file that comes
 out has never had an unverified change applied to it.
+
+That guarantee is exactly what the `no_outer_loop` ablation removes, and it is why no
+`--ablation` flag is exposed on `solsmith optimise`. The arms exist to be *measured*, by
+`scripts/run_ablation.py`, which reads the report rather than writing a contract to disk.
+A user-facing flag that emits a file carrying a change the verifier refused would
+contradict the sentence above, and someone would eventually pass it.
 """
 from __future__ import annotations
 
