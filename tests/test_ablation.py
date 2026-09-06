@@ -304,3 +304,33 @@ def test_full_arm_is_the_default_everywhere():
     from solsmith.optimise import FULL
     assert FULL is ABLATIONS["full"]
     assert isinstance(FULL, Ablation)
+
+
+# ------------------------------------------------------------------ frontier
+
+def test_the_frontier_carries_the_planner_configuration_into_its_sub_planners():
+    """A sweep must measure the arm it was asked for, not the full system under its name.
+
+    `pareto_frontier` builds one sub-planner per weighting. It passed `gamma` and not
+    `conflict_aware`, so a planner configured for `no_planner` handed back a frontier
+    computed by conflict-*aware* planners -- the ablation silently undone, and the
+    carried `gamma` is what made the omission look complete.
+    """
+    r = _conflicting_candidates()
+    ablated = PatchPlanner(conflict_aware=False)
+    for _alpha, plan in ablated.pareto_frontier(r, steps=3):
+        if len(plan.pattern_ids) > 1:
+            assert {CACHE, CEI} <= set(plan.pattern_ids)
+            break
+    else:
+        raise AssertionError("no weighting selected both patterns; the arm did not apply")
+
+    for _alpha, plan in PatchPlanner().pareto_frontier(r, steps=3):
+        assert not {CACHE, CEI} <= set(plan.pattern_ids)
+
+
+def test_a_single_step_frontier_does_not_divide_by_zero():
+    """`--steps 1` is reachable from the CLI."""
+    plans = PatchPlanner(alpha=0.7).pareto_frontier(_conflicting_candidates(), steps=1)
+    assert len(plans) == 1
+    assert plans[0][0] == 0.7

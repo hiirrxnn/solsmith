@@ -125,8 +125,8 @@ class PatchPlanner:
 
         selected = set(plan.pattern_ids)
         for sp in plan.patches:
-            blocked = set(sp.pattern.conflicts_with) & set(
-                c.pattern.id for c in cands)
+            blocked = set(sp.pattern.conflicts_with) & {
+                c.pattern.id for c in cands}
             if not blocked:
                 continue
             if self.conflict_aware:
@@ -182,7 +182,15 @@ class PatchPlanner:
         """
         out = []
         for i in range(steps):
-            a = i / (steps - 1)
-            sub = PatchPlanner(alpha=a, beta=1.0 - a, gamma=self.gamma)
+            # `steps=1` is a reachable CLI argument and `i / (steps - 1)` divides by zero
+            # on it; one step means one weighting, and the sensible one is this planner's.
+            a = self.alpha if steps == 1 else i / (steps - 1)
+            # `conflict_aware` is carried, and dropping it was a silent hole: a planner
+            # configured for the `no_planner` arm would hand back a frontier computed by
+            # conflict-*aware* sub-planners, so the sweep would quietly measure the full
+            # system under the ablation's name. `gamma` was already carried, which is
+            # what made the omission easy to miss.
+            sub = PatchPlanner(alpha=a, beta=1.0 - a, gamma=self.gamma,
+                               conflict_aware=self.conflict_aware)
             out.append((a, sub.plan(retrieval)))
         return out
