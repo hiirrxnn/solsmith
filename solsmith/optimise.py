@@ -52,7 +52,7 @@ from .scaffold import make_project
 from .verify import harness_gen
 from .verify.equivalence import ComparisonPolicy, EquivalenceVerifier, symbolic_eligible
 from .verify.forge import ForgeRunner
-from .verify.slither_delta import run_slither, security_delta
+from .verify.slither_delta import SlitherUnavailable, run_slither, security_delta
 
 
 @dataclass
@@ -110,6 +110,10 @@ class OptimiseReport:
     completion_tokens: int = 0
     ablation: str = "full"
     model: str = ""
+    # Things that went wrong without failing the run: an analyser that could not answer,
+    # a measurement not taken. Empty on a clean run, and never silently absorbed into a
+    # number.
+    notes: list[str] = field(default_factory=list)
 
     @property
     def usd_cost(self) -> float | None:
@@ -313,7 +317,15 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                     outcome.reason = f"tests regressed: {after.failures[0].get('test')}"
                     raise _Reject
 
-                delta_sec = security_delta(baseline_findings, run_slither(src, solc))
+                # A raise here rejects the round. The alternative -- treating "slither
+                # could not tell" as "slither found nothing" -- reports every baseline
+                # finding as resolved by this patch.
+                try:
+                    after_findings = run_slither(src, solc)
+                except SlitherUnavailable as exc:
+                    outcome.reason = f"security analysis failed on the patch: {exc}"
+                    raise _Reject from exc
+                delta_sec = security_delta(baseline_findings, after_findings)
                 if delta_sec.has_regression:
                     outcome.reason = f"introduced a finding: {delta_sec.summary()}"
                     raise _Reject
@@ -393,10 +405,19 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                 print(f"  [{mark}] {key} {outcome.patterns} {outcome.mode} :: {outcome.reason}")
 
         report.final_source = src.read_text()
-        final_findings = run_slither(src, solc)
-        report.findings_after = len(final_findings)
-        report.resolved = [f.get("check") for f in
-                           security_delta(baseline_findings, final_findings).resolved]
+        try:
+            final_findings = run_slither(src, solc)
+        except SlitherUnavailable as exc:
+            # Not determined, and said so. Carrying the baseline forward keeps
+            # `improved_security` false, which is the conservative reading; claiming
+            # zero findings would report every one of them as resolved by this run.
+            report.findings_after = report.findings_before
+            report.resolved = []
+            report.notes.append(f"final security analysis failed: {exc}")
+        else:
+            report.findings_after = len(final_findings)
+            report.resolved = [f.get("check") for f in
+                               security_delta(baseline_findings, final_findings).resolved]
         report.deploy_after = latest.deploy_gas
         if keep_workdir:
             shutil.copytree(work, keep_workdir, dirs_exist_ok=True)

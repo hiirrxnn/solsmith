@@ -56,16 +56,47 @@ def slither_bin() -> str:
     return shutil.which("slither") or "slither"
 
 
+class SlitherUnavailable(RuntimeError):
+    """Slither did not produce a result. Distinct from producing an empty one."""
+
+
 def run_slither(target: Path, solc: str | None = None) -> list[dict]:
+    """Every finding Slither reports, or a raise if it could not tell us.
+
+    This returned `[]` on three different things: a clean contract, a crash whose stdout
+    would not parse, and a run that reported `success: false`. Only the first is a
+    measurement, and collapsing the other two into it corrupts whichever side of the
+    delta they land on:
+
+      * a failure on the **baseline** makes `before` empty, so nothing can be `resolved`
+        and every finding in the patched source is `introduced` -- the round is rejected
+        for a regression it did not cause;
+      * a failure on the **patched** source makes `after` empty, so every pre-existing
+        finding is reported `resolved` -- which is the "27 findings resolved" line in
+        docs/EXPERIMENTS.md, inflated by an analyser that crashed.
+
+    The second is the dangerous one: it manufactures a headline number out of a tool
+    failure, and looks exactly like a very good repair. No committed run shows the
+    signature -- no contract reaching the planner had an empty baseline, and no
+    resolution was recorded against one -- so this is latent rather than a correction to
+    published figures. It is still the project's own recurring defect, and the fix is the
+    project's own rule: surface the reason instead of defaulting to permissive.
+    """
     args = [slither_bin(), str(target), "--json", "-"]
     if solc:
         args += ["--solc-solcs-select", solc]
     p = subprocess.run(args, capture_output=True, text=True, timeout=900)
     try:
         payload = json.loads(p.stdout)
-    except json.JSONDecodeError:
-        return []
-    return payload.get("results", {}).get("detectors", []) if payload.get("success") else []
+    except json.JSONDecodeError as exc:
+        raise SlitherUnavailable(
+            f"slither produced no JSON for {Path(target).name}: "
+            f"{(p.stderr or p.stdout or '(no output)').strip()[-300:]}") from exc
+    if not payload.get("success"):
+        raise SlitherUnavailable(
+            f"slither reported failure for {Path(target).name}: "
+            f"{str(payload.get('error'))[:300]}")
+    return payload.get("results", {}).get("detectors", [])
 
 
 def _key(finding: dict) -> tuple:

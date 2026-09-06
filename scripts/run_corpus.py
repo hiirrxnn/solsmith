@@ -62,6 +62,8 @@ class ContractRow:
     # Accepted rounds the oracle could not decide. Kept apart from `unsound` because a
     # harness that would not compile is infrastructure, not a finding about the patch.
     unchecked: int = 0
+    # Measurements this contract could not take, carried rather than dropped.
+    notes: list[str] = field(default_factory=list)
     # Rounds whose plan contained a CONFLICTS_WITH pair. Zero unless the planner is off.
     conflicts_ignored: int = 0
 
@@ -129,6 +131,10 @@ def run_one(path_str: str, patcher: str, timeout: float,
                                   for r in report.accepted_rounds)
         row.reject_reasons = [_bucket(r.reason) for r in report.rounds if not r.accepted]
         row.unsound = len(report.unsound_rounds)
+        # Things that went wrong without failing the contract -- an analyser that could
+        # not answer, most often. They belong in the artefact: a run whose findings
+        # column is "not determined" must not read as "no findings".
+        row.notes = list(report.notes)
         row.unchecked = len(report.unchecked_rounds)
         row.conflicts_ignored = sum(r.conflict_ignored for r in report.rounds)
         if row.rounds:
@@ -259,6 +265,8 @@ def summarise(rows: list[dict]) -> dict:
         "rejections": dict(Counter(x for r in rows for x in r["reject_reasons"])),
         "errors": dict(Counter(r["error"].split(":")[0] for r in rows if r["error"])),
         "wall_clock_s": sum(r["seconds"] for r in rows),
+        "notes": [f"{Path(r['path']).name}: {n}"
+                  for r in rows for n in r.get("notes", [])],
     }
 
 
@@ -352,6 +360,13 @@ def main() -> int:
         print("\nrejections by cause")
         for cause, c in sorted(m["rejections"].items(), key=lambda t: -t[1]):
             print(f"  {cause:<16} {c}")
+    if m["notes"]:
+        # Loud, because each one is a number this run could not determine. Silence here
+        # is the only thing that should read as "everything was measured".
+        print(f"\n{len(m['notes'])} contract(s) reported a measurement that could not "
+              f"be taken:")
+        for n in m["notes"][:10]:
+            print(f"  {n}")
     if m["errors"]:
         print("\nerrors by type")
         for err, c in sorted(m["errors"].items(), key=lambda t: -t[1]):
