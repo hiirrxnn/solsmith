@@ -105,4 +105,30 @@ which needs Neo4j and two passes. Original note follows.
 
 Reproduce the five baselines. Build `sequential` carefully; it carries the argument.
 
+### Known gap: the pipeline never proposes contract-scoped patterns
+
+`ConstrainedRetriever` has two entry points. `retrieve()` handles FUNCTION-scoped
+patterns, once per function; `retrieve_contract()` handles CONTRACT-scoped ones --
+declaration rewrites -- once per contract. `solsmith analyse` calls both. `optimise()`,
+the pipeline behind every number in docs/, calls only the first.
+
+Three of sixteen patterns are therefore unreachable in every measured run:
+`gas.immutable_or_constant`, `gas.struct_packing`, `gas.bitmap_role_packing`. The gas
+family is under-represented in every funnel, so the reported gas figures are a lower
+bound on what the library can do rather than a measurement of it.
+
+The larger cost is the synergy edge the README leads with.
+`vuln.access_control_modifier` ENABLES `gas.bitmap_role_packing` -- "the repair creates
+the role registry the optimization compacts" -- spans the two scopes, and the planner's
+bonus applies only to enabled patterns that are *also selected*. A contract-scoped
+pattern is never a candidate, so that bonus is structurally unreachable in the pipeline
+and the headline synergy example has never been exercised by an experiment. The other
+ENABLES edge, `gas.cached_array_length -> gas.unchecked_increment`, is FUNCTION ->
+FUNCTION and does fire.
+
+Recorded rather than fixed on the spot: it was found with two corpus sweeps in flight,
+and changing what the pipeline proposes mid-sweep is how an artefact set becomes a mix of
+versions. `tests/test_contract_scope_gap.py` holds it as a strict xfail, so closing the
+gap fails that test until the marker is removed.
+
 ### 9. Pareto sweep, writing  *(week 22–26)*
