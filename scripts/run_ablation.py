@@ -101,9 +101,12 @@ def report(results: dict[str, dict], patcher: str) -> str:
             # The comparison is not available, and an empty cell says that better than a
             # number nobody should read.
             vs = "n/c"
-        unsound = str(m["unsound_accepted"]) if m["unsound_accepted"] else "--"
-        undec = str(m["unchecked_accepted"]) if m["unchecked_accepted"] else "--"
-        confl = str(m["conflicts_ignored"]) if m["conflicts_ignored"] else "--"
+        # `.get`, because an artefact written before a column existed must still render
+        # rather than crash the table that reads it -- the same reason `summarise` reads
+        # its row fields that way.
+        unsound = str(m["unsound_accepted"]) if m.get("unsound_accepted") else "--"
+        undec = str(m["unchecked_accepted"]) if m.get("unchecked_accepted") else "--"
+        confl = str(m["conflicts_ignored"]) if m.get("conflicts_ignored") else "--"
         w(f"| `{arm}` | {planned} | {ver} | {vs} | {unsound} | {undec} | {confl} "
           f"| {ab.disabled} |")
 
@@ -120,12 +123,12 @@ def report(results: dict[str, dict], patcher: str) -> str:
         ab = get_ablation(arm)
         if ab.needs_graph:
             w(f"* `{arm}`: **not measured.** {ab.description}")
-        elif m["unsound_accepted"]:
+        elif m.get("unsound_accepted"):
             w(f"* `{arm}`: shipped **{m['unsound_accepted']} patches the oracle "
               f"refutes**. Every one compiles, passes the author's tests and satisfies "
-              f"Slither. A further {m['unchecked_accepted']} it accepted are undecided "
-              f"rather than wrong.")
-        elif m["conflicts_ignored"]:
+              f"Slither. A further {m.get('unchecked_accepted', 0)} it accepted are "
+              f"undecided rather than wrong.")
+        elif m.get("conflicts_ignored"):
             w(f"* `{arm}`: selected **{m['conflicts_ignored']} antagonistic plans** -- "
               f"pattern pairs the graph joins with CONFLICTS_WITH. RQ2 shows one such "
               f"pair ships a broken contract that every detector calls repaired.")
@@ -133,9 +136,19 @@ def report(results: dict[str, dict], patcher: str) -> str:
     return "\n".join(out)
 
 
+def load_arm(out_dir: Path, arm: str) -> dict | None:
+    path = out_dir / f"rq4-{arm}.json"
+    return json.loads(path.read_text()) if path.exists() else None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--corpus", type=Path, required=True)
+    ap.add_argument("--reuse", action="store_true",
+                    help="skip arms whose JSON is already in --out-dir, and rebuild the "
+                         "table from what is there. Re-run one arm by deleting its file; "
+                         "a sweep is hours long and an arm should not have to be "
+                         "repeated because a later one changed")
     ap.add_argument("--arms", default=",".join(DEFAULT_ARMS),
                     help=f"comma-separated; known: {','.join(ABLATIONS)}")
     ap.add_argument("--limit", type=int, default=0)
@@ -163,6 +176,12 @@ def main() -> int:
     results: dict[str, dict] = {}
     t0 = time.time()
     for arm in arms:
+        if args.reuse:
+            cached = load_arm(args.out_dir, arm)
+            if cached is not None:
+                results[arm] = cached
+                print(f"  [{arm:<16}] reusing {args.out_dir}/rq4-{arm}.json\n")
+                continue
         res = run_arm(files, arm, args.patcher, args.jobs, args.timeout)
         results[arm] = res
         path = args.out_dir / f"rq4-{arm}.json"

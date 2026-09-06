@@ -267,7 +267,20 @@ class FactExtractor:
                         return m.group(1)
         except Exception:                                          # noqa: BLE001
             pass
-        return "0.8.0"
+        # Unknown, said plainly. This used to return "0.8.0", which is the worst
+        # available guess on a corpus that is 142/143 Solidity 0.4.x: it makes
+        # `solc_gte_0_8_0` hold and `solc_lt_0_8_0` fail, so a legacy contract would be
+        # offered `gas.unchecked_increment` -- meaningless before 0.8 -- and denied
+        # `vuln.explicit_overflow_check`, the only repair its whole class has. The
+        # version is also written onto every `Instance`, where ESS weights it double on
+        # a match, so a fabricated one quietly biases the evidence it is meant to index.
+        #
+        # Latent rather than live: on this toolchain the first branch resolves 0.4.26 for
+        # legacy contracts and 0.8.35 for modern ones, so no committed measurement was
+        # taken under the fallback. `_solc_range` treats "" as unsatisfiable, which
+        # excludes the version-gated patterns and names them in the exclusion reasons
+        # instead of choosing the wrong side of the boundary in silence.
+        return ""
 
     # ---- struct packing -----------------------------------------------------------
     @staticmethod

@@ -53,12 +53,32 @@ class FunctionFacts:
 
 
 def _ver_tuple(v: str) -> tuple[int, ...]:
-    return tuple(int(x) for x in v.split("+")[0].split("-")[0].split(".")[:3])
+    """Parse a version, or return () for one that cannot be read.
+
+    `int("")` raises, and this is called on `FunctionFacts.solc_version`, which is
+    whatever version detection managed to resolve. A ValueError here would abort
+    retrieval for the whole function rather than excluding one precondition.
+    """
+    parts = v.split("+")[0].split("-")[0].split(".")[:3]
+    try:
+        return tuple(int(x) for x in parts)
+    except ValueError:
+        return ()
 
 
 @evaluator("solc_version_range")
 def _solc_range(f: FunctionFacts, p: dict) -> bool:
+    """An unknown compiler version satisfies no version range.
+
+    Both directions matter and they are not symmetric in consequence. Guessing high
+    enables `gas.unchecked_increment` on a compiler with no built-in overflow checks;
+    guessing low proposes an overflow guard the compiler already inserts. Refusing to
+    guess excludes both and says so in the exclusion reasons, which is the difference
+    between a visible gap and a wrong patch.
+    """
     v = _ver_tuple(f.solc_version)
+    if not v:
+        return False
     if "min" in p and v < _ver_tuple(p["min"]):
         return False
     if "max" in p and v >= _ver_tuple(p["max"]):
