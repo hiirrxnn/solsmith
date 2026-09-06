@@ -138,9 +138,18 @@ class EquivalenceReport:
             return "refuted"
         if self.strongest_conclusive is None:
             return "undecided"
+        # `verified` is checked before blindness, and the order is the whole subtlety.
+        # A multi-actor harness routinely has one actor that cannot reach this contract's
+        # bug alongside one that can, so `adversarial_blind` and `adversarial_divergent`
+        # are both set on the same round. If the relation was established, some actor
+        # demonstrated the exploit and the patch closing it; another actor's blind spot
+        # does not unestablish it. Testing blindness first reported 22 of the reentrancy
+        # class's verified repairs as undecided.
+        if self.verified:
+            return "upheld"
         if self.mode is EquivalenceMode.CONDITIONAL and self.adversarial_blind:
             return "undecided"
-        return "upheld" if self.verified else "refuted"
+        return "refuted"
 
     def summary(self) -> str:
         tier = self.strongest_conclusive

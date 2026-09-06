@@ -255,6 +255,21 @@ def test_a_harness_that_concluded_nothing_is_undecided_not_refuted():
     assert r.verdict == "undecided"
 
 
+def test_one_blind_actor_does_not_unverify_what_another_proved():
+    """A multi-actor harness routinely has both flags set on one round.
+
+    `adversarial_blind` means *some* actor could not reach the bug;
+    `adversarial_divergent` means *some* actor demonstrated it closed. When both hold
+    the relation was established, and reading blindness first reported 22 of the
+    reentrancy class's verified repairs as undecided.
+    """
+    r = _report(tiers=[TierResult(Tier.T2_FUZZ, Outcome.HOLDS)],
+                benign_equivalent=True, adversarial_divergent=True,
+                adversarial_blind=True)
+    assert r.verified is True
+    assert r.verdict == "upheld"
+
+
 def test_a_blind_actor_leaves_the_repair_undecided():
     """No actor could rob the original, so nothing was learned about the patch."""
     r = _report(tiers=[TierResult(Tier.T2_FUZZ, Outcome.HOLDS)],

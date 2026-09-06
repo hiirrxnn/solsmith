@@ -39,6 +39,7 @@ import argparse
 import json
 import sys
 import time
+from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
@@ -81,34 +82,98 @@ def delta(value: int, base: int) -> str:
     return "--" if d == 0 else f"{d:+d}"
 
 
+def comparable(results: dict[str, dict]) -> tuple[set[str], dict[str, str]]:
+    """Contracts every arm actually finished, and why the rest were dropped.
+
+    A per-contract wall-clock timeout is load-dependent, not deterministic, so the same
+    contract can complete in one arm and be killed in the next. That is not an ablation
+    effect and it looks exactly like one: on the first reentrancy sweep
+    `spank_chain_payment.sol` ran in 159-188s in three arms and hit the 300s limit in the
+    fourth, which took five rounds out of that arm's funnel and made the *complete*
+    system look as though it planned less than every ablation of it.
+
+    So the table is computed over the intersection, and the dropped contracts are named.
+    Reporting an arm's own total instead would silently compare different corpora.
+    """
+    per_arm = {arm: {Path(r["path"]).name: r for r in res["rows"]}
+               for arm, res in results.items()}
+    everywhere = set.intersection(*(set(v) for v in per_arm.values())) if per_arm else set()
+
+    dropped: dict[str, str] = {}
+    for name in sorted(everywhere):
+        for arm, rows in per_arm.items():
+            err = rows[name].get("error") or ""
+            if err.startswith("timeout"):
+                dropped[name] = f"{err} in `{arm}`"
+                break
+    return everywhere - set(dropped), dropped
+
+
+def funnel_over(res: dict, keep: set[str]) -> dict[str, int]:
+    """Recount an arm's funnel restricted to the comparable contracts."""
+    order = ["discovered", "parsed", "compiled", "planned", "patched", "verified"]
+    rows = [r for r in res["rows"] if Path(r["path"]).name in keep]
+    counts = dict.fromkeys(order, 0)
+    for r in rows:
+        counts[r["stage"]] += 1
+    return {s: sum(counts[x] for x in order[i:]) for i, s in enumerate(order)}
+
+
+def effort_over(res: dict, keep: set[str]) -> dict:
+    """What an arm *spent*, restricted to the comparable contracts.
+
+    Verified counts alone can miss the whole effect of a retrieval filter. Dropping
+    `REQUIRES` does not necessarily change what verifies -- it changes how many rounds
+    are burned finding out, and which way they fail. On the reentrancy class it converts
+    undecided rounds into refuted ones, because patterns proposed on functions that
+    cannot host them produce patches an actor can demonstrably defeat. A table with only
+    a `verified` column would report that as "no effect".
+    """
+    rows = [r for r in res["rows"] if Path(r["path"]).name in keep]
+    reasons: Counter[str] = Counter(x for r in rows for x in r["reject_reasons"])
+    rounds = sum(r["rounds"] for r in rows)
+    return {
+        "rounds": rounds,
+        "no_op": reasons["patcher no-op"],
+        "attempts": rounds - reasons["patcher no-op"],
+        "reasons": reasons,
+        "unsound": sum(r.get("unsound", 0) for r in rows),
+        "unchecked": sum(r.get("unchecked", 0) for r in rows),
+        "conflicts": sum(r.get("conflicts_ignored", 0) for r in rows),
+        "seconds": sum(r["seconds"] for r in rows),
+    }
+
+
 def report(results: dict[str, dict], patcher: str) -> str:
     out: list[str] = []
     w = out.append
-    base = results.get("full", {}).get("summary")
+    keep, dropped = comparable(results)
+    funnels = {arm: funnel_over(res, keep) for arm, res in results.items()}
+    effort = {arm: effort_over(res, keep) for arm, res in results.items()}
+    base = funnels.get("full")
+    base_effort = effort.get("full")
 
     w("\n## RQ4 -- component ablations\n")
-    w(f"Corpus fixed, pattern library fixed, patcher = `{patcher}`. "
-      "Each arm disables one mechanism and nothing else.\n")
-    w("| arm | planned | verified | vs full | unsound | undecided | conflicts | disabled |")
-    w("|---|---:|---:|---:|---:|---:|---:|---|")
-    for arm, res in results.items():
-        m = res["summary"]
+    w(f"Corpus fixed, pattern library fixed, patcher = `{patcher}`, "
+      f"**{len(keep)} contracts**. Each arm disables one mechanism and nothing else.\n")
+    w("| arm | planned | attempts | verified | vs full | unsound | undecided "
+      "| conflicts | disabled |")
+    w("|---|---:|---:|---:|---:|---:|---:|---:|---|")
+    for arm in results:
         ab = get_ablation(arm)
-        planned = m["funnel"]["planned"]
-        ver = m["funnel"]["verified"]
-        vs = "--" if base is None or arm == "full" else delta(ver, base["funnel"]["verified"])
+        e = effort[arm]
+        planned = funnels[arm]["planned"]
+        ver = funnels[arm]["verified"]
+        vs = "--" if base is None or arm == "full" else delta(ver, base["verified"])
         if ab.weakens_acceptance:
             # The comparison is not available, and an empty cell says that better than a
             # number nobody should read.
             vs = "n/c"
-        # `.get`, because an artefact written before a column existed must still render
-        # rather than crash the table that reads it -- the same reason `summarise` reads
-        # its row fields that way.
-        unsound = str(m["unsound_accepted"]) if m.get("unsound_accepted") else "--"
-        undec = str(m["unchecked_accepted"]) if m.get("unchecked_accepted") else "--"
-        confl = str(m["conflicts_ignored"]) if m.get("conflicts_ignored") else "--"
-        w(f"| `{arm}` | {planned} | {ver} | {vs} | {unsound} | {undec} | {confl} "
-          f"| {ab.disabled} |")
+        unsound = str(e["unsound"]) if e["unsound"] else "--"
+        undec = str(e["unchecked"]) if e["unchecked"] else "--"
+        confl = str(e["conflicts"]) if e["conflicts"] else "--"
+        w(f"| `{arm}` | {planned} | {e['attempts']} | {ver} | {vs} | {unsound} | {undec} "
+          f"| {confl} | {ab.disabled} |")
 
     w("\n`vs full` is the change in verified repairs against the complete system. "
       "`n/c` means **not comparable**: that arm checks less, so its `verified` column "
@@ -118,20 +183,43 @@ def report(results: dict[str, dict], patcher: str) -> str:
       "because no actor could exploit the original, and calling them refutations would "
       "let infrastructure failure inflate the finding.\n")
 
-    for arm, res in results.items():
-        m = res["summary"]
-        ab = get_ablation(arm)
+    if dropped:
+        w(f"\n**{len(dropped)} contract(s) excluded from every column**, because a "
+          "per-contract wall-clock timeout is machine load rather than an ablation "
+          "effect, and a contract that finished in one arm and was killed in the next "
+          "would move that arm's funnel for a reason that has nothing to do with the "
+          "mechanism under test:\n")
+        for name, why in sorted(dropped.items()):
+            w(f"* `{name}` -- {why}")
+        w("")
+
+    for arm in results:
+        ab, e = get_ablation(arm), effort[arm]
         if ab.needs_graph:
             w(f"* `{arm}`: **not measured.** {ab.description}")
-        elif m.get("unsound_accepted"):
-            w(f"* `{arm}`: shipped **{m['unsound_accepted']} patches the oracle "
-              f"refutes**. Every one compiles, passes the author's tests and satisfies "
-              f"Slither. A further {m.get('unchecked_accepted', 0)} it accepted are "
-              f"undecided rather than wrong.")
-        elif m.get("conflicts_ignored"):
-            w(f"* `{arm}`: selected **{m['conflicts_ignored']} antagonistic plans** -- "
-              f"pattern pairs the graph joins with CONFLICTS_WITH. RQ2 shows one such "
-              f"pair ships a broken contract that every detector calls repaired.")
+            continue
+        if e["unsound"]:
+            w(f"* `{arm}`: shipped **{e['unsound']} patches the oracle refutes**. Every "
+              f"one compiles, passes the author's tests and satisfies Slither. A further "
+              f"{e['unchecked']} it accepted are undecided rather than wrong.")
+        if e["conflicts"]:
+            w(f"* `{arm}`: selected **{e['conflicts']} antagonistic plans** -- pattern "
+              f"pairs the graph joins with CONFLICTS_WITH. RQ2 shows one such pair ships "
+              f"a broken contract that every detector calls repaired.")
+        if base_effort is None or arm == "full":
+            continue
+        # An arm can leave `verified` untouched and still change what the system spends
+        # and how it fails. Retrieval filtering is the clearest case: it does not decide
+        # which contracts are repairable, it decides how many rounds are burned on ones
+        # that are not.
+        d_att = e["attempts"] - base_effort["attempts"]
+        shifts = [(k, e["reasons"][k] - base_effort["reasons"][k])
+                  for k in set(e["reasons"]) | set(base_effort["reasons"])]
+        shifts = sorted((s for s in shifts if abs(s[1]) >= 3), key=lambda s: -abs(s[1]))
+        if d_att or shifts:
+            bits = [f"{d_att:+d} attempted rounds"] if d_att else []
+            bits += [f"{k} {d:+d}" for k, d in shifts]
+            w(f"* `{arm}`: same verified count, different work -- {'; '.join(bits)}.")
     w("")
     return "\n".join(out)
 
