@@ -25,7 +25,7 @@ verdict is recorded but is never the acceptance criterion.
 ## RQ1 — how many repairs verify?
 
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 44 -> verified 44
+discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 45 -> verified 45
 ```
 
 **44 repairs, every one with its exploit demonstrated against the original and then
@@ -84,16 +84,16 @@ with no quota failures.
 
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 132 | 236 | **44** | **33.3%** | 44 |
+| deterministic | 123 | 225 | **45** | **36.6%** | 45 |
 | LLM | 223 | 58 | 39 | 17.5% | 39 |
 
 Verified sets: 37 in common, 7 only the rule library, 2 only the model.
 
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
-| no rule / no change | 236 | 58 |
-| undecided (actor could not exploit the original) | 57 | 104 |
-| refuted — patch left the exploit open | 25 | 24 |
+| no rule / no change | 225 | 58 |
+| undecided (actor could not exploit the original) | 48 | 104 |
+| refuted — patch left the exploit open | 24 | 24 |
 | refuted — behaviour changed on honest input | 6 | **56** |
 
 **The model's breadth is real.** No-ops fall from 236 to 44: a rule library cannot
@@ -104,7 +104,7 @@ on honest input, against the rule library's 6. Those patches compile and they si
 detector. A system that verifies with a static analyser ships all fifty-six.
 
 **Survival rate is the metric that follows.** More attempts is not more repairs: the model
-attempts 1.7x as often and verifies 11% fewer. A stronger model raises the denominator;
+attempts 1.8x as often and verifies 13% fewer. A stronger model raises the denominator;
 only a more faithful one raises the ratio. Reporting repair counts hides this entirely.
 
 The two contracts only the model repairs are worth naming, because they show what the

@@ -219,18 +219,18 @@ taken has to be explicit.
 - the LLM patcher, end to end against a real model, over the full SmartBugs corpus
 
 **RQ1, at corpus scale.** Over all 143 SmartBugs contracts the pipeline verifies
-**44 repairs with the exploit demonstrably closed**, every one at `T2_FUZZ`:
+**45 repairs with the exploit demonstrably closed**, every one at `T2_FUZZ`:
 
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 44 -> verified 44
-44 exploits demonstrably closed, 27 findings resolved
+discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 45 -> verified 45
+45 exploits demonstrably closed, 27 findings resolved
 ```
 
 | class | n | verified |
 |---|---:|---:|
 | `reentrancy` | 31 | **65%** |
 | `access_control` | 18 | **44%** |
-| `arithmetic` | 15 | **27%** |
+| `arithmetic` | 15 | **33%** |
 | `unchecked_low_level_calls` | 52 | 19% |
 
 That is with the *deterministic* patcher — a rule-based test double that is explicitly
@@ -251,8 +251,8 @@ rounds where another actor robbed the original and the patch failed to stop it w
 as undecided. A verifier that never refutes anything should have read as suspicious
 rather than reassuring.
 
-**RQ4, both arms over the same 143 contracts.** The rule-based ablation verifies 44 of
-132 attempts (**33%**); the LLM verifies 39 of 223 (**18%**). The model attempts 1.6x as
+**RQ4, both arms over the same 143 contracts.** The rule-based ablation verifies 45 of
+123 attempts (**37%**); the LLM verifies 39 of 223 (**18%**). The model attempts 1.6x as
 often and repairs 24% fewer, because **56 of its 223 patches changed observable behaviour
 on honest input** while still silencing the detector — against the rule-based patcher's
 2. A system that verifies with a static analyser ships all fifty-six.

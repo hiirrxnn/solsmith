@@ -70,8 +70,8 @@ unattempted.
 Full SmartBugs, 143 contracts, deterministic patcher:
 
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 44 -> verified 44
-44 exploits demonstrably closed, 27 findings resolved, all at T2_FUZZ
+discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 45 -> verified 45
+45 exploits demonstrably closed, 27 findings resolved, all at T2_FUZZ
 verified / planned  35.8%
 ```
 
@@ -80,7 +80,7 @@ verified / planned  35.8%
 | `reentrancy` | 31 | 94% | **71%** |
 | `access_control` | 18 | 83% | **44%** |
 | `unchecked_low_level_calls` | 52 | 83% | **21%** |
-| `arithmetic` | 15 | 93% | **27%** |
+| `arithmetic` | 15 | 93% | **33%** |
 | `denial_of_service` | 6 | 50% | 0% |
 | `bad_randomness` | 8 | 100% | 0% |
 | `time_manipulation` | 5 | 40% | 0% |
@@ -148,7 +148,7 @@ ran every contract with no quota failures, at temperature 0.
 
 | arm | attempts | no-ops | **verified** | survival | benign divergence | blind | unclosed |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| deterministic | 132 | 236 | **44** | **33.3%** | 6 | 57 | 25 |
+| deterministic | 123 | 225 | **45** | **36.6%** | 6 | 48 | 24 |
 | LLM (`gemini-flash-lite`, T=0) | 223 | 58 | 39 | 17.5% | **56** | 104 | 24 |
 
 Verified sets: 37 in common, **7 only the rule library**, 2 only the model.
