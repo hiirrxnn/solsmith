@@ -652,6 +652,20 @@ Re-score the baselines under our equivalence oracle. GasAgent reports 82/100 con
 optimized; the question is how many of those survive differential fuzzing. Any gap here
 is a result in itself and is the strongest possible motivation for the outer loop.
 
+**The external form of this needs GasAgent's 100-contract set, which is not in hand.**
+The internal form is already runnable and answers the same question about this system's
+own output: `run_ablation.py --arms full,no_outer_loop`. That arm accepts on exactly what
+prior work accepts on -- a clean compile, the author's tests, no new Slither finding --
+while the full oracle runs anyway and does not get to decide. Its `unsound` column is the
+number RQ3 is after: patches a detector-based verifier would ship that differential
+execution refutes.
+
+Two things it does not do, and they should be said rather than left implied. It measures
+*our* patches under a weaker oracle, not GasAgent's patches, so it establishes that the
+gap exists rather than how large it is for their system. And it shares this project's
+patcher, so a rule library's failure modes are not a model's. RQ2 covers the same ground
+on one contract with the mechanism visible by hand; this covers it at corpus scale.
+
 ## RQ4b — Component necessity (ablations)
 
 **Runnable, and this file used to say otherwise by omission.** `eval/metrics.ABLATIONS`
