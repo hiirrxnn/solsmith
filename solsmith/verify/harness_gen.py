@@ -1253,18 +1253,54 @@ contract Attacker {
     /// reported every contract un-exploitable.
     bool internal reject = true;
 
-    function attack(address t, uint256[] memory) external payable returns (bool) {
+    function attack(address t, uint256[] memory hint) external payable returns (bool) {
         (bool funded, ) = t.call{value: 1 ether}(__FUND_CALL__);
         funded;   // a contract needing no deposit is still worth probing
 
+        if (_tryDrain(t)) return true;
+
+        // Retry as each privileged address the contract stores.
+        //
+        // In this class the adversary is the *callee*, not the caller. The payout is
+        // triggered by a legitimate operation -- often an owner-only one, as in
+        // `TokenBank.WithdrawToken(address token, ...)` -- and the bug is that the
+        // contract records it as done while the recipient refused. An actor confined to
+        // calling as itself is stopped by `onlyOwner` before the send is ever attempted,
+        // and 44 of the class's rounds were reported undecided for that reason alone.
+        //
+        // The privileged addresses are already in `hint`: the harness hands every actor
+        // the target's first storage words, and an owner lives in one of them.
+        for (uint256 i = 0; i < hint.length; ++i) {
+            address who = address(uint160(hint[i]));
+            if (who == address(0) || who == address(this)) continue;
+            _prank(who);
+            bool won = _tryDrain(t);
+            _stopPrank();
+            if (won) return true;
+        }
+        return false;
+    }
+
+    /// The bug is a *silent* failure: the target reports success while delivering
+    /// nothing, because it never looked at what its send returned. Requiring only
+    /// `reported` would also accept a contract that paid correctly -- which is the
+    /// opposite of the finding -- so delivery has to be checked too.
+    function _tryDrain(address t) internal returns (bool) {
         uint256 before = address(this).balance;
         (bool reported, ) = t.call(__DRAIN_CALL__);
-
-        // The bug is a *silent* failure: the target reports success while delivering
-        // nothing, because it never looked at what its send returned. Requiring only
-        // `reported` would also accept a contract that paid correctly -- which is the
-        // opposite of the finding -- so delivery has to be checked too.
         return reported && address(this).balance == before;
+    }
+
+    function _prank(address who) internal {
+        _vm().call(abi.encodeWithSignature("startPrank(address)", who));
+    }
+
+    function _stopPrank() internal {
+        _vm().call(abi.encodeWithSignature("stopPrank()"));
+    }
+
+    function _vm() internal pure returns (address) {
+        return address(uint160(uint256(keccak256("hevm cheat code"))));
     }
 
     receive() external payable {
