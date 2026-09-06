@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from dataclasses import dataclass
+from typing import NamedTuple
 
 from openai import OpenAI
 
@@ -233,6 +234,26 @@ class PatcherAgent:
 # Test double
 # --------------------------------------------------------------------------------------
 
+class _Body(NamedTuple):
+    """One function's text plus where it sits, so a rule can splice by position.
+
+    Every rule used to finish with `source.replace(head + inner + tail, new)`, which
+    rewrites *every* occurrence of that text. Two contracts in one file with a
+    byte-identical function -- a token interface and its implementation, which this
+    corpus is full of -- would both be edited by a plan that named one of them.
+    """
+
+    head: str
+    inner: str
+    tail: str
+    start: int
+    end: int
+
+    def splice(self, source: str, new_inner: str) -> str:
+        return (source[:self.start] + self.head + new_inner + self.tail
+                + source[self.end:])
+
+
 class DeterministicPatcher:
     """A rule-based stand-in for the LLM, used to exercise the loop without an API key.
 
@@ -249,28 +270,67 @@ class DeterministicPatcher:
     name = "deterministic"
 
     @staticmethod
-    def _body(source: str, fn_name: str):
-        """Locate a function and split it into (head, inner, closing brace).
-
-        Brace counting rather than a `\n    }` anchor. The anchor assumed four-space
-        indentation and a modern layout, so it silently failed on every contract in the
-        SmartBugs corpus -- which is two-space indented -- and the patcher reported
-        "source unchanged" for a rule that had simply never located the function.
-        """
-        m = re.search(rf"function\s+{re.escape(fn_name)}\s*\([^)]*\)[^{{]*{{", source)
-        if not m:
-            return None
-        start = m.end()                       # first character inside the body
-        depth, i = 1, start
+    def _span(source: str, start_at: int) -> int | None:
+        """Index just past the `}` closing the block whose `{` precedes `start_at`."""
+        depth, i = 1, start_at
         while i < len(source) and depth:
             if source[i] == "{":
                 depth += 1
             elif source[i] == "}":
                 depth -= 1
             i += 1
-        if depth:
+        return None if depth else i
+
+    @staticmethod
+    def _contract_span(source: str, contract: str) -> tuple[int, int]:
+        """The byte range of one contract's body, or the whole file if not found.
+
+        SmartBugs files routinely bundle several contracts -- a token interface and its
+        implementation, a victim and its attacker -- and 10 of the 143 declare the same
+        function name in more than one of them. Searching the file finds whichever comes
+        first, so `Attacker.withdraw` was repaired while `Victim.withdraw`, the function
+        the plan actually named, was left alone. The verifier then correctly reports the
+        target unchanged, and the round is filed as a vacuous repair: a targeting bug
+        wearing a patch-quality label.
+        """
+        for m in re.finditer(
+                rf"(?:contract|library|interface)\s+{re.escape(contract)}\b[^{{;]*{{",
+                source):
+            end = DeterministicPatcher._span(source, m.end())
+            if end is not None:
+                return m.end(), end - 1
+        return 0, len(source)
+
+    @staticmethod
+    def _body(source: str, fn_name: str, contract: str | None = None):
+        """Locate a function and split it into (head, inner, closing brace).
+
+        Brace counting rather than a `\n    }` anchor. The anchor assumed four-space
+        indentation and a modern layout, so it silently failed on every contract in the
+        SmartBugs corpus -- which is two-space indented -- and the patcher reported
+        "source unchanged" for a rule that had simply never located the function.
+
+        `[^{;]*` and not `[^{]*` between the parameter list and the brace. A bodiless
+        declaration -- `function transfer(address, uint) public returns (bool);`, which
+        is what an abstract base or interface holds -- has no `{` of its own, so the old
+        pattern ran past the `;`, past the end of that contract, and matched the `{` of
+        the *next* contract. `inner` was then a whole contract body, and a rule that
+        inserts at the top of it emitted `require(msg.sender == owner);` at contract
+        scope: not valid Solidity, and reported as "patched contract does not compile"
+        rather than as the location bug it was.
+        """
+        lo, hi = (DeterministicPatcher._contract_span(source, contract)
+                  if contract else (0, len(source)))
+        m = re.search(rf"function\s+{re.escape(fn_name)}\s*\([^)]*\)[^{{;]*{{",
+                      source[lo:hi])
+        if not m:
             return None
-        return source[m.start():start], source[start:i - 1], source[i - 1:i]
+        start = lo + m.end()                  # first character inside the body
+        i = DeterministicPatcher._span(source, start)
+        if i is None:
+            return None
+        return _Body(head=source[lo + m.start():start], inner=source[start:i - 1],
+                     tail=source[i - 1:i], start=lo + m.start(), end=i)
 
     def __init__(self):
         self.rules = {
@@ -283,12 +343,12 @@ class DeterministicPatcher:
 
     # ---- rules ---------------------------------------------------------------------
     @staticmethod
-    def _cache_repeated_reads(source: str, fn_name: str) -> str:
+    def _cache_repeated_reads(source: str, fn_name: str, contract: str | None = None) -> str:
         """Hoist a state variable read more than once in a function into a local."""
-        body = DeterministicPatcher._body(source, fn_name)
+        body = DeterministicPatcher._body(source, fn_name, contract)
         if not body:
             return source
-        head, inner, tail = body
+        inner = body.inner
         counts = Counter(re.findall(r"\b([a-z_][A-Za-z0-9_]*)\b", inner))
         for var, n in counts.most_common():
             if n < 2 or var in ("uint256", "return", "if"):
@@ -308,11 +368,11 @@ class DeterministicPatcher:
             if cached == inner:
                 continue
             decl = f"\n        uint256 {local} = {var};"
-            return source.replace(head + inner + tail, head + decl + cached + tail)
+            return body.splice(source, decl + cached)
         return source
 
     @staticmethod
-    def _guard_overflow(source: str, fn_name: str) -> str:
+    def _guard_overflow(source: str, fn_name: str, contract: str | None = None) -> str:
         """Insert an overflow guard before an unchecked accumulation.
 
         `x += y` on solc <0.8 wraps silently, and the idiomatic pre-0.8 repair is the
@@ -327,10 +387,10 @@ class DeterministicPatcher:
         arm look like evidence about arithmetic repairs when it was evidence about an
         empty rule table.
         """
-        body = DeterministicPatcher._body(source, fn_name)
+        body = DeterministicPatcher._body(source, fn_name, contract)
         if not body:
             return source
-        head, inner, tail = body
+        inner = body.inner
         m = re.search(r"^(\s*)([A-Za-z_][A-Za-z0-9_\[\]\.]*)\s*([-+])=\s*([^;]+);",
                       inner, re.MULTILINE)
         if not m:
@@ -342,11 +402,10 @@ class DeterministicPatcher:
                  else f"{indent}require({lhs} >= {rhs});\n")
         if guard.strip() in inner:
             return source
-        guarded = inner[:m.start()] + guard + inner[m.start():]
-        return source.replace(head + inner + tail, head + guarded + tail)
+        return body.splice(source, inner[:m.start()] + guard + inner[m.start():])
 
     @staticmethod
-    def _check_return_value(source: str, fn_name: str) -> str:
+    def _check_return_value(source: str, fn_name: str, contract: str | None = None) -> str:
         """Require the boolean a low-level send or call discards.
 
         `owner.send(x);` as a bare statement is the whole vulnerability: the transfer
@@ -355,10 +414,10 @@ class DeterministicPatcher:
         the corpus, which `if (!ok) revert CustomError()` is not -- custom errors need
         0.8.4 and this class is overwhelmingly 0.4.x.
         """
-        body = DeterministicPatcher._body(source, fn_name)
+        body = DeterministicPatcher._body(source, fn_name, contract)
         if not body:
             return source
-        head, inner, tail = body
+        inner = body.inner
         # A bare statement only: an occurrence already inside require/if/assert is
         # checked, and wrapping it again changes nothing while breaking the syntax.
         #
@@ -384,12 +443,10 @@ class DeterministicPatcher:
         if re.search(r"\b(require|assert|if)\b", inner[:m.start()].rsplit("\n", 1)[-1]):
             return source
         replacement = f"{indent}require({expr});"
-        return source.replace(head + inner + tail,
-                              head + inner[:m.start()] + replacement
-                              + inner[m.end():] + tail)
+        return body.splice(source, inner[:m.start()] + replacement + inner[m.end():])
 
     @staticmethod
-    def _guard_owner(source: str, fn_name: str) -> str:
+    def _guard_owner(source: str, fn_name: str, contract: str | None = None) -> str:
         """Restrict a function to the contract's owner.
 
         Only applied when the contract already declares an owner-like address: inventing
@@ -401,24 +458,23 @@ class DeterministicPatcher:
         if not m_owner:
             return source
         owner = m_owner.group(1)
-        body = DeterministicPatcher._body(source, fn_name)
+        body = DeterministicPatcher._body(source, fn_name, contract)
         if not body:
             return source
-        head, inner, tail = body
+        inner = body.inner
         guard = f"require(msg.sender == {owner});"
         if guard in inner:
             return source
         indent = re.match(r"\n?(\s*)", inner.lstrip("\n")).group(1) or "        "
-        return source.replace(head + inner + tail,
-                              head + f"\n{indent}{guard}" + inner + tail)
+        return body.splice(source, f"\n{indent}{guard}" + inner)
 
     @staticmethod
-    def _reorder_to_cei(source: str, fn_name: str) -> str:
+    def _reorder_to_cei(source: str, fn_name: str, contract: str | None = None) -> str:
         """Move state writes that follow an external call ahead of it."""
-        body = DeterministicPatcher._body(source, fn_name)
+        body = DeterministicPatcher._body(source, fn_name, contract)
         if not body:
             return source
-        head, inner, tail = body
+        inner = body.inner
         lines = inner.split("\n")
         # `.call{value: x}("")` is 0.8 syntax; `.call.value(x)()` is what 0.4.x writes,
         # and `send` / `transfer` hand control over just the same. Matching only the
@@ -453,8 +509,7 @@ class DeterministicPatcher:
 
         moved = [lines[i] for i in writes]
         rest = [ln for i, ln in enumerate(lines) if i not in writes]
-        new_inner = "\n".join(rest[:call_at] + moved + rest[call_at:])
-        return source.replace(head + inner + tail, head + new_inner + tail)
+        return body.splice(source, "\n".join(rest[:call_at] + moved + rest[call_at:]))
 
     # ---- agent interface -----------------------------------------------------------
     def apply(self, plan, facts, source: str, contract: str, holds,
@@ -466,7 +521,7 @@ class DeterministicPatcher:
             rule = self.rules.get(pid)
             if rule is None:
                 continue
-            rewritten = rule(out, fn_name)
+            rewritten = rule(out, fn_name, contract)
             if rewritten != out:
                 out, _ = rewritten, applied.append(pid)
         note = (f"deterministic: applied {applied}" if applied
