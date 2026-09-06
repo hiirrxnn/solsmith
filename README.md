@@ -251,11 +251,11 @@ rounds where another actor robbed the original and the patch failed to stop it w
 as undecided. A verifier that never refutes anything should have read as suspicious
 rather than reassuring.
 
-**RQ4, both arms over the same 143 contracts.** The rule-based ablation verifies 41 of
-117 attempts (**35%**); the LLM verifies 31 of 191 (**16%**). The model attempts 1.6x as
-often and repairs 24% fewer, because **50 of its 191 patches changed observable behaviour
+**RQ4, both arms over the same 143 contracts.** The rule-based ablation verifies 44 of
+132 attempts (**33%**); the LLM verifies 39 of 223 (**18%**). The model attempts 1.6x as
+often and repairs 24% fewer, because **56 of its 223 patches changed observable behaviour
 on honest input** while still silencing the detector — against the rule-based patcher's
-2. A system that verifies with a static analyser ships all fifty.
+2. A system that verifies with a static analyser ships all fifty-six.
 
 It still earns its place: no-ops fall from 221 to 44, and three contracts verify that no
 hand-written rule reaches — including one whose state write sits inside the call's

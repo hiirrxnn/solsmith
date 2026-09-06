@@ -79,28 +79,39 @@ enough to check by hand.
 
 ## RQ4 — does the LLM patcher earn its place?
 
+Both arms over the same 143 contracts, on identical pipeline code, LLM at temperature 0
+with no quota failures.
+
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
 | deterministic | 132 | 236 | **44** | **33.3%** | 44 |
-| LLM | 191 | 44 | 31 | 16.2% | 31 |
+| LLM | 223 | 58 | 39 | 17.5% | 39 |
+
+Verified sets: 37 in common, 7 only the rule library, 2 only the model.
 
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
-| no rule / no change | 236 | 44 |
+| no rule / no change | 236 | 58 |
 | undecided (actor could not exploit the original) | 57 | 104 |
-| refuted — patch left the exploit open | 25 | 6 |
-| refuted — behaviour changed on honest input | 6 | **50** |
+| refuted — patch left the exploit open | 25 | 24 |
+| refuted — behaviour changed on honest input | 6 | **56** |
 
 **The model's breadth is real.** No-ops fall from 236 to 44: a rule library cannot
 anticipate the shapes real code takes.
 
-**Its faithfulness is not.** 50 of 191 attempts — **26%** — changed observable behaviour
+**Its faithfulness is not.** 56 of 223 attempts — **25%** — changed observable behaviour
 on honest input, against the rule library's 6. Those patches compile and they silence the
-detector. A system that verifies with a static analyser ships all fifty.
+detector. A system that verifies with a static analyser ships all fifty-six.
 
 **Survival rate is the metric that follows.** More attempts is not more repairs: the model
-attempts 1.4x as often and verifies 30% fewer. A stronger model raises the denominator;
+attempts 1.7x as often and verifies 11% fewer. A stronger model raises the denominator;
 only a more faithful one raises the ratio. Reporting repair counts hides this entirely.
+
+The two contracts only the model repairs are worth naming, because they show what the
+breadth buys. `0x7541b76c` (U_BANK) is a contract the deterministic CEI rule *declines*
+outright — its state write sits inside the call's success branch, so hoisting it would
+debit on a failed transfer — and the model wrote a repair for a shape a line-moving rule
+correctly refuses to touch.
 
 ## Threats to validity
 

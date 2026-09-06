@@ -148,10 +148,10 @@ ran every contract with no quota failures, at temperature 0.
 
 | arm | attempts | no-ops | **verified** | survival | benign divergence | blind | unclosed |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| deterministic | 117 | 221 | **41** | **35.0%** | 2 | 71 | 3 |
-| LLM (`gemini-flash-lite`, T=0) | 191 | 44 | 31 | 16.2% | **50** | 104 | 6 |
+| deterministic | 132 | 236 | **44** | **33.3%** | 6 | 57 | 25 |
+| LLM (`gemini-flash-lite`, T=0) | 223 | 58 | 39 | 17.5% | **56** | 104 | 24 |
 
-Verified sets: 28 in common, **13 only the rule-based patcher got**, 3 only the model got.
+Verified sets: 37 in common, **7 only the rule library**, 2 only the model.
 
 **The model's breadth is real.** No-ops fall from 221 to 44: a rule library cannot
 anticipate the shapes real code takes, and the model reaches contracts no hand-written
@@ -163,7 +163,7 @@ a repair for a shape a line-moving rule correctly refuses to touch.
 
 **Its faithfulness is not.** 50 of 191 attempts -- **26%** -- changed observable behaviour
 on honest input, against the rule-based patcher's 2. Those patches compile and they
-silence the detector. A system that verifies with a static analyser ships all fifty.
+silence the detector. A system that verifies with a static analyser ships all fifty-six.
 
 **Survival rate is the number to report: 35.0% against 16.2%.** More attempts is not more
 repairs; the model attempts 1.6x as often and verifies 24% *fewer*. A stronger model
