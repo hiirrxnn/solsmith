@@ -208,6 +208,36 @@ For the thesis this is a bounded, honest scope statement: SolSmith repairs class
 fix is expressible as a local rewrite, and correctly refuses to claim the others rather
 than reporting them fixed.
 
+### The largest class, and an unmeasured fix
+
+`unchecked_low_level_calls` is 52 contracts -- 36% of the corpus -- and sits at 19%. The
+two arms fail there for opposite reasons, which is worth separating:
+
+| | rounds | no-op | undecided | refuted | verified |
+|---|---:|---:|---:|---:|---:|
+| deterministic | 119 | **97** | 4 | 7 | 10 |
+| LLM | 78 | 12 | **44** | 7 | 10 |
+
+The rule library simply has nothing to say about most of these contracts. The model has
+plenty to say and cannot get the question asked.
+
+**The actor was modelled as the wrong party.** In this class the adversary is the
+*callee*, not the caller: the payout is triggered by a legitimate operation -- often an
+owner-only one, as in `TokenBank.WithdrawToken(address token, uint256 amount, address to)`
+-- and the bug is that the contract records it as done while the recipient refused. An
+actor confined to calling as itself is stopped by `onlyOwner` before the send is ever
+attempted.
+
+The privileged addresses are already in hand, since the harness passes every actor the
+target's first storage words, so the actor now retries while impersonating each
+address-shaped hint. Both contracts are driven identically.
+
+**This is committed and unmeasured.** The deterministic arm barely exercises that actor
+-- 97 of its 119 rounds are no-ops -- and shows no change at 45 verified. The LLM class
+run aborted on the daily quota with 6 of 52 contracts unattempted, and a truncated arm
+cannot be compared with a complete one. It is recorded here as a hypothesis with its
+reasoning, not as a result.
+
 ### The bottleneck is actor reach, and it is measurable
 
 Splitting the adversarial failure by *which assertion failed* changes the reading of the
