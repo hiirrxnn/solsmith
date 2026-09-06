@@ -44,7 +44,17 @@ the measured medians as seed priors before the main experiments.
 Neo4j holds 16 patterns, 21 preconditions, 6 properties and 1,819 `Function` nodes
 with GUF and clone groups; SCPatcher's k-NN + three-stage rerank runs over them.
 Tier 3 symbolic equivalence is also live, via halmos over the harness's `check_*`
-functions -- `t3_share = 1.0` in the pipeline. Original note follows.
+functions -- `t3_share = 1.0` **on `bench/vault`**, which is where that was measured.
+
+Stating it without the population overstated it. On SmartBugs `t3_share` is **0**: all 87
+accepted rounds across both arms are `T2_FUZZ`, and the cause is structural rather than a
+solver budget. `symbolic_eligible` admits a function only if it has no loop, no external
+call and at most four repeated state reads -- and for reentrancy and unchecked-call, the
+two classes that are 83 of the 143 contracts, the external call *is* the vulnerability.
+So the proof tier is reachable on the clean modern contract it was demonstrated on and
+unreachable on the historically vulnerable code the thesis measures. That belongs in
+Threats to Validity, which already promised to "report the T3 share honestly; it will be
+small" -- it is zero. Original note follows.
 
 Load the seed library, run constrained retrieval over the corpus, and inspect the
 exclusion reasons by hand on ~50 functions. Precision of the `REQUIRES` filter is

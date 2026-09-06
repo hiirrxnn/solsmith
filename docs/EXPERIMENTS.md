@@ -735,8 +735,15 @@ same silent-rot failure in slower motion.
 1. **Test-suite availability** biases the eval set toward well-engineered repos, which
    are already gas-conscious. Expect *lower* headline savings than GasAgent's 9.97% on
    arbitrary Etherscan contracts. Say so, and report the two populations separately.
-2. **Fuzzing is sampling.** T2 passing is evidence, not proof. Report the T3 share
-   honestly; it will be small.
+2. **Fuzzing is sampling.** T2 passing is evidence, not proof. The T3 share on this
+   corpus is **zero** -- all 87 accepted rounds across both arms are `T2_FUZZ`. That is
+   structural, not a solver budget: `symbolic_eligible` admits a function only with no
+   loop, no external call and at most four repeated state reads, and for reentrancy and
+   unchecked-call -- 83 of the 143 contracts -- the external call *is* the vulnerability.
+   The proof tier reaches `bench/vault` (`t3_share = 1.0` there) and does not reach
+   historically vulnerable legacy code. Every repair claim in this file therefore rests
+   on sampling, and the `no_symbolic` ablation cannot differ from the full system here
+   for the same reason.
 3. **Attribution.** Multi-pattern rounds yield a joint delta. Default attribution is
    biased; `--attribution=loo` is the unbiased-but-expensive alternative. Report both on
    a subset.

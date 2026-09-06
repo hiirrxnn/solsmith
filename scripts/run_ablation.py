@@ -141,6 +141,12 @@ def effort_over(res: dict, keep: set[str]) -> dict:
         "unchecked": sum(r.get("unchecked", 0) for r in rows),
         "conflicts": sum(r.get("conflicts_ignored", 0) for r in rows),
         "seconds": sum(r["seconds"] for r in rows),
+        # `no_symbolic` can only differ from `full` where T3 concluded at all, and its
+        # admission test excludes any function with an external call -- which is the
+        # vulnerability itself for the two largest classes. Without this column the arm
+        # is an empty row that reads as "tier 3 contributes nothing", when the finding is
+        # that tier 3 is never reached on legacy vulnerable code.
+        "t3": sum(t == "T3_SYMBOLIC" for r in rows for t in r["tiers"]),
     }
 
 
@@ -206,6 +212,13 @@ def report(results: dict[str, dict], patcher: str) -> str:
             w(f"* `{arm}`: selected **{e['conflicts']} antagonistic plans** -- pattern "
               f"pairs the graph joins with CONFLICTS_WITH. RQ2 shows one such pair ships "
               f"a broken contract that every detector calls repaired.")
+        if arm == "no_symbolic" and base_effort is not None and not base_effort["t3"]:
+            w(f"* `{arm}`: **cannot differ on this corpus.** The full system reached "
+              f"tier 3 on 0 accepted rounds, because `symbolic_eligible` admits only "
+              f"functions with no loop and no external call -- and the external call is "
+              f"the vulnerability for reentrancy and unchecked-call, which is most of "
+              f"this corpus. The arm is sound and the corpus cannot exercise it.")
+            continue
         if base_effort is None or arm == "full":
             continue
         # An arm can leave `verified` untouched and still change what the system spends
