@@ -361,8 +361,23 @@ class DeterministicPatcher:
         head, inner, tail = body
         # A bare statement only: an occurrence already inside require/if/assert is
         # checked, and wrapping it again changes nothing while breaking the syntax.
-        m = re.search(r"^(\s*)([A-Za-z_][\w\.\[\]]*\.(?:send|call)\s*\([^;]*\));",
-                      inner, re.MULTILINE)
+        #
+        # `.call.value(x)(...)` is the pre-0.8 spelling and is most of this class. The
+        # earlier pattern required `(` immediately after `call`, so it matched 33 of the
+        # 76 low-level call sites in SmartBugs' `unchecked_low_level_calls` and the rule
+        # no-opped on the rest -- 97 of that arm's 119 rounds. Allowing the `.value(x)`
+        # and `.gas(g)` modifiers between takes it to 71 of 76.
+        #
+        # The trailing call parentheses are required, which excludes `addr.call.value(w);`
+        # -- that expression evaluates to a function and never transfers anything, so it
+        # has no boolean to check and `require` around it would not compile.
+        m = re.search(
+            r"^(\s*)("
+            r"[A-Za-z_][\w\.\[\]]*"
+            r"\.(?:send|call|callcode|delegatecall)"
+            r"(?:\s*\.\s*(?:value|gas)\s*\([^()]*\))*"
+            r"\s*\([^;]*\)"
+            r")\s*;", inner, re.MULTILINE)
         if not m:
             return source
         indent, expr = m.groups()

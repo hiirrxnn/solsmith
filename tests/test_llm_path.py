@@ -603,3 +603,44 @@ def test_cei_still_reorders_a_write_at_the_calls_own_level():
     out = D._reorder_to_cei(src, "claim")
     assert out != src
     assert out.index("balances[msg.sender] -= a;") < out.index("msg.sender.call")
+
+
+def test_return_value_rule_matches_the_pre_0_8_call_form():
+    """`.call.value(x)(...)` is the pre-0.8 spelling and is most of this class.
+
+    The earlier pattern required `(` immediately after `call`, so it matched 33 of the 76
+    low-level call sites in SmartBugs' `unchecked_low_level_calls` and the rule no-opped
+    on the rest -- 97 of that arm's 119 rounds, in the largest class in the corpus.
+    """
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    src = ('contract C { function f() public {\n'
+           '        whale.call.value(amount)(bytes4(keccak256("donate()")));\n'
+           '} }')
+    out = D._check_return_value(src, "f")
+    assert out != src, "the 0.4.x call form was not matched"
+    assert "require(whale.call.value(amount)(" in out
+
+
+def test_return_value_rule_covers_delegatecall_and_callcode():
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    for prim in ("delegatecall", "callcode", "send", "call"):
+        src = f'contract C {{ function f() public {{\n        a.{prim}(d);\n}} }}'
+        assert D._check_return_value(src, "f") != src, prim
+
+
+def test_a_value_modifier_with_no_call_is_left_alone():
+    """`addr.call.value(w);` evaluates to a function and transfers nothing, so it has no
+    boolean to check and `require` around it would not compile."""
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    src = 'contract C { function f() public {\n        addr.call.value(w);\n} }'
+    assert D._check_return_value(src, "f") == src
+
+
+def test_an_already_checked_call_is_not_wrapped_twice():
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    src = 'contract C { function f() public {\n        require(owner.send(x));\n} }'
+    assert D._check_return_value(src, "f") == src
