@@ -40,6 +40,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 # SmartBugs class -> the Slither detector that selects the matching actor.
+#
+# A class absent from this table has no actor, and that must be said rather than
+# defaulted. `.get(cls, "reentrancy-eth")` used to stand here, which is the same
+# fall-through the pipeline was found to have in docs/EXPERIMENTS.md: every class
+# silently got an actor that reenters, and the numbers were filed under the class name
+# that was asked for. This script exists to measure *per-class* reach, so mislabelling a
+# class is not a detail -- it is the measurement.
 CLASS_TO_DETECTOR = {
     "reentrancy": "reentrancy-eth",
     "access_control": "suicidal",
@@ -80,16 +87,22 @@ def probe(path_str: str, vuln_class: str) -> dict:
         row["contract"] = target.name
 
         # Rewrite the file so the harness's contract name matches what it deploys.
-        detector = CLASS_TO_DETECTOR.get(vuln_class, "reentrancy-eth")
+        detector = CLASS_TO_DETECTOR[vuln_class]
         harness = harness_gen.synthesise(
             work / "test" / "solsmith", target.name, EquivalenceMode.CONDITIONAL,
             source, source, target,
             [{"detector": detector, "target": target.name, "fn": "probe"}])
 
+        # `CONFIG.tools.forge`, not a bare name: `SOLSMITH_FOUNDRY_BIN` exists so a
+        # specific Foundry build can be pinned, and this was the one caller that ignored
+        # it -- so the reach table could be measured against a different toolchain than
+        # the pipeline it is quoted alongside.
+        from solsmith.config import CONFIG
+
         proc = subprocess.run(
-            ["forge", "test", "--match-path", str(harness.relative_to(work)),
+            [CONFIG.tools.forge, "test", "--match-path", str(harness.relative_to(work)),
              "--match-test", "testAdv"],
-            cwd=work, capture_output=True, text=True, timeout=300)
+            cwd=work, capture_output=True, text=True, timeout=300, check=False)
         out = proc.stdout + proc.stderr
 
         if "original was not exploitable" in out:
@@ -129,9 +142,18 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=Path("attackers.json"))
     args = ap.parse_args()
 
+    requested = [c.strip() for c in args.classes.split(",") if c.strip()]
+    unknown = [c for c in requested if c not in CLASS_TO_DETECTOR]
+    if unknown:
+        # Loud, and before any Foundry work. A class with no actor cannot be measured,
+        # and quietly measuring a different actor under its name is worse than not
+        # measuring it.
+        print(f"no actor for {', '.join(unknown)}; known classes: "
+              f"{', '.join(CLASS_TO_DETECTOR)}", file=sys.stderr)
+        return 2
+
     jobs: list[tuple[str, str]] = []
-    for cls in args.classes.split(","):
-        cls = cls.strip()
+    for cls in requested:
         files = sorted((args.corpus / cls).glob("*.sol"))
         if args.limit:
             files = files[:args.limit]
@@ -141,7 +163,7 @@ def main() -> int:
         return 1
 
     print(f"probing {len(jobs)} contracts across "
-          f"{len(set(c for _, c in jobs))} classes, {args.jobs} jobs\n")
+          f"{len({c for _, c in jobs})} classes, {args.jobs} jobs\n")
     rows = []
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
         futures = [pool.submit(probe, p, c) for p, c in jobs]
