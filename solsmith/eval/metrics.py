@@ -157,16 +157,66 @@ def aggregate(results: list[ContractResult]) -> Metrics:
 # The arms themselves live in `eval/ablation.py`, which is what threads them through the
 # pipeline. Re-exported here because this is where the reader looking for "how is this
 # evaluated" arrives, and two copies of the list would drift.
-from .ablation import ABLATIONS, Ablation  # noqa: E402,F401
+from .ablation import ABLATIONS, Ablation  # noqa: F401
 
-BASELINES = {
-    "raw_llm":          "single-pass generation, no tools",
-    "self_refine":      "iterative self-critique, no external validation",
-    "scpatcher_repro":  "KG-RAG repair, Slither-only verification",
-    "gasagent_repro":   "flat pattern library, post-hoc audit, deployment gas",
-    "solagent_repro":   "Forge inner loop + Slither outer loop, no KG",
-    "sequential":       "gasagent_repro then scpatcher_repro, pipelined. THE KEY BASELINE:"
-                        " if running the two tasks in sequence were sufficient, the joint"
-                        " formulation would be unnecessary. Expect the repair pass to undo"
-                        " optimizations and the optimization pass to reintroduce findings.",
+
+@dataclass(frozen=True)
+class Baseline:
+    """One comparison arm, and whether anything runs it.
+
+    This was a dict of English descriptions naming six baselines, of which zero were
+    implemented under those names -- `scripts/run_baseline.py` runs five differently
+    named arms. A reader had no way to tell which of the six existed, and the list read
+    as a claim that all of them did. Same failure as `ABLATIONS`, which was a registry
+    of seven arms with no runner: see `eval/ablation.py`.
+
+    `status` is checked by `tests/test_baseline_registry.py`, so an arm cannot be marked
+    implemented while pointing at a command that does not exist.
+    """
+
+    name: str
+    description: str
+    status: str            # "implemented" | "planned"
+    where: str = ""        # the command that runs it, when one does
+
+
+BASELINES: dict[str, Baseline] = {
+    "sequential": Baseline(
+        "sequential",
+        "gasagent_repro then scpatcher_repro, pipelined. THE KEY BASELINE: if running"
+        " the two tasks in sequence were sufficient, the joint formulation would be"
+        " unnecessary. Implemented as the `gas_first` / `vuln_first` arms, in both"
+        " orders, plus their `_guarded` variants -- and both faithful orders ship a"
+        " broken contract while Slither reports success in every arm (RQ2).",
+        status="implemented",
+        where="scripts/run_baseline.py --project bench/staking --contract Staking"),
+    "no_safety_edges": Baseline(
+        "no_safety_edges",
+        "the same five arms with MAY_VIOLATE withheld from retrieval, which is what"
+        " prior systems have. Also reachable as an RQ4b ablation over a corpus.",
+        status="implemented",
+        where="scripts/run_ablation.py --arms full,no_safety_edges"),
+    "raw_llm": Baseline(
+        "raw_llm", "single-pass generation, no tools", status="planned"),
+    "self_refine": Baseline(
+        "self_refine", "iterative self-critique, no external validation",
+        status="planned"),
+    "scpatcher_repro": Baseline(
+        "scpatcher_repro",
+        "KG-RAG repair, Slither-only verification. The verification half is measured"
+        " already -- `no_outer_loop` accepts on exactly what a detector-based verifier"
+        " accepts on -- but their retrieval is not reproduced.",
+        status="planned"),
+    "gasagent_repro": Baseline(
+        "gasagent_repro",
+        "flat pattern library, post-hoc audit, deployment gas. Needs their 100-contract"
+        " set, which is not in hand.",
+        status="planned"),
+    "solagent_repro": Baseline(
+        "solagent_repro", "Forge inner loop + Slither outer loop, no KG",
+        status="planned"),
 }
+
+
+def implemented_baselines() -> dict[str, Baseline]:
+    return {k: b for k, b in BASELINES.items() if b.status == "implemented"}
