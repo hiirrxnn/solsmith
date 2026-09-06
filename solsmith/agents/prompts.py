@@ -64,6 +64,11 @@ REFINER_SYSTEM = """You are repairing a failed rewrite. You are given the previo
 the exact reason it was rejected. Address only that reason.
 
 Rejection categories and the response each requires:
+  PATCH_VACUOUS -- you returned the source unchanged. Either write the rewrite the plan
+                   asks for, or name the specific pattern that does not apply to this
+                   function and say why in one line. Returning the source again is the
+                   one response that cannot help: the plan will not change, so the round
+                   repeats identically until the budget runs out.
   COMPILE       -- fix the compiler error. Nothing else.
   TEST          -- the rewrite broke an existing test. Fix the logic or abandon the
                    offending pattern and say which one you dropped.
