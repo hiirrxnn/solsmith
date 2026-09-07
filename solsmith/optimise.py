@@ -189,8 +189,22 @@ def _contract_name(source: str, fallback: str) -> str:
     return m.group(1) if m else fallback
 
 
-def select_target(slither, fallback: str) -> str:
-    """The contract the file is *about*: most fuzzable entrypoints, interfaces excluded.
+def _contracts_with_findings(findings: list[dict]) -> set[str]:
+    """Contracts carrying at least one high or medium Slither finding."""
+    out: set[str] = set()
+    for f in findings:
+        if f.get("impact") not in ("High", "Medium"):
+            continue
+        for e in f.get("elements", []):
+            parent = (e.get("type_specific_fields") or {}).get("parent", {})
+            if parent.get("name"):
+                out.add(parent["name"])
+                break
+    return out
+
+
+def select_target(slither, fallback: str, findings: list[dict] | None = None) -> str:
+    """The contract the file is *about*: one with something to repair, then most surface.
 
     The pipeline used the first `contract` declaration in the file for everything --
     facts, plan, harness, gas probe, measurement. On **19 of the 143** SmartBugs files
@@ -205,20 +219,33 @@ def select_target(slither, fallback: str) -> str:
     funnel recorded them as the patcher having no rule, which is a claim about the
     patcher standing in for a contract that was never examined.
 
-    This is the rule `scripts/validate_attackers.py` has always used, which is part of
-    why its reach measurement and the pipeline's undecided rate disagreed so widely: the
-    two were not looking at the same contracts.
+    Entrypoint count alone -- the rule `scripts/validate_attackers.py` uses -- fixes those
+    three and breaks a fourth shape. `modifier_reentrancy.sol` ships the victim beside an
+    `attack` PoC, and the PoC has the larger surface, so counting entrypoints selects the
+    attacker. Slither's own findings settle it: the high/medium findings land on
+    `ModifierEntrancy`, not on `attack`.
+
+    Neither signal is sufficient alone. On `0x627fa62c` the findings are spread across
+    `TokenBank` (1) and `Token` (2), so *most findings* picks the token; on
+    `modifier_reentrancy` *most entrypoints* picks the attacker. Ranked together --
+    has-a-finding first, entrypoint count second -- all four resolve correctly. The rule
+    reads as what it is: repair a contract that has something to repair, and among those
+    the one with the most surface.
+
+    Findings are optional so the selector still works before Slither has run, and so
+    `solsmith analyse` can call it.
     """
     from .verify import harness_gen
 
-    ranked = [(len(harness_gen.entrypoints(c)), c.name) for c in slither.contracts
-              if not c.is_interface]
-    ranked = [(n, name) for n, name in ranked if n]
+    flagged = _contracts_with_findings(findings or [])
+    ranked = [(1 if c.name in flagged else 0, len(harness_gen.entrypoints(c)), c.name)
+              for c in slither.contracts if not c.is_interface]
+    ranked = [r for r in ranked if r[1]]          # no entrypoints, nothing to repair through
     if not ranked:
         return fallback
-    # Ties go to the first declaration, which is `slither.contracts` order, so a file
-    # whose subject genuinely is first keeps behaving exactly as before.
-    return max(ranked, key=lambda t: t[0])[1]
+    # `max` is stable, so ties go to the first declaration and a file whose subject
+    # genuinely is first keeps behaving exactly as before.
+    return max(ranked, key=lambda t: (t[0], t[1]))[2]
 
 
 def optimise(source_path: Path | str, patcher_kind: str = "llm",
@@ -287,12 +314,17 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
         # failure here is not fatal: the first declaration is a worse target but a valid
         # one, and losing the contract entirely would be worse than analysing the wrong
         # half of it.
+        # Findings come first now: they decide *which* contract is worked on, and they
+        # do not depend on the answer. Running them here rather than after the baseline
+        # measurement costs nothing -- the same call was made either way.
+        baseline_findings = run_slither(src, solc)
+
         analysis = None
         try:
             from slither import Slither
 
             analysis = Slither(str(src), **({"solc": solc} if solc else {}))
-            contract = select_target(analysis, file_stem)
+            contract = select_target(analysis, file_stem, baseline_findings)
         except Exception as exc:                                  # noqa: BLE001
             report.notes.append(f"target selection fell back to {file_stem}: {exc}")
         report.contract = contract
@@ -306,7 +338,6 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
         _write_gas_probe(work, contract, solc, analysis)
 
         baseline = forge.measure(contract)
-        baseline_findings = run_slither(src, solc)
         report.deploy_before = baseline.deploy_gas
         report.findings_before = len(baseline_findings)
         emit(stage="baseline", deploy_gas=baseline.deploy_gas,

@@ -56,6 +56,47 @@ class _Slither:
         self.contracts = list(contracts)
 
 
+def _finding(contract, impact="High"):
+    return {"impact": impact,
+            "elements": [{"type_specific_fields": {"parent": {"name": contract}}}]}
+
+
+def test_a_findings_free_file_still_ranks_by_surface():
+    """The selector runs before Slither in `solsmith analyse`, and must work there."""
+    sl = _Slither(_Contract("Ownable", 3), _Contract("TokenBank", 12))
+    assert select_target(sl, "Ownable") == "TokenBank"
+
+
+def test_the_victim_is_chosen_over_a_larger_attacker_poc():
+    """`modifier_reentrancy.sol` ships an `attack` contract with the bigger surface.
+
+    Entrypoint count alone selects the attacker. Slither's findings land on the victim,
+    which is what settles it -- and this is the case that made findings the primary key.
+    """
+    sl = _Slither(_Contract("ModifierEntrancy", 1), _Contract("Bank", 1),
+                  _Contract("attack", 2))
+    assert select_target(sl, "ModifierEntrancy",
+                         [_finding("ModifierEntrancy")]) == "ModifierEntrancy"
+
+
+def test_surface_breaks_ties_among_contracts_that_all_have_findings():
+    """On `0x627fa62c` the findings are spread over `TokenBank` (1) and `Token` (2).
+
+    Ranking on *most findings* would pick the token; ranking on has-a-finding then
+    surface picks the bank, which is the contract the file is about.
+    """
+    sl = _Slither(_Contract("Ownable", 2), _Contract("Token", 3),
+                  _Contract("TokenBank", 7))
+    findings = [_finding("Token"), _finding("Token"), _finding("TokenBank")]
+    assert select_target(sl, "Ownable", findings) == "TokenBank"
+
+
+def test_a_low_severity_finding_does_not_promote_a_contract():
+    """Informational noise is on almost everything; only high/medium marks a subject."""
+    sl = _Slither(_Contract("Helper", 1), _Contract("Vault", 6))
+    assert select_target(sl, "Helper", [_finding("Helper", "Informational")]) == "Vault"
+
+
 def test_the_subject_is_chosen_over_a_mixin_declared_first():
     """The `Ownable` / `TokenBank` shape, which is four files in this corpus."""
     sl = _Slither(_Contract("Ownable", 3), _Contract("TokenBank", 12))
