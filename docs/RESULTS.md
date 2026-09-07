@@ -154,7 +154,7 @@ with no quota failures.
 <!-- END GENERATED: arms -->
 
 <!-- BEGIN GENERATED: overlap -->
-Verified sets: **37 in common**, 11 only the rule library, 2 only the model (`0x7541b76cb60f4c60af330c208b0623b7f54bf615`, `simple_suicide`).
+Verified sets: **37 in common**, 11 only the rule library, 2 only the model (`0x7541b76c`, `simple_suicide`).
 <!-- END GENERATED: overlap -->
 
 **Read the LLM column as approximate.** Two runs of one class on identical code at

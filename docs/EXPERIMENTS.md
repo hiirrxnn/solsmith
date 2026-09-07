@@ -159,7 +159,7 @@ ran every contract with no quota failures, at temperature 0.
 | LLM (`gemini-flash-lite`, T=0) | 223 | 58 | 39 | 17.5% | **56** | 104 | 24 |
 
 <!-- BEGIN GENERATED: overlap -->
-Verified sets: **37 in common**, 11 only the rule library, 2 only the model (`0x7541b76cb60f4c60af330c208b0623b7f54bf615`, `simple_suicide`).
+Verified sets: **37 in common**, 11 only the rule library, 2 only the model (`0x7541b76c`, `simple_suicide`).
 <!-- END GENERATED: overlap -->
 
 **The model's breadth is real.** No-ops fall from 199 to 58: a rule library cannot

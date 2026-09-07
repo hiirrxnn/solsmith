@@ -292,7 +292,14 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
 
         v = verified_sets(arms)
         if v:
-            names = ", ".join(f"`{n.removesuffix('.sol')}`" for n in v["only_model_names"])
+            # Address-named contracts are truncated the way the prose does it: a 40-hex
+            # filename is unreadable inline and identifies nothing a reader can hold on
+            # to, while the first eight digits match how they are cited elsewhere.
+            def _short(n: str) -> str:
+                stem = n.removesuffix(".sol")
+                return stem[:10] if stem.startswith("0x") and len(stem) > 12 else stem
+
+            names = ", ".join(f"`{_short(n)}`" for n in v["only_model_names"])
             out["overlap"] = (
                 f"Verified sets: **{v['common']} in common**, {v['only_rules']} only the "
                 f"rule library, {v['only_model']} only the model"
