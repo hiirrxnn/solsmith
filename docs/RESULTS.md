@@ -25,10 +25,21 @@ patch:
   separate what the *pipeline* achieves from what the *model* achieves.
 * **LLM** — `gemini-flash-lite`, temperature 0, with knowledge-graph retrieval.
 
+**Ablation arms** are a second, orthogonal axis, used in RQ4b: seven configurations of
+the *pipeline* with the patcher held fixed, each disabling exactly one mechanism
+(`solsmith/eval/ablation.py`). They run on the reentrancy class rather than the full
+corpus, and always with the deterministic patcher, because that arm reproduces exactly
+and the LLM's run-to-run variance is wider than most of the differences being resolved.
+
 **Acceptance.** A round is accepted only if the patched contract is behaviourally
 indistinguishable from the original on fuzzed benign input **and** an adversarial actor
 that demonstrably robs the original demonstrably fails against the patch. Slither's
 verdict is recorded but is never the acceptance criterion.
+
+**Scope of the corpus figures.** RQ1, RQ3, RQ4a and RQ6 are over all 143 contracts; RQ2
+and RQ5 are over the two `bench/` projects, which are small enough to check by hand; RQ4b
+is over the 31-contract reentrancy class. Every table names its own denominator, and no
+figure here is a rate over a population it was not measured on.
 
 ## RQ1 — how many repairs verify?
 
