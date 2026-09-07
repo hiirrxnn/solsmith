@@ -84,8 +84,30 @@ say:
   scope, not a silent gap.
 - The binding constraint is the **attacker's reach**, not the patcher. When the actor
   cannot rob the original we record *undecided*, never *fixed*. Most recent work has
-  been teaching it to get in, which took reentrancy from 19% to 65%.
+  been teaching it to get in, which took reentrancy from 19% to 71%.
 - The LLM arm needs a paid key to iterate; the free tier is ~one corpus run per day.
+
+### The one number to show if there is time for exactly one
+
+```bash
+grep -A2 'shipped' rq4/rq4-table.md
+```
+
+`no_outer_loop` is the ablation that accepts on precisely what prior work accepts on: a
+clean compile, the author's tests, no new Slither finding. On the 31-contract reentrancy
+class it ships **13 patches the full oracle refutes** -- and **10 of those are vacuous**:
+behaviour-preserving, detector silent, adversary still draining the contract.
+
+That is the thesis in one row. Everything except running the attack passes those ten, so
+only the existential half of the obligation refuses them, and no prior repair system
+asserts it. The other three changed what honest users see, which the universal half
+catches.
+
+If she pushes on the other six arms, the honest answer is that three are null and two of
+those nulls are *structural* -- `no_code_rag` removes an input the rule library never
+reads, `no_symbolic` removes a proof tier that cannot fire on legacy code with external
+calls. The table says so rather than scoring them zero, which is the more defensible
+posture and the one to lead with.
 
 ---
 
