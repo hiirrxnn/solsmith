@@ -97,3 +97,36 @@ def test_the_filename_still_comes_from_the_first_declaration():
     """The two are deliberately separate: the file is named, the target is chosen."""
     src = "pragma solidity ^0.4.24;\ncontract Ownable { }\ncontract TokenBank { }\n"
     assert _contract_name(src, "fallback") == "Ownable"
+
+
+# ------------------------------------------------------------------ the file, not the name
+
+def test_nothing_derives_a_path_from_the_contract_name():
+    """The scaffolded file is named after the *first* declaration and the target is
+    chosen by `select_target`, so the two differ on 19 of the 143 corpus files.
+
+    Deriving `src/{contract}.sol` looked right for as long as they were always equal and
+    raises on exactly those nineteen -- which is how the first version of this fix broke
+    the contracts it was written to repair. The scaffold writes one source file, so
+    globbing it is both correct and shorter.
+    """
+    import inspect
+
+    from solsmith import optimise as mod
+
+    src = inspect.getsource(mod)
+    assert 'f"{contract}.sol"' not in src, (
+        "a path is still built from the contract name; it must come from the scaffolded "
+        "file, which is named after the first declaration")
+
+
+def test_the_scaffold_writes_exactly_one_source_file():
+    """Which is what makes globbing for it unambiguous."""
+    import tempfile
+
+    from solsmith.scaffold import make_project
+
+    with tempfile.TemporaryDirectory() as d:
+        work = Path(d) / "p"
+        make_project(work, "pragma solidity ^0.8.20;\ncontract A {}\n", "A.sol")
+        assert [p.name for p in (work / "src").glob("*.sol")] == ["A.sol"]

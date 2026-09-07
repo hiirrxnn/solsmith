@@ -287,11 +287,12 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
         # failure here is not fatal: the first declaration is a worse target but a valid
         # one, and losing the contract entirely would be worse than analysing the wrong
         # half of it.
+        analysis = None
         try:
             from slither import Slither
 
-            contract = select_target(
-                Slither(str(src), **({"solc": solc} if solc else {})), file_stem)
+            analysis = Slither(str(src), **({"solc": solc} if solc else {}))
+            contract = select_target(analysis, file_stem)
         except Exception as exc:                                  # noqa: BLE001
             report.notes.append(f"target selection fell back to {file_stem}: {exc}")
         report.contract = contract
@@ -300,7 +301,9 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
         # Synthetic gas benchmark, written once and never regenerated, so before/after
         # holds the benchmark fixed and varies only the contract. Without it a contract
         # that arrives without tests has no runtime gas column at all.
-        _write_gas_probe(work, contract, solc)
+        # Reuses the analysis above rather than building a fourth Slither for the same
+        # unpatched file. Both look at the same bytes at the same point in the run.
+        _write_gas_probe(work, contract, solc, analysis)
 
         baseline = forge.measure(contract)
         baseline_findings = run_slither(src, solc)
@@ -539,12 +542,13 @@ def _function_source(source: str, key: str) -> str | None:
     return m.group(1) if m else None
 
 
-def _write_gas_probe(work: Path, contract: str, solc: str | None) -> None:
-    from slither import Slither
+def _write_gas_probe(work: Path, contract: str, solc: str | None, analysis=None) -> None:
+    src = next(iter((work / "src").glob("*.sol")))
+    if analysis is None:
+        from slither import Slither
 
-    src = work / "src" / f"{contract}.sol"
-    sl = Slither(str(src), **({"solc": solc} if solc else {}))
-    target = next((c for c in sl.contracts if c.name == contract), None)
+        analysis = Slither(str(src), **({"solc": solc} if solc else {}))
+    target = next((c for c in analysis.contracts if c.name == contract), None)
     if target is None:
         return
     eps = harness_gen.entrypoints(target)
@@ -556,7 +560,7 @@ def _write_gas_probe(work: Path, contract: str, solc: str | None) -> None:
     # and the loop reported it as "patched contract does not compile".
     harness_gen.write_gas_probe(work / "test" / "solsmith_gas", contract, eps,
                                 harness_gen.default_ctor_args(target),
-                                source=(work / "src" / f"{contract}.sol").read_text(),
+                                source=src.read_text(),
                                 slither_contract=target)
 
 
@@ -575,7 +579,11 @@ def _verify(verifier, work: Path, contract: str, plan, before: str, after: str,
     harness_dir = work / "test" / "solsmith"
     shutil.rmtree(harness_dir, ignore_errors=True)
     try:
-        sl = Slither(str(work / "src" / f"{contract}.sol"),
+        # The file is named after the *first* contract declared and the target is chosen
+        # by `select_target`, so the two differ on 19 of the 143 corpus files. Deriving
+        # the path from the contract name looked right for as long as they were always
+        # the same, and would raise on exactly those nineteen.
+        sl = Slither(str(next(iter((work / "src").glob("*.sol")))),
                      **({"solc": solc} if solc else {}))
         target = next((c for c in sl.contracts if c.name == contract), None)
         targeted = [f for f in findings
