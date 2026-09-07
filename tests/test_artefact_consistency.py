@@ -1,0 +1,83 @@
+"""Internal invariants of the corpus artefacts, and of everything derived from them.
+
+Both documents reported the verified-set overlap as "37 in common, 7 only the rule
+library" while the same page's table said the rule library verified 48. 37 + 7 is 44.
+Nobody had to look anything up to catch that -- the numbers contradicted each other on
+one screen -- and nothing did, because no test ever asked whether the figures add up.
+
+These are the arithmetic checks that would have. They are deliberately about *internal*
+consistency: not "is 48 the right answer" (only a re-run can say) but "do the numbers
+this repository publishes agree with each other".
+"""
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+ARTEFACTS = {
+    "deterministic": ROOT / "rq1-smartbugs-deterministic.json",
+    "llm": ROOT / "rq1-smartbugs-llm.json",
+}
+PRESENT = {k: v for k, v in ARTEFACTS.items() if v.exists()}
+pytestmark = pytest.mark.skipif(not PRESENT, reason="no corpus artefacts in this checkout")
+
+
+def _load(name):
+    return json.loads(ARTEFACTS[name].read_text())
+
+
+@pytest.mark.parametrize("name", sorted(PRESENT))
+def test_the_funnel_never_widens(name):
+    """Reaching a later stage implies passing every earlier one."""
+    f = _load(name)["summary"]["funnel"]
+    counts = [f[s] for s in ("discovered", "parsed", "compiled", "planned",
+                             "patched", "verified")]
+    assert counts == sorted(counts, reverse=True), f
+
+
+@pytest.mark.parametrize("name", sorted(PRESENT))
+def test_every_round_is_either_accepted_or_has_a_rejection_reason(name):
+    """A round that is neither would be invisible in every rejection table."""
+    for r in _load(name)["rows"]:
+        assert r["rounds"] == r["accepted"] + len(r["reject_reasons"]), r["path"]
+
+
+@pytest.mark.parametrize("name", sorted(PRESENT))
+def test_the_verified_stage_counts_contracts_with_an_accepted_round(name):
+    d = _load(name)
+    assert d["summary"]["funnel"]["verified"] == sum(1 for r in d["rows"] if r["accepted"])
+
+
+@pytest.mark.parametrize("name", sorted(PRESENT))
+def test_exploits_closed_never_exceeds_accepted_rounds(name):
+    """Each closed exploit belongs to an accepted round; more would be double-counting."""
+    d = _load(name)
+    assert d["summary"]["exploits_closed"] <= sum(r["accepted"] for r in d["rows"])
+
+
+@pytest.mark.skipif(len(PRESENT) < 2, reason="needs both arms")
+def test_the_verified_set_partition_adds_up():
+    """The check that was missing: 37 shared + 7 only-rules = 44, and the arm verified 48."""
+    from results_table import verified_sets
+
+    arms = {k: _load(k) for k in PRESENT}
+    v = verified_sets(arms)
+    det = sum(1 for r in arms["deterministic"]["rows"] if r["accepted"])
+    llm = sum(1 for r in arms["llm"]["rows"] if r["accepted"])
+    assert v["common"] + v["only_rules"] == det
+    assert v["common"] + v["only_model"] == llm
+
+
+@pytest.mark.skipif("deterministic" not in PRESENT, reason="needs the deterministic arm")
+def test_the_per_class_table_covers_every_contract():
+    """A class silently dropped from the table is how two of them went missing once."""
+    from results_table import per_class
+
+    d = _load("deterministic")
+    by_class = per_class(d)
+    assert sum(n for n, _p, _v in by_class.values()) == len(d["rows"])
+    assert sum(v for _n, _p, v in by_class.values()) == d["summary"]["funnel"]["verified"]
