@@ -278,11 +278,28 @@ It still earns its place: no-ops fall from 199 to 58, and two contracts verify t
 hand-written rule reaches — including one whose state write sits inside the call's
 success branch, a shape the deterministic CEI rule correctly refuses to touch.
 
+**RQ3, what a detector-based verifier would ship.** Equivalence is checked after the
+compile, the author's tests and the Slither delta, so a round rejected on equivalence
+grounds had already passed everything prior work checks. Counting those:
+**a detector-only verifier ships 139 patches from the rule library, 34 of them refutable,
+and 223 from the model, 80 of them refutable.**
+
+The asymmetry is the finding. The rule library fails *vacuously* — 29 of its 34, a
+syntactically correct rewrite that does not close the hole. The model fails by *breaking
+honest behaviour* — 56 of its 80. A prior system could in principle catch the second with
+a differential suite over benign inputs; nothing short of running the attack catches the
+first.
+
 **RQ4b, component ablations.** `scripts/run_ablation.py` runs the corpus once per arm,
-each disabling one mechanism and nothing else. Two arms weaken what gets *accepted* and
-their verified counts therefore compare with nothing — `no_outer_loop` runs the full
-oracle anyway and reports how many of its acceptances that oracle refutes, which is the
-correctness guarantee prior work offers, priced.
+each disabling one mechanism and nothing else. On the 31-contract reentrancy class the
+result is one row: `no_outer_loop` ships **13 patches the oracle refutes, 10 of them
+vacuous**. Three arms are null and two of those nulls are structural — `no_code_rag`
+removes an input the rule library never reads, `no_symbolic` a proof tier that cannot
+fire on legacy code with external calls — which the table says rather than scoring them
+zero. And `no_planner` selects 22 antagonistic plans while changing no outcome at all,
+because the patcher never applies the pattern the planner should have dropped: a
+mechanism that fires without biting, which is a different finding from one that does
+neither.
 
 The metric that follows is **survival rate, not repair count**. A stronger model raises
 the denominator; only a more faithful one raises the ratio. See `docs/EXPERIMENTS.md`
