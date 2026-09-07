@@ -64,8 +64,10 @@ def probe(path_str: str, vuln_class: str) -> dict:
 
     from solsmith.kg.corpus import solc_for_pragma
     from solsmith.kg.schema import EquivalenceMode
+    from solsmith.optimise import select_target
     from solsmith.scaffold import make_project
     from solsmith.verify import harness_gen
+    from solsmith.verify.slither_delta import run_slither
 
     path = Path(path_str)
     row = {"path": path_str, "class": vuln_class, "verdict": "error", "detail": ""}
@@ -83,9 +85,24 @@ def probe(path_str: str, vuln_class: str) -> dict:
         if not candidates:
             row["detail"] = "no fuzzable entrypoints"
             return row
-        # The largest contract in the file is the one the dataset is about; the rest are
-        # usually a token interface or an ownership mixin.
-        target = max(candidates, key=lambda c: len(harness_gen.entrypoints(c)))
+        # The same selection the pipeline makes, from the same helper. Picking the
+        # largest contract -- which this used to do -- selects the *attacker* on a file
+        # that ships an exploit PoC beside its victim, because the PoC has the larger
+        # surface. Slither's high/medium findings settle those, so they rank first.
+        #
+        # Using one rule in both places is the point rather than a tidy-up: this script's
+        # reach figures and the pipeline's undecided rate disagreed for months, and part
+        # of the reason was that the two were not measuring the same contracts.
+        # Degrades to surface-only ranking rather than losing the contract: `run_slither`
+        # raises when it cannot analyse, and a worse target still yields a measurement
+        # while an exception yields none.
+        try:
+            findings = run_slither(work / "src" / "Target.sol",
+                                   str(solc) if solc else None)
+        except Exception:                                          # noqa: BLE001
+            findings = []
+        chosen = select_target(sl, candidates[0].name, findings)
+        target = next(c for c in candidates if c.name == chosen)
         row["contract"] = target.name
 
         # Rewrite the file so the harness's contract name matches what it deploys.
