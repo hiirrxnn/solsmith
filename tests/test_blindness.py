@@ -1,0 +1,90 @@
+"""What a detector-based verifier would have shipped, reconstructed from the artefacts.
+
+The pipeline checks equivalence *after* the compile, the author's tests and the Slither
+delta. So a round rejected on equivalence grounds had already passed everything prior
+work checks, and is a patch such a system ships. That identity is what lets RQ3 be
+answered at corpus scale without a second run — and it is only sound if the buckets are
+read exactly right, which is what these tests pin.
+
+Two ways to get it wrong, and both inflate the headline:
+
+* counting `actor blind` or `inconclusive` as refutations. Those are rounds the oracle
+  could not judge, one of them usually because no actor could reach the bug. Folding them
+  in is the conflation that once had 22 real refutations filed as blindness, run
+  backwards.
+* merging `vacuous` with `benign divergence`. They are caught by different halves of
+  CONDITIONAL equivalence, only one of which is beyond prior work's reach, and the two
+  patchers fail predominantly in different ones.
+"""
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from results_table import blindness
+
+VACUOUS = "equivalence: exploit not closed"
+BENIGN = "equivalence: benign divergence"
+BLIND = "equivalence: actor blind (undecided)"
+INCONCLUSIVE = "equivalence: inconclusive"
+NOOP = "patcher no-op"
+
+
+def _arm(*rows):
+    return {"rows": [{"accepted": a, "reject_reasons": list(r)} for a, r in rows]}
+
+
+def test_the_two_refuted_buckets_are_counted_and_kept_apart():
+    b = blindness(_arm((1, [VACUOUS, BENIGN]), (0, [VACUOUS])))
+    assert b["vacuous"] == 2
+    assert b["benign divergence"] == 1
+    assert b["refuted"] == 3
+
+
+def test_undecided_rounds_are_shipped_but_not_counted_as_refutations():
+    """A detector-only verifier ships them; the oracle simply has nothing to say."""
+    b = blindness(_arm((1, [BLIND, INCONCLUSIVE])))
+    assert b["undecided"] == 2
+    assert b["refuted"] == 0
+    assert b["shipped"] == 3        # one verified + two it could not judge
+
+
+def test_a_no_op_is_not_a_shipped_patch():
+    """Nothing was written, so there is nothing for any verifier to ship."""
+    b = blindness(_arm((0, [NOOP, NOOP])))
+    assert b["shipped"] == 0
+    assert b["refuted"] == 0
+
+
+def test_the_share_is_refuted_over_everything_shipped():
+    b = blindness(_arm((1, [VACUOUS]), (1, [BENIGN]), (0, [BLIND])))
+    # shipped = 2 verified + 2 refuted + 1 undecided
+    assert b["shipped"] == 5
+    assert b["share"] == pytest.approx(2 / 5)
+
+
+def test_an_arm_that_shipped_nothing_has_no_share_rather_than_a_crash():
+    b = blindness(_arm((0, [NOOP])))
+    assert b["shipped"] == 0
+    assert b["share"] == 0.0
+
+
+# ------------------------------------------------------------------ against the real data
+
+ARTEFACT = ROOT / "rq1-smartbugs-deterministic.json"
+
+
+@pytest.mark.skipif(not ARTEFACT.exists(), reason="corpus artefact not in this checkout")
+def test_the_committed_figures_are_what_the_chapter_quotes():
+    """docs/RESULTS.md and the README both quote these; the artefact is the source."""
+    import json
+
+    b = blindness(json.loads(ARTEFACT.read_text()))
+    assert b["verified"] == 48
+    assert b["refuted"] == 34
+    assert b["vacuous"] == 29
+    assert b["benign divergence"] == 5
+    assert b["shipped"] == 139
