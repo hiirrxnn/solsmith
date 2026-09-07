@@ -82,9 +82,12 @@ say:
 
 - `front_running` and `denial_of_service` have **no repair pattern defined**. Declared
   scope, not a silent gap.
-- The binding constraint is the **attacker's reach**, not the patcher. When the actor
-  cannot rob the original we record *undecided*, never *fixed*. Most recent work has
-  been teaching it to get in, which took reentrancy from 19% to 71%.
+- The binding constraint is **getting the attacker to the bug**, not the patcher. When
+  the actor cannot rob the original we record *undecided*, never *fixed*. Most recent
+  work has been teaching it to get in, which took reentrancy from 19% to 71% verified
+  and the actors' own reach to 77% across the five classes that have one — measured by
+  comparing each contract against itself, where exactly one of two contradictory
+  assertions must fail and which one is the measurement.
 - The LLM arm needs a paid key to iterate; the free tier is ~one corpus run per day.
 
 ### The one number to show if there is time for exactly one

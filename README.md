@@ -260,7 +260,9 @@ The single most useful diagnostic came from splitting one label in two. "Exploit
 closed" conflated *the patch did not work* with *no actor could test it*, and counting the
 second as the first charges the patcher for the actor's blind spots. Separated, the
 corpus reads **57 undecided, 29 refuted, 5 benign divergences** — the undecided bucket is
-still the largest, so actor reach remains the binding constraint.
+still the largest — but re-measuring the actors in isolation puts their reach at 77%, so
+that bucket is no longer evidence the actor cannot do the job. It is evidence the
+pipeline did not get the actor to it, which is a different and more tractable problem.
 
 An earlier revision of this file claimed the refuted bucket was *empty*. It was not; the
 blindness flag was being set by any one actor of several failing to reach the bug, so

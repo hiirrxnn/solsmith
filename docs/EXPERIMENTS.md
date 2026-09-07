@@ -317,9 +317,11 @@ So the honest picture is not "the verifier has never refuted a repair". It is:
 * **25 rounds refuted** — an actor robbed the original and the patch did not stop it;
 * **6 benign divergences** — the patch changed what honest users see.
 
-The first bucket is still the largest, so actor reach remains the binding constraint and
-the honest denominator for any repair-rate claim is *contracts whose exploit an actor can
-demonstrate*, not *contracts in the corpus*. But the second bucket is not empty, and
+The first bucket is still the largest, so the honest denominator for any repair-rate
+claim is *contracts whose exploit an actor can demonstrate*, not *contracts in the
+corpus*. What that bucket means has changed, though: with reach re-measured at 77% in
+isolation, an undecided round is no longer evidence that the actor cannot do the job. It
+is evidence that this pipeline did not get the actor to it. But the second bucket is not empty, and
 saying it was overstated the verifier's record. A measurement that never refutes anything
 should have been suspicious rather than reassuring.
 
@@ -463,26 +465,41 @@ Over all 114 SmartBugs contracts in the five classes with an actor:
 <!-- BEGIN GENERATED: reach -->
 | class | n | fires | blind | undecided | reach (of decided) |
 |---|---:|---:|---:|---:|---:|
-| `access_control` | 18 | **6** | 11 | 1 | 35% |
-| `unchecked_low_level_calls` | 52 | **16** | 31 | 5 | 34% |
-| `reentrancy` | 31 | **7** | 22 | 2 | 24% |
+| `access_control` | 18 | **11** | 6 | 1 | 65% |
+| `unchecked_low_level_calls` | 52 | **42** | 5 | 5 | 89% |
+| `reentrancy` | 31 | **24** | 5 | 2 | 83% |
 | `bad_randomness` | 8 | **2** | 5 | 1 | 29% |
 | `time_manipulation` | 5 | **0** | 2 | 3 | 0% |
 
-**31 exploits demonstrated, 102 of 114 contracts decided.**
+**79 exploits demonstrated, 102 of 114 contracts decided.**
 <!-- END GENERATED: reach -->
 
-**This table is now generated from `attackers.json`, and generating it exposed that the
-hand-written one had drifted.** It carried `access_control` at 9 fires / 53% and
+**Generated from `attackers.json`, and generating it forced the re-run that produced
+these numbers.** The hand-written table carried `access_control` at 9 fires / 53% and
 `unchecked_low_level_calls` at 23 / 49%, each annotated "(was 35%)" and "(was 34%)" --
-which are the artefact's own figures. Those two rows had been updated by hand after the
-three synthesis fixes described below, and the artefact was never regenerated: the table
-summed to 41 fires while the paragraph beneath it said 31, which is what the artefact
-says and what the totals line above now confirms.
+and those parenthesised figures were what the committed artefact actually held. Two rows
+had been updated by hand after the synthesis fixes described below and the artefact was
+never regenerated, so the table summed to 41 fires while the paragraph beneath it said 31.
 
-So the improvements below are **described but not currently evidenced**. The committed
-artefact predates them. Re-running `scripts/validate_attackers.py` is what turns them back
-into a measurement, and until that is done the honest figures are the generated ones.
+Re-running the script settled it, and the hand-written figures were not optimistic but
+**badly pessimistic**. Reach on `reentrancy` is 83%, not the 24% in the stale artefact or
+the 53% the table claimed; on `unchecked_low_level_calls` it is 89%, not 34% or 49%.
+**79 exploits demonstrated where the committed artefact showed 31.** The actor work
+described below landed and nobody had measured how much.
+
+**And this reopens a question the corpus runs had seemed to settle.** The actors reach
+77% of these contracts *in isolation*, yet the full-corpus run still records 57 rounds
+undecided because no actor could rob the original -- 41% of its attempts. The two numbers
+are measured differently and the gap between them is now the interesting quantity rather
+than reach itself: this script hands `synthesise` a finding it builds by hand and targets
+the largest contract in the file, while the pipeline passes Slither's actual findings and
+targets the contract under repair. Whatever separates those two is what the pipeline
+loses, and it is no longer the actors' capability.
+
+That is worth stating as a process point rather than only a result. The table had been
+edited to match what the fixes were believed to achieve, which is the one thing a results
+table must never be; had it been generated from the start, the re-run would have happened
+months earlier and the improvement would not have gone unrecorded.
 
 Three causes, each found by reading the contracts the actor could not exploit rather than
 by guessing:
@@ -524,8 +541,10 @@ the contract has no code left, its balance was emptied, or the attacker came out
 and reports two fewer, sounder results. A reach figure that drops when the oracle is
 tightened is the right direction; the earlier one should not be quoted.
 
-**20 real exploits demonstrated on historically vulnerable contracts.** Before this, only
-the reentrancy actor had ever been shown to fire, on one fixture. Access-control and
+**79 real exploits demonstrated on historically vulnerable contracts** at the latest
+measurement, from 20 when this section was first written and 31 in the artefact it was
+left with. Before any of it, only the reentrancy actor had ever been shown to fire, on one
+fixture. Access-control and
 unchecked-call now fire on real code — those two classes were entirely unvalidated.
 
 **`time_manipulation` still never fires.** Of its five contracts, two are correctly

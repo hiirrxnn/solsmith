@@ -34,6 +34,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from solsmith.eval.ablation import get as get_ablation
+from solsmith.eval.provenance import stamp
 from solsmith.kg.corpus import label_for
 
 
@@ -64,6 +65,12 @@ class ContractRow:
     unchecked: int = 0
     # Measurements this contract could not take, carried rather than dropped.
     notes: list[str] = field(default_factory=list)
+    # RQ6's other half. `OptimiseReport` counted these and `ContractRow` dropped them, so
+    # no corpus run had a token column and USD could not be derived for one -- a metric
+    # declared, priced in `eval/cost.py`, and never carried to the artefact.
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    usd_cost: float | None = None
     # Rounds whose plan contained a CONFLICTS_WITH pair. Zero unless the planner is off.
     conflicts_ignored: int = 0
 
@@ -135,6 +142,11 @@ def run_one(path_str: str, patcher: str, timeout: float,
         # not answer, most often. They belong in the artefact: a run whose findings
         # column is "not determined" must not read as "no findings".
         row.notes = list(report.notes)
+        row.prompt_tokens = report.prompt_tokens
+        row.completion_tokens = report.completion_tokens
+        # `None` where the model is unpriced, `0.0` where no tokens were spent. The
+        # deterministic arm really is free; an unpriced model is unknown.
+        row.usd_cost = report.usd_cost
         row.unchecked = len(report.unchecked_rounds)
         row.conflicts_ignored = sum(r.conflict_ignored for r in report.rounds)
         if row.rounds:
@@ -267,6 +279,12 @@ def summarise(rows: list[dict]) -> dict:
         "wall_clock_s": sum(r["seconds"] for r in rows),
         "notes": [f"{Path(r['path']).name}: {n}"
                   for r in rows for n in r.get("notes", [])],
+        "prompt_tokens": sum(r.get("prompt_tokens", 0) for r in rows),
+        "completion_tokens": sum(r.get("completion_tokens", 0) for r in rows),
+        # None if any contract's cost is unknown: averaging the priced subset would
+        # report part of a run as all of it.
+        "usd_cost": (None if any(r.get("usd_cost") is None for r in rows)
+                     else sum(r.get("usd_cost") or 0.0 for r in rows)),
     }
 
 
@@ -360,6 +378,10 @@ def main() -> int:
         print("\nrejections by cause")
         for cause, c in sorted(m["rejections"].items(), key=lambda t: -t[1]):
             print(f"  {cause:<16} {c}")
+    if m["prompt_tokens"] or m["completion_tokens"]:
+        usd = "unpriced" if m["usd_cost"] is None else f"${m['usd_cost']:.4f}"
+        print(f"tokens                  {m['prompt_tokens']:,} prompt + "
+              f"{m['completion_tokens']:,} completion, {usd}")
     if m["notes"]:
         # Loud, because each one is a number this run could not determine. Silence here
         # is the only thing that should read as "everything was measured".
@@ -384,7 +406,12 @@ def main() -> int:
             ve = sum(1 for r in rs if r["accepted"])
             print(f"{label:<28} {len(rs):>4} {pl / len(rs):>7.0%} {ve / len(rs):>8.0%}")
 
-    args.out.write_text(json.dumps({"summary": m, "rows": rows}, indent=2, default=str))
+    args.out.write_text(json.dumps({
+        "run": stamp("run_corpus.py", corpus=str(args.corpus), patcher=args.patcher,
+                     ablation=args.ablation, jobs=args.jobs, limit=args.limit,
+                     timeout=args.timeout),
+        "summary": m, "rows": rows,
+    }, indent=2, default=str))
     print(f"\n{time.time() - t0:.0f}s wall clock, wrote {args.out}")
     return 0
 

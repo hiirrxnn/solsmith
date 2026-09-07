@@ -49,6 +49,7 @@ from run_corpus import run_one, summarise
 
 from solsmith.eval.ablation import ABLATIONS
 from solsmith.eval.ablation import get as get_ablation
+from solsmith.eval.provenance import stamp
 
 DEFAULT_ARMS = ["full", "no_code_rag", "no_constraints", "no_safety_edges",
                 "no_planner", "no_outer_loop", "no_symbolic"]
@@ -371,6 +372,9 @@ def main() -> int:
         # completed arms in the same directory with it.
         args.out_dir.mkdir(parents=True, exist_ok=True)
         path = args.out_dir / f"rq4-{arm}.json"
+        res["run"] = stamp("run_ablation.py", corpus=str(args.corpus), arm=arm,
+                           patcher=args.patcher, jobs=args.jobs, limit=args.limit,
+                           timeout=args.timeout)
         path.write_text(json.dumps(res, indent=2, default=str))
         print(f"  -> {path}\n")
 
