@@ -32,6 +32,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from solsmith.eval.provenance import rows_of
+
 ARMS = {
     "deterministic": Path("rq1-smartbugs-deterministic.json"),
     "llm": Path("rq1-smartbugs-llm.json"),
@@ -161,11 +163,7 @@ def reach_table() -> str | None:
     """
     if not ATTACKERS.exists():
         return None
-    payload = json.loads(ATTACKERS.read_text())
-    # A bare list is the legacy shape; `{"run": ..., "rows": ...}` is what the script
-    # writes now. Both are read, because the artefact this table is generated from
-    # predates the change and re-running it costs an hour of Foundry.
-    rows = payload["rows"] if isinstance(payload, dict) else payload
+    rows = rows_of(json.loads(ATTACKERS.read_text()))
     by: dict[str, Counter] = {}
     for r in rows:
         by.setdefault(r["class"], Counter())[r["verdict"]] += 1

@@ -35,10 +35,11 @@ import tempfile
 import time
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, as_completed
-from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from solsmith.eval.provenance import stamp
 
 # SmartBugs class -> the Slither detector that selects the matching actor.
 #
@@ -55,17 +56,6 @@ CLASS_TO_DETECTOR = {
     "bad_randomness": "weak-prng",
     "time_manipulation": "timestamp",
 }
-
-
-def _git_commit() -> str:
-    """The revision that produced the artefact, or "" when that cannot be established."""
-    try:
-        p = subprocess.run(["git", "rev-parse", "--short", "HEAD"],
-                           cwd=Path(__file__).resolve().parents[1],
-                           capture_output=True, text=True, timeout=10, check=False)
-    except OSError:
-        return ""
-    return p.stdout.strip() if p.returncode == 0 else ""
 
 
 def probe(path_str: str, vuln_class: str) -> dict:
@@ -208,15 +198,8 @@ def main() -> int:
     # the prose described. Readers accept the bare list too, because artefacts written
     # before this change are still committed.
     args.out.write_text(json.dumps({
-        "run": {
-            "script": Path(__file__).name,
-            "corpus": str(args.corpus),
-            "classes": requested,
-            "limit": args.limit,
-            "jobs": args.jobs,
-            "finished_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "git_commit": _git_commit(),
-        },
+        "run": stamp("validate_attackers.py", corpus=str(args.corpus),
+                     classes=requested, limit=args.limit, jobs=args.jobs),
         "rows": rows,
     }, indent=2))
     print(f"\nwrote {args.out}")

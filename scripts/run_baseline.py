@@ -36,6 +36,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from solsmith.agents.patcher import DeterministicPatcher, PatcherAgent
+from solsmith.eval.provenance import stamp
 from solsmith.kg.facts import extract_facts
 from solsmith.kg.patterns import load_patterns, load_preconditions
 from solsmith.kg.priors import PriorSet
@@ -199,7 +200,12 @@ def main() -> int:
         if r["failures"]:
             print(f"{'':<20} failing: {', '.join(str(f) for f in r['failures'])}")
 
-    args.out.write_text(json.dumps(rows, indent=2))
+    args.out.write_text(json.dumps({
+        "run": stamp("run_baseline.py", project=str(args.project),
+                     contract=args.contract, patcher=args.patcher,
+                     arms=list(ARMS)),
+        "rows": rows,
+    }, indent=2))
     print(f"\nwrote {args.out}")
     return 0
 
