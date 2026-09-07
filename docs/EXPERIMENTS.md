@@ -652,7 +652,20 @@ Re-score the baselines under our equivalence oracle. GasAgent reports 82/100 con
 optimized; the question is how many of those survive differential fuzzing. Any gap here
 is a result in itself and is the strongest possible motivation for the outer loop.
 
-**The external form of this needs GasAgent's 100-contract set, which is not in hand.**
+**Answered on this system's own output, at full corpus scale, from the committed
+artefacts.** A detector-only verifier ships **139 patches from the rule library, 34 of
+them refutable** (29 vacuous, 5 benign divergence), and **223 from the model, 80 of them
+refutable** (24 vacuous, 56 benign divergence). See docs/RESULTS.md for the table and the
+identity it rests on -- equivalence is checked after the compile, the tests and the
+Slither delta, so a round rejected on equivalence grounds is one such a system ships.
+
+The interesting part is the asymmetry. The rule library fails *vacuously* (29 of 34) and
+the model fails by *breaking honest behaviour* (56 of 80). A prior system could in
+principle catch the second with a differential suite over benign inputs; nothing short of
+running the attack catches the first. The case for the outer loop is therefore not the
+same case against both patchers.
+
+**The external form needs GasAgent's 100-contract set, which is not in hand.**
 The internal form is already runnable and answers the same question about this system's
 own output: `run_ablation.py --arms full,no_outer_loop`. That arm accepts on exactly what
 prior work accepts on -- a clean compile, the author's tests, no new Slither finding --

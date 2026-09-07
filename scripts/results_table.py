@@ -105,6 +105,40 @@ def facts(arms: dict[str, dict | None]) -> dict:
     return out
 
 
+# Rejections that a detector-based verifier would not have made. Equivalence is checked
+# *after* the compile, the author's tests and the Slither delta, so a round rejected on
+# equivalence grounds had already passed everything prior work checks -- which makes it a
+# patch such a system ships. The two halves are kept apart because they mean different
+# things: `benign divergence` is caught by the universal half of CONDITIONAL equivalence,
+# which prior work could in principle check, and `exploit not closed` only by the
+# existential half, which none of them asserts.
+REFUTED = {"equivalence: exploit not closed": "vacuous",
+           "equivalence: benign divergence": "benign divergence"}
+UNDECIDED = ("equivalence: actor blind (undecided)", "equivalence: inconclusive")
+
+
+def blindness(d: dict) -> dict:
+    """What a detector-only verifier would have shipped from this arm's rounds.
+
+    The identity is structural, and it was checked where both arms exist: on the
+    31-contract reentrancy class the full system rejected 13 rounds on equivalence
+    grounds and the `no_outer_loop` arm accepted and had refuted exactly 13
+    (`rq4/rq4-table.md`). One caveat, stated because it is not zero: for a *pure
+    optimization* round the gas gate runs after equivalence, so such a round might have
+    been rejected for no gas improvement instead of shipped. That makes this an upper
+    bound on STRICT rounds and exact on CONDITIONAL ones, and this corpus is almost
+    entirely the latter.
+    """
+    c = Counter(x for r in d["rows"] for x in r["reject_reasons"])
+    refuted = {label: c[key] for key, label in REFUTED.items()}
+    undecided = sum(c[k] for k in UNDECIDED)
+    verified = sum(r["accepted"] for r in d["rows"])
+    shipped = verified + sum(refuted.values()) + undecided
+    return {"verified": verified, **refuted, "undecided": undecided,
+            "refuted": sum(refuted.values()), "shipped": shipped,
+            "share": sum(refuted.values()) / shipped if shipped else 0.0}
+
+
 BEGIN = "<!-- BEGIN GENERATED: {} -->"
 END = "<!-- END GENERATED: {} -->"
 
@@ -141,6 +175,16 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
 
     live = {k: v for k, v in arms.items() if v}
     if live:
+        header = ("| arm | patches a detector-only verifier ships | of those, refuted "
+                  "| vacuous | benign divergence |")
+        rows = [header, "|---|---:|---:|---:|---:|"]
+        for name, d in live.items():
+            b = blindness(d)
+            rows.append(f"| {DISPLAY.get(name, name)} | {b['shipped']} "
+                        f"| **{b['refuted']}** ({b['share']:.0%}) | {b['vacuous']} "
+                        f"| {b['benign divergence']} |")
+        out["blindness"] = "\n".join(rows)
+
         stats = {n: arm_stats(d) for n, d in live.items()}
         # Bold the leader in each column, the usual convention -- and note it lands on
         # the *rule library* here, which is the finding rather than an accident of
@@ -198,7 +242,8 @@ def imported_block(name: str) -> str:
 
 
 DOCS: dict[Path, tuple[str, ...]] = {
-    Path("docs/RESULTS.md"): ("funnel", "per_class", "arms", "rejections", "rq4", "rq5"),
+    Path("docs/RESULTS.md"): ("funnel", "per_class", "arms", "rejections", "blindness",
+                              "rq4", "rq5"),
     # EXPERIMENTS.md is a lab notebook and most of its tables are history that should
     # stay as it was recorded. Only the section that calls itself the *current* result is
     # generated; its headline said 41 verified against an artefact reading 48.
