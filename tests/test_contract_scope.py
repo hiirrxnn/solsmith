@@ -1,4 +1,4 @@
-"""Known gap: the pipeline never retrieves contract-scoped patterns.
+"""The pipeline must retrieve contract-scoped patterns, not only function-scoped ones.
 
 `ConstrainedRetriever` has two entry points. `retrieve()` handles FUNCTION-scoped
 patterns and is called once per function; `retrieve_contract()` handles CONTRACT-scoped
@@ -23,22 +23,21 @@ are *also selected*, and a contract-scoped pattern is never a candidate to selec
 The other ENABLES edge, `gas.cached_array_length -> gas.unchecked_increment`, is
 FUNCTION -> FUNCTION and does fire.
 
-Marked `xfail(strict=True)` rather than fixed here, because two corpus sweeps were
-running when it was found and changing what the pipeline proposes mid-sweep is how an
-artefact set becomes a mix of versions. Strict, so that fixing it fails this test until
-the marker is removed -- a known gap that quietly closes is a gap nobody records.
+Closed once the corpus sweeps in flight had finished -- changing what the pipeline
+proposes mid-sweep is how an artefact set becomes a mix of versions. It was held here as
+a `xfail(strict=True)` until then, which is what made the fix announce itself: the marker
+turned the repair into a failing test until it was removed.
 """
 import inspect
 import sys
 from pathlib import Path
 
-import pytest
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from solsmith import optimise as optimise_mod
-from solsmith.kg.patterns import load_patterns
+from solsmith.kg.patterns import load_patterns, load_preconditions
 from solsmith.kg.schema import PatternScope
+from solsmith.retrieval.constraints import FunctionFacts
 
 CONTRACT_SCOPED = {"gas.immutable_or_constant", "gas.struct_packing",
                    "gas.bitmap_role_packing"}
@@ -67,16 +66,39 @@ def test_the_other_synergy_edge_stays_within_one_scope():
     assert a.scope is patterns["gas.unchecked_increment"].scope is PatternScope.FUNCTION
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="known gap: optimise() never calls retrieve_contract, so "
-                          "three gas patterns and one ENABLES edge are unreachable in "
-                          "every measured run")
 def test_the_pipeline_retrieves_contract_scoped_patterns():
     """A wiring test, deliberately.
 
-    The seam is that one of the retriever's two entry points has no caller in the
-    pipeline. Nothing about the retriever's own behaviour is wrong -- both entry points
-    are correct and both are unit-tested -- so a test of either would pass while the
-    pipeline proposed neither. Checking the call site is what the defect actually is.
+    The defect was that one of the retriever's two entry points had no caller in the
+    pipeline. Nothing about the retriever's own behaviour was wrong -- both entry points
+    are correct and both are unit-tested -- so a test of either passed while the pipeline
+    proposed neither. The call site is what the defect actually was.
     """
-    assert "retrieve_contract" in inspect.getsource(optimise_mod.optimise)
+    src = inspect.getsource(optimise_mod.optimise)
+    assert "retrieve_contract" in src
+
+
+def test_the_contract_round_is_retrieved_once_not_once_per_function():
+    """Which is the reason the retriever has two entry points at all.
+
+    A declaration-level rewrite proposed inside the per-function loop would be proposed
+    as many times as the contract has functions, and each round would revert the last.
+    """
+    src = inspect.getsource(optimise_mod.optimise)
+    body = src[src.index("fn_facts = extraction.for_contract"):]
+    loop_at = body.index("for key, facts, retrieval in rounds")
+    assert body.index("retrieve_contract") < loop_at, (
+        "retrieve_contract is called inside the per-function loop")
+
+
+def test_contract_scoped_patterns_are_retrievable_for_a_packable_contract():
+    """The behavioural half: the entry point the pipeline now calls does return them."""
+    from solsmith.retrieval.retriever import ConstrainedRetriever
+
+    facts = FunctionFacts("C.f", "C.f()", "public", "0.8.20")
+    facts.packable_structs = ["S"]
+    facts.statevars_written_only_in_ctor = ["owner"]
+    res = ConstrainedRetriever(None, load_patterns(), load_preconditions()) \
+        .retrieve_contract({"C.f": facts})
+    assert res.facts is not None
+    assert {c.pattern.id for c in res.candidates} & CONTRACT_SCOPED

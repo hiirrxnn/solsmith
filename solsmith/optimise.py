@@ -260,8 +260,31 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
              functions=sorted(extraction.for_contract(contract)))
         latest = baseline
 
-        for key, facts in extraction.for_contract(contract).items():
-            retrieval = retriever.retrieve(facts)
+        # One round per function, then one for the contract as a whole.
+        #
+        # `retrieve_contract` had no caller in this pipeline, only in `solsmith analyse`.
+        # Three of the sixteen patterns are CONTRACT-scoped -- `gas.immutable_or_constant`,
+        # `gas.struct_packing`, `gas.bitmap_role_packing` -- so a fifth of the library, and
+        # the whole declaration-rewriting family, could never be proposed by an experiment.
+        # It also made the ENABLES edge the README leads with structurally unreachable:
+        # `vuln.access_control_modifier` enables `gas.bitmap_role_packing`, the planner's
+        # synergy bonus applies only to enabled patterns that are *also selected*, and a
+        # contract-scoped pattern was never a candidate to select.
+        #
+        # Retrieved once, not once per function: a declaration-level rewrite proposed per
+        # function would be proposed as many times as the contract has functions, which is
+        # the reason the two entry points exist.
+        fn_facts = extraction.for_contract(contract)
+        rounds: list[tuple[str, object, object]] = [
+            (key, facts, retriever.retrieve(facts)) for key, facts in fn_facts.items()
+        ]
+        if fn_facts:
+            contract_retrieval = retriever.retrieve_contract(fn_facts)
+            if contract_retrieval.facts is not None:
+                rounds.append((f"{contract} <contract scope>",
+                               contract_retrieval.facts, contract_retrieval))
+
+        for key, facts, retrieval in rounds:
             plan = planner.plan(retrieval)
             if not plan.patches:
                 continue
