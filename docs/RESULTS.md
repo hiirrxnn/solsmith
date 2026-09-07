@@ -94,7 +94,43 @@ contract. A detector-based verifier cannot distinguish the working contract from
 broken one. This is the empirical case for the differential oracle, on a contract small
 enough to check by hand.
 
-## RQ4 — does the LLM patcher earn its place?
+## RQ3 — what a detector-based verifier would have shipped
+
+The same question RQ4b's `no_outer_loop` arm answers on one class, asked of the whole
+corpus and both patchers — and answerable from the committed artefacts without a second
+run. Equivalence is checked *after* the compile, the author's tests and the Slither
+delta, so a round rejected on equivalence grounds had already passed everything prior
+work checks. It is a patch such a system ships.
+
+<!-- BEGIN GENERATED: blindness -->
+| arm | patches a detector-only verifier ships | of those, refuted | vacuous | benign divergence |
+|---|---:|---:|---:|---:|
+| deterministic | 139 | **34** (24%) | 29 | 5 |
+| LLM | 223 | **80** (36%) | 24 | 56 |
+<!-- END GENERATED: blindness -->
+
+**The two patchers fail in opposite directions, and only one direction is catchable by
+anything short of the existential obligation.** The rule library's refutable patches are
+overwhelmingly *vacuous* — 29 of 34 — because a line-moving rule writes something
+syntactically correct that fails to close the hole. The model's are overwhelmingly
+*benign divergences* — 56 of 80 — because a model rewrites boldly and changes what
+honest users see. A prior system could in principle catch the second class with a
+differential test suite over benign inputs; nothing but running the attack catches the
+first.
+
+So the case for the outer loop is not the same case for both patchers. Against a rule
+library it is almost entirely the existential half. Against a model it is mostly the
+universal half, with a further 24 vacuous repairs that only the existential half reaches.
+
+**The identity behind this table was checked rather than assumed.** On the 31-contract
+reentrancy class, where both arms were actually run, the full system rejected 13 rounds
+on equivalence grounds and `no_outer_loop` accepted exactly 13 the oracle refutes. One
+caveat, stated because it is not zero: for a pure *optimization* round the gas gate runs
+after equivalence, so such a round might have been rejected for no gas improvement rather
+than shipped. That makes the figure an upper bound on STRICT rounds and exact on
+CONDITIONAL ones, and this corpus is almost entirely the latter.
+
+## RQ4a — does the LLM patcher earn its place?
 
 Both arms over the same 143 contracts, on identical pipeline code, LLM at temperature 0
 with no quota failures.
@@ -140,42 +176,6 @@ breadth buys. `0x7541b76c` (U_BANK) is a contract the deterministic CEI rule *de
 outright — its state write sits inside the call's success branch, so hoisting it would
 debit on a failed transfer — and the model wrote a repair for a shape a line-moving rule
 correctly refuses to touch.
-
-## RQ3 — what a detector-based verifier would have shipped
-
-The same question RQ4b's `no_outer_loop` arm answers on one class, asked of the whole
-corpus and both patchers — and answerable from the committed artefacts without a second
-run. Equivalence is checked *after* the compile, the author's tests and the Slither
-delta, so a round rejected on equivalence grounds had already passed everything prior
-work checks. It is a patch such a system ships.
-
-<!-- BEGIN GENERATED: blindness -->
-| arm | patches a detector-only verifier ships | of those, refuted | vacuous | benign divergence |
-|---|---:|---:|---:|---:|
-| deterministic | 139 | **34** (24%) | 29 | 5 |
-| LLM | 223 | **80** (36%) | 24 | 56 |
-<!-- END GENERATED: blindness -->
-
-**The two patchers fail in opposite directions, and only one direction is catchable by
-anything short of the existential obligation.** The rule library's refutable patches are
-overwhelmingly *vacuous* — 29 of 34 — because a line-moving rule writes something
-syntactically correct that fails to close the hole. The model's are overwhelmingly
-*benign divergences* — 56 of 80 — because a model rewrites boldly and changes what
-honest users see. A prior system could in principle catch the second class with a
-differential test suite over benign inputs; nothing but running the attack catches the
-first.
-
-So the case for the outer loop is not the same case for both patchers. Against a rule
-library it is almost entirely the existential half. Against a model it is mostly the
-universal half, with a further 24 vacuous repairs that only the existential half reaches.
-
-**The identity behind this table was checked rather than assumed.** On the 31-contract
-reentrancy class, where both arms were actually run, the full system rejected 13 rounds
-on equivalence grounds and `no_outer_loop` accepted exactly 13 the oracle refutes. One
-caveat, stated because it is not zero: for a pure *optimization* round the gas gate runs
-after equivalence, so such a round might have been rejected for no gas improvement rather
-than shipped. That makes the figure an upper bound on STRICT rounds and exact on
-CONDITIONAL ones, and this corpus is almost entirely the latter.
 
 ## RQ4b — which components are load-bearing?
 
@@ -226,8 +226,6 @@ defeats. The `REQUIRES` filter does not decide what is repairable here; it decid
 many rounds are burned finding out.
 
 <!-- BEGIN GENERATED: rq4 -->
-## RQ4 -- component ablations
-
 Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**. Each arm disables one mechanism and nothing else.
 
 | arm | planned | attempts | verified | vs full | unsound | undecided | conflicts | disabled |
@@ -254,8 +252,6 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 ## RQ5 — the gas/security frontier
 
 <!-- BEGIN GENERATED: rq5 -->
-## RQ5 -- the gas/security frontier
-
 11 weightings, alpha on gas and beta = 1 - alpha on security. Each row is a full pipeline run at that weighting, not a predicted plan.
 
 | alpha | runtime gas | deploy gas | repairs (ORR) | no regression | JOR |

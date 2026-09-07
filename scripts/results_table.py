@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import statistics
 import sys
 from collections import Counter
@@ -275,7 +276,12 @@ def imported_block(name: str) -> str:
     """
     path, how = IMPORTED[name]
     if path.exists():
-        return path.read_text().strip()
+        body = path.read_text().strip()
+        # Strip the imported file's own top-level heading: the chapter supplies one, and
+        # two `##` lines for the same section render as two sections in the table of
+        # contents. The file is also read on its own, where the heading is wanted, so it
+        # is dropped here rather than removed there.
+        return re.sub(r"\A##[^\n]*\n+", "", body)
     return (f"*Not yet run.* This section is generated from `{path}`, which does not "
             f"exist in this checkout. Produce it with:\n\n```bash\n{how}\n```")
 
