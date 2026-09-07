@@ -105,7 +105,7 @@ which needs Neo4j and two passes. Original note follows.
 
 Reproduce the five baselines. Build `sequential` carefully; it carries the argument.
 
-### Known gap: the pipeline never proposes contract-scoped patterns
+### Closed: the pipeline now proposes contract-scoped patterns
 
 `ConstrainedRetriever` has two entry points. `retrieve()` handles FUNCTION-scoped
 patterns, once per function; `retrieve_contract()` handles CONTRACT-scoped ones --
@@ -126,9 +126,16 @@ and the headline synergy example has never been exercised by an experiment. The 
 ENABLES edge, `gas.cached_array_length -> gas.unchecked_increment`, is FUNCTION ->
 FUNCTION and does fire.
 
-Recorded rather than fixed on the spot: it was found with two corpus sweeps in flight,
-and changing what the pipeline proposes mid-sweep is how an artefact set becomes a mix of
-versions. `tests/test_contract_scope_gap.py` holds it as a strict xfail, so closing the
-gap fails that test until the marker is removed.
+Fixed once the two sweeps in flight had finished -- changing what the pipeline proposes
+mid-sweep is how an artefact set becomes a mix of versions, which cost a sweep the same
+day. `tests/test_contract_scope.py` covers it, including an assertion that the contract
+round is retrieved *outside* the per-function loop: doing it inside is the obvious way to
+"fix" this and is worse than the gap, because a declaration-level rewrite would then be
+proposed once per function with each round reverting the last.
+
+The deterministic patcher carries no rule for any of the three, so on that arm every
+contract-scoped round is a no-op: `rounds` and `patcher no-op` rise together, `attempts`
+and `verified` do not move. The committed artefacts predate the change; see the note in
+docs/RESULTS.md for exactly which columns that affects.
 
 ### 9. Pareto sweep, writing  *(week 22–26)*
