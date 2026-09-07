@@ -138,4 +138,33 @@ contract-scoped round is a no-op: `rounds` and `patcher no-op` rise together, `a
 and `verified` do not move. The committed artefacts predate the change; see the note in
 docs/RESULTS.md for exactly which columns that affects.
 
+### Target selection: which contract is the file about?
+
+`optimise` used the first `contract` declaration in the file for everything. On **19 of
+the 46** multi-contract SmartBugs files that is not the subject, and the misses matter:
+`Ownable` instead of `TokenBank` (four files), `ERC20Basic` instead of `SmartBillions`
+and `PausableToken`, `Proxy` instead of `VaultProxy`, `Token` instead of `LedgerChannel`
+-- the contract the SpankChain hack was about.
+
+`select_target` ranks on *has a high/medium Slither finding*, then on fuzzable entrypoint
+count, excluding interfaces and libraries. Each clause is there because a simpler rule
+failed on a real file:
+
+* **entrypoints alone** picks the `attack` PoC on `modifier_reentrancy.sol`, because an
+  exploit contract has more surface than its victim;
+* **findings alone** picks `Token` over `TokenBank` on `0x627fa62c`, where the findings
+  are spread 2-to-1 the wrong way;
+* **without excluding libraries** it picks `ECTools`, a signature-recovery library, over
+  `LedgerChannel`, because Slither's `is_interface` is False for a library.
+
+All 19 changed selections were reviewed by hand. `multiowned_vulnerable.sol` moves from
+`MultiOwnable` to `TestContract is MultiOwnable`, which is the concrete deployable
+contract carrying the inherited flaw and is what a harness would deploy anyway.
+`parity_wallet_bug_1.sol` cannot be analysed by Slither at all, so it falls back to the
+first declaration and records a note.
+
+`scripts/validate_attackers.py` calls the same helper. The two disagreeing about which
+contract to look at is part of why its reach figures and the pipeline's undecided rate
+diverged.
+
 ### 9. Pareto sweep, writing  *(week 22–26)*
