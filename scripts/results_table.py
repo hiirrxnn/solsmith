@@ -141,6 +141,23 @@ def blindness(d: dict) -> dict:
             "share": sum(refuted.values()) / shipped if shipped else 0.0}
 
 
+def verified_sets(arms: dict[str, dict | None]) -> dict:
+    """Which contracts each arm verified, and how the two sets overlap.
+
+    Quoted in three places and hand-counted in all of them: both documents said "7 only
+    the rule library" against artefacts that say 11, which the totals contradict on their
+    own -- 48 verified is 37 shared plus 11, not plus 7. Generated instead.
+    """
+    det, llm = arms.get("deterministic"), arms.get("llm")
+    if not (det and llm):
+        return {}
+    def names(d):
+        return {Path(r["path"]).name for r in d["rows"] if r["accepted"]}
+    a, b = names(det), names(llm)
+    return {"common": len(a & b), "only_rules": len(a - b), "only_model": len(b - a),
+            "only_model_names": sorted(b - a)}
+
+
 def cost(d: dict) -> dict:
     """RQ6's measurable half: rounds to convergence and elapsed time per contract.
 
@@ -225,6 +242,14 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
                         f"| {c['total_h']:.1f} h | {per} |")
         out["cost"] = "\n".join(rows)
 
+        v = verified_sets(arms)
+        if v:
+            names = ", ".join(f"`{n.removesuffix('.sol')}`" for n in v["only_model_names"])
+            out["overlap"] = (
+                f"Verified sets: **{v['common']} in common**, {v['only_rules']} only the "
+                f"rule library, {v['only_model']} only the model"
+                + (f" ({names})." if names else "."))
+
         stats = {n: arm_stats(d) for n, d in live.items()}
         # Bold the leader in each column, the usual convention -- and note it lands on
         # the *rule library* here, which is the finding rather than an accident of
@@ -288,11 +313,11 @@ def imported_block(name: str) -> str:
 
 DOCS: dict[Path, tuple[str, ...]] = {
     Path("docs/RESULTS.md"): ("funnel", "per_class", "arms", "rejections", "blindness",
-                              "cost", "rq4", "rq5"),
+                              "cost", "overlap", "rq4", "rq5"),
     # EXPERIMENTS.md is a lab notebook and most of its tables are history that should
     # stay as it was recorded. Only the section that calls itself the *current* result is
     # generated; its headline said 41 verified against an artefact reading 48.
-    Path("docs/EXPERIMENTS.md"): ("funnel", "per_class"),
+    Path("docs/EXPERIMENTS.md"): ("funnel", "per_class", "overlap"),
     # The most-read file, and the one that had drifted furthest: it quoted reentrancy at
     # 65% against an artefact reading 71%, no-ops at 221 against 199, and "10 to 44"
     # against a funnel of 48 four lines above.

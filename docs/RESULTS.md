@@ -153,7 +153,9 @@ with no quota failures.
 | LLM | 223 | 58 | 39 | 17.5% | 39 |
 <!-- END GENERATED: arms -->
 
-Verified sets: 37 in common, 7 only the rule library, 2 only the model.
+<!-- BEGIN GENERATED: overlap -->
+Verified sets: **37 in common**, 11 only the rule library, 2 only the model (`0x7541b76cb60f4c60af330c208b0623b7f54bf615`, `simple_suicide`).
+<!-- END GENERATED: overlap -->
 
 **Read the LLM column as approximate.** Two runs of one class on identical code at
 temperature 0 gave 5 and 7 verified from 70 and 56 rounds -- the provider's sampling is
@@ -186,7 +188,9 @@ The two contracts only the model repairs are worth naming, because they show wha
 breadth buys. `0x7541b76c` (U_BANK) is a contract the deterministic CEI rule *declines*
 outright — its state write sits inside the call's success branch, so hoisting it would
 debit on a failed transfer — and the model wrote a repair for a shape a line-moving rule
-correctly refuses to touch.
+correctly refuses to touch. The eleven the rule library alone repairs are the other side
+of the same coin: a rule that fires is exact, and a model that rewrites freely more often
+changes something it should not.
 
 ## RQ4b — which components are load-bearing?
 

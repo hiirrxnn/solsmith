@@ -143,10 +143,10 @@ generation:
    accumulates" and gave up before trying anything. `arithmetic` went 20% -> **27%**.
 8. **Actor reach**, below.
 
-Rejections are now `patcher no-op` 221 -- the ablation arm's own limit -- against 57
-undecided, 25 genuinely unclosed exploits and 6 benign divergences. The twenty-five unclosed are repairs
-demonstrably ineffective rather than untested -- a bucket that read as empty until one
-actor's blindness stopped speaking for the whole round.
+Rejections are now `patcher no-op` 199 -- the ablation arm's own limit -- against 57
+undecided, 29 genuinely unclosed exploits and 5 benign divergences. The twenty-nine
+unclosed are repairs demonstrably ineffective rather than untested -- a bucket that read
+as empty until one actor's blindness stopped speaking for the whole round.
 
 ### RQ4a — does the LLM patcher earn its place?
 
@@ -158,15 +158,22 @@ ran every contract with no quota failures, at temperature 0.
 | deterministic | 139 | 199 | **48** | **34.5%** | 5 | 57 | 29 |
 | LLM (`gemini-flash-lite`, T=0) | 223 | 58 | 39 | 17.5% | **56** | 104 | 24 |
 
-Verified sets: 37 in common, **7 only the rule library**, 2 only the model.
+<!-- BEGIN GENERATED: overlap -->
+Verified sets: **37 in common**, 11 only the rule library, 2 only the model (`0x7541b76cb60f4c60af330c208b0623b7f54bf615`, `simple_suicide`).
+<!-- END GENERATED: overlap -->
 
-**The model's breadth is real.** No-ops fall from 221 to 44: a rule library cannot
+**The model's breadth is real.** No-ops fall from 199 to 58: a rule library cannot
 anticipate the shapes real code takes, and the model reaches contracts no hand-written
-rule covers. Its three exclusive wins say what that is worth --
-`0x7541b76c` (U_BANK), `lotto` and `simple_suicide` are contracts where the rule-based
-patcher had nothing to offer, and U_BANK in particular is one the deterministic CEI rule
-*declines* because its state write sits inside the call's success branch. The model wrote
-a repair for a shape a line-moving rule correctly refuses to touch.
+rule covers. Its two exclusive wins say what that is worth -- `0x7541b76c` (U_BANK) and
+`simple_suicide` are contracts where the rule-based patcher had nothing to offer, and
+U_BANK in particular is one the deterministic CEI rule *declines* because its state write
+sits inside the call's success branch. The model wrote a repair for a shape a line-moving
+rule correctly refuses to touch.
+
+The traffic runs the other way too, and harder: **eleven** contracts the rule library
+repairs and the model does not. A rule that fires is exact; a model that rewrites freely
+more often changes something it should not, which is the same fact RQ4a reports as 56
+benign divergences seen from the other end.
 
 **Its faithfulness is not.** 50 of 191 attempts -- **26%** -- changed observable behaviour
 on honest input, against the rule-based patcher's 2. Those patches compile and they
@@ -285,10 +292,10 @@ whole corpus. The harness asserts the original is exploitable before asserting t
 closes it, and only the second is evidence about the repair:
 
 ```
-patcher no-op                          221     (ablation arm has no rule)
+patcher no-op                          199     (ablation arm has no rule)
 equivalence: actor blind (undecided)    57     (no actor could exploit the ORIGINAL)
-equivalence: exploit not closed         25     (an actor did; the patch did not stop it)
-equivalence: benign divergence            6
+equivalence: exploit not closed         29     (an actor did; the patch did not stop it)
+equivalence: benign divergence            5
 ```
 
 Splitting the adversarial failure by *which* assertion fired is what makes this readable
