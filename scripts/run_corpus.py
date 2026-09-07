@@ -167,7 +167,14 @@ def run_one(path_str: str, patcher: str, timeout: float,
         # bare `AssertionError` thrown deep inside slithir into the wrong bucket, because
         # it carries no text at all -- so the origin is what decides.
         low = row.error.lower()
-        if "/slither/" in frames or "slithir" in frames:
+        # `SlitherUnavailable` is raised by *our* wrapper, so its traceback never
+        # contains `/slither/` and the origin test below cannot see it. It still means
+        # exactly what that test is for: Slither could not analyse this contract. Without
+        # this, the two SmartBugs files Slither has never been able to parse moved from
+        # `discovered` to `compiled` -- attributing a third-party parser limit to a stage
+        # this project owns.
+        if type(exc).__name__ == "SlitherUnavailable" or "/slither/" in frames \
+                or "slithir" in frames:
             row.stage = "discovered"
             row.error = f"slither could not parse this contract ({type(exc).__name__})"
         elif "does not compile" in low or "no functions extracted" in low or "cannot locate" in low:

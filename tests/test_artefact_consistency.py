@@ -81,3 +81,28 @@ def test_the_per_class_table_covers_every_contract():
     by_class = per_class(d)
     assert sum(n for n, _p, _v in by_class.values()) == len(d["rows"])
     assert sum(v for _n, _p, v in by_class.values()) == d["summary"]["funnel"]["verified"]
+
+
+# ------------------------------------------------------------------ error attribution
+
+def test_a_slither_failure_is_attributed_to_slither_not_to_a_later_stage():
+    """`SlitherUnavailable` is raised by our own wrapper, so its traceback never contains
+    `/slither/` and the origin test cannot see it.
+
+    Without an explicit case it fell through to `compiled`, which moved the two
+    SmartBugs files Slither has never been able to parse out of `discovered` -- a
+    third-party parser limit recorded against a stage this project owns. The funnel's
+    whole purpose is not attributing other people's losses to the patcher.
+    """
+    import inspect
+    import sys as _sys
+
+    _sys.path.insert(0, str(ROOT / "scripts"))
+    import run_corpus
+
+    src = inspect.getsource(run_corpus.run_one)
+    assert "SlitherUnavailable" in src, (
+        "run_one no longer recognises the wrapper's exception; a Slither parse failure "
+        "will be filed as a later-stage loss")
+    # It must be tested *before* the message-based branches, which would claim it first.
+    assert src.index("SlitherUnavailable") < src.index('"does not compile" in low')

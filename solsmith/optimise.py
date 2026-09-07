@@ -238,8 +238,13 @@ def select_target(slither, fallback: str, findings: list[dict] | None = None) ->
     from .verify import harness_gen
 
     flagged = _contracts_with_findings(findings or [])
+    # Libraries are excluded alongside interfaces. A library has no storage and is not
+    # the subject of a vulnerability report, but Slither's `is_interface` is False for
+    # one -- so `spank_chain_payment.sol` selected `ECTools`, a signature-recovery
+    # library, over `LedgerChannel`, which is the contract the SpankChain hack was about.
     ranked = [(1 if c.name in flagged else 0, len(harness_gen.entrypoints(c)), c.name)
-              for c in slither.contracts if not c.is_interface]
+              for c in slither.contracts
+              if not c.is_interface and not getattr(c, "is_library", False)]
     ranked = [r for r in ranked if r[1]]          # no entrypoints, nothing to repair through
     if not ranked:
         return fallback
