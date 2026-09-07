@@ -141,6 +141,49 @@ def blindness(d: dict) -> dict:
             "share": sum(refuted.values()) / shipped if shipped else 0.0}
 
 
+ATTACKERS = Path("attackers.json")
+# The order RQ2b reports them in: largest class first, then by reach.
+_REACH_CLASSES = ("access_control", "unchecked_low_level_calls", "reentrancy",
+                  "bad_randomness", "time_manipulation")
+
+
+def reach_table() -> str | None:
+    """Per-class adversarial reach, counted from `attackers.json`.
+
+    Generated because the hand-written version had drifted from its own artefact *and*
+    from its own prose: two rows carried improved figures annotated "(was 35%)" and
+    "(was 34%)" -- which are the artefact's values -- while the paragraph below still read
+    "31 exploits demonstrated". The table summed to 41.
+
+    `reach` is over *decided* contracts, not over the class: a harness that would not
+    compile says nothing about whether the actor can exploit the bug, and folding those
+    into the denominator would report a synthesis limit as an actor limit.
+    """
+    if not ATTACKERS.exists():
+        return None
+    rows = json.loads(ATTACKERS.read_text())
+    by: dict[str, Counter] = {}
+    for r in rows:
+        by.setdefault(r["class"], Counter())[r["verdict"]] += 1
+
+    out = ["| class | n | fires | blind | undecided | reach (of decided) |",
+           "|---|---:|---:|---:|---:|---:|"]
+    tot_fires = tot_decided = 0
+    for cls in [c for c in _REACH_CLASSES if c in by] + [
+            c for c in sorted(by) if c not in _REACH_CLASSES]:
+        c = by[cls]
+        n = sum(c.values())
+        fires, blind = c["actor_fires"], c["actor_blind"]
+        decided = fires + blind
+        tot_fires += fires
+        tot_decided += decided
+        pct = f"{fires / decided:.0%}" if decided else "n/a"
+        out.append(f"| `{cls}` | {n} | **{fires}** | {blind} | {n - decided} | {pct} |")
+    out.append(f"\n**{tot_fires} exploits demonstrated, {tot_decided} of {len(rows)} "
+               f"contracts decided.**")
+    return "\n".join(out)
+
+
 def verified_sets(arms: dict[str, dict | None]) -> dict:
     """Which contracts each arm verified, and how the two sets overlap.
 
@@ -208,6 +251,9 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
     """The doc's generated blocks, keyed by marker name."""
     det = arms.get("deterministic")
     out: dict[str, str] = {name: imported_block(name) for name in IMPORTED}
+    reach = reach_table()
+    if reach:
+        out["reach"] = reach
     if det:
         f = det["summary"]["funnel"]
         out["funnel"] = "```\n" + " -> ".join(
@@ -317,7 +363,7 @@ DOCS: dict[Path, tuple[str, ...]] = {
     # EXPERIMENTS.md is a lab notebook and most of its tables are history that should
     # stay as it was recorded. Only the section that calls itself the *current* result is
     # generated; its headline said 41 verified against an artefact reading 48.
-    Path("docs/EXPERIMENTS.md"): ("funnel", "per_class", "overlap"),
+    Path("docs/EXPERIMENTS.md"): ("funnel", "per_class", "overlap", "reach"),
     # The most-read file, and the one that had drifted furthest: it quoted reentrancy at
     # 65% against an artefact reading 71%, no-ops at 221 against 199, and "10 to 44"
     # against a funnel of 48 four lines above.
