@@ -1,0 +1,99 @@
+"""The pipeline must work on the contract the file is about.
+
+`optimise` took the first `contract` declaration in the file and used it for everything
+-- facts, plan, harness, gas probe, measurement. On **19 of the 143** SmartBugs files that
+is not the subject, and the misses are not marginal:
+
+    0x627fa62c...   analysed `Ownable`      instead of `TokenBank`
+    smart_billions  analysed `ERC20Basic`   instead of `SmartBillions`
+    BECToken        analysed `ERC20Basic`   instead of `PausableToken`
+
+`Ownable` is a three-function ownership mixin; `ERC20Basic` is an abstract interface with
+no bodies at all. Those rounds could only ever no-op, and the funnel recorded them as
+`patcher no-op` -- a claim about the patcher standing in for a contract nobody examined.
+
+`scripts/validate_attackers.py` has always selected by entrypoint count, which is part of
+why its reach measurement and the pipeline's undecided rate disagreed so widely: the two
+were not looking at the same contracts.
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from solsmith.optimise import _contract_name, select_target
+
+
+class _Fn:
+    """Enough of a Slither function for `harness_gen.entrypoints` to rank it."""
+
+    def __init__(self, name, visibility="public"):
+        self.name = name
+        self.full_name = f"{name}()"
+        self.visibility = visibility
+        self.is_constructor = False
+        self.is_fallback = False
+        self.is_receive = False
+        self.view = False
+        self.pure = False
+        self.payable = False
+        self.parameters = []
+        self.return_type = []
+        # `entrypoints` reads the body text to decide whether a function sends value.
+        self.source_mapping = type("_SM", (), {"content": ""})()
+
+
+class _Contract:
+    def __init__(self, name, n_fns, is_interface=False):
+        self.name = name
+        self.is_interface = is_interface
+        self.functions_entry_points = [_Fn(f"f{i}") for i in range(n_fns)]
+        self.functions = self.functions_entry_points
+
+
+class _Slither:
+    def __init__(self, *contracts):
+        self.contracts = list(contracts)
+
+
+def test_the_subject_is_chosen_over_a_mixin_declared_first():
+    """The `Ownable` / `TokenBank` shape, which is four files in this corpus."""
+    sl = _Slither(_Contract("Ownable", 3), _Contract("TokenBank", 12))
+    assert select_target(sl, "Ownable") == "TokenBank"
+
+
+def test_an_abstract_interface_is_never_the_target():
+    """`ERC20Basic` has no bodies, so every round against it can only no-op."""
+    sl = _Slither(_Contract("ERC20Basic", 6, is_interface=True),
+                  _Contract("SmartBillions", 9))
+    assert select_target(sl, "ERC20Basic") == "SmartBillions"
+
+
+def test_a_file_whose_subject_is_first_is_unchanged():
+    """The fix must not move any of the 124 files that were already right."""
+    sl = _Slither(_Contract("SimpleDAO", 5), _Contract("Mallory", 2))
+    assert select_target(sl, "SimpleDAO") == "SimpleDAO"
+
+
+def test_a_tie_keeps_the_first_declaration():
+    """Declaration order is `slither.contracts` order, so ties preserve old behaviour."""
+    sl = _Slither(_Contract("First", 4), _Contract("Second", 4))
+    assert select_target(sl, "First") == "First"
+
+
+def test_a_file_of_nothing_but_interfaces_falls_back():
+    """A worse target is better than no contract at all."""
+    sl = _Slither(_Contract("IERC20", 6, is_interface=True))
+    assert select_target(sl, "IERC20") == "IERC20"
+
+
+def test_a_contract_with_no_entrypoints_is_not_selected():
+    """A library of internal helpers has no surface to fuzz or repair through."""
+    sl = _Slither(_Contract("Helpers", 0), _Contract("Vault", 2))
+    assert select_target(sl, "Helpers") == "Vault"
+
+
+def test_the_filename_still_comes_from_the_first_declaration():
+    """The two are deliberately separate: the file is named, the target is chosen."""
+    src = "pragma solidity ^0.4.24;\ncontract Ownable { }\ncontract TokenBank { }\n"
+    assert _contract_name(src, "fallback") == "Ownable"

@@ -178,9 +178,47 @@ class OptimiseReport:
 
 
 def _contract_name(source: str, fallback: str) -> str:
+    """The first contract declared, used to name the scaffolded file.
+
+    Only for the *filename*. Which contract the pipeline actually works on is decided by
+    `select_target` once Slither can see the file, because the first declaration is
+    routinely not the subject.
+    """
     import re
     m = re.search(r"^\s*(?:abstract\s+)?contract\s+([A-Za-z_]\w*)", source, re.MULTILINE)
     return m.group(1) if m else fallback
+
+
+def select_target(slither, fallback: str) -> str:
+    """The contract the file is *about*: most fuzzable entrypoints, interfaces excluded.
+
+    The pipeline used the first `contract` declaration in the file for everything --
+    facts, plan, harness, gas probe, measurement. On **19 of the 143** SmartBugs files
+    that is not the subject, and the misses are not marginal:
+
+        0x627fa62c...  analysed `Ownable`     instead of `TokenBank`
+        smart_billions analysed `ERC20Basic`  instead of `SmartBillions`
+        BECToken       analysed `ERC20Basic`  instead of `PausableToken`
+
+    `Ownable` is a three-function ownership mixin and `ERC20Basic` is an abstract
+    interface with no bodies at all, so those rounds could only ever no-op -- and the
+    funnel recorded them as the patcher having no rule, which is a claim about the
+    patcher standing in for a contract that was never examined.
+
+    This is the rule `scripts/validate_attackers.py` has always used, which is part of
+    why its reach measurement and the pipeline's undecided rate disagreed so widely: the
+    two were not looking at the same contracts.
+    """
+    from .verify import harness_gen
+
+    ranked = [(len(harness_gen.entrypoints(c)), c.name) for c in slither.contracts
+              if not c.is_interface]
+    ranked = [(n, name) for n, name in ranked if n]
+    if not ranked:
+        return fallback
+    # Ties go to the first declaration, which is `slither.contracts` order, so a file
+    # whose subject genuinely is first keeps behaving exactly as before.
+    return max(ranked, key=lambda t: t[0])[1]
 
 
 def optimise(source_path: Path | str, patcher_kind: str = "llm",
@@ -208,7 +246,10 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
     t0 = time.time()
     source_path = Path(source_path)
     original = source_path.read_text()
-    contract = _contract_name(original, source_path.stem)
+    # Names the scaffolded file; the contract actually worked on is chosen below, once
+    # Slither can see it. The two differ on 19 of the 143 SmartBugs files.
+    file_stem = _contract_name(original, source_path.stem)
+    contract = file_stem
 
     report = OptimiseReport(
         contract=contract, original_source=original, final_source=original,
@@ -233,14 +274,28 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
     work_root = Path(tempfile.mkdtemp(prefix="solsmith-opt-"))
     work = work_root / "project"
     try:
-        make_project(work, original, f"{contract}.sol")
-        src = work / "src" / f"{contract}.sol"
-        forge = ForgeRunner(work, contract_source=Path("src") / f"{contract}.sol")
+        make_project(work, original, f"{file_stem}.sol")
+        src = work / "src" / f"{file_stem}.sol"
+        forge = ForgeRunner(work, contract_source=Path("src") / f"{file_stem}.sol")
         verifier = EquivalenceVerifier(work)
 
         compiled, errors = forge.build()
         if not compiled:
             raise RuntimeError(f"input contract does not compile: {errors[:1]}")
+
+        # Now that the file compiles, pick the contract the file is actually about. A
+        # failure here is not fatal: the first declaration is a worse target but a valid
+        # one, and losing the contract entirely would be worse than analysing the wrong
+        # half of it.
+        try:
+            from slither import Slither
+
+            contract = select_target(
+                Slither(str(src), **({"solc": solc} if solc else {})), file_stem)
+        except Exception as exc:                                  # noqa: BLE001
+            report.notes.append(f"target selection fell back to {file_stem}: {exc}")
+        report.contract = contract
+        emit(stage="target", contract=contract, file=file_stem)
 
         # Synthetic gas benchmark, written once and never regenerated, so before/after
         # holds the benchmark fixed and varies only the contract. Without it a contract
