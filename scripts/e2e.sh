@@ -62,6 +62,11 @@ stage "pytest"                      "$PY" -m pytest -q
 echo
 echo "── pattern layer (no database, no toolchain) ──"
 stage "patterns: library validates" "$PY" -m solsmith.cli patterns
+# The documents claim to be generated from the committed artefacts. This is the stage
+# that makes that a fact rather than an intention: it regenerates every marked block and
+# fails if any of them differs from what is checked in. Three tables had silently drifted
+# before it existed, one of them into a figure that contradicted the paragraph beside it.
+stage "docs match the artefacts"    "$PY" scripts/results_table.py --check
 stage "analyse: Staking.sol"        "$PY" -m solsmith.cli analyse fixtures/Staking.sol
 stage "frontier: alpha sweep"       "$PY" -m solsmith.cli frontier fixtures/Staking.sol
 

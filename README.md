@@ -96,8 +96,8 @@ second is the browser interface, which is the shortest path to seeing what the t
 actually does:
 
 ```bash
-scripts/e2e.sh                                  # 12 stages: unit, patterns, retrieval,
-                                                # graph, dual loop, measurement
+scripts/e2e.sh                                  # unit, patterns, doc/artefact drift,
+                                                # retrieval, graph, dual loop, measurement
 python -m solsmith.cli serve                    # http://127.0.0.1:8000
 ```
 
