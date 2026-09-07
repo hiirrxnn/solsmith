@@ -62,7 +62,9 @@ solsmith/
   web/         FastAPI server + single-page front end (`solsmith serve`)
   verify/      Forge runner, Slither delta, tiered equivalence, harness generator
   measure/     gas deltas, evidence feedback into the KG
-  eval/        metrics (CPR/ERR/ORR + SEPR/CEPR/JOR), ablation + baseline registry
+  eval/        metrics (CPR/ERR/ORR + SEPR/CEPR/JOR); ablation.py  the seven RQ4b
+               arms, threaded through `optimise`;  cost.py  per-run USD from split
+               prompt/completion tokens, `None` when the model is unpriced
 patterns/      seed library: 9 gas + 7 vuln patterns, 21 preconditions, 6 properties
 scripts/       build_kg.py, run_pipeline.py, fetch_corpus.sh, eval_retrieval.py
                validate_measurement.py, calibrate_ess.py, run_baseline.py
