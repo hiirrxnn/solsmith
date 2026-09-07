@@ -44,9 +44,10 @@ class _Fn:
 
 
 class _Contract:
-    def __init__(self, name, n_fns, is_interface=False):
+    def __init__(self, name, n_fns, is_interface=False, is_library=False):
         self.name = name
         self.is_interface = is_interface
+        self.is_library = is_library
         self.functions_entry_points = [_Fn(f"f{i}") for i in range(n_fns)]
         self.functions = self.functions_entry_points
 
@@ -120,6 +121,25 @@ def test_a_tie_keeps_the_first_declaration():
     """Declaration order is `slither.contracts` order, so ties preserve old behaviour."""
     sl = _Slither(_Contract("First", 4), _Contract("Second", 4))
     assert select_target(sl, "First") == "First"
+
+
+def test_a_library_is_never_the_target():
+    """Slither's `is_interface` is False for a library, so the interface rule misses it.
+
+    `spank_chain_payment.sol` selected `ECTools`, a signature-recovery library with a
+    large public surface, over `LedgerChannel` -- the contract the SpankChain hack was
+    about. A library has no storage and is not the subject of a vulnerability report.
+    """
+    sl = _Slither(_Contract("ECTools", 9, is_library=True),
+                  _Contract("LedgerChannel", 6))
+    assert select_target(sl, "Token") == "LedgerChannel"
+
+
+def test_a_library_is_skipped_even_when_it_carries_the_findings():
+    """Findings rank first, so the exclusion has to happen before the ranking."""
+    sl = _Slither(_Contract("ECTools", 9, is_library=True),
+                  _Contract("LedgerChannel", 6))
+    assert select_target(sl, "Token", [_finding("ECTools")]) == "LedgerChannel"
 
 
 def test_a_file_of_nothing_but_interfaces_falls_back():
