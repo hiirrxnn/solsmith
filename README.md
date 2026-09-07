@@ -87,7 +87,7 @@ cd tools && npm install && export PATH="$PWD:$PATH" && cd ..   # solc-js shim, s
 python -m solsmith.cli analyse fixtures/Vault.sol -v
 python -m solsmith.cli frontier fixtures/Roles.sol --fn sweep
 python -m solsmith.cli patterns
-pytest -q                                                       # 301 tests
+pytest -q                                       # unit tests; no toolchain required
 ```
 
 Two commands worth knowing before anything else. The first runs every stage of the
