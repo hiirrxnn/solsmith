@@ -161,7 +161,11 @@ def reach_table() -> str | None:
     """
     if not ATTACKERS.exists():
         return None
-    rows = json.loads(ATTACKERS.read_text())
+    payload = json.loads(ATTACKERS.read_text())
+    # A bare list is the legacy shape; `{"run": ..., "rows": ...}` is what the script
+    # writes now. Both are read, because the artefact this table is generated from
+    # predates the change and re-running it costs an hour of Foundry.
+    rows = payload["rows"] if isinstance(payload, dict) else payload
     by: dict[str, Counter] = {}
     for r in rows:
         by.setdefault(r["class"], Counter())[r["verdict"]] += 1

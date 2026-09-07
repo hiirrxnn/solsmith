@@ -59,3 +59,55 @@ def test_a_class_with_no_actor_is_absent_rather_than_mapped_to_a_wrong_one():
     """
     for absent in ("denial_of_service", "front_running", "short_addresses", "other"):
         assert absent not in CLASS_TO_DETECTOR
+
+
+# ------------------------------------------------------------------ the reach table
+
+def test_the_reach_table_reads_both_artefact_shapes():
+    """The committed artefact is a bare list; the script now writes a wrapped dict.
+
+    Re-running it costs an hour of Foundry, so the reader accepts both rather than
+    stranding the artefact the current table is generated from.
+    """
+    import json
+
+    import results_table
+
+    rows = [{"class": "reentrancy", "verdict": "actor_fires"},
+            {"class": "reentrancy", "verdict": "actor_blind"}]
+    for payload in (rows, {"run": {"jobs": 4}, "rows": rows}):
+        path = ROOT / "attackers.json"
+        original = path.read_text() if path.exists() else None
+        try:
+            path.write_text(json.dumps(payload))
+            table = results_table.reach_table()
+            assert "1 exploits demonstrated, 2 of 2 contracts decided" in table
+        finally:
+            if original is not None:
+                path.write_text(original)
+            elif path.exists():
+                path.unlink()
+
+
+def test_reach_is_measured_over_decided_contracts_only():
+    """A harness that would not compile says nothing about whether the actor can reach
+    the bug, so folding it into the denominator reports a synthesis limit as an actor
+    limit -- which is the distinction RQ2b is built on."""
+    import json
+
+    import results_table
+
+    rows = ([{"class": "reentrancy", "verdict": "actor_fires"}]
+            + [{"class": "reentrancy", "verdict": "actor_blind"}]
+            + [{"class": "reentrancy", "verdict": "compile_error"}] * 8)
+    path = ROOT / "attackers.json"
+    original = path.read_text() if path.exists() else None
+    try:
+        path.write_text(json.dumps(rows))
+        table = results_table.reach_table()
+        assert "| 50% |" in table, table      # 1 of 2 decided, not 1 of 10
+    finally:
+        if original is not None:
+            path.write_text(original)
+        elif path.exists():
+            path.unlink()

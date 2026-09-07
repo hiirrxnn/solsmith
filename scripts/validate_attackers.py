@@ -35,6 +35,7 @@ import tempfile
 import time
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -54,6 +55,17 @@ CLASS_TO_DETECTOR = {
     "bad_randomness": "weak-prng",
     "time_manipulation": "timestamp",
 }
+
+
+def _git_commit() -> str:
+    """The revision that produced the artefact, or "" when that cannot be established."""
+    try:
+        p = subprocess.run(["git", "rev-parse", "--short", "HEAD"],
+                           cwd=Path(__file__).resolve().parents[1],
+                           capture_output=True, text=True, timeout=10, check=False)
+    except OSError:
+        return ""
+    return p.stdout.strip() if p.returncode == 0 else ""
 
 
 def probe(path_str: str, vuln_class: str) -> dict:
@@ -190,7 +202,23 @@ def main() -> int:
     for v, n in Counter(r["verdict"] for r in rows).most_common():
         print(f"  {v:<22} {n}")
 
-    args.out.write_text(json.dumps(rows, indent=2))
+    # Wrapped with the parameters it ran under. An artefact that does not record its own
+    # configuration cannot be reproduced or compared: the RQ2b table drifted from this
+    # file for months and there was no way to tell from the file whether it was the run
+    # the prose described. Readers accept the bare list too, because artefacts written
+    # before this change are still committed.
+    args.out.write_text(json.dumps({
+        "run": {
+            "script": Path(__file__).name,
+            "corpus": str(args.corpus),
+            "classes": requested,
+            "limit": args.limit,
+            "jobs": args.jobs,
+            "finished_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "git_commit": _git_commit(),
+        },
+        "rows": rows,
+    }, indent=2))
     print(f"\nwrote {args.out}")
     return 0
 
