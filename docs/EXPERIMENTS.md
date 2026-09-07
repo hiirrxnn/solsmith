@@ -678,6 +678,36 @@ design decisions. `solsmith/eval/ablation.py` is the arm definitions;
 python scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy --jobs 4
 ```
 
+**Result, 31 reentrancy contracts, deterministic patcher** (`rq4/rq4-table.md`, and
+reproduced into docs/RESULTS.md):
+
+| arm | verified | unsound | conflicts | what it establishes |
+|---|---:|---:|---:|---|
+| `full` | 22 | -- | -- | baseline |
+| `no_code_rag` | 22 | -- | -- | nothing: the rule library never reads references |
+| `no_constraints` | 22 | -- | -- | 16 undecided rounds become refuted ones |
+| `no_safety_edges` | 22 | -- | -- | no effect on this class |
+| `no_planner` | 22 | -- | 22 | mechanism fires, no outcome changes |
+| `no_outer_loop` | n/c | **13** | -- | **13 refuted patches shipped** |
+| `no_symbolic` | n/c | -- | -- | nothing: T3 never fires on legacy code |
+
+Three of the six are null and two of those nulls are *structural* rather than empirical --
+the arm removes something this patcher or this corpus never exercised. Saying so beats a
+zero, which would read as "the component contributes nothing".
+
+`no_planner` is the interesting null. It selects 22 plans containing a `CONFLICTS_WITH`
+pair and changes no outcome at all, contract for contract, because
+`gas.storage_to_memory_cache` rewrites only 2 of the class's 156 functions -- so the
+pattern the planner should have dropped was never applied. RQ2 is the counterpart, on a
+contract where the patcher *can* apply both halves and the pair ships something broken
+that every detector calls repaired. Together: the mechanism is necessary and this corpus
+cannot demonstrate it.
+
+`no_outer_loop` is the one that pays. It accepts on exactly what prior work accepts on
+and ships **13 patches the full oracle refutes**, each of which compiles, passes the
+author's tests and satisfies Slither -- with a further 17 acceptances the oracle could
+not judge, held apart rather than folded in.
+
 Each arm disables exactly one mechanism, holding corpus, pattern library, patcher and
 compiler fixed. Use `--patcher deterministic`: it reproduces exactly, and the LLM arm's
 run-to-run variance (40% on verified counts, measured above) is wider than most of the

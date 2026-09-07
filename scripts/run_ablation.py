@@ -109,6 +109,22 @@ def comparable(results: dict[str, dict]) -> tuple[set[str], dict[str, str]]:
     return everywhere - set(dropped), dropped
 
 
+def identical_to(res: dict, base: dict, keep: set[str]) -> bool:
+    """Whether an arm reproduced the full system contract for contract.
+
+    A mechanism can fire loudly and cost nothing. `no_planner` selects 22 antagonistic
+    plans on the reentrancy class and changes no outcome at all, because the gas half of
+    the conflicting pair -- `gas.storage_to_memory_cache` -- rewrites only 2 of the
+    class's 156 functions, so the pattern the planner should have dropped was never
+    applied anyway. Reporting the 22 without this reads as 22 damaged contracts.
+    """
+    def key(rows):
+        return {Path(r["path"]).name: (r["stage"], r["rounds"], r["accepted"],
+                                       r["runtime_delta"])
+                for r in rows if Path(r["path"]).name in keep}
+    return key(res["rows"]) == key(base["rows"])
+
+
 def funnel_over(res: dict, keep: set[str]) -> dict[str, int]:
     """Recount an arm's funnel restricted to the comparable contracts."""
     order = ["discovered", "parsed", "compiled", "planned", "patched", "verified"]
@@ -199,7 +215,7 @@ def report(results: dict[str, dict], patcher: str) -> str:
             w(f"* `{name}` -- {why}")
         w("")
 
-    for arm in results:
+    for arm, res in results.items():
         ab, e = get_ablation(arm), effort[arm]
         if ab.needs_graph:
             w(f"* `{arm}`: **not measured.** {ab.description}")
@@ -209,9 +225,23 @@ def report(results: dict[str, dict], patcher: str) -> str:
               f"one compiles, passes the author's tests and satisfies Slither. A further "
               f"{e['unchecked']} it accepted are undecided rather than wrong.")
         if e["conflicts"]:
+            same = ("full" in results
+                    and identical_to(res, results["full"], keep))
             w(f"* `{arm}`: selected **{e['conflicts']} antagonistic plans** -- pattern "
               f"pairs the graph joins with CONFLICTS_WITH. RQ2 shows one such pair ships "
-              f"a broken contract that every detector calls repaired.")
+              f"a broken contract that every detector calls repaired."
+              + (" **None of them changed an outcome here**, contract for contract: the "
+                 "mechanism fires and does not bite, because the patcher applied only "
+                 "one half of each pair. That is a fact about the rule library, not "
+                 "about the edges -- a patcher that can act on both halves is what makes "
+                 "this arm cost something, and RQ2 is where one does."
+                 if same else ""))
+        if arm == "no_code_rag" and patcher == "deterministic":
+            w(f"* `{arm}`: **cannot differ under this patcher.** `DeterministicPatcher` "
+              f"ignores the `references` argument entirely -- it is a rule library, not a "
+              f"reader -- so removing the code layer removes an input nothing consumed. "
+              f"This arm needs `--patcher llm` to measure anything.")
+            continue
         if arm == "no_symbolic" and base_effort is not None and not base_effort["t3"]:
             w(f"* `{arm}`: **cannot differ on this corpus.** The full system reached "
               f"tier 3 on 0 accepted rounds, because `symbolic_eligible` admits only "
@@ -219,7 +249,11 @@ def report(results: dict[str, dict], patcher: str) -> str:
               f"the vulnerability for reentrancy and unchecked-call, which is most of "
               f"this corpus. The arm is sound and the corpus cannot exercise it.")
             continue
-        if base_effort is None or arm == "full":
+        if base_effort is None or arm == "full" or ab.weakens_acceptance:
+            # An acceptance-weakening arm's rejection profile shifts *because* those
+            # rounds became acceptances, which the `unsound` bullet above already says.
+            # Repeating it as "same verified count, different work" is both redundant
+            # and false -- its verified count is not the same, it is not comparable.
             continue
         # An arm can leave `verified` untouched and still change what the system spends
         # and how it fails. Retrieval filtering is the clearest case: it does not decide
