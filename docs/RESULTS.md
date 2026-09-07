@@ -376,3 +376,19 @@ them, and only running the attack refuses them.
 
 **The corpus is 0.4.x.** Conclusions about repair difficulty may not transfer to modern
 Solidity, where the compiler removes the arithmetic class outright.
+
+**Every repair here rests on sampling, not proof.** The symbolic tier concluded on
+**0** accepted rounds across both arms. That is structural rather than a solver budget:
+`symbolic_eligible` admits a function only with no loop, no external call and at most
+four repeated state reads, and for reentrancy and unchecked-call — 83 of the 143
+contracts — the external call *is* the vulnerability. Tier 3 reaches the clean modern
+contract it was demonstrated on (`bench/vault`, where its share is 1.0) and cannot reach
+historically vulnerable legacy code. `no_symbolic` therefore cannot differ from the full
+system on this corpus, which the RQ4b table states rather than scoring as a zero.
+
+**The ablation table is one class, one patcher.** RQ4b runs on the 31-contract reentrancy
+class with the rule library, because that arm reproduces exactly. Two of its seven arms
+cannot say anything under that patcher by construction, and a third — `no_planner` —
+fires 22 times without changing an outcome, because the patcher never applies the pattern
+the planner should have dropped. What generalises from it is RQ3, which asks the same
+question of both patchers over all 143 contracts and answers it the same way.
