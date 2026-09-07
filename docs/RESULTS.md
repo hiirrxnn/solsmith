@@ -302,6 +302,14 @@ than the rule library's while its mean (836 s) is nine times slower. A handful o
 contracts retry against a rate limit for many minutes. For a cost question the tail is
 the bill, so both are reported.
 
+**Caveat on the ratio.** The two arms were run at different times and the artefacts do
+not record the `--jobs` they used, so per-contract elapsed time carries some machine
+contention that cannot be subtracted. The ratio is large enough — an order of magnitude —
+that load does not explain it, and the mechanism is visible in the distribution rather
+than inferred: the model's median contract is *faster* and only its tail is slow, which
+is what waiting on an API looks like and not what contention looks like. A corpus
+artefact that recorded its own run parameters would remove the caveat entirely.
+
 **Tokens and USD are missing, and that is a wiring gap rather than a measurement one.**
 `OptimiseReport` counts prompt and completion tokens and prices them
 (`solsmith/eval/cost.py`), and `ContractRow` drops them on the way to the artefact — so

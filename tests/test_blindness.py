@@ -88,3 +88,38 @@ def test_the_committed_figures_are_what_the_chapter_quotes():
     assert b["vacuous"] == 29
     assert b["benign divergence"] == 5
     assert b["shipped"] == 139
+
+
+# ------------------------------------------------------------------ RQ6
+
+def _timed(*rows):
+    return {"rows": [{"accepted": a, "rounds": n, "seconds": sec, "reject_reasons": []}
+                     for a, n, sec in rows]}
+
+
+def test_median_and_mean_elapsed_are_reported_separately():
+    """The finding lives in the gap between them.
+
+    The model's median contract is faster than the rule library's and its mean is nine
+    times slower, because a handful retry against a rate limit for minutes. A single
+    average would hide the shape and understate the bill.
+    """
+    from results_table import cost
+
+    c = cost(_timed((1, 1, 10), (1, 1, 10), (0, 1, 1000)))
+    assert c["median_s"] == 10
+    assert c["mean_s"] == pytest.approx(340)
+
+
+def test_seconds_per_repair_is_unknown_when_nothing_verified():
+    """Not zero, and not a ZeroDivisionError."""
+    from results_table import cost
+
+    assert cost(_timed((0, 1, 10)))["s_per_repair"] is None
+
+
+def test_rounds_are_measured_over_contracts_that_reached_the_loop():
+    """A contract that never planned anything ran no rounds and is not a fast contract."""
+    from results_table import cost
+
+    assert cost(_timed((1, 3, 10), (1, 3, 10), (0, 0, 1)))["median_rounds"] == 3
