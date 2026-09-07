@@ -28,6 +28,14 @@ oracle refutes** -- patches that compile, pass the author's tests, satisfy Slith
 are still wrong. That is the correctness guarantee prior work actually offers, measured
 in the only currency that matters here, and it is a stronger result than a funnel diff.
 
+One thing `no_outer_loop` is *not*: a relabelling of the full system's equivalence
+rejections. Shipping a patch changes what the next round sees, so the two arms diverge
+after the first acceptance -- on `unchecked_low_level_calls` one contract accepted an
+early round and the rule library then had nothing left to do on the patched source,
+no-opping twelve later rounds where the full system had five reach the verifier. The
+runner checks the totals before splitting the refutations and declines to split them when
+they disagree.
+
 `no_feedback` is different again: it needs a graph and at least two passes over the same
 corpus, because a `FAILED_IN` edge written in pass one can only change retrieval in pass
 two. Running it single-pass measures nothing, which the runner says out loud rather than

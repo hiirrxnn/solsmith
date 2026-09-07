@@ -133,13 +133,27 @@ So the case for the outer loop is not the same case for both patchers. Against a
 library it is almost entirely the existential half. Against a model it is mostly the
 universal half, with a further 24 vacuous repairs that only the existential half reaches.
 
-**The identity behind this table was checked rather than assumed.** On the 31-contract
-reentrancy class, where both arms were actually run, the full system rejected 13 rounds
-on equivalence grounds and `no_outer_loop` accepted exactly 13 the oracle refutes. One
-caveat, stated because it is not zero: for a pure *optimization* round the gas gate runs
-after equivalence, so such a round might have been rejected for no gas improvement rather
-than shipped. That makes the figure an upper bound on STRICT rounds and exact on
-CONDITIONAL ones, and this corpus is almost entirely the latter.
+**What this table counts, precisely.** Of the rounds this pipeline actually ran, 34 and
+80 respectively were patches a detector-based verifier would have accepted and
+differential execution refutes. That is sound per round: each of them had passed the
+compile, the tests and the Slither delta at the moment it was judged.
+
+It is *not* the claim that a real `no_outer_loop` run ships exactly that many, and the
+difference is worth stating because measuring it exposed the gap. On the 31-contract
+reentrancy class the two agree exactly — 13 rejected on equivalence, 13 accepted and
+refuted. On the 52-contract `unchecked_low_level_calls` class they differ by three, and
+one contract accounts for all of it: `no_outer_loop` accepted an early round, which
+*changed the source*, and the rule library then had nothing left to do on the already
+patched code, so twelve later rounds no-opped where the full system had five reaching the
+verifier. Shipping a patch changes what the next round sees.
+
+So the counterfactual is not a simple relabelling of the full arm's rejections, and
+`run_ablation.py` refuses to split the refutations when the totals disagree rather than
+reporting a split computed from a broken assumption. The per-round count above does not
+depend on the counterfactual and stands either way. A second caveat, smaller: for a pure
+*optimization* round the gas gate runs after equivalence, so such a round might have been
+rejected for no gas improvement rather than shipped — an upper bound on STRICT rounds,
+exact on CONDITIONAL ones, and this corpus is almost entirely the latter.
 
 ## RQ4a — does the LLM patcher earn its place?
 
@@ -197,6 +211,11 @@ changes something it should not.
 Each arm disables exactly one mechanism, holding corpus, pattern library, patcher and
 compiler fixed. `--patcher deterministic`, so the table reproduces exactly; the LLM arm's
 run-to-run variance is wider than most of the differences here.
+
+**Confirmed on a second, larger class.** The same two arms over the 52-contract
+`unchecked_low_level_calls` class (51 comparable; one dropped for a wall-clock timeout):
+`no_outer_loop` ships **14 patches the oracle refutes** against the full system's 26
+verified. The finding is not a property of the reentrancy class.
 
 **One arm carries the result.** `no_outer_loop` accepts on what prior work accepts on —
 a clean compile, the author's tests, no new Slither finding — and **13 of its
