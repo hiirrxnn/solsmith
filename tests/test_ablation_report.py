@@ -12,7 +12,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from run_ablation import comparable, delta, effort_over, funnel_over, report
+from run_ablation import (
+    comparable,
+    delta,
+    effort_over,
+    funnel_over,
+    identical_to,
+    refutation_split,
+    report,
+)
 
 
 def _row(name, stage="verified", rounds=2, accepted=1, error="", reasons=(),
@@ -118,3 +126,73 @@ def test_no_symbolic_says_the_corpus_cannot_exercise_it_when_t3_never_fired():
         "no_symbolic": _arm([_row("a", tiers=["T2_FUZZ"])], "no_symbolic"),
     }, "deterministic")
     assert "cannot differ on this corpus" in text
+
+
+# ------------------------------------------------------------------ the headline split
+
+VACUOUS = "equivalence: exploit not closed"
+BENIGN = "equivalence: benign divergence"
+BLIND = "equivalence: actor blind (undecided)"
+
+
+def test_refutations_are_split_by_which_half_of_the_obligation_caught_them():
+    """The claim the thesis rests on, so the arithmetic behind it needs a test.
+
+    The two arms differ in exactly one thing -- whether the equivalence verdict gates
+    acceptance -- so a round the full system rejected on equivalence grounds *is* a round
+    `no_outer_loop` accepted and the oracle refutes. That identity is what lets the split
+    be reconstructed from artefacts that never recorded it.
+    """
+    full = _arm([_row("a", accepted=0, reasons=[VACUOUS]),
+                 _row("b", accepted=0, reasons=[BENIGN]),
+                 _row("c", accepted=1, reasons=[])])
+    nol = _arm([_row("a", accepted=1, unsound=1),
+                _row("b", accepted=1, unsound=1),
+                _row("c", accepted=1)])
+    split, ok = refutation_split(nol, full, {"a", "b", "c"})
+    assert ok
+    assert split == {VACUOUS: 1, BENIGN: 1}
+
+
+def test_an_undecided_rejection_is_not_counted_as_a_refutation():
+    """`actor blind` is the bucket that must never inflate this number."""
+    full = _arm([_row("a", accepted=0, reasons=[VACUOUS, BLIND])])
+    nol = _arm([_row("a", accepted=1, unsound=1, unchecked=1)])
+    split, ok = refutation_split(nol, full, {"a"})
+    assert ok, "the blind round must be excluded, leaving totals that match"
+    assert split == {VACUOUS: 1}
+
+
+def test_a_mismatch_is_reported_rather_than_papered_over():
+    """The reconstruction is sound only while the arms differ nowhere else.
+
+    If they diverge for another reason the totals stop matching, and reporting a split
+    computed from a broken assumption is worse than reporting none.
+    """
+    full = _arm([_row("a", accepted=0, reasons=[VACUOUS])])
+    nol = _arm([_row("a", accepted=3, unsound=3)])          # more unsound than rejections
+    split, ok = refutation_split(nol, full, {"a"})
+    assert not ok
+    assert split == {VACUOUS: 1}
+
+
+def test_the_split_reaches_the_rendered_table():
+    text = report({
+        "full": _arm([_row("a", accepted=0, reasons=[VACUOUS]),
+                      _row("b", accepted=0, reasons=[BENIGN])], "full"),
+        "no_outer_loop": _arm([_row("a", accepted=1, unsound=1),
+                               _row("b", accepted=1, unsound=1)], "no_outer_loop"),
+    }, "deterministic")
+    assert "1 are vacuous repairs" in text
+    assert "1 changed observable behaviour on honest input" in text
+
+
+def test_identical_to_sees_a_mechanism_that_fires_without_biting():
+    """`no_planner` selects 22 antagonistic plans and changes nothing, which is a
+    different finding from selecting none."""
+    base = _arm([_row("a"), _row("b")], "full")
+    same = _arm([_row("a", conflicts=1), _row("b", conflicts=1)], "no_planner")
+    different = _arm([_row("a", conflicts=1, accepted=0, stage="planned"),
+                      _row("b", conflicts=1)], "no_planner")
+    assert identical_to(same, base, {"a", "b"})
+    assert not identical_to(different, base, {"a", "b"})
