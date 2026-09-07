@@ -283,6 +283,31 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 The second is a statement about the *patcher*, not about the contracts, and it is the one that bites: a frontier cannot appear until the weighting moves a pattern the patcher will actually apply. Run `solsmith frontier <file>` to see which case holds -- it prints the plan per alpha and costs no Foundry time. Reporting the flat line is honest; asserting a cause this data cannot show would not be.
 <!-- END GENERATED: rq5 -->
 
+## RQ6 — what a repair costs
+
+<!-- BEGIN GENERATED: cost -->
+| arm | rounds (median) | seconds/contract, median | mean | elapsed total | seconds per verified repair |
+|---|---:|---:|---:|---:|---:|
+| deterministic | 2 | 59 | 97 | 3.9 h | **290** |
+| LLM | 2 | 41 | 836 | 33.2 h | **3064** |
+<!-- END GENERATED: cost -->
+
+**The model costs 10.6x more wall clock per verified repair**, and that compounds RQ4a
+rather than restating it: it attempts 1.6x as often, verifies 19% fewer, and each one it
+does verify took ten times as long to obtain.
+
+`seconds` is elapsed time inside a worker rather than CPU time, and for the LLM arm most
+of it is spent waiting on the API — which is why its median contract (41 s) is *faster*
+than the rule library's while its mean (836 s) is nine times slower. A handful of
+contracts retry against a rate limit for many minutes. For a cost question the tail is
+the bill, so both are reported.
+
+**Tokens and USD are missing, and that is a wiring gap rather than a measurement one.**
+`OptimiseReport` counts prompt and completion tokens and prices them
+(`solsmith/eval/cost.py`), and `ContractRow` drops them on the way to the artefact — so
+no corpus run has a token column and USD cannot be derived for one. Closing it needs one
+field and a re-run of the LLM arm, which needs quota.
+
 ## A note on the committed artefacts
 
 Every artefact in this repository predates one pipeline change: `optimise` now also

@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import statistics
 import sys
 from collections import Counter
 from pathlib import Path
@@ -139,6 +140,33 @@ def blindness(d: dict) -> dict:
             "share": sum(refuted.values()) / shipped if shipped else 0.0}
 
 
+def cost(d: dict) -> dict:
+    """RQ6's measurable half: rounds to convergence and elapsed time per contract.
+
+    Tokens are not here because `run_corpus` does not record them -- `OptimiseReport`
+    counts them and the row that reaches the artefact drops them, so no corpus run has a
+    token column and USD cannot be derived for one. That is the remaining half of RQ6 and
+    it is a wiring gap, not a measurement one.
+
+    `seconds` is elapsed time inside a worker, not CPU time: for the LLM arm most of it is
+    spent waiting on the API, which is why its median and mean are an order of magnitude
+    apart. The median is the typical contract and the mean carries the tail; both are
+    reported because for a cost question the tail is the bill.
+    """
+    rows = d["rows"]
+    reached = [r for r in rows if r["rounds"]] or rows
+    secs = [r["seconds"] for r in rows]
+    verified = sum(r["accepted"] for r in rows)
+    return {
+        "n": len(rows),
+        "median_rounds": statistics.median(r["rounds"] for r in reached),
+        "median_s": statistics.median(secs),
+        "mean_s": statistics.mean(secs),
+        "total_h": sum(secs) / 3600,
+        "s_per_repair": sum(secs) / verified if verified else None,
+    }
+
+
 BEGIN = "<!-- BEGIN GENERATED: {} -->"
 END = "<!-- END GENERATED: {} -->"
 
@@ -184,6 +212,17 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
                         f"| **{b['refuted']}** ({b['share']:.0%}) | {b['vacuous']} "
                         f"| {b['benign divergence']} |")
         out["blindness"] = "\n".join(rows)
+
+        header = ("| arm | rounds (median) | seconds/contract, median | mean "
+                  "| elapsed total | seconds per verified repair |")
+        rows = [header, "|---|---:|---:|---:|---:|---:|"]
+        for name, d in live.items():
+            c = cost(d)
+            per = "n/a" if c["s_per_repair"] is None else f"**{c['s_per_repair']:.0f}**"
+            rows.append(f"| {DISPLAY.get(name, name)} | {c['median_rounds']:.0f} "
+                        f"| {c['median_s']:.0f} | {c['mean_s']:.0f} "
+                        f"| {c['total_h']:.1f} h | {per} |")
+        out["cost"] = "\n".join(rows)
 
         stats = {n: arm_stats(d) for n, d in live.items()}
         # Bold the leader in each column, the usual convention -- and note it lands on
@@ -243,7 +282,7 @@ def imported_block(name: str) -> str:
 
 DOCS: dict[Path, tuple[str, ...]] = {
     Path("docs/RESULTS.md"): ("funnel", "per_class", "arms", "rejections", "blindness",
-                              "rq4", "rq5"),
+                              "cost", "rq4", "rq5"),
     # EXPERIMENTS.md is a lab notebook and most of its tables are history that should
     # stay as it was recorded. Only the section that calls itself the *current* result is
     # generated; its headline said 41 verified against an artefact reading 48.

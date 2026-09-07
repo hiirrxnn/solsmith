@@ -776,6 +776,18 @@ Tokens and USD per contract, rounds to convergence, wall clock. Run the primary
 configuration on an open-weight model; Heimdallr's result on GPT-oss-120B is the
 precedent for claiming proprietary models are not required.
 
+**Half of it is measured and in docs/RESULTS.md.** Rounds to convergence: a median of 2
+in both arms. Elapsed time: the model costs **10.6x more per verified repair** (3,064 s
+against 290 s), which compounds RQ4a rather than restating it -- more attempts, fewer
+repairs, and ten times as long for each one obtained. Its median contract is *faster*
+than the rule library's and its mean is nine times slower, because a handful retry
+against a rate limit for minutes; for a cost question the tail is the bill.
+
+The token and USD half is blocked on one field. `OptimiseReport` counts prompt and
+completion tokens and `eval/cost.py` prices them, and `ContractRow` drops them on the way
+to the artefact -- so no corpus run has a token column. Closing that needs a re-run of
+the LLM arm, which needs quota.
+
 Cost is now actually computed. `ContractResult.usd_cost` was declared, averaged into
 `Metrics.mean_usd` and printed in every row of the Pareto sweep — and never assigned, so
 the cost of a repair read `$0.00` at every α. `solsmith/eval/cost.py` prices a run from
