@@ -125,6 +125,38 @@ def identical_to(res: dict, base: dict, keep: set[str]) -> bool:
     return key(res["rows"]) == key(base["rows"])
 
 
+# The equivalence buckets `_bucket` produces, in the order they are worth reading.
+_REFUTING = ("equivalence: benign divergence", "equivalence: exploit not closed")
+
+
+def refutation_split(res: dict, base: dict, keep: set[str]) -> tuple[dict[str, int], bool]:
+    """How the oracle refuted what `no_outer_loop` shipped, and whether it adds up.
+
+    The two arms differ in exactly one thing: whether the equivalence verdict gates
+    acceptance. So a round the full system rejected *on equivalence grounds* is precisely
+    a round this arm accepted and the oracle refutes -- the same round, read twice. That
+    identity is what lets the split be reconstructed from the committed artefacts instead
+    of needing a new field and a re-run, and the caller checks it rather than assuming
+    it: the totals must match, and a mismatch means the arms diverged somewhere else and
+    the split cannot be trusted.
+
+    The distinction is the whole thesis in one column. `benign divergence` is caught by
+    the universal half of CONDITIONAL equivalence, which prior work could in principle
+    check. `exploit not closed` is caught only by the existential half -- the patch is
+    behaviour-preserving, the detector is quiet, and the adversary still wins -- and no
+    prior repair system asserts it.
+    """
+    unsound = sum(r.get("unsound", 0) for r in res["rows"]
+                  if Path(r["path"]).name in keep)
+    touched = {Path(r["path"]).name for r in res["rows"]
+               if Path(r["path"]).name in keep and r.get("unsound")}
+    split: Counter[str] = Counter()
+    for r in base["rows"]:
+        if Path(r["path"]).name in touched:
+            split.update(x for x in r["reject_reasons"] if x in _REFUTING)
+    return dict(split), sum(split.values()) == unsound
+
+
 def funnel_over(res: dict, keep: set[str]) -> dict[str, int]:
     """Recount an arm's funnel restricted to the comparable contracts."""
     order = ["discovered", "parsed", "compiled", "planned", "patched", "verified"]
@@ -224,6 +256,20 @@ def report(results: dict[str, dict], patcher: str) -> str:
             w(f"* `{arm}`: shipped **{e['unsound']} patches the oracle refutes**. Every "
               f"one compiles, passes the author's tests and satisfies Slither. A further "
               f"{e['unchecked']} it accepted are undecided rather than wrong.")
+            if "full" in results:
+                split, consistent = refutation_split(res, results["full"], keep)
+                if consistent and split:
+                    vacuous = split.get("equivalence: exploit not closed", 0)
+                    benign = split.get("equivalence: benign divergence", 0)
+                    w(f"  * **{vacuous} are vacuous repairs** -- behaviour-preserving, "
+                      f"detector silent, adversary still winning. Only the existential "
+                      f"half of CONDITIONAL equivalence refuses these, and no prior "
+                      f"repair system asserts it.")
+                    w(f"  * {benign} changed observable behaviour on honest input, which "
+                      f"the universal half catches.")
+                elif split:
+                    w("  * (the two arms diverged beyond the acceptance gate, so the "
+                      "refutations cannot be split from these artefacts)")
         if e["conflicts"]:
             same = ("full" in results
                     and identical_to(res, results["full"], keep))

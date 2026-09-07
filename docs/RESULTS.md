@@ -154,6 +154,20 @@ passes the tests, and satisfies the detector. That is the correctness guarantee 
 detector-based verifier offers, priced on 31 contracts nobody chose, and it is RQ3's
 question answered against this system's own output.
 
+**Ten of the thirteen are vacuous repairs**, and that is the number this thesis exists
+to produce. They are behaviour-preserving, the detector is silent, and the adversary
+still drains the contract — so every check short of running the attack passes them. Only
+the existential half of the obligation, `∃x ∈ Adversarial. C(x) ≠ C'(x)`, refuses them,
+and no prior repair system asserts it. The remaining three changed observable behaviour
+on honest input, which the universal half catches and which a sufficiently careful prior
+system could also have caught.
+
+The split is reconstructed rather than transcribed: the two arms differ in exactly one
+thing, whether the equivalence verdict gates acceptance, so a round the full system
+rejected on equivalence grounds *is* a round this arm accepted and the oracle refutes.
+`run_ablation.py` checks that identity holds before reporting the split, and says it
+cannot be trusted if the totals disagree.
+
 **Two arms cannot say anything under this patcher, and the table says so rather than
 scoring them zero.** `no_code_rag` removes an input the rule library never reads;
 `no_symbolic` removes a tier that never fires on legacy code, because `symbolic_eligible`
@@ -193,9 +207,11 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 `vs full` is the change in verified repairs against the complete system. `n/c` means **not comparable**: that arm checks less, so its `verified` column counts a weaker claim and the honest number is `unsound` instead -- patches it accepted that the full oracle **refutes**. `undecided` is held apart from that and never folded into it: those are patches the oracle could not judge, usually because no actor could exploit the original, and calling them refutations would let infrastructure failure inflate the finding.
 
 * `no_code_rag`: **cannot differ under this patcher.** `DeterministicPatcher` ignores the `references` argument entirely -- it is a rule library, not a reader -- so removing the code layer removes an input nothing consumed. This arm needs `--patcher llm` to measure anything.
-* `no_constraints`: same verified count, different work -- +1 attempted rounds; equivalence: actor blind (undecided) -16; equivalence: exploit not closed +16.
+* `no_constraints`: same verified count, different work -- +1 attempted rounds; equivalence: exploit not closed +16; equivalence: actor blind (undecided) -16.
 * `no_planner`: selected **22 antagonistic plans** -- pattern pairs the graph joins with CONFLICTS_WITH. RQ2 shows one such pair ships a broken contract that every detector calls repaired. **None of them changed an outcome here**, contract for contract: the mechanism fires and does not bite, because the patcher applied only one half of each pair. That is a fact about the rule library, not about the edges -- a patcher that can act on both halves is what makes this arm cost something, and RQ2 is where one does.
 * `no_outer_loop`: shipped **13 patches the oracle refutes**. Every one compiles, passes the author's tests and satisfies Slither. A further 17 it accepted are undecided rather than wrong.
+  * **10 are vacuous repairs** -- behaviour-preserving, detector silent, adversary still winning. Only the existential half of CONDITIONAL equivalence refuses these, and no prior repair system asserts it.
+  * 3 changed observable behaviour on honest input, which the universal half catches.
 * `no_symbolic`: **cannot differ on this corpus.** The full system reached tier 3 on 0 accepted rounds, because `symbolic_eligible` admits only functions with no loop and no external call -- and the external call is the vulnerability for reentrancy and unchecked-call, which is most of this corpus. The arm is sound and the corpus cannot exercise it.
 <!-- END GENERATED: rq4 -->
 
@@ -230,6 +246,30 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 
 The second is a statement about the *patcher*, not about the contracts, and it is the one that bites: a frontier cannot appear until the weighting moves a pattern the patcher will actually apply. Run `solsmith frontier <file>` to see which case holds -- it prints the plan per alpha and costs no Foundry time. Reporting the flat line is honest; asserting a cause this data cannot show would not be.
 <!-- END GENERATED: rq5 -->
+
+## A note on the committed artefacts
+
+Every artefact in this repository predates one pipeline change: `optimise` now also
+retrieves CONTRACT-scoped patterns, which it never did before (docs/BUILD_ORDER.md).
+What that moves was measured rather than assumed, by re-running the reentrancy class
+either side of the change:
+
+| | before | after |
+|---|---:|---:|
+| funnel, every stage | 31/29/29/29/22/22 | **identical** |
+| verified, exploits closed, findings resolved | 22 / 22 / 5 | **identical** |
+| every equivalence rejection bucket | 17 / 10 / 3 | **identical** |
+| `patcher no-op` | 33 | **47** |
+
+The deterministic patcher carries no rule for any of the three contract-scoped patterns,
+so each new round is a no-op: `rounds` and `patcher no-op` rise together and
+`attempts = rounds - no-op` does not move. Verified counts and survival rates are
+therefore unaffected, and the only stale figure anywhere in this chapter is a raw no-op
+count that is not quoted in any claim.
+
+The LLM arm cannot be re-run without API quota, which is exactly why this was worth
+measuring instead of assuming: had the change moved `attempts`, the two arms of RQ4a
+would no longer be comparable and the table could not have been left standing.
 
 ## Threats to validity
 
