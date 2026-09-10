@@ -88,8 +88,19 @@ class ConstrainedRetriever:
         double, since a rewrite's payoff is compiler-version sensitive (a point neither
         SCPatcher's GUF nor GasAgent's flat library captures at all).
         """
-        if self.store is None:
+        def seeded() -> tuple[float, int]:
+            """The measured calibration, or a plain zero when none is committed.
+
+            Reached from three places, and it used to be reachable from one. A graph is
+            *additional* evidence, so an empty one must leave the priors standing --
+            otherwise attaching Neo4j silently deletes the only measurements the system
+            has, which on this library means `gas.storage_to_memory_cache` at (121.99, 3)
+            going to zero and the gas half of the objective going quiet with it.
+            """
             return self.priors.score(pattern_id, solc) if self.priors else (0.0, 0)
+
+        if self.store is None:
+            return seeded()
         with self.store.session() as s:
             rows = s.run(
                 """MATCH (i:Instance)-[e:EVIDENCE_FOR]->(p:Pattern {id:$pid})
@@ -98,7 +109,7 @@ class ConstrainedRetriever:
                 pid=pattern_id,
             ).data()
         if not rows:
-            return 0.0, 0
+            return seeded()
         weighted: list[float] = []
         for r in rows:
             if r["d"] is None:
@@ -106,7 +117,9 @@ class ConstrainedRetriever:
             w = 2.0 if r["v"] and r["v"].startswith(solc.rsplit(".", 1)[0]) else 1.0
             weighted.extend([-float(r["d"])] * int(w))
         if not weighted:
-            return 0.0, 0
+            # Rows exist but carry no delta -- an Instance written before its gas
+            # measurement landed. That is absence of evidence, not evidence of nothing.
+            return seeded()
         weighted.sort()
         median = weighted[len(weighted) // 2]
         return median * math.log1p(len(rows)), len(rows)
