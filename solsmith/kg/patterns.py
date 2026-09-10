@@ -79,6 +79,19 @@ def validate(patterns: list[Pattern], preconds: list[Precondition],
     pid = {p.id for p in patterns}
     cid = {c.id for c in preconds}
     sid = {s.id for s in props}
+    # Every precondition must have a registered evaluator. Without this the failure is
+    # silent and doubly damaging: `active_preconditions` cannot evaluate it, so the
+    # precondition reads as *false*, S1 stops filtering on it, and the same set is the
+    # context key for contextual negative feedback -- so failures get attached to a
+    # context that does not describe the function they happened in.
+    from ..retrieval.constraints import REGISTRY
+
+    for c in preconds:
+        if c.evaluator not in REGISTRY:
+            errs.append(
+                f"{c.id}: no evaluator registered for {c.evaluator!r} -- it would read "
+                f"as false everywhere, silently disabling the filter that uses it")
+
     for p in patterns:
         for r in p.requires:
             if r not in cid:
@@ -95,6 +108,23 @@ def validate(patterns: list[Pattern], preconds: list[Precondition],
         for r in p.conflicts_with + p.enables + p.subsumes:
             if r not in pid:
                 errs.append(f"{p.id}: unknown pattern {r}")
+        # CONFLICTS_WITH means "mutually exclusive in one round", and mutual exclusion is
+        # symmetric by definition. `gas.immutable_or_constant` was named by
+        # `vuln.unguarded_initializer` and did not name it back -- you cannot both add an
+        # initializer that writes state after construction and promote that state to
+        # `immutable`, so the relation holds both ways and only one direction said so.
+        #
+        # `_feasible` happens to catch it regardless, because it tests every member of a
+        # subset against its own conflict list, so nothing was mis-planned. What breaks is
+        # everything that reads the *graph*: `MATCH (a)-[:CONFLICTS_WITH]->(b)` is
+        # directed, so a query starting from the gas pattern finds nothing, and a figure
+        # drawn from the graph shows a one-way arrow for a symmetric relation.
+        for c in p.conflicts_with:
+            other = next((o for o in patterns if o.id == c), None)
+            if other is not None and p.id not in other.conflicts_with:
+                errs.append(
+                    f"{p.id}: conflicts_with {c}, which does not name it back -- mutual "
+                    f"exclusion is symmetric, so declare it on both")
         if p.family is PatternFamily.GAS and p.equivalence_mode is not EquivalenceMode.STRICT:
             errs.append(f"{p.id}: gas patterns must require STRICT equivalence")
         if p.family is PatternFamily.VULN and p.equivalence_mode is not EquivalenceMode.CONDITIONAL:

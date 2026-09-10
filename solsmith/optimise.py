@@ -535,6 +535,24 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                         equivalence_tier=outcome.tier,
                         source_repo=str(source_path),
                     )
+            except RuntimeError as exc:
+                # A measurement that cannot be taken on *this patch* rejects the round,
+                # not the contract. `_inspect_creation_cost` raises when `forge inspect`
+                # exits non-zero on the patched source, and nothing caught it, so the
+                # exception left `optimise` entirely and the corpus runner filed the
+                # whole contract as a crash -- discarding the rounds that had already
+                # succeeded and the baseline it had already measured.
+                #
+                # Latent until the inheritance fix, which is the point. That change gave
+                # these contracts more rounds, and one of the new ones produced a patch
+                # forge would not inspect; two contracts that had reached `planned` in
+                # every previous run became `compiled` with a RuntimeError. A per-round
+                # failure that can destroy a contract's whole result is a fragility
+                # whatever surfaces it.
+                outcome.reason = f"measurement failed on the patch: {exc}"[:300]
+                src.write_text(before_source)
+                forge.build()
+                _record_failure(store, ab, plan.pattern_ids, retrieval, outcome.reason)
             except _Reject:
                 src.write_text(before_source)
                 forge.build()

@@ -236,6 +236,11 @@ def _bucket(reason: str) -> str:
         ("tests regressed", "tests"),
         ("introduced a finding", "new finding"),
         ("no gas improvement", "no gas win"),
+        # Its own bucket, not "other". This is the toolchain declining to measure a
+        # patch -- `forge inspect` exiting non-zero on the patched source -- which is
+        # neither a fault in the patch nor a verdict about it, and lumping it with
+        # "other" makes an infrastructure limit read as an unclassified rejection.
+        ("measurement failed", "measurement failed"),
     ):
         if needle in r:
             return label

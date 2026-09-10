@@ -18,6 +18,7 @@ import json
 import shutil
 import subprocess
 import sys
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -106,9 +107,51 @@ def _key(finding: dict) -> tuple:
     return (finding.get("check"), where)
 
 
+def _keyed(findings: list[dict]) -> dict[tuple, dict]:
+    """Findings by key, with an occurrence index so co-located ones stay distinct.
+
+    `_key` is `(check, enclosing function)` and deliberately carries no line numbers,
+    which the patch itself shifts. The cost was multiplicity: a function with three
+    `unchecked-send` findings had one key, so `{_key(f): f for f in findings}` kept the
+    last and silently discarded two. Measured over five corpus contracts, **55 of 216
+    findings (25%) collapsed** -- `BECToken.sol` lost 13 of 27, and
+    `king_of_the_ether_throne.sol` folded three distinct `unchecked-send` findings in
+    `claimThrone` into one.
+
+    Both halves of the delta were wrong as a result, and one of them unsoundly:
+
+      * `resolved` undercounts. Fixing one of three co-located findings leaves the key
+        present, so it reports zero resolved; fixing all three reports one.
+      * `introduced` can **miss a real regression**. A patch that adds a second
+        `unchecked-send` to a function that already has one produces a key that is
+        already in `before`, so it lands in `unchanged` and `has_regression` stays False.
+        Tier 1 then passes a patch that introduced the very class of bug it is meant to
+        catch.
+
+    The index rather than the node text. Slither's second element is the offending
+    expression -- `msg.sender.send(valuePaid)` -- which distinguishes these three
+    perfectly and is line-free, but it is *patch-sensitive*: renaming a local turns one
+    finding into a resolved-plus-introduced pair, and reports a repair that did not
+    happen. An occurrence index is stable under any edit that does not change how many
+    findings of that kind the function has, which is exactly the property the delta needs.
+
+    It does mean identity within a group is positional: resolving the first of three is
+    recorded as the third going away. The dicts in `resolved` are then the wrong member
+    of an interchangeable group, and the counts -- which is what `has_regression`,
+    `repair_confirmed` and every reported figure use -- are right.
+    """
+    out: dict[tuple, dict] = {}
+    seen: Counter = Counter()
+    for f in findings:
+        base = _key(f)
+        out[(*base, seen[base])] = f
+        seen[base] += 1
+    return out
+
+
 def security_delta(before: list[dict], after: list[dict]) -> SlitherDelta:
-    b = {_key(f): f for f in before}
-    a = {_key(f): f for f in after}
+    b = _keyed(before)
+    a = _keyed(after)
     return SlitherDelta(
         introduced=[a[k] for k in a.keys() - b.keys()],
         resolved=[b[k] for k in b.keys() - a.keys()],

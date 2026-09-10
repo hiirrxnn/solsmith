@@ -188,9 +188,18 @@ def active_preconditions(preconds, facts: FunctionFacts) -> set[str]:
     """
     out = set()
     for c in preconds:
-        try:
-            if evaluate(c.id, c.evaluator, c.params, facts):
-                out.add(c.id)
-        except KeyError:
-            continue
+        # Deliberately not caught. An unregistered evaluator used to be swallowed here
+        # and the precondition simply left out of the set, which turns "this cannot be
+        # evaluated" into "this is false" -- and both readers of that set take real
+        # damage from the substitution. S1 stops filtering, so a pattern is offered on a
+        # function that cannot host it; and `active_preconditions` is the *context key*
+        # for `record_failure`, so the contextual blacklist attaches failures to the
+        # wrong context and penalises the pattern where it was never tried.
+        #
+        # `validate()` now refuses a precondition whose evaluator is not registered, so
+        # this should be unreachable; it stays as the backstop for a library loaded
+        # without validation, and a loud stop beats a filter that quietly stopped
+        # filtering.
+        if evaluate(c.id, c.evaluator, c.params, facts):
+            out.add(c.id)
     return out

@@ -265,14 +265,20 @@ def provenance_warning(arms: dict[str, dict | None]) -> str:
     has no commit at all, which is itself worth flagging: unknown is not the same as
     matching.
     """
-    seen: dict[str, str] = {}
+    seen: dict[str, tuple[str, str]] = {}
     for name, payload in arms.items():
         if not isinstance(payload, dict):
             continue
-        seen[name] = (payload.get("run") or {}).get("git_commit", "") or "unknown"
-    if len(set(seen.values())) <= 1:
+        run = payload.get("run") or {}
+        # The digest, not the commit. A commit that touched only docs, tests or a
+        # reporting script leaves the pipeline identical, and flagging arms that agree
+        # teaches a reader to ignore the banner that matters. `pipeline_digest` hashes
+        # exactly what a worker re-imports.
+        seen[name] = (run.get("pipeline_digest", "") or "unknown",
+                      run.get("git_commit", "") or "unknown")
+    if len({d for d, _ in seen.values()}) <= 1:
         return ""
-    detail = ", ".join(f"`{a}` at {c}" for a, c in sorted(seen.items()))
+    detail = ", ".join(f"`{a}` at {c} (pipeline {d})" for a, (d, c) in sorted(seen.items()))
     return (
         "> **These arms were measured on different revisions** — " + detail + ". Rows "
         "that put two arms side by side are comparisons, and a comparison needs the same "

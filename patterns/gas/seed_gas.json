@@ -105,7 +105,9 @@
       "statevar_write_once"
     ],
     "may_violate": [],
-    "conflicts_with": [],
+    "conflicts_with": [
+      "vuln.unguarded_initializer"
+    ],
     "rewrite_hint": "Breaks any upgradeability pattern that expects the slot to be settable post-deploy; check for proxy/initializer usage first.",
     "tags": [
       "storage",

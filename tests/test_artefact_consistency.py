@@ -125,12 +125,13 @@ def test_a_mismatched_pair_is_flagged():
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
     from results_table import provenance_warning
 
-    same = {"deterministic": {"run": {"git_commit": "abc1234"}},
-            "llm": {"run": {"git_commit": "abc1234"}}}
-    assert provenance_warning(same) == "", "matching revisions must produce no banner"
+    same = {"deterministic": {"run": {"git_commit": "abc1234", "pipeline_digest": "dd"}},
+            "llm": {"run": {"git_commit": "zzz9999", "pipeline_digest": "dd"}}}
+    assert provenance_warning(same) == "", (
+        "same pipeline, different commits: a docs-only commit must not fire the banner")
 
-    differing = {"deterministic": {"run": {"git_commit": "abc1234"}},
-                 "llm": {"run": {"git_commit": "def5678"}}}
+    differing = {"deterministic": {"run": {"git_commit": "abc1234", "pipeline_digest": "dd"}},
+                 "llm": {"run": {"git_commit": "def5678", "pipeline_digest": "ee"}}}
     assert "different revisions" in provenance_warning(differing)
 
 
@@ -144,7 +145,8 @@ def test_an_artefact_with_no_provenance_counts_as_unknown():
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
     from results_table import provenance_warning
 
-    mixed = {"deterministic": {"run": {"git_commit": "abc1234"}}, "llm": {"summary": {}}}
+    mixed = {"deterministic": {"run": {"git_commit": "abc1234", "pipeline_digest": "dd"}},
+             "llm": {"summary": {}}}
     warning = provenance_warning(mixed)
     assert "unknown" in warning
 
@@ -158,5 +160,6 @@ def test_a_single_arm_is_never_flagged():
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
     from results_table import provenance_warning
 
-    assert provenance_warning({"deterministic": {"run": {"git_commit": "abc1234"}}}) == ""
+    assert provenance_warning(
+        {"deterministic": {"run": {"git_commit": "abc1234", "pipeline_digest": "dd"}}}) == ""
     assert provenance_warning({"deterministic": None, "llm": None}) == ""
