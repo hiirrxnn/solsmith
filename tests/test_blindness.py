@@ -87,20 +87,28 @@ def test_the_committed_figures_are_what_the_chapter_quotes():
     is expected whenever the corpus artefact is replaced; updating them without being able
     to say which change moved them is not.
 
-    Last moved 2026-09-10, when three targeting fixes -- `select_target` choosing the
-    subject contract, `_body` following `is` clauses into a base, and `for_contract`
-    resolving inherited functions -- took verified from 48 to 60 and shipped from 139 to
-    156. `vacuous` rose with them (29 to 42): more rounds reach the oracle, and on this
-    corpus most of what reaches it is a repair that leaves the exploit open.
+    Moved twice on 2026-09-10/11, both times for a reason that can be named.
+
+    First, three targeting fixes -- `select_target` choosing the subject contract, `_body`
+    following `is` clauses into a base, and `for_contract` resolving inherited functions
+    -- took verified 48 -> 60 and shipped 139 -> 156. `vacuous` rose with them (29 -> 42):
+    more rounds reach the oracle, and on this corpus most of what reaches it is a repair
+    that leaves the exploit open.
+
+    Then two soundness fixes took verified 60 -> 63 and shipped 156 -> 170. A per-round
+    `forge inspect` failure had been raising out of `optimise` and costing the whole
+    contract, which recovered seven contracts; and `security_delta` stopped collapsing
+    co-located findings of the same check, which raises `shipped` because a function with
+    three `unchecked-send` findings is now three findings rather than one.
     """
     import json
 
     b = blindness(json.loads(ARTEFACT.read_text()))
-    assert b["verified"] == 60
-    assert b["refuted"] == 46
-    assert b["vacuous"] == 42
-    assert b["benign divergence"] == 4
-    assert b["shipped"] == 156
+    assert b["verified"] == 63
+    assert b["refuted"] == 52
+    assert b["vacuous"] == 46
+    assert b["benign divergence"] == 6
+    assert b["shipped"] == 170
     # The invariant behind the split, which is what actually needs guarding: every
     # refutation is one or the other, and nothing is counted twice.
     assert b["refuted"] == b["vacuous"] + b["benign divergence"]

@@ -45,7 +45,7 @@ figure here is a rate over a population it was not measured on.
 
 <!-- BEGIN GENERATED: funnel -->
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 116 -> patched 60 -> verified 60
+discovered 143 -> parsed 140 -> compiled 139 -> planned 123 -> patched 63 -> verified 63
 ```
 <!-- END GENERATED: funnel -->
 
@@ -60,16 +60,16 @@ third-party parser limit to the patcher.
 <!-- BEGIN GENERATED: per_class -->
 | class | n | planned | verified | rate |
 |---|---:|---:|---:|---:|
-| `unchecked_low_level_calls` | 52 | 40 | 26 | **50%** |
+| `unchecked_low_level_calls` | 52 | 43 | 28 | **54%** |
 | `reentrancy` | 31 | 28 | 22 | **71%** |
-| `access_control` | 18 | 15 | 7 | **39%** |
+| `access_control` | 18 | 16 | 8 | **44%** |
 | `arithmetic` | 15 | 14 | 5 | **33%** |
 | `bad_randomness` | 8 | 7 | 0 | 0% |
-| `denial_of_service` | 6 | 3 | 0 | 0% |
-| `front_running` | 4 | 3 | 0 | 0% |
+| `denial_of_service` | 6 | 4 | 0 | 0% |
+| `front_running` | 4 | 4 | 0 | 0% |
 | `other` | 3 | 3 | 0 | 0% |
 | `short_addresses` | 1 | 1 | 0 | 0% |
-| `time_manipulation` | 5 | 2 | 0 | 0% |
+| `time_manipulation` | 5 | 3 | 0 | 0% |
 <!-- END GENERATED: per_class -->
 
 The zeros divide into three kinds, and only one is a limitation:
@@ -114,12 +114,12 @@ delta, so a round rejected on equivalence grounds had already passed everything 
 work checks. It is a patch such a system ships.
 
 <!-- BEGIN GENERATED: blindness -->
-> **These arms were measured on different revisions** — `deterministic` at b39ef3c, `llm` at unknown. Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
+> **These arms were measured on different revisions** — `deterministic` at 3210c2b (pipeline 0e5b1321bdf8a361), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
 
 | arm | patches a detector-only verifier ships | of those, refuted | vacuous | benign divergence |
 |---|---:|---:|---:|---:|
-| deterministic | 156 | **46** (29%) | 42 | 4 |
-| LLM | 223 | **80** (36%) | 24 | 56 |
+| deterministic | 170 | **52** (31%) | 46 | 6 |
+| LLM | 199 | **96** (48%) | 30 | 66 |
 <!-- END GENERATED: blindness -->
 
 **The two patchers fail in opposite directions, and only one direction is catchable by
@@ -165,14 +165,14 @@ with no quota failures.
 <!-- BEGIN GENERATED: arms -->
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 156 | 263 | **60** | **38.5%** | 60 |
-| LLM | 223 | 58 | 39 | 17.5% | 39 |
+| deterministic | 176 | 291 | **63** | **35.8%** | 63 |
+| LLM | 201 | 65 | 35 | 17.4% | 35 |
 <!-- END GENERATED: arms -->
 
 <!-- BEGIN GENERATED: overlap -->
-> **These arms were measured on different revisions** — `deterministic` at b39ef3c, `llm` at unknown. Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
+> **These arms were measured on different revisions** — `deterministic` at 3210c2b (pipeline 0e5b1321bdf8a361), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
 
-Verified sets: **36 in common**, 24 only the rule library, 3 only the model (`0x7541b76c`, `king_of_the_ether_throne`, `simple_suicide`).
+Verified sets: **33 in common**, 30 only the rule library, 2 only the model (`0x7541b76c`, `simple_suicide`).
 <!-- END GENERATED: overlap -->
 
 **Read the LLM column as approximate.** Two runs of one class on identical code at
@@ -185,10 +185,10 @@ not its third significant figure.
 <!-- BEGIN GENERATED: rejections -->
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
-| no rule / no change | 263 | 58 |
-| undecided (actor could not exploit the original) | 50 | 104 |
-| refuted -- patch left the exploit open | 42 | 24 |
-| refuted -- behaviour changed on honest input | 4 | 56 |
+| no rule / no change | 291 | 65 |
+| undecided (actor could not exploit the original) | 55 | 67 |
+| refuted -- patch left the exploit open | 46 | 30 |
+| refuted -- behaviour changed on honest input | 6 | 66 |
 <!-- END GENERATED: rejections -->
 
 **The model's breadth is real.** No-ops fall from 199 to 58: a rule library cannot
@@ -320,12 +320,12 @@ The second is a statement about the *patcher*, not about the contracts, and it i
 ## RQ6 — what a repair costs
 
 <!-- BEGIN GENERATED: cost -->
-> **These arms were measured on different revisions** — `deterministic` at b39ef3c, `llm` at unknown. Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
+> **These arms were measured on different revisions** — `deterministic` at 3210c2b (pipeline 0e5b1321bdf8a361), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
 
 | arm | rounds (median) | seconds/contract, median | mean | elapsed total | seconds per verified repair |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 3 | 63 | 77 | 3.1 h | **184** |
-| LLM | 2 | 41 | 836 | 33.2 h | **3064** |
+| deterministic | 3 | 53 | 71 | 2.8 h | **162** |
+| LLM | 3 | 86 | 106 | 4.2 h | **433** |
 <!-- END GENERATED: cost -->
 
 **The model costs 10.6x more wall clock per verified repair**, and that compounds RQ4a

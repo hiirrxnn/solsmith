@@ -229,7 +229,7 @@ taken has to be explicit.
 
 <!-- BEGIN GENERATED: funnel -->
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 116 -> patched 60 -> verified 60
+discovered 143 -> parsed 140 -> compiled 139 -> planned 123 -> patched 63 -> verified 63
 ```
 <!-- END GENERATED: funnel -->
 
@@ -238,16 +238,16 @@ discovered 143 -> parsed 140 -> compiled 139 -> planned 116 -> patched 60 -> ver
 <!-- BEGIN GENERATED: per_class -->
 | class | n | planned | verified | rate |
 |---|---:|---:|---:|---:|
-| `unchecked_low_level_calls` | 52 | 40 | 26 | **50%** |
+| `unchecked_low_level_calls` | 52 | 43 | 28 | **54%** |
 | `reentrancy` | 31 | 28 | 22 | **71%** |
-| `access_control` | 18 | 15 | 7 | **39%** |
+| `access_control` | 18 | 16 | 8 | **44%** |
 | `arithmetic` | 15 | 14 | 5 | **33%** |
 | `bad_randomness` | 8 | 7 | 0 | 0% |
-| `denial_of_service` | 6 | 3 | 0 | 0% |
-| `front_running` | 4 | 3 | 0 | 0% |
+| `denial_of_service` | 6 | 4 | 0 | 0% |
+| `front_running` | 4 | 4 | 0 | 0% |
 | `other` | 3 | 3 | 0 | 0% |
 | `short_addresses` | 1 | 1 | 0 | 0% |
-| `time_manipulation` | 5 | 2 | 0 | 0% |
+| `time_manipulation` | 5 | 3 | 0 | 0% |
 <!-- END GENERATED: per_class -->
 
 That is with the *deterministic* patcher — a rule-based test double that is explicitly
