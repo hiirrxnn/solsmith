@@ -1,9 +1,9 @@
 {
   "run": {
     "script": "run_corpus.py",
-    "finished_utc": "2026-09-10T20:20:31+00:00",
-    "git_commit": "3210c2b",
-    "pipeline_digest": "0e5b1321bdf8a361",
+    "finished_utc": "2026-09-10T23:10:58+00:00",
+    "git_commit": "74f86fc",
+    "pipeline_digest": "00b3d59d52325486",
     "corpus": "corpus/smartbugs",
     "patcher": "deterministic",
     "ablation": "full",
@@ -48,7 +48,7 @@
       "timeout": 7,
       "slither could not parse this contract (SlitherUnavailable)": 3
     },
-    "wall_clock_s": 10220.16487812996,
+    "wall_clock_s": 8711.852894306183,
     "notes": [],
     "prompt_tokens": 0,
     "completion_tokens": 0,
@@ -60,7 +60,7 @@
       "path": "corpus/smartbugs/access_control/arbitrary_location_write_simple.sol",
       "label": "access_control",
       "stage": "compiled",
-      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-t0t27l74/project/.gas-snapshot: Error: Compilation failed\n",
+      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-rn6cupww/project/.gas-snapshot: Error: Compilation failed\n",
       "contract": "",
       "rounds": 0,
       "accepted": 0,
@@ -72,7 +72,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 13.379439115524292,
+      "seconds": 9.952345848083496,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -101,37 +101,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 30.83466911315918,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0
-    },
-    {
-      "path": "corpus/smartbugs/access_control/incorrect_constructor_name1.sol",
-      "label": "access_control",
-      "stage": "verified",
-      "error": "",
-      "contract": "Missing",
-      "rounds": 2,
-      "accepted": 1,
-      "runtime_delta": 0,
-      "deploy_delta": 18218,
-      "findings_before": 3,
-      "findings_after": 4,
-      "resolved": [],
-      "tiers": [
-        "T2_FUZZ"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "patcher no-op"
-      ],
-      "seconds": 37.23990201950073,
+      "seconds": 20.644498109817505,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -161,7 +131,37 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 37.35701513290405,
+      "seconds": 24.83707904815674,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0
+    },
+    {
+      "path": "corpus/smartbugs/access_control/incorrect_constructor_name1.sol",
+      "label": "access_control",
+      "stage": "verified",
+      "error": "",
+      "contract": "Missing",
+      "rounds": 2,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 18218,
+      "findings_before": 3,
+      "findings_after": 4,
+      "resolved": [],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op"
+      ],
+      "seconds": 24.837605953216553,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -191,7 +191,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 36.2118079662323,
+      "seconds": 22.323877096176147,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -222,7 +222,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 15.004364967346191,
+      "seconds": 9.451881885528564,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -248,7 +248,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 3.4842312335968018,
+      "seconds": 2.100332021713257,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -279,7 +279,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 40.541954040527344,
+      "seconds": 24.8835391998291,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -311,7 +311,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 38.76585412025452,
+      "seconds": 23.422991037368774,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -340,7 +340,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 17.34608006477356,
+      "seconds": 10.182029008865356,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -372,7 +372,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 44.98176908493042,
+      "seconds": 26.868173122406006,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -400,7 +400,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 18.773173809051514,
+      "seconds": 10.737359046936035,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -428,7 +428,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 52.3759651184082,
+      "seconds": 28.99822998046875,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -477,7 +477,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 152.83827304840088,
+      "seconds": 82.37695288658142,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -509,7 +509,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 101.16029000282288,
+      "seconds": 52.323431968688965,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -546,7 +546,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 32.40666389465332,
+      "seconds": 15.113170146942139,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -574,7 +574,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 24.013247966766357,
+      "seconds": 12.068388938903809,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -606,7 +606,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 145.93211102485657,
+      "seconds": 70.7314224243164,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -637,7 +637,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 104.41464924812317,
+      "seconds": 50.83107900619507,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -665,7 +665,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 59.40196132659912,
+      "seconds": 29.848968029022217,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -694,7 +694,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 22.633657217025757,
+      "seconds": 11.795289993286133,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -739,7 +739,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 258.8078100681305,
+      "seconds": 131.8137309551239,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -767,7 +767,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 55.649458169937134,
+      "seconds": 28.36445689201355,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -795,7 +795,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 21.277234315872192,
+      "seconds": 10.475505828857422,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -823,7 +823,7 @@
       "reject_reasons": [
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 56.51764917373657,
+      "seconds": 28.54377007484436,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -851,7 +851,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 53.408881187438965,
+      "seconds": 26.760070085525513,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -865,7 +865,7 @@
       "path": "corpus/smartbugs/arithmetic/overflow_simple_add.sol",
       "label": "arithmetic",
       "stage": "compiled",
-      "error": "RuntimeError: solc failed for Overflow_Add: /var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/tmpbpymaibm/Overflow_Add.sol:7:1: Error: Source file requires different compiler version (current compiler is 0.4.26+commit.4563c3fc.Darwin.appleclang - note that nightly builds are considered to be strictly",
+      "error": "RuntimeError: solc failed for Overflow_Add: /var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/tmphz97egcb/Overflow_Add.sol:7:1: Error: Source file requires different compiler version (current compiler is 0.4.26+commit.4563c3fc.Darwin.appleclang - note that nightly builds are considered to be strictly",
       "contract": "",
       "rounds": 0,
       "accepted": 0,
@@ -877,7 +877,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 8.906091928482056,
+      "seconds": 4.769463062286377,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -885,6 +885,34 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": null,
+      "conflicts_ignored": 0
+    },
+    {
+      "path": "corpus/smartbugs/arithmetic/integer_overflow_multitx_onefunc_feasible.sol",
+      "label": "arithmetic",
+      "stage": "verified",
+      "error": "",
+      "contract": "IntegerOverflowMultiTxOneFuncFeasible",
+      "rounds": 1,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 3206,
+      "findings_before": 2,
+      "findings_after": 2,
+      "resolved": [],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [],
+      "seconds": 27.515007972717285,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
       "conflicts_ignored": 0
     },
     {
@@ -906,35 +934,7 @@
         "patcher no-op",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 55.308022022247314,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0
-    },
-    {
-      "path": "corpus/smartbugs/arithmetic/integer_overflow_multitx_onefunc_feasible.sol",
-      "label": "arithmetic",
-      "stage": "verified",
-      "error": "",
-      "contract": "IntegerOverflowMultiTxOneFuncFeasible",
-      "rounds": 1,
-      "accepted": 1,
-      "runtime_delta": 0,
-      "deploy_delta": 3206,
-      "findings_before": 2,
-      "findings_after": 2,
-      "resolved": [],
-      "tiers": [
-        "T2_FUZZ"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [],
-      "seconds": 52.608741998672485,
+      "seconds": 28.800145864486694,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -964,7 +964,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 44.30629897117615,
+      "seconds": 25.251739978790283,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -994,7 +994,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 55.51071310043335,
+      "seconds": 31.71888494491577,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1028,7 +1028,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 91.59715104103088,
+      "seconds": 52.0424599647522,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1058,7 +1058,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 89.16884207725525,
+      "seconds": 50.76131796836853,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1088,7 +1088,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 20.729880809783936,
+      "seconds": 12.748983144760132,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1119,7 +1119,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 22.830885887145996,
+      "seconds": 13.168026208877563,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1148,7 +1148,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 19.94798707962036,
+      "seconds": 12.479741096496582,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1186,7 +1186,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 75.04154586791992,
+      "seconds": 46.22585916519165,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1220,7 +1220,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 68.62667608261108,
+      "seconds": 41.03364086151123,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1248,7 +1248,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 16.82741618156433,
+      "seconds": 10.902874946594238,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1276,7 +1276,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 20.978390216827393,
+      "seconds": 13.605443239212036,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1307,7 +1307,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 24.427436113357544,
+      "seconds": 15.41989517211914,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1346,7 +1346,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 82.46866202354431,
+      "seconds": 54.23524308204651,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1374,7 +1374,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 23.773573875427246,
+      "seconds": 17.491942167282104,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1400,7 +1400,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 9.733168125152588,
+      "seconds": 7.0355329513549805,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1433,7 +1433,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 25.438374757766724,
+      "seconds": 18.07198214530945,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1461,7 +1461,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 28.383074045181274,
+      "seconds": 20.886980295181274,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1495,7 +1495,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 154.90948820114136,
+      "seconds": 117.67857694625854,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1525,7 +1525,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 98.15149807929993,
+      "seconds": 78.94304513931274,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1556,7 +1556,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 32.08896994590759,
+      "seconds": 26.8266761302948,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1585,7 +1585,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 33.25512504577637,
+      "seconds": 28.28260612487793,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1593,32 +1593,6 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
-    },
-    {
-      "path": "corpus/smartbugs/bad_randomness/smart_billions.sol",
-      "label": "bad_randomness",
-      "stage": "compiled",
-      "error": "timeout: exceeded 300s",
-      "contract": "",
-      "rounds": 0,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 0,
-      "findings_after": 0,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [],
-      "seconds": 300.2416079044342,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": null,
       "conflicts_ignored": 0
     },
     {
@@ -1644,7 +1618,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 32.232699155807495,
+      "seconds": 29.66579794883728,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1652,32 +1626,6 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
-    },
-    {
-      "path": "corpus/smartbugs/denial_of_service/dos_number.sol",
-      "label": "denial_of_service",
-      "stage": "compiled",
-      "error": "timeout: exceeded 300s",
-      "contract": "",
-      "rounds": 0,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 0,
-      "findings_after": 0,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [],
-      "seconds": 300.32180619239807,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": null,
       "conflicts_ignored": 0
     },
     {
@@ -1701,7 +1649,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 133.23324537277222,
+      "seconds": 129.44274592399597,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1709,6 +1657,58 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
+      "conflicts_ignored": 0
+    },
+    {
+      "path": "corpus/smartbugs/bad_randomness/smart_billions.sol",
+      "label": "bad_randomness",
+      "stage": "compiled",
+      "error": "timeout: exceeded 300s",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "seconds": 300.27795910835266,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": null,
+      "conflicts_ignored": 0
+    },
+    {
+      "path": "corpus/smartbugs/denial_of_service/dos_number.sol",
+      "label": "denial_of_service",
+      "stage": "compiled",
+      "error": "timeout: exceeded 300s",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "seconds": 300.2770390510559,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": null,
       "conflicts_ignored": 0
     },
     {
@@ -1734,7 +1734,7 @@
         "patcher no-op",
         "equivalence: exploit not closed"
       ],
-      "seconds": 72.60897517204285,
+      "seconds": 79.65385484695435,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1765,7 +1765,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 66.14539408683777,
+      "seconds": 65.26072406768799,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1798,7 +1798,7 @@
         "patcher no-op",
         "equivalence: exploit not closed"
       ],
-      "seconds": 64.60651993751526,
+      "seconds": 60.528944969177246,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1831,7 +1831,7 @@
         "patcher no-op",
         "equivalence: exploit not closed"
       ],
-      "seconds": 65.33087015151978,
+      "seconds": 55.60216808319092,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1864,7 +1864,7 @@
         "patcher no-op",
         "equivalence: exploit not closed"
       ],
-      "seconds": 65.23681688308716,
+      "seconds": 56.18661713600159,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1894,7 +1894,7 @@
         "equivalence: exploit not closed",
         "patcher no-op"
       ],
-      "seconds": 71.15961289405823,
+      "seconds": 59.31932520866394,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1925,7 +1925,7 @@
         "equivalence: benign divergence",
         "patcher no-op"
       ],
-      "seconds": 70.04393076896667,
+      "seconds": 57.01361799240112,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1959,7 +1959,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 111.23511505126953,
+      "seconds": 92.8585889339447,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1990,7 +1990,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 68.66973495483398,
+      "seconds": 56.11778211593628,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2021,7 +2021,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 67.55519819259644,
+      "seconds": 56.35743594169617,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2052,7 +2052,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 69.44772601127625,
+      "seconds": 58.203805923461914,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2083,7 +2083,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 67.82947897911072,
+      "seconds": 57.224891901016235,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2116,7 +2116,7 @@
         "patcher no-op",
         "equivalence: exploit not closed"
       ],
-      "seconds": 72.11232995986938,
+      "seconds": 60.834213972091675,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2149,7 +2149,7 @@
         "patcher no-op",
         "equivalence: exploit not closed"
       ],
-      "seconds": 70.18359184265137,
+      "seconds": 61.37685418128967,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2180,7 +2180,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 68.14581775665283,
+      "seconds": 57.94319725036621,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2211,7 +2211,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 68.07777094841003,
+      "seconds": 58.412944316864014,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2242,7 +2242,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 68.14678192138672,
+      "seconds": 58.94000220298767,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2275,7 +2275,7 @@
         "patcher no-op",
         "equivalence: exploit not closed"
       ],
-      "seconds": 71.72047901153564,
+      "seconds": 63.51657509803772,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2306,7 +2306,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 69.55424094200134,
+      "seconds": 62.582650899887085,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2337,7 +2337,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 70.01304793357849,
+      "seconds": 63.49498105049133,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2367,7 +2367,7 @@
         "equivalence: benign divergence",
         "equivalence: benign divergence"
       ],
-      "seconds": 70.67141699790955,
+      "seconds": 64.53935408592224,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2393,7 +2393,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 7.133325099945068,
+      "seconds": 6.846930265426636,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2419,7 +2419,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 6.902130842208862,
+      "seconds": 6.841808080673218,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2447,7 +2447,7 @@
       "reject_reasons": [
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 57.80700397491455,
+      "seconds": 53.30890703201294,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2480,7 +2480,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 79.89131760597229,
+      "seconds": 73.27035903930664,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2513,7 +2513,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 79.17176008224487,
+      "seconds": 74.67265295982361,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2541,7 +2541,7 @@
       "reject_reasons": [
         "equivalence: exploit not closed"
       ],
-      "seconds": 44.60794281959534,
+      "seconds": 41.947635889053345,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2549,32 +2549,6 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
-    },
-    {
-      "path": "corpus/smartbugs/reentrancy/spank_chain_payment.sol",
-      "label": "reentrancy",
-      "stage": "compiled",
-      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-m93h4im8/project/.gas-snapshot: Error: Compilation failed\n",
-      "contract": "",
-      "rounds": 0,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 0,
-      "findings_after": 0,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [],
-      "seconds": 20.716121912002563,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": null,
       "conflicts_ignored": 0
     },
     {
@@ -2599,7 +2573,7 @@
       "reject_reasons": [
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 75.85781979560852,
+      "seconds": 71.4677209854126,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2607,6 +2581,32 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
+      "conflicts_ignored": 0
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/spank_chain_payment.sol",
+      "label": "reentrancy",
+      "stage": "compiled",
+      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-w0eo983_/project/.gas-snapshot: Error: Compilation failed\n",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "seconds": 20.355139017105103,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": null,
       "conflicts_ignored": 0
     },
     {
@@ -2632,62 +2632,7 @@
         "patcher no-op",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 76.67469787597656,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0
-    },
-    {
-      "path": "corpus/smartbugs/time_manipulation/governmental_survey.sol",
-      "label": "time_manipulation",
-      "stage": "compiled",
-      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-xdkbjj4f/project/.gas-snapshot: eploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 4.56ms (0.00ns CPU time)\n\nRan 1 test suite in 46.11ms (4",
-      "contract": "",
-      "rounds": 0,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 0,
-      "findings_after": 0,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [],
-      "seconds": 15.949198007583618,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": null,
-      "conflicts_ignored": 0
-    },
-    {
-      "path": "corpus/smartbugs/time_manipulation/ether_lotto.sol",
-      "label": "time_manipulation",
-      "stage": "planned",
-      "error": "",
-      "contract": "EtherLotto",
-      "rounds": 2,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 8,
-      "findings_after": 8,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "measurement failed",
-        "patcher no-op"
-      ],
-      "seconds": 39.674684047698975,
+      "seconds": 73.98335313796997,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2716,7 +2661,7 @@
         "equivalence: benign divergence",
         "patcher no-op"
       ],
-      "seconds": 47.09231400489807,
+      "seconds": 45.3500759601593,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2724,6 +2669,61 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
+      "conflicts_ignored": 0
+    },
+    {
+      "path": "corpus/smartbugs/time_manipulation/ether_lotto.sol",
+      "label": "time_manipulation",
+      "stage": "planned",
+      "error": "",
+      "contract": "EtherLotto",
+      "rounds": 2,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 8,
+      "findings_after": 8,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "measurement failed",
+        "patcher no-op"
+      ],
+      "seconds": 38.76957106590271,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0
+    },
+    {
+      "path": "corpus/smartbugs/time_manipulation/governmental_survey.sol",
+      "label": "time_manipulation",
+      "stage": "compiled",
+      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-3a9pryv_/project/.gas-snapshot: eploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 4.56ms (0.00ns CPU time)\n\nRan 1 test suite in 47.82ms (4",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "seconds": 17.036133289337158,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": null,
       "conflicts_ignored": 0
     },
     {
@@ -2749,7 +2749,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 77.76683592796326,
+      "seconds": 76.26003503799438,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2775,7 +2775,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 16.04116415977478,
+      "seconds": 15.513945817947388,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2803,7 +2803,7 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 20.626948833465576,
+      "seconds": 20.69215679168701,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2817,7 +2817,7 @@
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x07f7ecb66d788ab01dc93b9b71a88401de7d0f2e.sol",
       "label": "unchecked_low_level_calls",
       "stage": "compiled",
-      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-ifbm5mec/project/.gas-snapshot: s\n[FAIL: deploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 4.41ms (0.00ns CPU time)\n\nRan 1 test suite in ",
+      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-nw_njtol/project/.gas-snapshot: s\n[FAIL: deploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 4.45ms (0.00ns CPU time)\n\nRan 1 test suite in ",
       "contract": "",
       "rounds": 0,
       "accepted": 0,
@@ -2829,7 +2829,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 16.295096158981323,
+      "seconds": 16.234586238861084,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2859,7 +2859,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 58.88956594467163,
+      "seconds": 58.02481412887573,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2887,7 +2887,7 @@
       "reject_reasons": [
         "equivalence: benign divergence"
       ],
-      "seconds": 43.769761085510254,
+      "seconds": 43.40468692779541,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2919,7 +2919,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 44.18432426452637,
+      "seconds": 43.13111686706543,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2942,8 +2942,8 @@
       "findings_before": 9,
       "findings_after": 7,
       "resolved": [
-        "unchecked-lowlevel",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -2953,7 +2953,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 44.99725699424744,
+      "seconds": 43.311497926712036,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2976,8 +2976,8 @@
       "findings_before": 9,
       "findings_after": 7,
       "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -2987,7 +2987,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 45.89105415344238,
+      "seconds": 45.65486407279968,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3021,7 +3021,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 133.9527108669281,
+      "seconds": 132.73647570610046,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3056,7 +3056,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 134.03073501586914,
+      "seconds": 132.7663609981537,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3088,7 +3088,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 46.7249960899353,
+      "seconds": 46.371402978897095,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3120,7 +3120,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 47.23133587837219,
+      "seconds": 45.553723096847534,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3149,7 +3149,7 @@
         "equivalence: exploit not closed",
         "patcher no-op"
       ],
-      "seconds": 51.77109503746033,
+      "seconds": 51.42157983779907,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3177,7 +3177,7 @@
       "reject_reasons": [
         "equivalence: exploit not closed"
       ],
-      "seconds": 45.7667121887207,
+      "seconds": 45.68847298622131,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3211,7 +3211,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 46.00076198577881,
+      "seconds": 45.27717614173889,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3234,8 +3234,8 @@
       "findings_before": 10,
       "findings_after": 8,
       "resolved": [
-        "unchecked-lowlevel",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -3245,7 +3245,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 48.842689037323,
+      "seconds": 48.80445623397827,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3271,7 +3271,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 300.2239899635315,
+      "seconds": 300.288916349411,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3305,7 +3305,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 48.52588605880737,
+      "seconds": 45.191396713256836,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3339,7 +3339,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 126.06771731376648,
+      "seconds": 122.0566189289093,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3373,7 +3373,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 49.08728909492493,
+      "seconds": 44.73090577125549,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3387,7 +3387,7 @@
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x7d09edb07d23acb532a82be3da5c17d9d85806b4.sol",
       "label": "unchecked_low_level_calls",
       "stage": "compiled",
-      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-u8pkjndg/project/.gas-snapshot: \n[FAIL: deploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 5.41ms (0.00ns CPU time)\n\nRan 1 test suite in 1",
+      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-ryb81aff/project/.gas-snapshot: s\n[FAIL: deploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 4.85ms (0.00ns CPU time)\n\nRan 1 test suite in ",
       "contract": "",
       "rounds": 0,
       "accepted": 0,
@@ -3399,7 +3399,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 26.00787377357483,
+      "seconds": 18.211302042007446,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3433,7 +3433,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 57.20333003997803,
+      "seconds": 45.08701014518738,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3467,7 +3467,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 51.15493607521057,
+      "seconds": 44.29423809051514,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3493,33 +3493,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 9.185619354248047,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": null,
-      "conflicts_ignored": 0
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0x52d2e0f9b01101a59b38a3d05c80b7618aeed984.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "compiled",
-      "error": "timeout: exceeded 300s",
-      "contract": "",
-      "rounds": 0,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 0,
-      "findings_after": 0,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [],
-      "seconds": 300.4198989868164,
+      "seconds": 8.071607112884521,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3542,8 +3516,8 @@
       "findings_before": 23,
       "findings_after": 21,
       "resolved": [
-        "unchecked-lowlevel",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -3554,7 +3528,7 @@
         "measurement failed",
         "patcher no-op"
       ],
-      "seconds": 70.06209993362427,
+      "seconds": 63.52409601211548,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3562,6 +3536,32 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
+      "conflicts_ignored": 0
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0x52d2e0f9b01101a59b38a3d05c80b7618aeed984.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "compiled",
+      "error": "timeout: exceeded 300s",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "seconds": 300.26970076560974,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": null,
       "conflicts_ignored": 0
     },
     {
@@ -3580,7 +3580,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 300.31749987602234,
+      "seconds": 300.33999705314636,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3588,38 +3588,6 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": null,
-      "conflicts_ignored": 0
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0x9d06cbafa865037a01d322d3f4222fa3e04e5488.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "planned",
-      "error": "",
-      "contract": "Delta",
-      "rounds": 5,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 20,
-      "findings_after": 20,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "equivalence: actor blind (undecided)",
-        "equivalence: exploit not closed",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "seconds": 92.39963626861572,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
       "conflicts_ignored": 0
     },
     {
@@ -3652,37 +3620,7 @@
         "patcher no-op",
         "measurement failed"
       ],
-      "seconds": 105.32718014717102,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0xa1fceeff3acc57d257b917e30c4df661401d6431.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "AirDropContract",
-      "rounds": 1,
-      "accepted": 1,
-      "runtime_delta": 0,
-      "deploy_delta": 2000,
-      "findings_before": 7,
-      "findings_after": 6,
-      "resolved": [
-        "unchecked-lowlevel"
-      ],
-      "tiers": [
-        "T2_FUZZ"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [],
-      "seconds": 49.17716193199158,
+      "seconds": 94.93176817893982,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3717,7 +3655,69 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 144.67984795570374,
+      "seconds": 129.2855670452118,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0x9d06cbafa865037a01d322d3f4222fa3e04e5488.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "planned",
+      "error": "",
+      "contract": "Delta",
+      "rounds": 5,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 20,
+      "findings_after": 20,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)",
+        "equivalence: exploit not closed",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "seconds": 82.36554408073425,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0xa1fceeff3acc57d257b917e30c4df661401d6431.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "AirDropContract",
+      "rounds": 1,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 2000,
+      "findings_before": 7,
+      "findings_after": 6,
+      "resolved": [
+        "unchecked-lowlevel"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [],
+      "seconds": 41.9836962223053,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3740,16 +3740,16 @@
       "findings_before": 9,
       "findings_after": 6,
       "resolved": [
+        "unchecked-lowlevel",
         "missing-zero-check",
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ"
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 46.56176996231079,
+      "seconds": 42.15295934677124,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3772,8 +3772,8 @@
       "findings_before": 8,
       "findings_after": 6,
       "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -3783,7 +3783,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 42.35220193862915,
+      "seconds": 38.602272033691406,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3806,8 +3806,8 @@
       "findings_before": 15,
       "findings_after": 13,
       "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -3819,38 +3819,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 80.34057879447937,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0xb7c5c5aa4d42967efe906e1b66cb8df9cebf04f7.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "keepMyEther",
-      "rounds": 1,
-      "accepted": 1,
-      "runtime_delta": 0,
-      "deploy_delta": 2006,
-      "findings_before": 6,
-      "findings_after": 4,
-      "resolved": [
-        "reentrancy-eth",
-        "unchecked-lowlevel"
-      ],
-      "tiers": [
-        "T2_FUZZ"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [],
-      "seconds": 42.00558304786682,
+      "seconds": 73.23249983787537,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3883,7 +3852,38 @@
         "equivalence: exploit not closed",
         "patcher no-op"
       ],
-      "seconds": 104.1053638458252,
+      "seconds": 93.49183797836304,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0xb7c5c5aa4d42967efe906e1b66cb8df9cebf04f7.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "keepMyEther",
+      "rounds": 1,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 2006,
+      "findings_before": 6,
+      "findings_after": 4,
+      "resolved": [
+        "reentrancy-eth",
+        "unchecked-lowlevel"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [],
+      "seconds": 37.63959717750549,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3917,7 +3917,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 44.50412607192993,
+      "seconds": 38.05995297431946,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3940,8 +3940,8 @@
       "findings_before": 15,
       "findings_after": 13,
       "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -3953,7 +3953,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 86.25410509109497,
+      "seconds": 72.27850079536438,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -3989,7 +3989,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 86.0188479423523,
+      "seconds": 72.95245003700256,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -4013,15 +4013,49 @@
       "findings_after": 7,
       "resolved": [
         "missing-zero-check",
-        "unchecked-lowlevel",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ"
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 46.68743824958801,
+      "seconds": 42.39166212081909,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0xdb1c55f6926e7d847ddf8678905ad871a68199d2.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "FreeEth",
+      "rounds": 3,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 2000,
+      "findings_before": 10,
+      "findings_after": 8,
+      "resolved": [
+        "missing-zero-check",
+        "unchecked-lowlevel"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "seconds": 40.64358305931091,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -4065,41 +4099,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 179.125990152359,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0xdb1c55f6926e7d847ddf8678905ad871a68199d2.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "FreeEth",
-      "rounds": 3,
-      "accepted": 1,
-      "runtime_delta": 0,
-      "deploy_delta": 2000,
-      "findings_before": 10,
-      "findings_after": 8,
-      "resolved": [
-        "unchecked-lowlevel",
-        "missing-zero-check"
-      ],
-      "tiers": [
-        "T2_FUZZ"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "seconds": 43.20168900489807,
+      "seconds": 159.15788006782532,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -4133,7 +4133,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 43.25871419906616,
+      "seconds": 41.80613136291504,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -4156,8 +4156,8 @@
       "findings_before": 10,
       "findings_after": 8,
       "resolved": [
-        "unchecked-lowlevel",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -4167,7 +4167,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 43.05360293388367,
+      "seconds": 41.95868182182312,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -4190,16 +4190,16 @@
       "findings_before": 11,
       "findings_after": 8,
       "resolved": [
+        "unchecked-lowlevel",
         "missing-zero-check",
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ"
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 45.84929895401001,
+      "seconds": 43.57485508918762,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -4227,7 +4227,7 @@
       "reject_reasons": [
         "equivalence: exploit not closed"
       ],
-      "seconds": 49.698140144348145,
+      "seconds": 49.06810116767883,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -4262,7 +4262,7 @@
         "equivalence: exploit not closed",
         "patcher no-op"
       ],
-      "seconds": 110.20105195045471,
+      "seconds": 110.99027919769287,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -4296,7 +4296,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 48.327717781066895,
+      "seconds": 48.87719202041626,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -4336,7 +4336,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 108.78527474403381,
+      "seconds": 108.63983702659607,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -4367,7 +4367,7 @@
         "equivalence: exploit not closed",
         "patcher no-op"
       ],
-      "seconds": 114.15558671951294,
+      "seconds": 113.94102191925049,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -4393,7 +4393,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 300.29133105278015,
+      "seconds": 300.2902989387512,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -4419,7 +4419,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 10.133909940719604,
+      "seconds": 9.804011106491089,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -4449,37 +4449,7 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 59.6683132648468,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/lotto.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "planned",
-      "error": "",
-      "contract": "Lotto",
-      "rounds": 3,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 10,
-      "findings_after": 10,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: exploit not closed",
-        "patcher no-op"
-      ],
-      "seconds": 97.01032185554504,
+      "seconds": 54.39866590499878,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -4505,7 +4475,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 300.17225909233093,
+      "seconds": 300.23737382888794,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -4513,6 +4483,36 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": null,
+      "conflicts_ignored": 0
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/lotto.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "planned",
+      "error": "",
+      "contract": "Lotto",
+      "rounds": 3,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 10,
+      "findings_after": 10,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: exploit not closed",
+        "equivalence: exploit not closed",
+        "patcher no-op"
+      ],
+      "seconds": 90.51892709732056,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
       "conflicts_ignored": 0
     }
   ]

@@ -114,7 +114,7 @@ delta, so a round rejected on equivalence grounds had already passed everything 
 work checks. It is a patch such a system ships.
 
 <!-- BEGIN GENERATED: blindness -->
-> **These arms were measured on different revisions** — `deterministic` at 3210c2b (pipeline 0e5b1321bdf8a361), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
+> **These arms were measured on different revisions** — `deterministic` at 74f86fc (pipeline 00b3d59d52325486), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
 
 | arm | patches a detector-only verifier ships | of those, refuted | vacuous | benign divergence |
 |---|---:|---:|---:|---:|
@@ -170,7 +170,7 @@ with no quota failures.
 <!-- END GENERATED: arms -->
 
 <!-- BEGIN GENERATED: overlap -->
-> **These arms were measured on different revisions** — `deterministic` at 3210c2b (pipeline 0e5b1321bdf8a361), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
+> **These arms were measured on different revisions** — `deterministic` at 74f86fc (pipeline 00b3d59d52325486), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
 
 Verified sets: **33 in common**, 30 only the rule library, 2 only the model (`0x7541b76c`, `simple_suicide`).
 <!-- END GENERATED: overlap -->
@@ -358,11 +358,11 @@ The second is a statement about the *patcher*, not about the contracts, and it i
 ## RQ6 — what a repair costs
 
 <!-- BEGIN GENERATED: cost -->
-> **These arms were measured on different revisions** — `deterministic` at 3210c2b (pipeline 0e5b1321bdf8a361), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
+> **These arms were measured on different revisions** — `deterministic` at 74f86fc (pipeline 00b3d59d52325486), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
 
 | arm | rounds (median) | s/contract median | mean | elapsed | s per repair | tokens | tokens per repair | USD | USD per repair |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| deterministic | 3 | 53 | 71 | 2.8 h | **162** | 0 | 0 | $0.0000 | **$0.0000** |
+| deterministic | 3 | 46 | 61 | 2.4 h | **138** | 0 | 0 | $0.0000 | **$0.0000** |
 | LLM | 3 | 86 | 106 | 4.2 h | **433** | 609,205 | 17,406 | $0.0876 | **$0.0025** |
 <!-- END GENERATED: cost -->
 

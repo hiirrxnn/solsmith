@@ -177,7 +177,7 @@ ran every contract with no quota failures, at temperature 0.
 <!-- END GENERATED: rejections -->
 
 <!-- BEGIN GENERATED: overlap -->
-> **These arms were measured on different revisions** — `deterministic` at 3210c2b (pipeline 0e5b1321bdf8a361), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
+> **These arms were measured on different revisions** — `deterministic` at 74f86fc (pipeline 00b3d59d52325486), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
 
 Verified sets: **33 in common**, 30 only the rule library, 2 only the model (`0x7541b76c`, `simple_suicide`).
 <!-- END GENERATED: overlap -->
