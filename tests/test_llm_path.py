@@ -229,13 +229,12 @@ def test_temperature_and_limit_come_from_config():
 
 # ─────────────────────────────────────────── .env has to actually be read
 
-def test_dotenv_is_read_from_the_repo_root(tmp_path, monkeypatch):
+def test_dotenv_is_read_from_the_repo_root(monkeypatch, reloaded_config):
     """The README says `cp .env.example .env`; nothing read the result.
 
     Every setting silently fell back to its default, so the LLM patcher failed with an
     empty API key -- which reads as a credential problem rather than a wiring one.
     """
-    import importlib
     from pathlib import Path
 
     pytest.importorskip("dotenv")
@@ -247,18 +246,13 @@ def test_dotenv_is_read_from_the_repo_root(tmp_path, monkeypatch):
     env.write_text("SOLSMITH_LLM_MODEL=sentinel-model\n")
     try:
         monkeypatch.delenv("SOLSMITH_LLM_MODEL", raising=False)
-        import solsmith.config as cfg
-        importlib.reload(cfg)
-        assert cfg.CONFIG.llm.model == "sentinel-model"
+        assert reloaded_config().CONFIG.llm.model == "sentinel-model"
     finally:
         env.unlink()
-        import solsmith.config as cfg
-        importlib.reload(cfg)
 
 
-def test_a_real_environment_variable_beats_the_file(tmp_path, monkeypatch):
+def test_a_real_environment_variable_beats_the_file(monkeypatch, reloaded_config):
     """Otherwise a one-off override on the command line would be ignored."""
-    import importlib
     from pathlib import Path
 
     pytest.importorskip("dotenv")
@@ -270,13 +264,9 @@ def test_a_real_environment_variable_beats_the_file(tmp_path, monkeypatch):
     env.write_text("SOLSMITH_LLM_MODEL=from-file\n")
     try:
         monkeypatch.setenv("SOLSMITH_LLM_MODEL", "from-shell")
-        import solsmith.config as cfg
-        importlib.reload(cfg)
-        assert cfg.CONFIG.llm.model == "from-shell"
+        assert reloaded_config().CONFIG.llm.model == "from-shell"
     finally:
         env.unlink()
-        import solsmith.config as cfg
-        importlib.reload(cfg)
 
 
 # ────────────────────────────────────────────────── responses that are not patches
