@@ -29,11 +29,34 @@ def failure_context(active_precondition_ids: Iterable[str]) -> list[str]:
     return sorted(active_precondition_ids)[:1]
 
 
+def _quiet_notifications() -> None:
+    """Stop Neo4j's advisory notifications from burying the run's own output.
+
+    The driver logs a WARNING for every label or relationship type a query mentions that
+    the database has never seen. `function_context` mentions six -- CALLS, DECLARES,
+    READS, WRITES, GUARDED_BY, and the `type`/`visibility` properties -- so a graph
+    holding only the pattern layer emits several hundred words per retrieval. One
+    ablation log came to 6 MB of them around a few hundred lines of results, which is not
+    a cosmetic problem: it is the state of a partially built graph reported as if it were
+    an error, on every single call.
+
+    Scoped to `neo4j.notifications` and nothing else. The `neo4j` logger proper keeps its
+    level, so a connection failure, an auth failure or a real Cypher error is untouched --
+    suppressing those is how a database that stopped answering starts looking like a
+    database with nothing in it.
+    """
+    import logging
+
+    logging.getLogger("neo4j.notifications").setLevel(logging.ERROR)
+
+
 class GraphStore:
     def __init__(self, uri: str | None = None, user: str | None = None, password: str | None = None):
         # Imported lazily so the pure-logic modules (planner, metrics, equivalence
         # semantics) stay importable and unit-testable without a database present.
         from neo4j import GraphDatabase
+
+        _quiet_notifications()
 
         cfg = CONFIG.neo4j
         self._driver = GraphDatabase.driver(

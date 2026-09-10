@@ -126,3 +126,25 @@ def test_the_penalty_is_what_makes_the_difference_reachable_at_all():
                              gas_component=gas_component)
     crushed = _sp(CEI, security=0.9, penalty=1 / (1 + 400))
     assert p._value((crushed,)) < p._value((gas_like,))
+
+
+# ------------------------------------------------------------------ driver log noise
+
+def test_only_the_advisory_notification_logger_is_quietened():
+    """Suppressing `neo4j` wholesale would hide a database that stopped answering.
+
+    The driver logs a WARNING for every label or relationship type a query names that the
+    database has never seen, and `function_context` names six. Against a graph holding
+    only the pattern layer that is several hundred words per retrieval -- one ablation log
+    reached 6 MB of them around a few hundred lines of result. But a connection failure
+    and an empty graph must not look the same, so only `neo4j.notifications` is touched.
+    """
+    import logging
+
+    from solsmith.kg.store import _quiet_notifications
+
+    root = logging.getLogger("neo4j")
+    before = root.level
+    _quiet_notifications()
+    assert logging.getLogger("neo4j.notifications").level == logging.ERROR
+    assert root.level == before, "the driver's own logger must keep its level"
