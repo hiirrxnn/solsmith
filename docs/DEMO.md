@@ -119,6 +119,8 @@ posture and the one to lead with.
 | symptom | cause | fix |
 |---|---|---|
 | graph stages fail | Neo4j container stopped | `docker start solsmith-neo4j`, wait 40s |
+| ...and Docker is not running | Neo4j also runs natively | `/opt/homebrew/opt/neo4j/bin/neo4j start`, then `python scripts/build_kg.py` |
+| graph stages run but `function_context` is empty | only the pattern layer is seeded | `solsmith index --corpus <dir> --neo4j` builds the code layer (hours) |
 | `ServiceUnavailable` | Docker Desktop not running | `open -a Docker`, then the above |
 | LLM patcher errors | free-tier quota spent | demo with `--patcher deterministic` |
 | a shell script dies on an arm64 wheel | Intel Homebrew bash under Rosetta | scripts re-exec themselves; see `scripts/e2e.sh` |

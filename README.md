@@ -155,6 +155,32 @@ python scripts/build_kg.py --init
 python scripts/run_pipeline.py --project ./bench/vault --contract Vault
 ```
 
+**Without Docker.** Neo4j runs natively, which is worth knowing because the graph-gated
+half of this system — contextual negative feedback, `function_context` traversal, the
+`Instance` evidence layer — is silently inert when no store is attached, and "the daemon
+is not running" is an easy reason to leave it that way for months. On macOS, from the
+**arm64** Homebrew (`/opt/homebrew/bin/brew`; a Rosetta Homebrew at `/usr/local` will
+install an x86_64 JDK that works but runs the server translated):
+
+```bash
+/opt/homebrew/bin/brew install neo4j
+/opt/homebrew/opt/neo4j/bin/neo4j-admin dbms set-initial-password solsmith-dev
+/opt/homebrew/opt/neo4j/bin/neo4j start          # bolt on 7687, ~40 s to accept
+python scripts/build_kg.py                       # 16 patterns, 21 preconditions, 6 properties
+```
+
+The password has to match `Neo4jConfig`'s default or your `.env`, and
+`set-initial-password` only takes effect *before* the database is first started.
+
+`build_kg.py` seeds the **pattern layer** only. The 211,941-node figure quoted above is
+the **code layer**, which is a separate ingestion — `solsmith index --corpus <dir>
+--neo4j` — and takes hours over a real Etherscan sample. Everything in this README runs
+without it: corpus runs read the local vector index in `.kgindex`, and the code layer adds
+the graph-neighbourhood enrichment that `retrieve --neo4j` and the RAG prompt use. A graph
+holding only the pattern layer answers `function_context` with nothing, which Neo4j
+reports as a stream of "relationship type does not exist" notifications rather than an
+error.
+
 ## Cold start — resolved by measurement, not by optimism
 
 The problem below was real and is now fixed the way this section argued it should be:
