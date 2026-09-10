@@ -260,7 +260,7 @@ The single most useful diagnostic came from splitting one label in two. "Exploit
 closed" conflated *the patch did not work* with *no actor could test it*, and counting the
 second as the first charges the patcher for the actor's blind spots. Separated, the
 corpus reads **55 undecided, 46 refuted, 6 benign divergences** — the undecided bucket is
-still the largest — but re-measuring the actors in isolation puts their reach at 77%, so
+still the largest — but re-measuring the actors in isolation puts their reach at 78%, so
 that bucket is no longer evidence the actor cannot do the job. It is evidence the
 pipeline did not get the actor to it, which is a different and more tractable problem.
 

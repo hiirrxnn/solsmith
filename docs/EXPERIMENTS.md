@@ -349,7 +349,7 @@ So the honest picture is not "the verifier has never refuted a repair". It is:
 
 The first bucket is still the largest, so the honest denominator for any repair-rate
 claim is *contracts whose exploit an actor can demonstrate*, not *contracts in the
-corpus*. What that bucket means has changed, though: with reach re-measured at 77% in
+corpus*. What that bucket means has changed, though: with reach re-measured at 78% in
 isolation, an undecided round is no longer evidence that the actor cannot do the job. It
 is evidence that this pipeline did not get the actor to it. But the second bucket is not empty, and
 saying it was overstated the verifier's record. A measurement that never refutes anything
@@ -497,11 +497,11 @@ Over all 114 SmartBugs contracts in the five classes with an actor:
 |---|---:|---:|---:|---:|---:|
 | `access_control` | 18 | **11** | 6 | 1 | 65% |
 | `unchecked_low_level_calls` | 52 | **42** | 5 | 5 | 89% |
-| `reentrancy` | 31 | **24** | 5 | 2 | 83% |
+| `reentrancy` | 31 | **24** | 4 | 3 | 86% |
 | `bad_randomness` | 8 | **2** | 5 | 1 | 29% |
 | `time_manipulation` | 5 | **0** | 2 | 3 | 0% |
 
-**79 exploits demonstrated, 102 of 114 contracts decided.**
+**79 exploits demonstrated, 101 of 114 contracts decided.**
 <!-- END GENERATED: reach -->
 
 **Generated from `attackers.json`, and generating it forced the re-run that produced
@@ -512,13 +512,13 @@ had been updated by hand after the synthesis fixes described below and the artef
 never regenerated, so the table summed to 41 fires while the paragraph beneath it said 31.
 
 Re-running the script settled it, and the hand-written figures were not optimistic but
-**badly pessimistic**. Reach on `reentrancy` is 83%, not the 24% in the stale artefact or
+**badly pessimistic**. Reach on `reentrancy` is 86%, not the 24% in the stale artefact or
 the 53% the table claimed; on `unchecked_low_level_calls` it is 89%, not 34% or 49%.
 **79 exploits demonstrated where the committed artefact showed 31.** The actor work
 described below landed and nobody had measured how much.
 
 **And this reopens a question the corpus runs had seemed to settle.** The actors reach
-77% of these contracts *in isolation*, yet the full-corpus run still records 57 rounds
+78% of these contracts *in isolation*, yet the full-corpus run still records 55 rounds
 undecided because no actor could rob the original -- 41% of its attempts. The two numbers
 are measured differently and the gap between them is now the interesting quantity rather
 than reach itself: this script hands `synthesise` a finding it builds by hand and targets

@@ -394,7 +394,7 @@ would no longer be comparable and the table could not have been left standing.
 **The binding constraint is getting the actor to the bug, not the patcher and no longer
 the actor.** 57 rounds are undecided because no actor robbed the original, so the honest
 denominator for a repair-rate claim is *contracts whose exploit an actor can demonstrate*
-rather than *contracts in the corpus*. But the actors reach **77%** of these contracts
+rather than *contracts in the corpus*. But the actors reach **78%** of these contracts
 when measured in isolation (RQ2b), against a 41% undecided rate in the pipeline — and the
 two differ in how the finding is built and which contract is targeted, not in the actors.
 The gap between them is where the remaining loss is. Most of this project's measured gains — 10 verified repairs
