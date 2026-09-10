@@ -173,13 +173,26 @@ class GraphStore:
         self-improvement mechanism that a graph -- and not a JSON directory -- affords.
         """
         with self.session() as s:
-            s.run(
+            res = s.run(
                 """MATCH (p:Pattern {id:$pid})
                    MERGE (c:Precondition {id:$cid})
                    MERGE (p)-[f:FAILED_IN]->(c)
                    SET f.count = coalesce(f.count,0)+1,
-                       f.last_reason = $reason""",
+                       f.last_reason = $reason
+                   RETURN p.id AS matched""",
                 pid=pattern_id, cid=precondition_id, reason=reason,
+            ).single()
+        if res is None:
+            # A `MATCH` that finds nothing yields no rows, so every `MERGE` after it is
+            # skipped and the statement succeeds having written nothing. The asymmetry is
+            # the trap: an unknown *precondition* is created by its own MERGE, an unknown
+            # *pattern* silently drops the write. Against an unseeded graph that means the
+            # entire contextual blacklist -- the self-improvement claim over GasAgent's
+            # flat global one -- is inert, with a clean run and no signal anywhere.
+            raise KeyError(
+                f"no Pattern {pattern_id!r} in the graph, so this failure was not "
+                f"recorded. Seed it with `python scripts/build_kg.py`; if the graph is "
+                f"seeded, the id is wrong (`MATCH (p:Pattern) RETURN p.id` lists them)."
             )
 
     def failure_penalty(self, pattern_id: str, active_precondition_ids: Iterable[str]) -> float:

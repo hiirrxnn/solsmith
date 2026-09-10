@@ -94,7 +94,7 @@ class _Timeout(Exception):
 
 
 def run_one(path_str: str, patcher: str, timeout: float,
-            ablation: str = "full") -> dict:
+            ablation: str = "full", graph: bool = False) -> dict:
     """Run the pipeline on one contract. Never raises: a crash is a datum.
 
     `timeout` was accepted and never applied, so a single pathological contract could
@@ -105,6 +105,16 @@ def run_one(path_str: str, patcher: str, timeout: float,
     import signal
 
     from solsmith.optimise import optimise
+
+    # Built inside the worker: a Neo4j driver holds sockets and cannot cross a process
+    # boundary by pickle. Without a graph the pipeline runs exactly as before -- which is
+    # what every committed corpus artefact was measured with, since this runner had no
+    # way to attach one until the `no_feedback` arm needed it.
+    store = None
+    if graph:
+        from solsmith.kg.store import GraphStore
+
+        store = GraphStore()
 
     path = Path(path_str)
     row = ContractRow(path=path_str, label=label_for(path), ablation=ablation)
@@ -122,7 +132,7 @@ def run_one(path_str: str, patcher: str, timeout: float,
         report = optimise(path, patcher_kind=patcher,
                           index_path=Path(".kgindex"),
                           priors_path=Path(".ess-priors.json"),
-                          ablation=ablation)
+                          store=store, ablation=ablation)
         row.stage = "patched" if report.rounds else "compiled"
         row.contract = report.contract
         row.rounds = len(report.rounds)
@@ -182,6 +192,8 @@ def run_one(path_str: str, patcher: str, timeout: float,
         else:
             row.stage = "compiled"
     finally:
+        if store is not None:
+            store.close()
         if timeout > 0 and hasattr(signal, "SIGALRM"):
             signal.setitimer(signal.ITIMER_REAL, 0)
     row.seconds = time.time() - t0
@@ -295,6 +307,40 @@ def summarise(rows: list[dict]) -> dict:
     }
 
 
+def preflight_graph() -> None:
+    """Refuse to start against a graph that is not seeded, and say how to seed it.
+
+    Checked once here rather than discovered inside a worker. `record_failure` opens with
+    `MATCH (p:Pattern {id:$pid})`, so against an empty graph it raises per contract and
+    every row records a `KeyError` -- an infrastructure fault written into 143 result
+    rows as though each contract had caused it. The equivalent silence is worse: before
+    that `MATCH` was checked, an unseeded graph made the whole contextual blacklist inert
+    and the run looked perfect.
+
+    Compares against `load_patterns()` rather than against zero, because a graph seeded
+    from an older library is the case that produces a *partial* mismatch, which is the
+    one that would otherwise survive a smoke test.
+    """
+    from solsmith.kg.patterns import load_patterns
+    from solsmith.kg.store import GraphStore
+
+    expected = {p.id for p in load_patterns()}
+    store = GraphStore()
+    try:
+        with store.session() as s:
+            present = {r["id"] for r in s.run("MATCH (p:Pattern) RETURN p.id AS id")}
+    finally:
+        store.close()
+    missing = expected - present
+    if missing:
+        raise SystemExit(
+            f"--graph: {len(missing)} of {len(expected)} patterns are not in the graph "
+            f"({', '.join(sorted(missing)[:3])}{'...' if len(missing) > 3 else ''}). "
+            f"Run `python scripts/build_kg.py` first -- otherwise every FAILED_IN write "
+            f"fails and the feedback loop this flag exists to enable is off."
+        )
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--corpus", type=Path, required=True)
@@ -304,6 +350,9 @@ def main() -> int:
     ap.add_argument("--ablation", default="full",
                     help="RQ4 arm; see solsmith/eval/ablation.py")
     ap.add_argument("--timeout", type=float, default=300.0)
+    ap.add_argument("--graph", action="store_true",
+                    help="attach Neo4j, so FAILED_IN feedback and graph evidence are "
+                         "live (see --jobs: feedback is order-dependent)")
     ap.add_argument("--out", type=Path, default=Path("rq1.json"))
     args = ap.parse_args()
 
@@ -318,6 +367,8 @@ def main() -> int:
     # fall through to the full system and produce a duplicate column labelled as an
     # ablation, which is worse than no result.
     get_ablation(args.ablation)
+    if args.graph:
+        preflight_graph()
     print(f"running {len(files)} contracts, {args.jobs} jobs, "
           f"patcher={args.patcher}, ablation={args.ablation}\n")
     rows: list[dict] = []
@@ -325,7 +376,7 @@ def main() -> int:
     t0 = time.time()
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
         futures = {pool.submit(run_one, str(f), args.patcher, args.timeout,
-                               args.ablation): f
+                               args.ablation, args.graph): f
                    for f in files}
         for i, fut in enumerate(as_completed(futures), 1):
             row = fut.result()

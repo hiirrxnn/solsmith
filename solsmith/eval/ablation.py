@@ -39,7 +39,17 @@ they disagree.
 `no_feedback` is different again: it needs a graph and at least two passes over the same
 corpus, because a `FAILED_IN` edge written in pass one can only change retrieval in pass
 two. Running it single-pass measures nothing, which the runner says out loud rather than
-reporting a spurious zero.
+reporting a spurious zero -- `run_ablation.py` now exits non-zero on `no_feedback`
+without `--graph` instead of printing that zero.
+
+Both arms need both passes, which is not obvious: it looks as though `no_feedback` could
+be measured in one, since it writes no `FAILED_IN` edges and its second pass would see
+the same graph as its first. It would not. `optimise` also writes `Instance` and
+`EVIDENCE_FOR` on every upheld round, in *every* arm, so pass one moves the ESS evidence
+that pass two plans against. Comparing a two-pass `full` against a one-pass
+`no_feedback` would charge that difference to feedback. And `--graph` forces `--jobs 1`,
+because with four workers which contract sees which edge is a race and an ablation that
+does not reproduce measures nothing.
 
 ## There is deliberately no `no_kg` arm
 

@@ -55,11 +55,51 @@ DEFAULT_ARMS = ["full", "no_code_rag", "no_constraints", "no_safety_edges",
                 "no_planner", "no_outer_loop", "no_symbolic"]
 
 
+def wipe_feedback() -> int:
+    """Delete every FAILED_IN edge, and say how many went.
+
+    Arms have to be independent. `full` writes FAILED_IN edges as it goes, so a
+    `no_feedback` arm run afterwards would start against a graph already carrying the
+    previous arm's failures -- and `failure_penalty` reads those whatever the arm says,
+    because the read is gated on the store existing rather than on `ab.feedback`. The
+    ablation would then measure the tail of the arm before it.
+
+    Only FAILED_IN is removed. Patterns, preconditions and the code layer are the fixed
+    input to every arm, and re-seeding them between arms would be the same mistake in the
+    other direction.
+    """
+    from solsmith.kg.store import GraphStore
+
+    store = GraphStore()
+    try:
+        with store.session() as s:
+            n = s.run("MATCH ()-[f:FAILED_IN]->() RETURN count(f) AS n").single()["n"]
+            s.run("MATCH ()-[f:FAILED_IN]->() DELETE f")
+        return n
+    finally:
+        store.close()
+
+
 def run_arm(files: list[Path], arm: str, patcher: str, jobs: int,
-            timeout: float) -> dict:
+            timeout: float, graph: bool = False) -> dict:
+    """One arm over one corpus.
+
+    `graph` attaches Neo4j. It is what makes `no_feedback` measurable at all: `FAILED_IN`
+    edges are written by one contract and read by the next, so without a graph the arm
+    and the full system are the same program and the honest report is N/A.
+
+    The ordering it depends on is also why `jobs` is forced to 1 here. With four workers,
+    which contract sees which edge is a race, so two runs of the same arm need not agree
+    -- and an ablation whose result is not reproducible measures nothing. Every other arm
+    is contract-independent and parallelises safely, which is why this is not the default.
+    """
+    if graph and jobs != 1:
+        print(f"  [{arm}] --graph forces --jobs 1: feedback is order-dependent")
+        jobs = 1
     rows: list[dict] = []
     with ProcessPoolExecutor(max_workers=jobs) as pool:
-        futures = [pool.submit(run_one, str(f), patcher, timeout, arm) for f in files]
+        futures = [pool.submit(run_one, str(f), patcher, timeout, arm, graph)
+                   for f in files]
         for i, fut in enumerate(as_completed(futures), 1):
             row = fut.result()
             rows.append(row)
@@ -338,6 +378,9 @@ def main() -> int:
     ap.add_argument("--patcher", choices=["llm", "deterministic"],
                     default="deterministic")
     ap.add_argument("--timeout", type=float, default=300.0)
+    ap.add_argument("--graph", action="store_true",
+                    help="attach Neo4j so the FAILED_IN feedback loop is live; forces "
+                         "--jobs 1 because the mechanism is order-dependent")
     ap.add_argument("--out-dir", type=Path, default=Path("rq4"))
     args = ap.parse_args()
 
@@ -352,6 +395,16 @@ def main() -> int:
         print(f"no .sol files under {args.corpus}", file=sys.stderr)
         return 1
 
+    if "no_feedback" in arms and not args.graph:
+        # Printing a zero here would read as "self-improvement contributes nothing",
+        # which is a claim about the mechanism rather than about the run. Without a
+        # graph, `full` and `no_feedback` are the same program.
+        print("no_feedback needs --graph: FAILED_IN edges are written by one contract "
+              "and read by the next, so with no graph attached this arm and the full "
+              "system execute identically. Start Neo4j and re-run with --graph.",
+              file=sys.stderr)
+        return 2
+
     args.out_dir.mkdir(parents=True, exist_ok=True)
     print(f"{len(files)} contracts x {len(arms)} arms, patcher={args.patcher}\n")
 
@@ -364,7 +417,11 @@ def main() -> int:
                 results[arm] = cached
                 print(f"  [{arm:<16}] reusing {args.out_dir}/rq4-{arm}.json\n")
                 continue
-        res = run_arm(files, arm, args.patcher, args.jobs, args.timeout)
+        if args.graph:
+            dropped = wipe_feedback()
+            print(f"  [{arm:<16}] cleared {dropped} FAILED_IN edge(s) from the last arm")
+        res = run_arm(files, arm, args.patcher, args.jobs, args.timeout,
+                      args.graph)
         results[arm] = res
         # Recreated before every write, not once at startup. A sweep is hours long and
         # the directory can go away underneath it -- ours did, and an arm that had just
