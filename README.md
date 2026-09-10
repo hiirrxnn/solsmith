@@ -251,15 +251,15 @@ discovered 143 -> parsed 140 -> compiled 139 -> planned 123 -> patched 63 -> ver
 <!-- END GENERATED: per_class -->
 
 That is with the *deterministic* patcher — a rule-based test double that is explicitly
-not a contribution — so `patcher no-op` is still the dominant rejection at 199. The
-number rose from 10 to 48 without touching patch generation at all: the binding
-constraint was the verifier's ability to *pose* the adversarial question, not the
-patcher's ability to answer it.
+not a contribution — so `patcher no-op` is still the dominant rejection at 291. The
+number rose from 10 to 63 without touching patch generation at all: the binding
+constraint was the verifier's ability to *pose* the adversarial question and to pose it
+against the right contract, not the patcher's ability to answer it.
 
 The single most useful diagnostic came from splitting one label in two. "Exploit not
 closed" conflated *the patch did not work* with *no actor could test it*, and counting the
 second as the first charges the patcher for the actor's blind spots. Separated, the
-corpus reads **57 undecided, 29 refuted, 5 benign divergences** — the undecided bucket is
+corpus reads **55 undecided, 46 refuted, 6 benign divergences** — the undecided bucket is
 still the largest — but re-measuring the actors in isolation puts their reach at 77%, so
 that bucket is no longer evidence the actor cannot do the job. It is evidence the
 pipeline did not get the actor to it, which is a different and more tractable problem.
@@ -270,15 +270,22 @@ rounds where another actor robbed the original and the patch failed to stop it w
 as undecided. A verifier that never refutes anything should have read as suspicious
 rather than reassuring.
 
-**RQ4a, both arms over the same 143 contracts.** The rule-based ablation verifies 48 of
-139 attempts (**35%**); the LLM verifies 39 of 223 (**18%**). The model attempts 1.6x as
-often and repairs 19% fewer, because **56 of its 223 patches changed observable behaviour
-on honest input** while still silencing the detector — against the rule-based patcher's
-5. A system that verifies with a static analyser ships all fifty-six.
+**Rule library against the model, both arms over the same 143 contracts.** The
+rule-based patcher verifies 63 of 176 attempts (**36%**); the LLM verifies 35 of 201
+(**17%**). The model attempts 1.14x as often and repairs 44% fewer, because **66 of its
+201 patches changed observable behaviour on honest input** while still silencing the
+detector — against the rule-based patcher's 6. A system that verifies with a static
+analyser ships all sixty-six.
 
-It still earns its place: no-ops fall from 199 to 58, and two contracts verify that no
-hand-written rule reaches — including one whose state write sits inside the call's
-success branch, a shape the deterministic CEI rule correctly refuses to touch.
+An earlier revision of this file said the model "earns its place, and narrowly", on a
+verified set that was then a strict superset of the rule library's. It is not one now: 33
+contracts are common, 30 are the rule library's alone and 2 are the model's. The reversal
+is not the model getting worse — before `select_target`, the subject of a repair was
+whichever contract was declared first in the file, and a model that rewrites the whole
+file sometimes repaired the right one by accident. What the model still buys is reach:
+no-ops fall from 291 to 65, and it repairs two contracts no hand-written rule reaches,
+including one whose state write sits inside the call's success branch, a shape the
+deterministic CEI rule correctly refuses to touch.
 
 **RQ3, what a detector-based verifier would ship.** Equivalence is checked after the
 compile, the author's tests and the Slither delta, so a round rejected on equivalence

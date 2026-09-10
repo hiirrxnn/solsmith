@@ -191,16 +191,29 @@ not its third significant figure.
 | refuted -- behaviour changed on honest input | 6 | 66 |
 <!-- END GENERATED: rejections -->
 
-**The model's breadth is real.** No-ops fall from 199 to 58: a rule library cannot
-anticipate the shapes real code takes.
+**The model's breadth is real.** No-ops fall from 291 to 65: a rule library cannot
+anticipate the shapes real code takes, and five hand-written rules leave 291 of 467 rounds
+with nothing to apply.
 
-**Its faithfulness is not.** 56 of 223 attempts — **25%** — changed observable behaviour
-on honest input, against the rule library's 5. Those patches compile and they silence the
-detector. A system that verifies with a static analyser ships all fifty-six.
+**Its faithfulness is not, and the gap widened once targeting was fixed.** 66 of 201
+attempts — **33%** — changed observable behaviour on honest input, against the rule
+library's 6 of 176, which is 3.4%. Those patches compile and they silence the detector. A
+system that verifies with a static analyser ships all sixty-six.
 
 **Survival rate is the metric that follows.** More attempts is not more repairs: the model
-attempts 1.6x as often and verifies 19% fewer. A stronger model raises the denominator;
-only a more faithful one raises the ratio. Reporting repair counts hides this entirely.
+attempts 1.14x as often and verifies **44% fewer** — 35 against 63. A stronger model
+raises the denominator; only a more faithful one raises the ratio. Reporting repair counts
+hides this entirely.
+
+**Correcting the direction of an earlier claim.** These same tables previously read "the
+LLM earns its place, and narrowly", on a verified set that was a strict superset of the
+rule library's. It is not, and the reversal is not the model getting worse: before
+`select_target`, the subject of a repair was whichever contract happened to be declared
+first in the file, and a model that rewrites the whole file sometimes repaired the right
+one by accident. Pointed at the contract that actually ships, on 0.4.x code, its patches
+are refuted more often than the rule library's narrow, conservative rewrites. What the
+model still buys is reach — the 65 no-ops — and what it costs is a benign-divergence rate
+ten times higher.
 
 The two contracts only the model repairs are worth naming, because they show what the
 breadth buys. `0x7541b76c` (U_BANK) is a contract the deterministic CEI rule *declines*
