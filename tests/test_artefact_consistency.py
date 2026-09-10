@@ -163,3 +163,61 @@ def test_a_single_arm_is_never_flagged():
     assert provenance_warning(
         {"deterministic": {"run": {"git_commit": "abc1234", "pipeline_digest": "dd"}}}) == ""
     assert provenance_warning({"deterministic": None, "llm": None}) == ""
+
+
+# ------------------------------------------------------------- artefacts vs the tree
+
+def test_staleness_is_reported_against_the_current_pipeline():
+    """The cross-arm banner cannot see every arm being equally out of date.
+
+    It compares arms to each other, so two artefacts from the same stale revision agree
+    and pass. And it says nothing at all about an artefact no table pairs:
+    `attackers.json` sat at a 2026-09-07 revision through three rounds of targeting
+    fixes, feeding a reach table that read as current.
+    """
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    from results_table import ARTEFACTS, stale_artefacts
+
+    from solsmith.eval.provenance import pipeline_digest
+
+    stale = {name for name, _, _ in stale_artefacts()}
+    assert stale <= set(ARTEFACTS), "reported an artefact that is not registered"
+
+    # Whatever is *not* stale must genuinely carry this tree's digest.
+    import json
+
+    for name in set(ARTEFACTS) - stale:
+        path = Path(name)
+        if not path.exists():
+            continue
+        run = json.loads(path.read_text()).get("run") or {}
+        assert run.get("pipeline_digest") == pipeline_digest(), name
+
+
+def test_every_registered_artefact_names_how_to_rebuild_it():
+    """A staleness report that does not say what to run is a complaint."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    from results_table import ARTEFACTS
+
+    for name, how in ARTEFACTS.items():
+        assert how.startswith("scripts/"), f"{name}: {how!r} is not a runnable command"
+        script = Path(__file__).resolve().parents[1] / how.split()[0]
+        assert script.exists(), f"{name} points at {script}, which is not in the repository"
+
+
+def test_the_arms_the_tables_read_are_registered():
+    """`ARMS` and `ARTEFACTS` drifting apart is how an artefact escapes the check."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    from results_table import ARMS, ARTEFACTS
+
+    for path in ARMS.values():
+        assert str(path) in ARTEFACTS, f"{path} feeds a table but is not registered"

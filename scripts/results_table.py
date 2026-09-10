@@ -424,6 +424,60 @@ DOCS: dict[Path, tuple[str, ...]] = {
 }
 
 
+# Every committed artefact a table is drawn from, and the command that regenerates it.
+ARTEFACTS: dict[str, str] = {
+    "rq1-smartbugs-deterministic.json":
+        "scripts/run_corpus.py --corpus corpus/smartbugs --patcher deterministic",
+    "rq1-smartbugs-llm.json":
+        "scripts/run_corpus.py --corpus corpus/smartbugs --patcher llm",
+    "attackers.json":
+        "scripts/validate_attackers.py --jobs 4 --out attackers.json",
+}
+
+
+def stale_artefacts() -> list[tuple[str, str, str]]:
+    """Committed artefacts not produced by the pipeline currently in the tree.
+
+    The cross-arm banner catches two arms disagreeing with *each other*. It cannot catch
+    every arm being equally out of date, and it says nothing at all about artefacts no
+    table pairs -- `attackers.json` sat at a 2026-09-07 revision through three rounds of
+    targeting fixes, feeding a reach table that read as current, and nothing anywhere
+    said so.
+
+    Reported rather than asserted. A test that failed whenever an artefact predated the
+    working tree would fail on the first line of any pipeline change and be switched off
+    within a day; what is wanted is for the state to be *visible* when the tables are
+    regenerated, which is the moment somebody is looking.
+    """
+    from solsmith.eval.provenance import pipeline_digest
+
+    current = pipeline_digest()
+    out: list[tuple[str, str, str]] = []
+    for name, how in ARTEFACTS.items():
+        path = Path(name)
+        if not path.exists():
+            continue
+        try:
+            run = (json.loads(path.read_text()).get("run") or {})
+        except (json.JSONDecodeError, AttributeError):         # pragma: no cover
+            run = {}
+        digest = run.get("pipeline_digest", "")
+        if digest != current:
+            out.append((name, digest or "unstamped", how))
+    return out
+
+
+def report_staleness() -> None:
+    """Print which artefacts the current pipeline would no longer reproduce."""
+    stale = stale_artefacts()
+    if not stale:
+        print("all committed artefacts match the current pipeline")
+        return
+    print(f"\n{len(stale)} artefact(s) predate the pipeline in this tree:", file=sys.stderr)
+    for name, digest, how in stale:
+        print(f"  {name}  (pipeline {digest})\n      regenerate: {how}", file=sys.stderr)
+
+
 def write_or_check(arms: dict[str, dict | None], check: bool) -> int:
     blocks = render_blocks(arms)
     stale = 0
@@ -466,7 +520,12 @@ def main() -> int:
         return 1
 
     if args.write or args.check:
-        return write_or_check(arms, check=args.check)
+        rc = write_or_check(arms, check=args.check)
+        # After the tables, not before: the answer to "are these current?" is most useful
+        # next to the tables somebody just regenerated. Advisory -- it never changes the
+        # exit code, because a pipeline edit legitimately predates its re-measurement.
+        report_staleness()
+        return rc
 
     sep = " & " if args.format == "latex" else " | "
     end = r" \\" if args.format == "latex" else " |"
