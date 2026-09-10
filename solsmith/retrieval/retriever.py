@@ -41,12 +41,30 @@ SEVERITY_WEIGHT = {
 
 @dataclass
 class ScoredPattern:
+    """A candidate pattern with its measured value and its contextual discount.
+
+    `score` is the value *after* the contextual failure penalty; `gas_component` and
+    `security_component` are the raw measurements, kept unpenalised because they are what
+    the tables report and what evidence means. `penalty` is carried separately because the
+    planner needs it and cannot recover it from the other three.
+
+    That last field is the fix for a defect the `no_feedback` ablation found by returning
+    a null. `failure_penalty` was multiplied into `score`, and `PatchPlanner._value` --
+    the MWIS objective that actually selects the plan -- sums `gas_component` and
+    `security_component` and never reads `score`. So the contextual blacklist, which is
+    the claimed advance over GasAgent's flat global one, could not influence a plan at
+    all: `.score` reached only the greedy fallback (`no_planner`'s arm), the beam search
+    above 14 candidates, and the number displayed in the LLM prompt.
+    """
+
     pattern: Pattern
     score: float
     gas_component: float = 0.0
     security_component: float = 0.0
     n_evidence: int = 0
     rationale: str = ""
+    # 1.0 when no failures are on record for this pattern in this structural context.
+    penalty: float = 1.0
 
 
 @dataclass
@@ -191,10 +209,12 @@ class ConstrainedRetriever:
                 raw, n = self.empirical_saving_score(p.id, facts.solc_version)
                 g = _normalise_gas(raw)
                 sp = ScoredPattern(p, g * penalty, gas_component=g, n_evidence=n,
+                                   penalty=penalty,
                                    rationale=f"median measured saving over {n} instances")
             else:
                 sec = self.repair_efficacy_score(p, facts.solc_version)
                 sp = ScoredPattern(p, sec * penalty, security_component=sec,
+                                   penalty=penalty,
                                    rationale=f"severity={p.severity.value if p.severity else '?'}")
             scored.append(sp)
 
@@ -256,10 +276,12 @@ class ConstrainedRetriever:
                 raw, n = self.empirical_saving_score(p.id, merged.solc_version)
                 g = _normalise_gas(raw)
                 scored.append(ScoredPattern(p, g * penalty, gas_component=g, n_evidence=n,
+                                            penalty=penalty,
                                             rationale=f"contract-scoped; {n} measured instances"))
             else:
                 sec = self.repair_efficacy_score(p, merged.solc_version)
                 scored.append(ScoredPattern(p, sec * penalty, security_component=sec,
+                                            penalty=penalty,
                                             rationale="contract-scoped repair"))
         subsumed = {t for sp in scored for t in sp.pattern.subsumes}
         scored = [sp for sp in scored if sp.pattern.id not in subsumed]

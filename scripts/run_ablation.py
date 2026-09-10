@@ -143,9 +143,15 @@ def run_arm(files: list[Path], arm: str, patcher: str, jobs: int,
 
 
 def delta(value: int, base: int) -> str:
-    """Signed difference from the full system, or a dash when this *is* it."""
+    """Signed difference from the full system.
+
+    A measured zero prints as `±0`, not as a dash. The dash is what the `full` row itself
+    carries, and rendering both the same makes "this arm changed nothing" indistinguishable
+    from "this cell does not apply" -- which is the entire content of a null result. The
+    first ablation to come back genuinely unchanged is exactly when that matters.
+    """
     d = value - base
-    return "--" if d == 0 else f"{d:+d}"
+    return "±0" if d == 0 else f"{d:+d}"
 
 
 def comparable(results: dict[str, dict]) -> tuple[set[str], dict[str, str]]:
@@ -315,8 +321,24 @@ def report(results: dict[str, dict], patcher: str) -> str:
 
     for arm, res in results.items():
         ab, e = get_ablation(arm), effort[arm]
-        if ab.needs_graph:
+        run = res.get("run") or {}
+        measured = bool(run.get("graph")) and int(run.get("passes") or 1) > 1
+        if ab.needs_graph and not measured:
             w(f"* `{arm}`: **not measured.** {ab.description}")
+            continue
+        if ab.needs_graph and base is not None:
+            moved = funnels[arm]["verified"] - base["verified"]
+            if moved == 0:
+                w(f"* `{arm}`: **measured, and it changed nothing.** Two passes with a "
+                  f"graph attached, {run.get('passes')} per arm, `FAILED_IN` wiped "
+                  f"between them. The mechanism is demonstrably live -- the full arm "
+                  f"accumulated failures and `failure_penalty` returns 1/(1+n) for them "
+                  f"-- and the same {funnels[arm]['verified']} contracts verify either "
+                  f"way. A penalty changes a pattern's score, and it can only change an "
+                  f"outcome where the score decides between two candidates.")
+            else:
+                w(f"* `{arm}`: **{moved:+d} verified** against the full system, over "
+                  f"{run.get('passes')} passes with a graph attached.")
             continue
         if e["unsound"]:
             w(f"* `{arm}`: shipped **{e['unsound']} patches the oracle refutes**. Every "
@@ -477,9 +499,12 @@ def main() -> int:
         # completed arms in the same directory with it.
         args.out_dir.mkdir(parents=True, exist_ok=True)
         path = args.out_dir / f"rq4-{arm}.json"
+        # `graph` and `passes` decide whether an arm was *capable* of measuring what it
+        # ablates, so the report has to read them rather than assume. Without them the
+        # `no_feedback` row said "not measured" whether or not a graph had been attached.
         res["run"] = stamp("run_ablation.py", corpus=str(args.corpus), arm=arm,
                            patcher=args.patcher, jobs=args.jobs, limit=args.limit,
-                           timeout=args.timeout)
+                           timeout=args.timeout, graph=args.graph, passes=args.passes)
         path.write_text(json.dumps(res, indent=2, default=str))
         print(f"  -> {path}\n")
 

@@ -82,8 +82,15 @@ def test_effort_separates_attempts_from_no_ops():
     assert e["attempts"] == 3
 
 
-def test_delta_reads_as_a_dash_when_nothing_moved():
-    assert delta(22, 22) == "--"
+def test_a_measured_zero_is_not_the_baselines_dash():
+    """`±0` and `--` are different facts and used to render identically.
+
+    The `full` row carries `--` because the column does not apply to it. An arm that ran
+    and changed nothing carries `±0`. Printing both as a dash makes a null result --
+    which is the entire content of `no_feedback` on the reentrancy class -- look like a
+    cell nobody filled in.
+    """
+    assert delta(22, 22) == "±0"
     assert delta(20, 22) == "-2"
     assert delta(25, 22) == "+3"
 

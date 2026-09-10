@@ -85,9 +85,23 @@ class PatchPlanner:
 
     # ------------------------------------------------------------------ objective
     def _value(self, subset: tuple[ScoredPattern, ...]) -> float:
+        """The MWIS objective: weighted value, discounted by prior contextual failures.
+
+        `sp.penalty` is 1.0 unless this pattern has failed before in this structural
+        context, and multiplying by it here is what makes the contextual blacklist a
+        *planning* mechanism rather than a stored number. It was not here, and the
+        `no_feedback` ablation returned a null because of it: `failure_penalty` was
+        multiplied into `ScoredPattern.score`, this function reads the two components
+        instead, and `score` reached only `_greedy`, `_beam` and the LLM prompt. A
+        mechanism described as self-improvement could not move a plan.
+
+        Applied to the weighted sum rather than to each component, so a pattern that has
+        failed repeatedly here is discounted on whichever axis it was contributing --
+        which is the point, since the failure was of the pattern and not of one objective.
+        """
         ids = {sp.pattern.id for sp in subset}
-        total = sum(self.alpha * sp.gas_component + self.beta * sp.security_component
-                    for sp in subset)
+        total = sum((self.alpha * sp.gas_component + self.beta * sp.security_component)
+                    * sp.penalty for sp in subset)
         for sp in subset:
             total += self.gamma * len(set(sp.pattern.enables) & ids)
         return total
