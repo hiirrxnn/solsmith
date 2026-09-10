@@ -302,6 +302,24 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 
 ## RQ5 — the gas/security frontier
 
+### The self-improvement arm, measured separately
+
+`no_feedback` is the one arm that cannot run alongside the others. It needs a live Neo4j
+graph and two passes over the corpus -- a `FAILED_IN` edge written on contract 40 can only
+change retrieval from contract 41 -- and `--graph` forces `--jobs 1`, because with four
+workers which contract sees which edge is a race and an ablation that does not reproduce
+measures nothing. Both arms take both passes: `feed_evidence` writes `Instance` evidence in
+*every* arm, so pass one moves the ESS evidence pass two plans against, and a one-pass
+`no_feedback` against a two-pass `full` would differ in evidence as well as in feedback.
+
+<!-- BEGIN GENERATED: rq4_feedback -->
+*Not yet run.* This section is generated from `rq4-feedback/rq4-table.md`, which does not exist in this checkout. Produce it with:
+
+```bash
+scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy --arms full,no_feedback --graph --passes 2 --out-dir rq4-feedback
+```
+<!-- END GENERATED: rq4_feedback -->
+
 <!-- BEGIN GENERATED: rq5 -->
 11 weightings, alpha on gas and beta = 1 - alpha on security. Each row is a full pipeline run at that weighting, not a predicted plan.
 

@@ -407,6 +407,14 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
 IMPORTED = {
     "rq4": (Path("rq4/rq4-table.md"),
             "scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy"),
+    # A separate sweep by necessity, not by choice: `no_feedback` is the one arm that
+    # needs a live graph and two passes, and forcing --jobs 1 for it would have made the
+    # other six take four times as long for no reason. Kept in its own directory so the
+    # two cannot be confused for arms of one run.
+    "rq4_feedback": (Path("rq4-feedback/rq4-table.md"),
+                     "scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy "
+                     "--arms full,no_feedback --graph --passes 2 "
+                     "--out-dir rq4-feedback"),
     "rq5": (Path("rq5-table.md"),
             ("scripts/run_pipeline.py --bench ./bench --pareto && "
              "scripts/pareto_table.py --out rq5-table.md")),
@@ -433,7 +441,7 @@ def imported_block(name: str) -> str:
 
 DOCS: dict[Path, tuple[str, ...]] = {
     Path("docs/RESULTS.md"): ("funnel", "per_class", "arms", "rejections", "blindness",
-                              "cost", "overlap", "rq4", "rq5"),
+                              "cost", "overlap", "rq4", "rq4_feedback", "rq5"),
     # EXPERIMENTS.md is a lab notebook and most of its tables are history that should
     # stay as it was recorded. Only the section that calls itself the *current* result is
     # generated; its headline said 41 verified against an artefact reading 48.
