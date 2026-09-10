@@ -346,7 +346,7 @@ def main() -> int:
     ap.add_argument("--corpus", type=Path, required=True)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--jobs", type=int, default=4)
-    ap.add_argument("--patcher", choices=["llm", "deterministic"], default="deterministic")
+    ap.add_argument("--patcher", choices=["llm", "deterministic", "raw_llm", "self_refine"], default="deterministic")
     ap.add_argument("--ablation", default="full",
                     help="RQ4 arm; see solsmith/eval/ablation.py")
     ap.add_argument("--timeout", type=float, default=300.0)

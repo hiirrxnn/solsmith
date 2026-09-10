@@ -231,6 +231,105 @@ class PatcherAgent:
 
 
 # --------------------------------------------------------------------------------------
+# RQ4a baselines: does the LLM patcher earn its place?
+# --------------------------------------------------------------------------------------
+
+
+class RawLLMPatcher(PatcherAgent):
+    """The model, alone. Single pass, no plan, no library, no graph, no feedback.
+
+    This is the baseline the whole system has to beat, and it is the one that decides
+    whether any of the retrieval machinery is doing work. It receives the contract, the
+    function to look at, and the compiler version -- nothing that this project
+    contributes. `apply` therefore ignores `plan`, `holds` and `references` on purpose:
+    accepting them and quietly using one would make the arm measure SolSmith again under
+    a different name.
+
+    Everything *after* the patch is deliberately identical -- same target selection, same
+    generated harness, same tiered oracle, same funnel. A baseline that is also scored
+    differently confounds the two halves, and the point here is to vary exactly one
+    thing.
+
+    `applied` is empty because no pattern was applied: nothing here selects one. The
+    funnel counts a round by whether the source changed, so an empty list costs nothing,
+    and claiming a pattern id the model never saw would poison the per-pattern tables.
+    """
+
+    name = "raw_llm"
+
+    def apply(self, plan, facts, source: str, contract: str, holds,
+              references=None) -> PatchResult:
+        user = prompts.RAW_USER.format(
+            contract=contract, signature=facts.signature,
+            solc=facts.solc_version or "0.4.26", source=source)
+        raw, pt, ct, finish = self._chat(prompts.RAW_SYSTEM, user)
+        return _result(raw, [], source, pt, ct, finish)
+
+
+class SelfRefinePatcher(PatcherAgent):
+    """Self-critique with no external validation -- Self-Refine, as prior work does it.
+
+    The distinction from this project's outer loop is the whole point, and it is easy to
+    blur: both iterate. Here the critique comes from the *model looking at its own
+    output*, with no compiler, no fuzzer, no Slither and no counterexample. The outer
+    loop's `refine` is given a real rejection category and a real counterexample produced
+    by running the patched contract. So this arm isolates the value of grounding the
+    iteration in evidence, rather than the value of iterating.
+
+    It stops early on `NO FURTHER CHANGES` because a critic with nothing to say will
+    otherwise invent something and revise a correct patch into a broken one -- and paying
+    for three rounds where the model reported it was finished after one would overstate
+    the baseline's cost in RQ6 as well.
+    """
+
+    name = "self_refine"
+
+    def __init__(self, *a, rounds: int = 2, **kw):
+        super().__init__(*a, **kw)
+        self.rounds = rounds
+
+    def apply(self, plan, facts, source: str, contract: str, holds,
+              references=None) -> PatchResult:
+        user = prompts.RAW_USER.format(
+            contract=contract, signature=facts.signature,
+            solc=facts.solc_version or "0.4.26", source=source)
+        raw, pt, ct, finish = self._chat(prompts.RAW_SYSTEM, user)
+        result = _result(raw, [], source, pt, ct, finish)
+        notes = [f"self_refine: initial pass ({finish or 'ok'})"]
+
+        for i in range(self.rounds):
+            if result.source.strip() == source.strip():
+                notes.append(f"round {i + 1}: nothing to critique, patch was a no-op")
+                break
+            crit, cpt, cct, _ = self._chat(
+                prompts.CRITIC_SYSTEM,
+                prompts.CRITIC_USER.format(original=source, patched=result.source))
+            pt, ct = pt + cpt, ct + cct
+            if "NO FURTHER CHANGES" in crit.upper():
+                notes.append(f"round {i + 1}: critic reported the patch complete")
+                break
+            rev, rpt, rct, rfinish = self._chat(
+                prompts.RAW_SYSTEM,
+                prompts.REVISE_USER.format(critique=crit.strip(), patched=result.source))
+            pt, ct = pt + rpt, ct + rct
+            revised = _result(rev, [], result.source, pt, ct, rfinish)
+            notes.append(f"round {i + 1}: {_terse_note(crit)}")
+            # A revision that comes back unusable keeps the previous patch rather than
+            # discarding it: the arm is "iterate without validation", not "iterate until
+            # something breaks".
+            if revised.source.strip() != result.source.strip():
+                result = revised
+
+        return PatchResult(source=result.source, applied=[], notes=" | ".join(notes),
+                           raw=result.raw, prompt_tokens=pt, completion_tokens=ct)
+
+
+def _terse_note(text: str, limit: int = 80) -> str:
+    flat = " ".join(text.split())
+    return flat[:limit] + ("..." if len(flat) > limit else "")
+
+
+# --------------------------------------------------------------------------------------
 # Test double
 # --------------------------------------------------------------------------------------
 

@@ -96,3 +96,57 @@ REFINER_USER = """## Rejection: {category}
 ```solidity
 {source}
 ```"""
+
+
+# ── RQ4a baselines ─────────────────────────────────────────────────────────────────────
+#
+# These reproduce what the LLM does *without* the parts of this system that are claimed as
+# contributions. They deliberately receive no plan, no pattern library, no preconditions,
+# no KG references and no verifier feedback -- otherwise they would measure the same
+# system twice. Everything downstream of the patch is identical, which is what makes the
+# comparison a comparison: same target selection, same harness, same tiered oracle.
+
+RAW_SYSTEM = """You are a Solidity engineer. Repair the security vulnerability in the
+contract you are given.
+
+Return the complete corrected contract source in a single ```solidity code block. Do not
+explain, and do not return a diff or a fragment -- return the whole file."""
+
+RAW_USER = """Repair the security vulnerability in `{contract}`, in particular the
+function `{signature}`.
+
+Preserve behaviour for all legitimate uses. Compile under solc {solc}.
+
+```solidity
+{source}
+```"""
+
+CRITIC_SYSTEM = """You are reviewing your own Solidity repair. You have no compiler, no
+test suite and no analyser -- only the code.
+
+State briefly what is still wrong with the patched contract: a vulnerability left open, a
+behaviour changed that should not have been, or a mistake that would not compile. If the
+patch is correct and complete, reply exactly: NO FURTHER CHANGES."""
+
+CRITIC_USER = """## Original
+```solidity
+{original}
+```
+
+## Your patch
+```solidity
+{patched}
+```
+
+What is still wrong?"""
+
+REVISE_USER = """## Your critique
+{critique}
+
+## Contract to revise
+```solidity
+{patched}
+```
+
+Apply your critique. Return the complete corrected contract source in a single
+```solidity code block."""

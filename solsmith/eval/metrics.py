@@ -206,10 +206,22 @@ BASELINES: dict[str, Baseline] = {
         status="implemented",
         where="scripts/run_ablation.py --arms full,no_safety_edges"),
     "raw_llm": Baseline(
-        "raw_llm", "single-pass generation, no tools", status="planned"),
+        "raw_llm",
+        "single-pass generation, no tools. The model alone: no plan, no pattern library,"
+        " no preconditions, no KG references, no verifier feedback. Everything after the"
+        " patch is identical to the full system -- same target selection, same harness,"
+        " same tiered oracle -- so the arm varies exactly one thing.",
+        status="implemented",
+        where="scripts/run_corpus.py --patcher raw_llm"),
     "self_refine": Baseline(
-        "self_refine", "iterative self-critique, no external validation",
-        status="planned"),
+        "self_refine",
+        "iterative self-critique, no external validation. The critique comes from the"
+        " model reading its own output, with no compiler, fuzzer or analyser -- which is"
+        " what separates it from this project's outer loop, where `refine` is handed a"
+        " real rejection and a real counterexample. Isolates the value of grounding the"
+        " iteration in evidence rather than the value of iterating.",
+        status="implemented",
+        where="scripts/run_corpus.py --patcher self_refine"),
     "scpatcher_repro": Baseline(
         "scpatcher_repro",
         "KG-RAG repair, Slither-only verification. The verification half is measured"

@@ -36,7 +36,12 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .agents.patcher import DeterministicPatcher, PatcherAgent
+from .agents.patcher import (
+    DeterministicPatcher,
+    PatcherAgent,
+    RawLLMPatcher,
+    SelfRefinePatcher,
+)
 from .config import CONFIG
 from .eval.ablation import FULL, Ablation
 from .eval.ablation import get as get_ablation
@@ -50,7 +55,12 @@ from .retrieval.planner import PatchPlanner
 from .retrieval.retriever import ConstrainedRetriever
 from .scaffold import make_project
 from .verify import harness_gen
-from .verify.equivalence import ComparisonPolicy, EquivalenceVerifier, symbolic_eligible
+from .verify.equivalence import (
+    ComparisonPolicy,
+    EquivalenceVerifier,
+    static_tier,
+    symbolic_eligible,
+)
 from .verify.forge import ForgeRunner
 from .verify.slither_delta import SlitherUnavailable, run_slither, security_delta
 
@@ -295,7 +305,15 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
         from .retrieval.rag import CodeIndex
         code_index = CodeIndex.load(index_path)
 
-    patcher = DeterministicPatcher() if patcher_kind == "deterministic" else PatcherAgent()
+    # RQ4a's two baselines are patchers, not ablation arms, and that is the point: they
+    # vary how the patch is produced and leave every measurement downstream identical --
+    # same target, same harness, same tiered oracle, same funnel. Scoring a baseline
+    # differently from the system it is a baseline for confounds the comparison.
+    patcher = {
+        "deterministic": DeterministicPatcher,
+        "raw_llm": RawLLMPatcher,
+        "self_refine": SelfRefinePatcher,
+    }.get(patcher_kind, PatcherAgent)()
     retriever = ConstrainedRetriever(store, load_patterns(), load_preconditions(),
                                      priors=PriorSet.load(priors_path),
                                      safety_edges=ab.safety_edges,
@@ -443,14 +461,20 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                     outcome.reason = f"security analysis failed on the patch: {exc}"
                     raise _Reject from exc
                 delta_sec = security_delta(baseline_findings, after_findings)
+                t1 = static_tier(delta_sec)
                 if delta_sec.has_regression:
                     outcome.reason = f"introduced a finding: {delta_sec.summary()}"
+                    # Tier 1 refuted this, and saying so is the difference between "the
+                    # static tier caught it" and "nothing concluded" -- which were the
+                    # same `None` before.
+                    outcome.tier = t1.tier.value
                     raise _Reject
 
                 eq = _verify(verifier, work, contract, plan, before_source,
                              result.source, baseline_findings, facts, solc,
                              drain_hint=facts.signature.split(".")[-1],
-                             keep=bool(keep_workdir), symbolic=ab.symbolic)
+                             keep=bool(keep_workdir), symbolic=ab.symbolic,
+                             static=t1)
                 outcome.tier = (eq.strongest_conclusive.value
                                 if eq.strongest_conclusive else None)
                 outcome.adversarial_divergent = eq.adversarial_divergent
@@ -602,7 +626,7 @@ def _write_gas_probe(work: Path, contract: str, solc: str | None, analysis=None)
 
 def _verify(verifier, work: Path, contract: str, plan, before: str, after: str,
             findings: list[dict], facts, solc, drain_hint: str = "",
-            keep: bool = False, symbolic: bool = True):
+            keep: bool = False, symbolic: bool = True, static=None):
     """Synthesise the differential harness and run the tiered check.
 
     `keep` leaves the generated harness on disk. It is otherwise deleted in a `finally`
@@ -633,6 +657,7 @@ def _verify(verifier, work: Path, contract: str, plan, before: str, after: str,
             harness_path=harness.relative_to(work),
             policy=ComparisonPolicy.for_plan(plan.pattern_ids),
             symbolic_eligible=symbolic and symbolic_eligible(facts),
+            static=static,
         )
     finally:
         if not keep:

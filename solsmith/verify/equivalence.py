@@ -173,6 +173,27 @@ class EquivalenceReport:
         return " ".join(bits)
 
 
+def static_tier(delta) -> TierResult:
+    """Tier 1 as a recorded result rather than an unattributed rejection.
+
+    `optimise` has always run the Slither delta and rejected a round that introduces a
+    finding. It left no trace: a rejection *by tier 1* and a round where nothing
+    concluded were both `tier=None`, so the tier that refuted the patch could not be read
+    off the report -- while the module docstring above describes three tiers and
+    `strongest_conclusive` ranks all three.
+
+    A clean delta is INCONCLUSIVE, deliberately. "No new high or medium finding" is not a
+    proof of behavioural equivalence, and returning HOLDS would let `strongest_conclusive`
+    answer T1 whenever the fuzzer was inconclusive -- crediting a static check with
+    establishing equivalence, which is the over-claim the tiering exists to prevent. It
+    also keeps `outcome.tier` reporting T2 or T3 on every ordinary round, so recording
+    this moves no measured number.
+    """
+    if delta.has_regression:
+        return TierResult(Tier.T1_STATIC, Outcome.VIOLATED, detail=delta.summary())
+    return TierResult(Tier.T1_STATIC, Outcome.INCONCLUSIVE, detail=delta.summary())
+
+
 @dataclass
 class ComparisonPolicy:
     """What counts as 'the same observable behaviour'.
@@ -223,8 +244,13 @@ class EquivalenceVerifier:
                policy: ComparisonPolicy,
                original_bytecode: str | None = None,
                patched_bytecode: str | None = None,
-               symbolic_eligible: bool = False) -> EquivalenceReport:
+               symbolic_eligible: bool = False,
+               static: TierResult | None = None) -> EquivalenceReport:
         report = EquivalenceReport(mode=mode)
+        # Tier 1 ran before this was called -- it gates whether a patch is worth fuzzing
+        # at all -- so it is handed in rather than recomputed.
+        if static is not None:
+            report.tiers.append(static)
 
         # ---- T2: differential fuzzing (always attempted; the workhorse) -------------
         t2 = self._fuzz(harness_path, mode, policy)

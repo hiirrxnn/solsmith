@@ -55,27 +55,37 @@ DEFAULT_ARMS = ["full", "no_code_rag", "no_constraints", "no_safety_edges",
                 "no_planner", "no_outer_loop", "no_symbolic"]
 
 
-def wipe_feedback() -> int:
-    """Delete every FAILED_IN edge, and say how many went.
+def wipe_learned() -> tuple[int, int]:
+    """Reset everything an arm *learns*, keeping everything an arm is *given*.
 
-    Arms have to be independent. `full` writes FAILED_IN edges as it goes, so a
-    `no_feedback` arm run afterwards would start against a graph already carrying the
-    previous arm's failures -- and `failure_penalty` reads those whatever the arm says,
-    because the read is gated on the store existing rather than on `ab.feedback`. The
-    ablation would then measure the tail of the arm before it.
+    Arms have to be independent, and two different residues break that.
 
-    Only FAILED_IN is removed. Patterns, preconditions and the code layer are the fixed
-    input to every arm, and re-seeding them between arms would be the same mistake in the
-    other direction.
+    `FAILED_IN` is the obvious one: `full` writes those edges as it goes, so a
+    `no_feedback` arm run afterwards starts against a graph already carrying the previous
+    arm's failures -- and `failure_penalty` reads them whatever the arm says, because the
+    read is gated on the store existing rather than on `ab.feedback`.
+
+    `Instance`/`EVIDENCE_FOR` is the one that is easy to miss, and I did miss it first
+    time. `feed_evidence` fires on `eq.verdict == "upheld"` in **every** arm, not only in
+    arms with feedback enabled, so a completed arm leaves measured gas deltas behind that
+    the next arm's `empirical_saving_score` reads and plans against. Clearing FAILED_IN
+    alone would have left the second arm scoring patterns off the first arm's results and
+    charged the difference to whichever mechanism was being ablated.
+
+    Patterns, preconditions, properties and the code layer stay: those are the fixed
+    input to every arm, and re-seeding them between arms would be the same mistake
+    pointing the other way.
     """
     from solsmith.kg.store import GraphStore
 
     store = GraphStore()
     try:
         with store.session() as s:
-            n = s.run("MATCH ()-[f:FAILED_IN]->() RETURN count(f) AS n").single()["n"]
+            edges = s.run("MATCH ()-[f:FAILED_IN]->() RETURN count(f) AS n").single()["n"]
+            inst = s.run("MATCH (i:Instance) RETURN count(i) AS n").single()["n"]
             s.run("MATCH ()-[f:FAILED_IN]->() DELETE f")
-        return n
+            s.run("MATCH (i:Instance) DETACH DELETE i")
+        return edges, inst
     finally:
         store.close()
 
@@ -375,7 +385,7 @@ def main() -> int:
                     help=f"comma-separated; known: {','.join(ABLATIONS)}")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--jobs", type=int, default=4)
-    ap.add_argument("--patcher", choices=["llm", "deterministic"],
+    ap.add_argument("--patcher", choices=["llm", "deterministic", "raw_llm", "self_refine"],
                     default="deterministic")
     ap.add_argument("--timeout", type=float, default=300.0)
     ap.add_argument("--graph", action="store_true",
@@ -418,8 +428,9 @@ def main() -> int:
                 print(f"  [{arm:<16}] reusing {args.out_dir}/rq4-{arm}.json\n")
                 continue
         if args.graph:
-            dropped = wipe_feedback()
-            print(f"  [{arm:<16}] cleared {dropped} FAILED_IN edge(s) from the last arm")
+            edges, inst = wipe_learned()
+            print(f"  [{arm:<16}] cleared {edges} FAILED_IN edge(s) and {inst} "
+                  f"Instance(s) left by the last arm")
         res = run_arm(files, arm, args.patcher, args.jobs, args.timeout,
                       args.graph)
         results[arm] = res
