@@ -302,6 +302,57 @@ class DeterministicPatcher:
         return 0, len(source)
 
     @staticmethod
+    def _find_contract_span(source: str, contract: str) -> tuple[int, int] | None:
+        """The byte range of one contract's body, or None when it is not declared here.
+
+        Separate from `_contract_span` because the two callers want opposite things from
+        a miss: a rule splicing into a named contract wants the whole-file fallback, and
+        the inheritance walk needs to know the name was not found so it can move on.
+        """
+        for m in re.finditer(
+                rf"(?:contract|library|interface)\s+{re.escape(contract)}\b[^{{;]*{{",
+                source):
+            end = DeterministicPatcher._span(source, m.end())
+            if end is not None:
+                return m.end(), end - 1
+        return None
+
+    @staticmethod
+    def _bases(source: str, contract: str) -> list[str]:
+        """The contracts named in `contract X is A, B(1) { ... }`, in declaration order."""
+        m = re.search(
+            rf"(?:contract|library|interface)\s+{re.escape(contract)}\b([^{{;]*){{",
+            source)
+        if not m or " is " not in f" {m.group(1).strip()} ":
+            return []
+        after = m.group(1).split(" is ", 1)[1]
+        return [n.group(1) for n in
+                (re.match(r"\s*([A-Za-z_$][\w$]*)", part) for part in after.split(","))
+                if n]
+
+    @staticmethod
+    def _search_order(source: str, contract: str) -> list[str]:
+        """`contract` first, then its bases breadth-first.
+
+        Breadth-first and derived-first because Solidity resolves that way: an override
+        in the named contract must win over the inherited declaration, or scoping has
+        simply been traded for the mirror-image bug. `seen` makes a cycle terminate --
+        `contract A is B` / `contract B is A` does not compile, but this corpus is full
+        of source that does not compile and the locator runs before anything checks.
+        """
+        seen: set[str] = set()
+        order: list[str] = []
+        queue = [contract]
+        while queue:
+            name = queue.pop(0)
+            if name in seen:
+                continue
+            seen.add(name)
+            order.append(name)
+            queue.extend(DeterministicPatcher._bases(source, name))
+        return order
+
+    @staticmethod
     def _body(source: str, fn_name: str, contract: str | None = None):
         """Locate a function and split it into (head, inner, closing brace).
 
@@ -319,18 +370,32 @@ class DeterministicPatcher:
         scope: not valid Solidity, and reported as "patched contract does not compile"
         rather than as the location bug it was.
         """
-        lo, hi = (DeterministicPatcher._contract_span(source, contract)
-                  if contract else (0, len(source)))
-        m = re.search(rf"function\s+{re.escape(fn_name)}\s*\([^)]*\)[^{{;]*{{",
-                      source[lo:hi])
-        if not m:
-            return None
-        start = lo + m.end()                  # first character inside the body
-        i = DeterministicPatcher._span(source, start)
-        if i is None:
-            return None
-        return _Body(head=source[lo + m.start():start], inner=source[start:i - 1],
-                     tail=source[i - 1:i], start=lo + m.start(), end=i)
+        if contract is None:
+            spans: list[tuple[int, int]] = [(0, len(source))]
+        else:
+            spans = [sp for sp in
+                     (DeterministicPatcher._find_contract_span(source, name)
+                      for name in DeterministicPatcher._search_order(source, contract))
+                     if sp is not None]
+            # Only when the named contract is not in this file at all. If it *is* here
+            # and neither it nor its bases declare the function, the answer is None --
+            # falling through to a file-wide search is the original bug, which repaired
+            # `Attacker.withdraw` because `Victim` happened not to declare one.
+            if not spans:
+                spans = [(0, len(source))]
+
+        for lo, hi in spans:
+            m = re.search(rf"function\s+{re.escape(fn_name)}\s*\([^)]*\)[^{{;]*{{",
+                          source[lo:hi])
+            if not m:
+                continue
+            start = lo + m.end()              # first character inside the body
+            i = DeterministicPatcher._span(source, start)
+            if i is None:
+                continue
+            return _Body(head=source[lo + m.start():start], inner=source[start:i - 1],
+                         tail=source[i - 1:i], start=lo + m.start(), end=i)
+        return None
 
     def __init__(self):
         self.rules = {

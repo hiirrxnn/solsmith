@@ -154,3 +154,90 @@ def test_apply_passes_the_contract_through():
     assert res.applied == ["vuln.check_return_value"]
     assert "require(msg.sender.send(a));" in _contract_body(res.source, "Victim")
     assert "require(" not in _contract_body(res.source, "Attacker")
+
+
+# ------------------------------------------------------------------ inheritance
+
+# The counterpart failure to the one scoping fixed. `unchecked_low_level_calls` is full of
+# this: a base declares the vulnerable low-level call and the deployable contract inherits
+# it. Scoping the search to the named contract alone makes that function invisible, so
+# every rule no-ops on precisely the contract `select_target` was fixed to choose.
+BASE_DECLARES_THE_BUG = """pragma solidity ^0.4.24;
+contract Proxy {
+  address public Owner;
+  function proxy(address target, bytes data) public payable {
+    target.call.value(msg.value)(data);
+  }
+}
+contract VaultProxy is Proxy {
+  mapping(address => uint256) public Deposits;
+  function deposit() public payable {
+    Deposits[msg.sender] += msg.value;
+  }
+}
+"""
+
+
+def test_a_function_inherited_from_a_base_is_found():
+    """`_body(src, "proxy", "VaultProxy")` returned None, so the patcher reported a
+    no-op on the contract that actually ships the bug.
+
+    Measured cost of getting this wrong: on the SmartBugs corpus it turned three
+    `unchecked_low_level_calls` contracts from verified to `patcher no-op`, and the
+    reject reason blamed the rule library for a lookup that never ran.
+    """
+    body = D._body(BASE_DECLARES_THE_BUG, "proxy", "VaultProxy")
+    assert body is not None, "the base was not searched"
+    assert "target.call.value(msg.value)(data);" in body.inner
+
+
+def test_the_repair_lands_in_the_base_that_declares_it():
+    """Where the code lives is where the edit belongs -- it is the same file, and the
+    derived contract has no copy of the body to patch."""
+    out = D._check_return_value(BASE_DECLARES_THE_BUG, "proxy", "VaultProxy")
+    assert out != BASE_DECLARES_THE_BUG
+    assert "require(target.call.value(msg.value)(data));" in _contract_body(out, "Proxy")
+
+
+def test_the_derived_contract_is_still_searched_first():
+    """An override must win over the base, or scoping has been traded for the opposite
+    bug -- repairing the inherited version and leaving the live override alone."""
+    overridden = BASE_DECLARES_THE_BUG.replace(
+        "  function deposit() public payable {",
+        "  function proxy(address target, bytes data) public payable {\n"
+        "    require(target != address(0));\n"
+        "    target.call.value(msg.value)(data);\n"
+        "  }\n"
+        "  function deposit() public payable {")
+    body = D._body(overridden, "proxy", "VaultProxy")
+    assert body is not None
+    assert "require(target != address(0));" in body.inner
+
+
+def test_an_unrelated_contract_is_still_not_searched():
+    """The original bug must stay fixed: only bases are followed, not every contract in
+    the file. `Attacker` and `Victim` share a name and no inheritance edge."""
+    assert D._body(ATTACKER_THEN_VICTIM, "withdraw", "Victim") is not None
+    out = D._check_return_value(ATTACKER_THEN_VICTIM, "withdraw", "Victim")
+    assert "require(" not in _contract_body(out, "Attacker")
+
+
+def test_a_base_of_a_base_is_reached():
+    """Two levels, which `unchecked_low_level_calls` also contains."""
+    deep = BASE_DECLARES_THE_BUG.replace(
+        "contract VaultProxy is Proxy {",
+        "contract Middle is Proxy { }\ncontract VaultProxy is Middle {")
+    body = D._body(deep, "proxy", "VaultProxy")
+    assert body is not None
+    assert "target.call.value(msg.value)(data);" in body.inner
+
+
+def test_a_cycle_in_the_inheritance_list_terminates():
+    """Malformed source is corpus-normal; the walk must not hang on it."""
+    cyclic = """pragma solidity ^0.4.24;
+contract A is B { }
+contract B is A {
+  function pay(address t) public { t.send(1); }
+}
+"""
+    assert D._body(cyclic, "pay", "A") is not None
