@@ -229,7 +229,7 @@ taken has to be explicit.
 
 <!-- BEGIN GENERATED: funnel -->
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 48 -> verified 48
+discovered 143 -> parsed 140 -> compiled 139 -> planned 116 -> patched 60 -> verified 60
 ```
 <!-- END GENERATED: funnel -->
 
@@ -238,11 +238,11 @@ discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 48 -> ver
 <!-- BEGIN GENERATED: per_class -->
 | class | n | planned | verified | rate |
 |---|---:|---:|---:|---:|
+| `unchecked_low_level_calls` | 52 | 40 | 26 | **50%** |
 | `reentrancy` | 31 | 28 | 22 | **71%** |
-| `unchecked_low_level_calls` | 52 | 43 | 13 | **25%** |
-| `access_control` | 18 | 15 | 8 | **44%** |
+| `access_control` | 18 | 15 | 7 | **39%** |
 | `arithmetic` | 15 | 14 | 5 | **33%** |
-| `bad_randomness` | 8 | 8 | 0 | 0% |
+| `bad_randomness` | 8 | 7 | 0 | 0% |
 | `denial_of_service` | 6 | 3 | 0 | 0% |
 | `front_running` | 4 | 3 | 0 | 0% |
 | `other` | 3 | 3 | 0 | 0% |

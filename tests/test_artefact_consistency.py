@@ -106,3 +106,57 @@ def test_a_slither_failure_is_attributed_to_slither_not_to_a_later_stage():
         "will be filed as a later-stage loss")
     # It must be tested *before* the message-based branches, which would claim it first.
     assert src.index("SlitherUnavailable") < src.index('"does not compile" in low')
+
+
+# ------------------------------------------------------- arms measured on one revision
+
+def test_a_mismatched_pair_is_flagged():
+    """Two arms from different revisions must not be compared silently.
+
+    Re-running one arm and not the other is the ordinary way to break a comparison, and
+    it happened: three targeting fixes took the deterministic arm from 48 verified to 60
+    while the LLM arm still held pre-fix numbers, because reproducing it costs API quota.
+    Read together, the rule library appeared to have gained 13 contracts on the model
+    that it had not gained.
+    """
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    from results_table import provenance_warning
+
+    same = {"deterministic": {"run": {"git_commit": "abc1234"}},
+            "llm": {"run": {"git_commit": "abc1234"}}}
+    assert provenance_warning(same) == "", "matching revisions must produce no banner"
+
+    differing = {"deterministic": {"run": {"git_commit": "abc1234"}},
+                 "llm": {"run": {"git_commit": "def5678"}}}
+    assert "different revisions" in provenance_warning(differing)
+
+
+def test_an_artefact_with_no_provenance_counts_as_unknown():
+    """Silence is not agreement. An artefact written before provenance existed records
+    no commit, and treating that as "same as the others" is how the mismatch above
+    survived a regeneration."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    from results_table import provenance_warning
+
+    mixed = {"deterministic": {"run": {"git_commit": "abc1234"}}, "llm": {"summary": {}}}
+    warning = provenance_warning(mixed)
+    assert "unknown" in warning
+
+
+def test_a_single_arm_is_never_flagged():
+    """One arm cannot disagree with itself, and a banner over a single-arm table would
+    be noise that trains readers to ignore it."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    from results_table import provenance_warning
+
+    assert provenance_warning({"deterministic": {"run": {"git_commit": "abc1234"}}}) == ""
+    assert provenance_warning({"deterministic": None, "llm": None}) == ""

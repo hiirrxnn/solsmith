@@ -249,10 +249,47 @@ def splice(doc: str, block: str, body: str, where: Path | str = "docs/RESULTS.md
     return f"{head}{b}\n{body.strip()}\n{e}{tail}"
 
 
+def provenance_warning(arms: dict[str, dict | None]) -> str:
+    """A banner when the arms being compared did not come from the same pipeline.
+
+    Every table below that names two arms in one row is a comparison, and a comparison
+    needs identical code on both sides. Re-running one arm and not the other is the
+    ordinary way to break that -- it happened here on 2026-09-10, when three targeting
+    fixes took the deterministic arm from 48 verified to 60 while the LLM arm, which
+    costs API quota to reproduce, still held numbers from before them. Read together, the
+    rule library appeared to have gained on the model by 13 contracts it had not gained.
+
+    A note in the prose would have gone stale the moment the arms matched again. This
+    reads the `git_commit` each artefact records and says so or stays silent, so the
+    warning cannot outlive the condition. An artefact written before provenance existed
+    has no commit at all, which is itself worth flagging: unknown is not the same as
+    matching.
+    """
+    seen: dict[str, str] = {}
+    for name, payload in arms.items():
+        if not isinstance(payload, dict):
+            continue
+        seen[name] = (payload.get("run") or {}).get("git_commit", "") or "unknown"
+    if len(set(seen.values())) <= 1:
+        return ""
+    detail = ", ".join(f"`{a}` at {c}" for a, c in sorted(seen.items()))
+    return (
+        "> **These arms were measured on different revisions** — " + detail + ". Rows "
+        "that put two arms side by side are comparisons, and a comparison needs the same "
+        "code on both sides; treat the cross-arm figures as provisional until every arm "
+        "is re-run on one revision. This banner disappears on its own when they match.\n"
+    )
+
+
 def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
     """The doc's generated blocks, keyed by marker name."""
     det = arms.get("deterministic")
     out: dict[str, str] = {name: imported_block(name) for name in IMPORTED}
+    warning = provenance_warning(arms)
+
+    def prefixed(body: str) -> str:
+        """Prepend the mismatch banner to a block that compares arms."""
+        return f"{warning}\n{body}" if warning else body
     reach = reach_table()
     if reach:
         out["reach"] = reach
@@ -277,7 +314,7 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
             rows.append(f"| {DISPLAY.get(name, name)} | {b['shipped']} "
                         f"| **{b['refuted']}** ({b['share']:.0%}) | {b['vacuous']} "
                         f"| {b['benign divergence']} |")
-        out["blindness"] = "\n".join(rows)
+        out["blindness"] = prefixed("\n".join(rows))
 
         header = ("| arm | rounds (median) | seconds/contract, median | mean "
                   "| elapsed total | seconds per verified repair |")
@@ -288,7 +325,7 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
             rows.append(f"| {DISPLAY.get(name, name)} | {c['median_rounds']:.0f} "
                         f"| {c['median_s']:.0f} | {c['mean_s']:.0f} "
                         f"| {c['total_h']:.1f} h | {per} |")
-        out["cost"] = "\n".join(rows)
+        out["cost"] = prefixed("\n".join(rows))
 
         v = verified_sets(arms)
         if v:
@@ -300,7 +337,7 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
                 return stem[:10] if stem.startswith("0x") and len(stem) > 12 else stem
 
             names = ", ".join(f"`{_short(n)}`" for n in v["only_model_names"])
-            out["overlap"] = (
+            out["overlap"] = prefixed(
                 f"Verified sets: **{v['common']} in common**, {v['only_rules']} only the "
                 f"rule library, {v['only_model']} only the model"
                 + (f" ({names})." if names else "."))

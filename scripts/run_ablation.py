@@ -28,10 +28,25 @@ funnel is precisely the error the whole project exists to refuse. What it report
 is **unsound**: patches it accepted that the full oracle refutes. That column is the
 correctness guarantee prior work actually offers, priced.
 
-`no_feedback` is marked N/A on a single pass. A `FAILED_IN` edge written while running
-contract 40 can only change retrieval on contract 41 onwards, and only if a graph is
-attached, so a one-pass no-graph run measures nothing. Saying so beats printing a zero
-that reads as "self-improvement contributes nothing".
+`no_feedback` needs `--graph --passes 2`, and the runner now refuses to run it without
+them rather than printing a zero. A `FAILED_IN` edge written while running contract 40 can
+only change retrieval on contract 41 onwards, and only if a graph is attached, so a
+one-pass no-graph run measures nothing -- and a zero there reads as "self-improvement
+contributes nothing", which is a claim about the mechanism rather than about the run.
+
+    python scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy \
+        --arms full,no_feedback --graph --passes 2 --out-dir rq4-feedback
+
+Both arms take the same number of passes even though `no_feedback` writes no `FAILED_IN`
+edges, because `feed_evidence` writes `Instance`/`EVIDENCE_FOR` in *every* arm: pass one
+moves the ESS evidence that pass two plans against, so a one-pass `no_feedback` against a
+two-pass `full` would differ in evidence as well as in feedback and the difference would
+be charged to feedback. `wipe_learned` clears both between arms for the same reason.
+
+A null result here is a result. The deterministic patcher has five rules, so there is a
+real chance the penalty never changes which pattern is selected -- and reporting that,
+with the mechanism demonstrably live, is worth more than the N/A this arm carried while
+no graph could be attached at all.
 """
 from __future__ import annotations
 
@@ -388,6 +403,9 @@ def main() -> int:
     ap.add_argument("--patcher", choices=["llm", "deterministic", "raw_llm", "self_refine"],
                     default="deterministic")
     ap.add_argument("--timeout", type=float, default=300.0)
+    ap.add_argument("--passes", type=int, default=1,
+                    help="passes over the corpus per arm; the last one is measured and "
+                         "the earlier ones warm the graph. Only meaningful with --graph")
     ap.add_argument("--graph", action="store_true",
                     help="attach Neo4j so the FAILED_IN feedback loop is live; forces "
                          "--jobs 1 because the mechanism is order-dependent")
@@ -404,6 +422,13 @@ def main() -> int:
     if not files:
         print(f"no .sol files under {args.corpus}", file=sys.stderr)
         return 1
+
+    if args.passes > 1 and not args.graph:
+        print("--passes only means something with --graph: with no graph attached there "
+              "is nothing for one pass to leave behind for the next, so the extra passes "
+              "would repeat identical work and the last would be reported as though it "
+              "had learned from them.", file=sys.stderr)
+        return 2
 
     if "no_feedback" in arms and not args.graph:
         # Printing a zero here would read as "self-improvement contributes nothing",
@@ -431,6 +456,18 @@ def main() -> int:
             edges, inst = wipe_learned()
             print(f"  [{arm:<16}] cleared {edges} FAILED_IN edge(s) and {inst} "
                   f"Instance(s) left by the last arm")
+        # Warm-up passes. A FAILED_IN edge written on contract 40 can only change
+        # retrieval from contract 41 onwards, so the first pass over a corpus measures
+        # the mechanism barely at all -- the graph starts empty and fills as it goes.
+        # The measured pass is the last one, run against a graph the earlier passes
+        # populated. Both arms take the same number of passes even though `no_feedback`
+        # writes no FAILED_IN edges, because `feed_evidence` writes Instance evidence in
+        # *every* arm: a one-pass `no_feedback` against a two-pass `full` would differ in
+        # ESS evidence as well as in feedback, and the difference would be charged to
+        # feedback.
+        for warm in range(1, args.passes):
+            print(f"  [{arm:<16}] warm-up pass {warm}/{args.passes - 1}")
+            run_arm(files, arm, args.patcher, args.jobs, args.timeout, args.graph)
         res = run_arm(files, arm, args.patcher, args.jobs, args.timeout,
                       args.graph)
         results[arm] = res

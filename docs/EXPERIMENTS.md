@@ -71,7 +71,7 @@ Full SmartBugs, 143 contracts, deterministic patcher:
 
 <!-- BEGIN GENERATED: funnel -->
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 48 -> verified 48
+discovered 143 -> parsed 140 -> compiled 139 -> planned 116 -> patched 60 -> verified 60
 ```
 <!-- END GENERATED: funnel -->
 
@@ -80,11 +80,11 @@ discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 48 -> ver
 <!-- BEGIN GENERATED: per_class -->
 | class | n | planned | verified | rate |
 |---|---:|---:|---:|---:|
+| `unchecked_low_level_calls` | 52 | 40 | 26 | **50%** |
 | `reentrancy` | 31 | 28 | 22 | **71%** |
-| `unchecked_low_level_calls` | 52 | 43 | 13 | **25%** |
-| `access_control` | 18 | 15 | 8 | **44%** |
+| `access_control` | 18 | 15 | 7 | **39%** |
 | `arithmetic` | 15 | 14 | 5 | **33%** |
-| `bad_randomness` | 8 | 8 | 0 | 0% |
+| `bad_randomness` | 8 | 7 | 0 | 0% |
 | `denial_of_service` | 6 | 3 | 0 | 0% |
 | `front_running` | 4 | 3 | 0 | 0% |
 | `other` | 3 | 3 | 0 | 0% |
@@ -159,7 +159,9 @@ ran every contract with no quota failures, at temperature 0.
 | LLM (`gemini-flash-lite`, T=0) | 223 | 58 | 39 | 17.5% | **56** | 104 | 24 |
 
 <!-- BEGIN GENERATED: overlap -->
-Verified sets: **37 in common**, 11 only the rule library, 2 only the model (`0x7541b76c`, `simple_suicide`).
+> **These arms were measured on different revisions** — `deterministic` at b39ef3c, `llm` at unknown. Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
+
+Verified sets: **36 in common**, 24 only the rule library, 3 only the model (`0x7541b76c`, `king_of_the_ether_throne`, `simple_suicide`).
 <!-- END GENERATED: overlap -->
 
 **The model's breadth is real.** No-ops fall from 199 to 58: a rule library cannot

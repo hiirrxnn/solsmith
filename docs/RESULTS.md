@@ -45,7 +45,7 @@ figure here is a rate over a population it was not measured on.
 
 <!-- BEGIN GENERATED: funnel -->
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 120 -> patched 48 -> verified 48
+discovered 143 -> parsed 140 -> compiled 139 -> planned 116 -> patched 60 -> verified 60
 ```
 <!-- END GENERATED: funnel -->
 
@@ -60,11 +60,11 @@ third-party parser limit to the patcher.
 <!-- BEGIN GENERATED: per_class -->
 | class | n | planned | verified | rate |
 |---|---:|---:|---:|---:|
+| `unchecked_low_level_calls` | 52 | 40 | 26 | **50%** |
 | `reentrancy` | 31 | 28 | 22 | **71%** |
-| `unchecked_low_level_calls` | 52 | 43 | 13 | **25%** |
-| `access_control` | 18 | 15 | 8 | **44%** |
+| `access_control` | 18 | 15 | 7 | **39%** |
 | `arithmetic` | 15 | 14 | 5 | **33%** |
-| `bad_randomness` | 8 | 8 | 0 | 0% |
+| `bad_randomness` | 8 | 7 | 0 | 0% |
 | `denial_of_service` | 6 | 3 | 0 | 0% |
 | `front_running` | 4 | 3 | 0 | 0% |
 | `other` | 3 | 3 | 0 | 0% |
@@ -114,9 +114,11 @@ delta, so a round rejected on equivalence grounds had already passed everything 
 work checks. It is a patch such a system ships.
 
 <!-- BEGIN GENERATED: blindness -->
+> **These arms were measured on different revisions** — `deterministic` at b39ef3c, `llm` at unknown. Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
+
 | arm | patches a detector-only verifier ships | of those, refuted | vacuous | benign divergence |
 |---|---:|---:|---:|---:|
-| deterministic | 139 | **34** (24%) | 29 | 5 |
+| deterministic | 156 | **46** (29%) | 42 | 4 |
 | LLM | 223 | **80** (36%) | 24 | 56 |
 <!-- END GENERATED: blindness -->
 
@@ -163,12 +165,14 @@ with no quota failures.
 <!-- BEGIN GENERATED: arms -->
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 139 | 199 | **48** | **34.5%** | 48 |
+| deterministic | 156 | 263 | **60** | **38.5%** | 60 |
 | LLM | 223 | 58 | 39 | 17.5% | 39 |
 <!-- END GENERATED: arms -->
 
 <!-- BEGIN GENERATED: overlap -->
-Verified sets: **37 in common**, 11 only the rule library, 2 only the model (`0x7541b76c`, `simple_suicide`).
+> **These arms were measured on different revisions** — `deterministic` at b39ef3c, `llm` at unknown. Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
+
+Verified sets: **36 in common**, 24 only the rule library, 3 only the model (`0x7541b76c`, `king_of_the_ether_throne`, `simple_suicide`).
 <!-- END GENERATED: overlap -->
 
 **Read the LLM column as approximate.** Two runs of one class on identical code at
@@ -181,10 +185,10 @@ not its third significant figure.
 <!-- BEGIN GENERATED: rejections -->
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
-| no rule / no change | 199 | 58 |
-| undecided (actor could not exploit the original) | 57 | 104 |
-| refuted -- patch left the exploit open | 29 | 24 |
-| refuted -- behaviour changed on honest input | 5 | 56 |
+| no rule / no change | 263 | 58 |
+| undecided (actor could not exploit the original) | 50 | 104 |
+| refuted -- patch left the exploit open | 42 | 24 |
+| refuted -- behaviour changed on honest input | 4 | 56 |
 <!-- END GENERATED: rejections -->
 
 **The model's breadth is real.** No-ops fall from 199 to 58: a rule library cannot
@@ -316,9 +320,11 @@ The second is a statement about the *patcher*, not about the contracts, and it i
 ## RQ6 — what a repair costs
 
 <!-- BEGIN GENERATED: cost -->
+> **These arms were measured on different revisions** — `deterministic` at b39ef3c, `llm` at unknown. Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
+
 | arm | rounds (median) | seconds/contract, median | mean | elapsed total | seconds per verified repair |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 2 | 59 | 97 | 3.9 h | **290** |
+| deterministic | 3 | 63 | 77 | 3.1 h | **184** |
 | LLM | 2 | 41 | 836 | 33.2 h | **3064** |
 <!-- END GENERATED: cost -->
 

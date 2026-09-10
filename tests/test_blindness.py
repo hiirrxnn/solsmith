@@ -79,15 +79,31 @@ ARTEFACT = ROOT / "rq1-smartbugs-deterministic.json"
 
 @pytest.mark.skipif(not ARTEFACT.exists(), reason="corpus artefact not in this checkout")
 def test_the_committed_figures_are_what_the_chapter_quotes():
-    """docs/RESULTS.md and the README both quote these; the artefact is the source."""
+    """A regression guard on `blindness` against real data, not a third copy of the docs.
+
+    The tables themselves are generated and `results_table.py --check` keeps them in step
+    with the artefact, so these numbers exist here only so that a change in how the split
+    is *computed* fails loudly rather than silently redrawing every table. Updating them
+    is expected whenever the corpus artefact is replaced; updating them without being able
+    to say which change moved them is not.
+
+    Last moved 2026-09-10, when three targeting fixes -- `select_target` choosing the
+    subject contract, `_body` following `is` clauses into a base, and `for_contract`
+    resolving inherited functions -- took verified from 48 to 60 and shipped from 139 to
+    156. `vacuous` rose with them (29 to 42): more rounds reach the oracle, and on this
+    corpus most of what reaches it is a repair that leaves the exploit open.
+    """
     import json
 
     b = blindness(json.loads(ARTEFACT.read_text()))
-    assert b["verified"] == 48
-    assert b["refuted"] == 34
-    assert b["vacuous"] == 29
-    assert b["benign divergence"] == 5
-    assert b["shipped"] == 139
+    assert b["verified"] == 60
+    assert b["refuted"] == 46
+    assert b["vacuous"] == 42
+    assert b["benign divergence"] == 4
+    assert b["shipped"] == 156
+    # The invariant behind the split, which is what actually needs guarding: every
+    # refutation is one or the other, and nothing is counted twice.
+    assert b["refuted"] == b["vacuous"] + b["benign divergence"]
 
 
 # ------------------------------------------------------------------ RQ6
