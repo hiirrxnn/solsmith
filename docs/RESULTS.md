@@ -335,21 +335,34 @@ The second is a statement about the *patcher*, not about the contracts, and it i
 <!-- BEGIN GENERATED: cost -->
 > **These arms were measured on different revisions** — `deterministic` at 3210c2b (pipeline 0e5b1321bdf8a361), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
 
-| arm | rounds (median) | seconds/contract, median | mean | elapsed total | seconds per verified repair |
-|---|---:|---:|---:|---:|---:|
-| deterministic | 3 | 53 | 71 | 2.8 h | **162** |
-| LLM | 3 | 86 | 106 | 4.2 h | **433** |
+| arm | rounds (median) | s/contract median | mean | elapsed | s per repair | tokens | tokens per repair | USD | USD per repair |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| deterministic | 3 | 53 | 71 | 2.8 h | **162** | 0 | 0 | $0.0000 | **$0.0000** |
+| LLM | 3 | 86 | 106 | 4.2 h | **433** | 609,205 | 17,406 | $0.0876 | **$0.0025** |
 <!-- END GENERATED: cost -->
 
-**The model costs 10.6x more wall clock per verified repair**, and that compounds RQ4a
-rather than restating it: it attempts 1.6x as often, verifies 19% fewer, and each one it
-does verify took ten times as long to obtain.
+**The model costs 2.7x more wall clock per verified repair**, and that compounds the
+comparison above rather than restating it: it attempts 1.14x as often, verifies 44%
+fewer, and each one it does verify took nearly three times as long to obtain.
+
+**The money is small and the ratio is not.** 609,205 tokens over the corpus cost
+**$0.0876** at `gemini-flash-lite` list price — **$0.0025 and 17,406 tokens per verified
+repair**, against a rule library that produces 63 for nothing. That figure is the reason
+to report cost in tokens as well as dollars: the dollar amount is a property of this
+month's pricing on the cheapest available model, and the token count is a property of the
+system.
+
+This half of RQ6 was missing until 2026-09-11, and not for want of data. `run_corpus`
+had been carrying `prompt_tokens`, `completion_tokens` and `usd_cost` into every artefact
+for some time; the table's own docstring still explained that it could not, because the
+gap it described had been closed and the explanation had not been. The same defect as the
+tables it generates, one level up.
 
 `seconds` is elapsed time inside a worker rather than CPU time, and for the LLM arm most
-of it is spent waiting on the API — which is why its median contract (41 s) is *faster*
-than the rule library's while its mean (836 s) is nine times slower. A handful of
-contracts retry against a rate limit for many minutes. For a cost question the tail is
-the bill, so both are reported.
+of it is spent waiting on the API — which is why its median contract (86 s) sits close to
+the rule library's while its mean (106 s) carries the tail. A handful of contracts retry
+against a rate limit for many minutes. For a cost question the tail is the bill, so both
+are reported.
 
 **Caveat on the ratio.** The two arms were run at different times and the artefacts do
 not record the `--jobs` they used, so per-contract elapsed time carries some machine

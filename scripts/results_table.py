@@ -204,12 +204,17 @@ def verified_sets(arms: dict[str, dict | None]) -> dict:
 
 
 def cost(d: dict) -> dict:
-    """RQ6's measurable half: rounds to convergence and elapsed time per contract.
+    """RQ6 in full: rounds to convergence, elapsed time, tokens and money per contract.
 
-    Tokens are not here because `run_corpus` does not record them -- `OptimiseReport`
-    counts them and the row that reaches the artefact drops them, so no corpus run has a
-    token column and USD cannot be derived for one. That is the remaining half of RQ6 and
-    it is a wiring gap, not a measurement one.
+    Tokens used to be absent here, and the reason recorded in this docstring was that
+    `run_corpus` did not carry them out of `OptimiseReport`. That gap was closed and this
+    comment was not, so the table went on omitting a column the artefacts had been
+    carrying for a while -- the same defect as the tables it generates, one level up.
+
+    `usd` is `None`, not zero, when any contract in the arm has an unpriced cost. A single
+    unknown makes the total unknown rather than smaller, which is the distinction
+    `eval/cost.py` exists to preserve and the one a `sum(... or 0)` would quietly destroy.
+    The deterministic arm is genuinely free -- no model, no tokens -- and reports 0.
 
     `seconds` is elapsed time inside a worker, not CPU time: for the LLM arm most of it is
     spent waiting on the API, which is why its median and mean are an order of magnitude
@@ -220,6 +225,10 @@ def cost(d: dict) -> dict:
     reached = [r for r in rows if r["rounds"]] or rows
     secs = [r["seconds"] for r in rows]
     verified = sum(r["accepted"] for r in rows)
+    prompt = sum(r.get("prompt_tokens") or 0 for r in rows)
+    completion = sum(r.get("completion_tokens") or 0 for r in rows)
+    costs = [r.get("usd_cost") for r in rows if r["rounds"]]
+    usd = None if any(c is None for c in costs) else sum(costs)
     return {
         "n": len(rows),
         "median_rounds": statistics.median(r["rounds"] for r in reached),
@@ -227,6 +236,10 @@ def cost(d: dict) -> dict:
         "mean_s": statistics.mean(secs),
         "total_h": sum(secs) / 3600,
         "s_per_repair": sum(secs) / verified if verified else None,
+        "tokens": prompt + completion,
+        "tokens_per_repair": (prompt + completion) / verified if verified else None,
+        "usd": usd,
+        "usd_per_repair": (usd / verified) if (usd is not None and verified) else None,
     }
 
 
@@ -322,15 +335,24 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
                         f"| {b['benign divergence']} |")
         out["blindness"] = prefixed("\n".join(rows))
 
-        header = ("| arm | rounds (median) | seconds/contract, median | mean "
-                  "| elapsed total | seconds per verified repair |")
-        rows = [header, "|---|---:|---:|---:|---:|---:|"]
+        header = ("| arm | rounds (median) | s/contract median | mean | elapsed "
+                  "| s per repair | tokens | tokens per repair | USD | USD per repair |")
+        rows = [header, "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
         for name, d in live.items():
             c = cost(d)
             per = "n/a" if c["s_per_repair"] is None else f"**{c['s_per_repair']:.0f}**"
+            # `None` is "not measured" and 0 is "measured, and free"; the deterministic
+            # arm really is the second. Printing "$0.00" for the first is the defect that
+            # made `eval/cost.py` return None in the first place.
+            usd = "n/a" if c["usd"] is None else f"${c['usd']:.4f}"
+            usd_per = ("n/a" if c["usd_per_repair"] is None
+                       else f"**${c['usd_per_repair']:.4f}**")
+            tok_per = ("n/a" if c["tokens_per_repair"] is None
+                       else f"{c['tokens_per_repair']:,.0f}")
             rows.append(f"| {DISPLAY.get(name, name)} | {c['median_rounds']:.0f} "
                         f"| {c['median_s']:.0f} | {c['mean_s']:.0f} "
-                        f"| {c['total_h']:.1f} h | {per} |")
+                        f"| {c['total_h']:.1f} h | {per} | {c['tokens']:,} "
+                        f"| {tok_per} | {usd} | {usd_per} |")
         out["cost"] = prefixed("\n".join(rows))
 
         v = verified_sets(arms)
