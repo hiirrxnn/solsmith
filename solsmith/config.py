@@ -92,10 +92,20 @@ class Neo4jConfig:
 
 @dataclass(frozen=True)
 class ToolConfig:
+    """External binaries. No `solc_default` here on purpose.
+
+    One lived here, overridable via `SOLSMITH_SOLC_DEFAULT` and offered in `.env.example`,
+    and was read by nothing -- setting it changed no behaviour and reported no error.
+    Wiring it up would have been worse than deleting it: `facts._detect_version` returns
+    `""` for "unknown" *deliberately*, because the previous guess of "0.8.0" made
+    `solc_gte_0_8_0` hold on a corpus that is 142/143 Solidity 0.4.x, offering patterns
+    meaningless before 0.8 and denying `vuln.explicit_overflow_check`, the only repair
+    that class has. A configurable default is the same mistake with a knob on it.
+    """
+
     forge: str = field(default_factory=lambda: _tool("SOLSMITH_FOUNDRY_BIN", "forge"))
     hevm: str = field(default_factory=lambda: _tool("SOLSMITH_HEVM_BIN", "hevm"))
     halmos: str = field(default_factory=lambda: _tool("SOLSMITH_HALMOS_BIN", "halmos"))
-    solc_default: str = field(default_factory=lambda: _env("SOLSMITH_SOLC_DEFAULT", "0.8.20"))
 
 
 @dataclass(frozen=True)
