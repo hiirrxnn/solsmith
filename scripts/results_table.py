@@ -412,9 +412,9 @@ IMPORTED = {
     # other six take four times as long for no reason. Kept in its own directory so the
     # two cannot be confused for arms of one run.
     "rq4_feedback": (Path("rq4-feedback/rq4-table.md"),
-                     "scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy "
-                     "--arms full,no_feedback --graph --passes 2 "
-                     "--out-dir rq4-feedback"),
+                     ("scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy "
+                      "--arms full,no_feedback --graph --passes 2 "
+                      "--out-dir rq4-feedback")),
     "rq5": (Path("rq5-table.md"),
             ("scripts/run_pipeline.py --bench ./bench --pareto && "
              "scripts/pareto_table.py --out rq5-table.md")),
