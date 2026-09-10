@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..kg.schema import EquivalenceMode
+from .equivalence import ComparisonPolicy
 
 # Value types plus the dynamic types with a stable ABI encoding. Deliberately excludes
 # tuples/structs, nested arrays, contract and enum types.
@@ -578,12 +579,7 @@ _DIFF_TEST = """    function testDiff_{fn}({decl}) public {{
 
         vm.stopPrank();
 
-        assertEq(okA, okB, "revert status divergence");
-        if (okA) {{
-            assertEq(keccak256(retA), keccak256(retB), "returndata divergence");
-        }}
-        _assertLogsEq(logsA, logsB);
-        _assertStorageEq();
+{comparisons}
     }}
 """
 
@@ -621,12 +617,7 @@ _DIFF_TEST_NARROWING = """    /// Benign equivalence under a repair that *adds a
 
         vm.stopPrank();
 
-        assertFalse(!okA && okB, "repair widened the accepted domain");
-        if (okA && okB) {{
-            assertEq(keccak256(retA), keccak256(retB), "returndata divergence");
-            _assertLogsEq(logsA, logsB);
-            _assertStorageEq();
-        }}
+{comparisons}
     }}
 """
 
@@ -724,18 +715,105 @@ _CHECK_TEST = """    /// Symbolic twin of testDiff_{fn}, for tier 3. `halmos` ru
         (bool okB, bytes memory retB) = address(b).call(
             abi.encodeWithSignature("{sig}"{args}));
 
-        assertEq(okA, okB);
-        if (okA) {{
-            assertEq(keccak256(retA), keccak256(retB));
-        }}
+{comparisons}
     }}
 """
 
 
-def render_check_tests(eps: list[Entrypoint]) -> str:
+# ─────────────────────────────────────────────────── the comparison, per policy
+#
+# These three functions are the whole of what `ComparisonPolicy` means. Before they
+# existed the policy was built per round, serialised into `SOLSMITH_COMPARE_POLICY`,
+# handed to `forge test` -- and read by nothing, because the assertions were baked into
+# the templates above. Five of its six fields defaulted to True and the harness compared
+# those things unconditionally, so policy and harness agreed by coincidence and every
+# test of either half passed. Only the two flags `for_plan` flips could reveal it, and
+# the two patterns that flip them cannot occur on this corpus: `gas.custom_errors`
+# requires solc >= 0.8.4 against 142/143 files at 0.4.x, and `gas.bitmap_role_packing`
+# needs `multiple_bool_mappings`, which never matched. So no committed number moves --
+# but a modern-Solidity corpus would have produced false rejections charged to the
+# patcher, since `gas.custom_errors` rewrites revert payloads by construction.
+
+
+def _strict_comparisons(policy: ComparisonPolicy) -> str:
+    """Assertions for a STRICT benign-domain test.
+
+    `if (okA && okB)` rather than the original `if (okA)`: with revert-status comparison
+    on, the two are equivalent because `okA == okB` has already been asserted; with it
+    off, only the conjunction is sound. The revert-payload branch is new -- `retA`/`retB`
+    were compared only on success, so two contracts that both reverted were equivalent
+    whatever they reverted *with*, and a patch that changed only a revert reason passed
+    invisibly. That is the same shape as the `compare_events` gap: a comparison the
+    policy named and the harness never performed.
+    """
+    out: list[str] = []
+    if policy.compare_revert_status:
+        out.append('        assertEq(okA, okB, "revert status divergence");')
+    if policy.compare_returndata:
+        out += ['        if (okA && okB) {',
+                '            assertEq(keccak256(retA), keccak256(retB), "returndata divergence");',
+                '        }']
+    if policy.compare_revert_data:
+        out += ['        if (!okA && !okB) {',
+                '            assertEq(keccak256(retA), keccak256(retB), "revert payload divergence");',
+                '        }']
+    if policy.compare_events:
+        out.append('        _assertLogsEq(logsA, logsB);')
+    if policy.compare_storage:
+        out.append('        _assertStorageEq();')
+    return "\n".join(out)
+
+
+def _narrowing_comparisons(policy: ComparisonPolicy) -> str:
+    """Assertions for a CONDITIONAL benign-domain test.
+
+    Deliberately no revert-payload comparison. STRICT means the rewrite is invisible, so
+    an unchanged revert reason is part of the obligation. CONDITIONAL means the repair is
+    *meant* to change behaviour, and a guard that rejects an input earlier and with its
+    own message is the repair working -- asserting on the payload there would reject
+    every `require`-adding repair that fires on an already-reverting input.
+    """
+    out: list[str] = []
+    if policy.compare_revert_status:
+        out.append('        assertFalse(!okA && okB, "repair widened the accepted domain");')
+    inner: list[str] = []
+    if policy.compare_returndata:
+        inner.append('            assertEq(keccak256(retA), keccak256(retB), "returndata divergence");')
+    if policy.compare_events:
+        inner.append('            _assertLogsEq(logsA, logsB);')
+    if policy.compare_storage:
+        inner.append('            _assertStorageEq();')
+    if inner:
+        out += ['        if (okA && okB) {', *inner, '        }']
+    return "\n".join(out)
+
+
+def _check_comparisons(policy: ComparisonPolicy) -> str:
+    """Assertions for the symbolic twin.
+
+    Storage and logs stay out for the reason the template already gives -- a `vm.load`
+    sweep is a cheatcode loop and forcing a solver through it buys nothing. Revert
+    payloads stay out for the same cost reason: hashing symbolic revert data is a
+    constraint the solver pays for on every path. A tier that is *weaker* than tier 2 is
+    sound here; the report only ever promotes a T3 result over T2 when T3 concludes.
+    """
+    out: list[str] = []
+    if policy.compare_revert_status:
+        out.append("        assertEq(okA, okB);")
+    if policy.compare_returndata:
+        out += ["        if (okA && okB) {",
+                "            assertEq(keccak256(retA), keccak256(retB));",
+                "        }"]
+    return "\n".join(out)
+
+
+def render_check_tests(eps: list[Entrypoint],
+                       policy: ComparisonPolicy | None = None) -> str:
     """Symbolic obligations, one per fuzzable entrypoint."""
+    comparisons = _check_comparisons(policy or ComparisonPolicy())
     return "\n".join(
-        _CHECK_TEST.format(fn=e.name, decl=e.decl, sig=e.sig, args=e.call_args)
+        _CHECK_TEST.format(fn=e.name, decl=e.decl, sig=e.sig, args=e.call_args,
+                           comparisons=comparisons)
         for e in eps
     )
 
@@ -845,7 +923,8 @@ def group_adversarial_cases(findings: list[dict] | None, fallback_target: str = 
     return grouped
 
 
-def render_diff_tests(eps: list[Entrypoint], mode: EquivalenceMode | None = None) -> str:
+def render_diff_tests(eps: list[Entrypoint], mode: EquivalenceMode | None = None,
+                      policy: ComparisonPolicy | None = None) -> str:
     """Benign-domain tests, with the relation the mode calls for.
 
     STRICT is a true equivalence: the rewrite is supposed to be invisible, so revert
@@ -853,10 +932,14 @@ def render_diff_tests(eps: list[Entrypoint], mode: EquivalenceMode | None = None
     error -- the repair is *meant* to change behaviour on the adversarial input, and for
     most vulnerability classes that input is an ordinary argument value.
     """
-    template = (_DIFF_TEST_NARROWING if mode is EquivalenceMode.CONDITIONAL
-                else _DIFF_TEST)
+    conditional = mode is EquivalenceMode.CONDITIONAL
+    template = _DIFF_TEST_NARROWING if conditional else _DIFF_TEST
+    policy = policy or ComparisonPolicy()
+    comparisons = (_narrowing_comparisons(policy) if conditional
+                   else _strict_comparisons(policy))
     return "\n".join(
-        template.format(fn=e.name, decl=e.decl, sig=e.sig, args=e.call_args)
+        template.format(fn=e.name, decl=e.decl, sig=e.sig, args=e.call_args,
+                        comparisons=comparisons)
         for e in eps
     )
 
@@ -1023,7 +1106,12 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
              slither_contract=None,
              ctor_value_opt: str = "", fallback_target: str = "",
              pattern_ids: list[str] | None = None,
-             actor_names: list[str] | None = None) -> str:
+             actor_names: list[str] | None = None,
+             # What counts as "the same observable behaviour" for this round. Defaulted
+             # from `pattern_ids` rather than required, so the harness and the verifier
+             # cannot be handed different policies for the same plan -- they derive from
+             # one source through one function.
+             policy: ComparisonPolicy | None = None) -> str:
     """Render a differential harness.
 
     `functions` accepts `Entrypoint`s or the legacy dict form
@@ -1032,6 +1120,7 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
     `etch_source` is the contract text scanned for hardcoded dependency addresses; pass
     it so those get permissive code and calls to them do not revert.
     """
+    policy = policy or ComparisonPolicy.for_plan(pattern_ids or [])
     eps = [e if isinstance(e, Entrypoint) else Entrypoint(
         name=e["name"], sig=e["sig"],
         params=[(p.strip().split()[0], p.strip().split()[-1])
@@ -1041,7 +1130,7 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
     common = dict(pragma=pragma, orig=orig, patched=patched, orig_path=orig_path,
                   patched_path=patched_path, name=name, ctor_args=ctor_args,
                   ctor_value=ctor_value, ctor_value_opt=ctor_value_opt,
-                  diff_tests=render_diff_tests(eps, mode),
+                  diff_tests=render_diff_tests(eps, mode, policy),
                   storage_helper=(_RECEIVE_HELPER + _LOG_HELPER
                                   + _STORAGE_HELPER.format(n_slots=n_slots)))
 
@@ -1054,7 +1143,8 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
         # Only STRICT carries symbolic twins. CONDITIONAL's obligation is existential
         # ("some adversarial input diverges"), and a symbolic engine proving a universal
         # says nothing about it.
-        return _STRICT_TEMPLATE.format(**common, check_tests=render_check_tests(eps))
+        return _STRICT_TEMPLATE.format(
+            **common, check_tests=render_check_tests(eps, policy))
 
     # CONDITIONAL only: a STRICT harness has no adversarial actor to hand slots to.
     common["storage_helper"] += (_SLOTS_HELPER.format(n_hint_slots=n_slots)

@@ -54,4 +54,8 @@ def test_custom_errors_relaxes_revert_data_comparison_only():
 def test_default_policy_compares_everything_but_gas():
     p = ComparisonPolicy.for_plan(["gas.unchecked_increment"])
     assert p.compare_revert_data and p.compare_storage and p.compare_events
-    assert p.ignore_gas
+    assert p.compare_returndata and p.compare_revert_status
+    # No `ignore_gas`: it could only ever be True -- gas differing between the two
+    # contracts is the point of the project and this oracle never compares it -- so it
+    # was documentation wearing a field's clothes. See ComparisonPolicy's docstring.
+    assert not hasattr(p, "ignore_gas")

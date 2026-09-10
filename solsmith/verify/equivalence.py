@@ -180,13 +180,24 @@ class ComparisonPolicy:
     `compare_revert_data` is switched off when a plan includes gas.custom_errors, which
     intentionally rewrites revert payloads. Making this explicit avoids the alternative
     of silently weakening the oracle for every contract.
+
+    Every field gates an assertion in the generated harness -- see
+    `harness_gen._strict_comparisons` and its two siblings, which are the only readers.
+    The policy used to be serialised into a `SOLSMITH_COMPARE_POLICY` environment
+    variable for `forge test`, which nothing on the other side read; the harness is the
+    artefact that actually runs, so the policy now reaches it by shaping the source.
+
+    Gas is deliberately absent. An `ignore_gas` flag lived here, defaulting to True, and
+    could not meaningfully be False: gas differing between the two contracts is the
+    entire point of the project, and this oracle never compares it. A flag with one
+    reachable value is documentation wearing a field's clothes, and `for_plan` could set
+    it and be believed.
     """
     compare_returndata: bool = True
     compare_storage: bool = True
     compare_events: bool = True
     compare_revert_status: bool = True
     compare_revert_data: bool = True
-    ignore_gas: bool = True     # gas differs by construction; that is the point
 
     @classmethod
     def for_plan(cls, pattern_ids: list[str]) -> ComparisonPolicy:
@@ -254,12 +265,14 @@ class EquivalenceVerifier:
         """
         import time
         t0 = time.time()
-        env = {"SOLSMITH_COMPARE_POLICY": json.dumps(policy.__dict__)}
+        # `policy` is not passed here. It shaped the assertions when the harness was
+        # generated, which is where a comparison policy can actually take effect; it was
+        # previously also serialised into `SOLSMITH_COMPARE_POLICY` for this subprocess,
+        # where nothing read it.
         proc = subprocess.run(
             [CONFIG.tools.forge, "test", "--match-path", str(harness_path),
              "--fuzz-runs", str(self.fuzz_runs), "--json"],
             cwd=self.root, capture_output=True, text=True, timeout=1800,
-            env={**__import__("os").environ, **env},
         )
         elapsed = time.time() - t0
         try:
