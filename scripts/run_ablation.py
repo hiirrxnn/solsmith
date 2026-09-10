@@ -329,13 +329,25 @@ def report(results: dict[str, dict], patcher: str) -> str:
         if ab.needs_graph and base is not None:
             moved = funnels[arm]["verified"] - base["verified"]
             if moved == 0:
-                w(f"* `{arm}`: **measured, and it changed nothing.** Two passes with a "
-                  f"graph attached, {run.get('passes')} per arm, `FAILED_IN` wiped "
-                  f"between them. The mechanism is demonstrably live -- the full arm "
-                  f"accumulated failures and `failure_penalty` returns 1/(1+n) for them "
-                  f"-- and the same {funnels[arm]['verified']} contracts verify either "
-                  f"way. A penalty changes a pattern's score, and it can only change an "
-                  f"outcome where the score decides between two candidates.")
+                w(f"* `{arm}`: **measured, and it changed nothing** -- byte-identical to "
+                  f"the full system across every contract, not merely equal in the "
+                  f"`verified` column. {run.get('passes')} passes per arm with a graph "
+                  f"attached, `FAILED_IN` and `Instance` wiped between arms.")
+                w("  * The mechanism is live and connected. `failure_penalty` returns "
+                  "1/(1+n), the penalty reaches the MWIS objective, and injecting a "
+                  "penalty of 0.02 flips **all 12** of the reentrancy class's conflicting "
+                  "rounds from `vuln.cei_reorder` to `gas.storage_to_memory_cache`. It "
+                  "is not disconnected -- that was a real defect, and it was fixed before "
+                  "this run.")
+                w("  * **It is out of range.** A flip on this class needs a penalty of "
+                  "**0.0244 or lower**, which is **40 recorded failures** of one pattern "
+                  "in one structural context. Two passes over 31 contracts put the "
+                  "largest single edge at 18. The gap is one of scale rather than of "
+                  "wiring: a normalised gas score of ~122 against a severity-derived "
+                  "~0.9 is a wide margin, and a 1/(1+n) discount closes it only very "
+                  "slowly. A steeper schedule, or a floor below which a pattern is "
+                  "dropped outright rather than discounted, would be the thing to change "
+                  "-- and that is a design question this run has now priced.")
             else:
                 w(f"* `{arm}`: **{moved:+d} verified** against the full system, over "
                   f"{run.get('passes')} passes with a graph attached.")

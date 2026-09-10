@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from solsmith.kg.patterns import load_patterns
 from solsmith.retrieval.planner import PatchPlanner
-from solsmith.retrieval.retriever import ScoredPattern
+from solsmith.retrieval.retriever import ScoredPattern, _normalise_gas
 
 PATTERNS = {p.id: p for p in load_patterns()}
 CEI = PATTERNS["vuln.cei_reorder"]
@@ -80,3 +80,49 @@ def test_the_components_stay_unpenalised_for_reporting():
 def test_the_default_penalty_is_one():
     """Every construction site that does not know about penalties must be neutral."""
     assert ScoredPattern(CEI, 0.4).penalty == 1.0
+
+
+# ------------------------------------------------------- range, not just connection
+
+def test_a_realistic_penalty_does_not_flip_this_library():
+    """Connected is not the same as effective, and the ablation needed both facts.
+
+    `failure_penalty` is 1/(1+n). On the reentrancy class a conflicting round flips only
+    at a penalty of about 0.0244 -- **40 recorded failures** of one pattern in one
+    structural context -- because the two conflicting candidates are a normalised gas
+    score near 122 and a severity-derived score near 0.9, and a reciprocal discount closes
+    a margin that wide only very slowly. Two passes over 31 contracts put the largest
+    single edge at 18.
+
+    So the arm's null is a statement about the penalty's *dynamic range*, not about
+    whether the mechanism is attached. This test pins both halves, because a future
+    change to the schedule should have to update it deliberately.
+    """
+    p = PatchPlanner()
+    # The *normalised* score the retriever actually stores. `gas.storage_to_memory_cache`
+    # measures 121.99 gas saved and `_normalise_gas` maps that to 0.0244 -- which is, to
+    # four places, the flip threshold found by binary search over real rounds. That is not
+    # a coincidence: 0.5*0.9*penalty < 0.5*0.0244 is exactly where the ordering inverts.
+    gas_component = _normalise_gas(121.99390377855038)
+    gas_like = ScoredPattern(PATTERNS["gas.storage_to_memory_cache"], gas_component,
+                             gas_component=gas_component)
+
+    def wins_with(n_failures: int) -> bool:
+        penalty = 1 / (1 + n_failures)
+        repair = _sp(CEI, security=0.9, penalty=penalty)
+        return p._value((repair,)) > p._value((gas_like,))
+
+    assert wins_with(0), "with no failures on record the repair must still win"
+    assert wins_with(18), "18 failures -- the most this corpus accumulated -- must not flip it"
+    assert not wins_with(40), "40 failures is the threshold the ablation priced"
+
+
+def test_the_penalty_is_what_makes_the_difference_reachable_at_all():
+    """The complement: at a low enough penalty the ordering does invert, which is what
+    makes the null a range problem rather than a wiring one."""
+    p = PatchPlanner()
+    gas_component = _normalise_gas(121.99390377855038)
+    gas_like = ScoredPattern(PATTERNS["gas.storage_to_memory_cache"], gas_component,
+                             gas_component=gas_component)
+    crushed = _sp(CEI, security=0.9, penalty=1 / (1 + 400))
+    assert p._value((crushed,)) < p._value((gas_like,))
