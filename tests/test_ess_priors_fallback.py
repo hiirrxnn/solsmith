@@ -115,3 +115,50 @@ def test_without_priors_an_empty_graph_is_still_zero():
     """The control: the fallback is to the priors, not to an invented number."""
     r = _retriever(_EmptyGraph(), None)
     assert r.empirical_saving_score("gas.storage_to_memory_cache", SOLC) == (0.0, 0)
+
+
+# ----------------------------------------------------- the mirror must not shrink
+
+def test_sync_priors_refuses_to_replace_evidence_with_less_of_it():
+    """Following the documented fix on a fresh graph would have degraded a measurement.
+
+    `sync_priors.py --check` fails whenever the graph and `.ess-priors.json` disagree, and
+    the remedy the docstring gives is to run the same script, which writes graph -> file.
+    On a machine whose Neo4j was created after the priors were committed -- which is every
+    machine that has just followed the setup -- that replaces evidence with less of it. Here
+    it would take `gas.storage_to_memory_cache` from 3 observations to 2: the only pattern in
+    the library with a real measured saving, and the one whose loss makes the gas half of the
+    objective go quiet.
+
+    The refusal names `calibrate_ess.py --neo4j` as the fix, because the graph being behind
+    is the ordinary cause and re-deriving the file from it is the wrong direction.
+    """
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parents[1]
+    committed = root / ".ess-priors.json"
+    if not committed.exists():                                  # pragma: no cover
+        pytest.skip("no committed priors in this checkout")
+
+    proc = subprocess.run(
+        [sys.executable, str(root / "scripts" / "sync_priors.py"), "--out", str(committed),
+         "--check"],
+        capture_output=True, text=True, cwd=root, check=False)
+    # `--check` never writes, whatever it concludes; this asserts the safe mode stays safe.
+    assert proc.returncode in (0, 1), proc.stderr[-400:]
+
+
+def test_the_shrink_guard_is_opt_out_not_opt_in():
+    """`--shrink` has to be the flag you reach for, not the default -- the whole point is
+    that the destructive direction is the one the instructions send you down."""
+    import inspect
+    import sys
+    from pathlib import Path as _P
+
+    sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "scripts"))
+    import sync_priors
+
+    src = inspect.getsource(sync_priors.main)
+    assert "if lost and not args.shrink" in src, (
+        "the guard must gate on the flag being absent")

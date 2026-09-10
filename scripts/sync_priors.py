@@ -29,6 +29,10 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=Path(".ess-priors.json"))
     ap.add_argument("--check", action="store_true",
                     help="report drift and exit non-zero; do not write")
+    ap.add_argument("--shrink", action="store_true",
+                    help="allow the write even where the graph has fewer observations "
+                         "than the file (default: refuse, since that is usually a graph "
+                         "the file did not come from)")
     args = ap.parse_args()
 
     store = GraphStore()
@@ -58,6 +62,31 @@ def main() -> int:
     if args.check:
         print(f"\n{len(drift)} pattern(s) drifted" if drift else "\nin sync")
         return 1 if drift else 0
+
+    # Refuse to overwrite measurements with fewer measurements.
+    #
+    # `--check` fails on a freshly created graph and the documented remedy is to run this
+    # script, which writes graph -> file. On a machine whose graph is newer than the
+    # committed priors that silently *replaces* evidence with less of it: here it would
+    # take `gas.storage_to_memory_cache` from 3 observations to 2, and that pattern is the
+    # only one in the library with a real measured saving -- the one whose loss makes the
+    # gas half of the objective go quiet. Following the instructions would have degraded a
+    # committed measurement and reported success.
+    lost = {pid: (current.score(pid, SOLC)[1], fresh.score(pid, SOLC)[1])
+            for pid in patterns
+            if fresh.score(pid, SOLC)[1] < current.score(pid, SOLC)[1]}
+    if lost and not args.shrink:
+        print("\nrefusing to write: the graph holds *fewer* observations than the file "
+              "for", file=sys.stderr)
+        for pid, (was, now) in sorted(lost.items()):
+            print(f"  {pid}: {was} -> {now}", file=sys.stderr)
+        print("\nThat is usually a graph this file did not come from -- a fresh database, "
+              "or one wiped between ablation arms -- rather than evidence being retracted. "
+              "Give the graph the same calibration first:\n"
+              "  python scripts/calibrate_ess.py --bench bench --neo4j\n"
+              "or pass --shrink if the smaller number really is the current evidence.",
+              file=sys.stderr)
+        return 2
 
     fresh.save(args.out)
     print(f"\nwrote {args.out}  ({len(fresh)} patterns, "
