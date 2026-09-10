@@ -146,9 +146,43 @@ class ExtractionResult:
     findings: list[dict] = field(default_factory=list)
     solc_version: str = "0.0.0"
     contracts: list[str] = field(default_factory=list)
+    # contract -> its direct bases, so `for_contract` can resolve inherited functions.
+    bases: dict[str, list[str]] = field(default_factory=dict)
 
     def for_contract(self, name: str) -> dict[str, FunctionFacts]:
-        return {k: v for k, v in self.facts.items() if k.startswith(f"{name}.")}
+        """Every function a round can be planned against for `name`, inherited included.
+
+        Facts are keyed by the contract that *declares* a function, which is right --
+        one body, one set of facts, however many contracts inherit it. Filtering on that
+        prefix alone was not: `VaultProxy` got `deposit` and `withdraw` and never
+        `proxy`, the inherited function holding the unchecked low-level call the file is
+        in the corpus for. Three rounds went to the wrong functions and the funnel
+        recorded `patcher no-op`.
+
+        Derived-first, so an override shadows the base body it replaces: two declarations
+        of one signature are one function, and planning against the shadowed one repairs
+        code that never runs. `seen` terminates a cycle, which does not compile but does
+        occur in this corpus.
+        """
+        out: dict[str, FunctionFacts] = {}
+        signatures: set[str] = set()
+        seen: set[str] = set()
+        queue = [name]
+        while queue:
+            current = queue.pop(0)
+            if current in seen:
+                continue
+            seen.add(current)
+            for key, facts in self.facts.items():
+                if not key.startswith(f"{current}."):
+                    continue
+                signature = key.split(".", 1)[1]
+                if signature in signatures:
+                    continue
+                signatures.add(signature)
+                out[key] = facts
+            queue.extend(self.bases.get(current, []))
+        return out
 
 
 class FactExtractor:
@@ -195,6 +229,7 @@ class FactExtractor:
             if contract.is_interface:
                 continue
             result.contracts.append(contract.name)
+            result.bases[contract.name] = [b.name for b in contract.inheritance]
 
             packable = self._packable_structs(contract)
             n_bool_maps = self._parallel_bool_mappings(contract)
