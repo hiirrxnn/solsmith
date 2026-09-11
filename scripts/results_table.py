@@ -53,6 +53,35 @@ def load(path: Path) -> dict | None:
     return json.loads(path.read_text()) if path.exists() else None
 
 
+def aborted(arms: dict[str, dict | None]) -> list[tuple[str, Path, int]]:
+    """Arms whose run stopped early and therefore never measured the whole corpus.
+
+    `run_corpus.py` aborts when the LLM daily quota runs out, rather than grinding
+    through the remaining contracts to produce a file of identical errors that reads as a
+    failed method. It says so loudly on the console -- "these results are NOT a
+    measurement" -- and records `summary.aborted_quota` in the artefact.
+
+    Nothing read it. The artefact states plainly that it is not a measurement, and this
+    generator rewrote every table from it without a word: one run lost the last 15 of 143
+    contracts to the quota and still produced a corpus-wide `verified` count, a per-class
+    breakdown and a cost-per-repair figure. Caught only because the wall-clock column
+    looked wrong, which is not a control.
+
+    Returned rather than raised so the caller decides: a partial arm is worth *looking*
+    at, it is just not worth publishing.
+    """
+    out: list[tuple[str, Path, int]] = []
+    for name, d in arms.items():
+        if not d or not d.get("summary", {}).get("aborted_quota"):
+            continue
+        rows = rows_of(d)
+        expected = max((len(rows_of(o)) for o in arms.values()
+                        if o and not o.get("summary", {}).get("aborted_quota")),
+                       default=len(rows))
+        out.append((name, ARMS[name], max(expected - len(rows), 0)))
+    return out
+
+
 def arm_stats(d: dict) -> dict:
     rows = d["rows"]
     c = Counter(x for r in rows for x in r["reject_reasons"])
@@ -549,12 +578,28 @@ def main() -> int:
         print("no artefacts found; run scripts/run_corpus.py first")
         return 1
 
+    partial = aborted(arms)
+    if partial and args.write:
+        print("refusing to write: an arm did not finish.\n", file=sys.stderr)
+        for name, path, missing in partial:
+            print(f"  {name} ({path}) aborted on the LLM quota, "
+                  f"{missing} contract(s) short of the other arms", file=sys.stderr)
+        print("\nThe artefact says so itself (`summary.aborted_quota`), and publishing a "
+              "corpus-wide\nverified count, per-class breakdown and cost-per-repair from "
+              "a short run states a\nnumber the run did not measure. Re-run the arm on a "
+              "fresh quota, or drop the\npartial artefact.", file=sys.stderr)
+        return 2
+
     if args.write or args.check:
         rc = write_or_check(arms, check=args.check)
         # After the tables, not before: the answer to "are these current?" is most useful
         # next to the tables somebody just regenerated. Advisory -- it never changes the
         # exit code, because a pipeline edit legitimately predates its re-measurement.
         report_staleness()
+        for name, path, missing in partial:
+            print(f"\nNOTE: `{name}` ({path}) aborted on the LLM quota and is "
+                  f"{missing} contract(s) short; its figures describe a subset.",
+                  file=sys.stderr)
         return rc
 
     sep = " & " if args.format == "latex" else " | "

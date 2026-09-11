@@ -72,3 +72,45 @@ def test_the_generator_refuses_to_write_a_block_the_doc_lacks():
 
     with pytest.raises(SystemExit, match="no 'nonexistent' block"):
         splice("# a doc with no markers\n", "nonexistent", "body")
+
+
+def test_a_run_that_aborted_on_quota_is_not_published():
+    """`run_corpus.py` stops when the LLM daily quota runs out, rather than grinding
+    through the remaining contracts to produce a file of identical errors that reads as a
+    failed method. It says so on the console -- "these results are NOT a measurement" --
+    and records `summary.aborted_quota` in the artefact.
+
+    Nothing read it. One run lost the last 15 of 143 contracts and this generator rewrote
+    every table from it without a word: a corpus-wide verified count, a per-class
+    breakdown and a cost-per-repair figure, all describing 128 contracts and labelled as
+    the corpus. It was caught because the wall-clock column looked wrong, which is not a
+    control.
+    """
+    import sys
+    from pathlib import Path as _P
+
+    sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "scripts"))
+    import results_table as rt
+
+    full = {"summary": {}, "rows": [{"path": f"{i}.sol"} for i in range(143)]}
+    short = {"summary": {"aborted_quota": True},
+             "rows": [{"path": f"{i}.sol"} for i in range(128)]}
+
+    assert rt.aborted({"deterministic": full, "llm": full}) == []
+    flagged = rt.aborted({"deterministic": full, "llm": short})
+    assert [name for name, _, _ in flagged] == ["llm"]
+    assert flagged[0][2] == 15, "the shortfall must be counted against the complete arm"
+
+
+def test_an_arm_that_finished_is_never_flagged():
+    """The control. `aborted_quota` absent or false is an ordinary complete run, and a
+    guard that fired on those would simply be turned off."""
+    import sys
+    from pathlib import Path as _P
+
+    sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "scripts"))
+    import results_table as rt
+
+    rows = [{"path": f"{i}.sol"} for i in range(143)]
+    assert rt.aborted({"llm": {"summary": {"aborted_quota": False}, "rows": rows}}) == []
+    assert rt.aborted({"llm": {"summary": {}, "rows": rows}}) == []
