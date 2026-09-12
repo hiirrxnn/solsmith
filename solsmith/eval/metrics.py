@@ -105,8 +105,12 @@ class Metrics:
     # `usd_cost`: a permissive default turning a missing measurement into a damning one.
     err: float | None = None        # Effective Repair Rate    (SCPatcher)
     orr: float | None = None        # Overall Repair Rate      (SCPatcher)
-    mean_deploy_ratio: float = 0.0     # (GasAgent)
-    mean_runtime_ratio: float = 0.0    # new: GasAgent reports deployment only
+    # `None` where no contract produced a gas ratio at all, which is a different fact
+    # from every contract measuring no change -- and `+0.0000%` is how the second one
+    # prints, so the two were indistinguishable in the RQ5 table. Same distinction
+    # `orr`, `sepr` and `mean_usd` already make.
+    mean_deploy_ratio: float | None = 0.0     # (GasAgent)
+    mean_runtime_ratio: float | None = 0.0    # new: GasAgent reports deployment only
     optimized_share: float = 0.0
     regression_share: float = 0.0
     sepr: float | None = None       # new; None when no STRICT round ran
@@ -139,8 +143,8 @@ def aggregate(results: list[ContractResult]) -> Metrics:
 
     dr = [r.deploy_ratio for r in results if r.deploy_ratio is not None]
     rr = [r.runtime_ratio for r in results if r.runtime_ratio is not None]
-    m.mean_deploy_ratio = statistics.mean(dr) if dr else 0.0
-    m.mean_runtime_ratio = statistics.mean(rr) if rr else 0.0
+    m.mean_deploy_ratio = statistics.mean(dr) if dr else None
+    m.mean_runtime_ratio = statistics.mean(rr) if rr else None
 
     m.optimized_share = sum(r.gas_improved for r in results) / len(results)
     m.regression_share = sum(not r.no_regression for r in results) / len(results)

@@ -114,6 +114,13 @@ class LoopConfig:
     max_rounds: int = field(default_factory=lambda: int(_env("SOLSMITH_MAX_ROUNDS", "6")))
     stagnation_n: int = field(default_factory=lambda: int(_env("SOLSMITH_STAGNATION_N", "2")))
     oscillation_tau: float = field(default_factory=lambda: float(_env("SOLSMITH_OSCILLATION_TAU", "0.92")))
+    # Failures of one pattern in one structural context before it is excluded outright
+    # rather than merely discounted. GasAgent blacklists a failed pattern globally; the
+    # contribution claimed here is that the blacklist is *contextual*, and a discount that
+    # provably cannot exclude within any realistic count is not a blacklist at all.
+    # 0 disables the exclusion and restores discount-only behaviour.
+    failure_blacklist_n: int = field(
+        default_factory=lambda: int(_env("SOLSMITH_FAILURE_BLACKLIST_N", "3")))
     # Joint objective weights: alpha on gas saving, beta on security gain.
     # Sweeping these traces the gas/security Pareto frontier (see docs/EXPERIMENTS.md).
     alpha_gas: float = 0.5

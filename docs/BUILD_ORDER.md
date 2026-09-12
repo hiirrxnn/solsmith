@@ -83,8 +83,51 @@ passes over one corpus.
 `record_failure` runs live: two `PATCH_VACUOUS` rounds on `gas.short_circuit_ordering`
 produced a `FAILED_IN` edge with count 2, and `failure_penalty` returns 0.333 in that
 precondition context while returning 1.0 in a different one — contextual, not global,
-which is the distinction from GasAgent's flat blacklist. Still to measure: whether ESS
-values converge and whether the penalty reduces wasted rounds across a real corpus.
+which is the distinction from GasAgent's flat blacklist.
+
+**Measured, and it took three attempts to get an honest answer.** The `no_feedback` arm
+ran for the first time on 2026-09-10 (two graph-warmed passes per arm over the 31-contract
+reentrancy class, `FAILED_IN` and `Instance` wiped between arms) and returned a result
+byte-identical to the full system — same stage, round count and rejection reason on every
+contract.
+
+1. **The first null was a wiring defect.** `failure_penalty` was multiplied into
+   `ScoredPattern.score`, and `PatchPlanner._value` — the MWIS objective that actually
+   selects the plan — sums `gas_component` and `security_component` and never reads
+   `score`. A 95%-penalised pattern and a clean one both valued 0.45. Fixed by carrying
+   `penalty` on `ScoredPattern`.
+
+2. **The second null was a range problem**, and pricing it is the reportable finding.
+   Injecting a penalty of 0.02 flips all 12 of the class's conflicting rounds, so the
+   mechanism is capable of changing a plan. Binary search puts the flip threshold at
+   **0.0244** — under `1/(1+n)` that is **40 failures** of one pattern in one context,
+   where two passes accumulate at most **18**. The 0.0244 is not arbitrary: it is
+   `_normalise_gas(121.99)`, the normalised measured saving of the gas pattern the repair
+   competes with, and the ordering inverts exactly where `0.5·0.9·penalty < 0.5·0.0244`.
+
+3. **The fix is the half the mechanism never had.** A blacklist excludes; this one only
+   discounted, and provably could not exclude. So the retriever gained a stage between
+   the safety exclusion and evidence ranking, which drops a pattern outright once it has
+   failed enough times here, and records that in `excluded` with the count and the
+   context.
+
+   Excluding on the cumulative count would have been a one-way ratchet. Nothing credited
+   a pattern for working, so any fixed threshold eventually removes one that succeeds
+   nine times in ten: `vuln.cei_reorder` accrues ≈0.29 failures per contract on this
+   corpus and would cross a threshold of three around the tenth, taking the principal
+   reentrancy repair out of the rest of the class and reporting the loss as a funnel
+   result. So the two decisions read two numbers — `count`, cumulative, drives the soft
+   discount and leaves every figure above interpretable; `streak`, consecutive failures
+   since the last success, drives the exclusion. That makes it a circuit breaker rather
+   than a sentence, and it is the second axis on which this differs from GasAgent's
+   blacklist, which is flat, global *and permanent*. Ours is contextual and recoverable.
+
+Two comfortable explanations for the null were written down before the right one and both
+died on counting — "the planner usually has only one candidate" (94% of rounds have ≥2)
+and "the planner takes every candidate anyway" (a strict subset in 94%). Worth recording
+as method: write the measurement, not the mechanism-shaped story.
+
+Still to measure: whether the exclusion changes the funnel, and at which threshold.
 
 ### 8. Baselines and ablations  *(week 18–22)*  — **RQ2 DONE, RQ4b RUNNABLE**
 `scripts/run_baseline.py` runs five arms (joint, gas_first, vuln_first and their

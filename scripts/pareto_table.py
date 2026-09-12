@@ -67,6 +67,18 @@ def pct(value, digits: int = 0) -> str:
     return "n/a" if value is None else f"{value:.{digits}%}"
 
 
+def signed(value, digits: int = 4) -> str:
+    """A signed percentage, or `n/a` where nothing was measured.
+
+    `Metrics.mean_runtime_ratio` is `None` when no contract in the sweep produced a gas
+    ratio at all. Formatted as a number that would print `+0.0000%`, which is exactly how
+    a run that measured plenty and found no change prints -- so a sweep that measured
+    nothing read as a flat frontier. This row is the one RQ5 is about, and the flatness
+    is the finding, so the difference between the two matters more here than anywhere.
+    """
+    return "n/a" if value is None else f"{value:+.{digits}%}"
+
+
 def render(rows: list[dict]) -> str:
     out: list[str] = []
     w = out.append
@@ -76,20 +88,22 @@ def render(rows: list[dict]) -> str:
     w("| alpha | runtime gas | deploy gas | repairs (ORR) | no regression | JOR |")
     w("|---:|---:|---:|---:|---:|---:|")
     for r in rows:
-        w(f"| {r['alpha']:.1f} | {r['mean_runtime_ratio']:+.4%} "
-          f"| {r['mean_deploy_ratio']:+.4%} | {pct(r['orr'])} "
+        w(f"| {r['alpha']:.1f} | {signed(r['mean_runtime_ratio'])} "
+          f"| {signed(r['mean_deploy_ratio'])} | {pct(r['orr'])} "
           f"| {pct(1 - r['regression_share'])} | {pct(r['jor'])} |")
 
-    gas = [r["mean_runtime_ratio"] for r in rows]
+    gas = [r["mean_runtime_ratio"] for r in rows
+           if r["mean_runtime_ratio"] is not None]
     # An unmeasured rate is not a zero on the curve; drop those points rather than
     # drawing them at the bottom of the axis.
     sec = [r["orr"] for r in rows if r["orr"] is not None]
     w("")
-    w(f"    gas      {spark(gas)}   alpha 0 -> 1")
+    w(f"    gas      {spark(gas) if gas else '(no gas ratio was measured at any weighting)'}"
+      f"   alpha 0 -> 1")
     w(f"    repairs  {spark(sec) if sec else '(no repair round ran at any weighting)'}")
     w("")
 
-    moved_gas = max(gas) - min(gas) > 1e-9
+    moved_gas = bool(gas) and max(gas) - min(gas) > 1e-9
     moved_sec = bool(sec) and max(sec) - min(sec) > 1e-9
     if moved_gas or moved_sec:
         w("**The objectives trade off.** Moving weight from security to gas changes what "

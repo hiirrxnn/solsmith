@@ -25,6 +25,14 @@ def failure_context(active_precondition_ids: Iterable[str]) -> list[str]:
     explains the failure, and a better key would be the subset the pattern actually
     `REQUIRES`. That change is deferred rather than smuggled in, because the convergence
     figures already recorded in docs/BUILD_ORDER.md were measured under this key.
+
+    The contextual blacklist raises the stakes on that choice, and deliberately not far
+    enough to force it now. An arbitrary key means two unrelated failures can share one,
+    so an exclusion earned in one situation can apply to another -- a precision problem
+    rather than a soundness one, since the key is always *some* structural fact that held
+    when the patch failed. It is also self-limiting: the exclusion reads the consecutive
+    streak, so the first success in the borrowed context clears it. A permanent exclusion
+    on an arbitrary key would not be defensible; a recoverable one is.
     """
     return sorted(active_precondition_ids)[:1]
 
@@ -201,6 +209,7 @@ class GraphStore:
                    MERGE (c:Precondition {id:$cid})
                    MERGE (p)-[f:FAILED_IN]->(c)
                    SET f.count = coalesce(f.count,0)+1,
+                       f.streak = coalesce(f.streak,0)+1,
                        f.last_reason = $reason
                    RETURN p.id AS matched""",
                 pid=pattern_id, cid=precondition_id, reason=reason,
@@ -218,8 +227,57 @@ class GraphStore:
                 f"seeded, the id is wrong (`MATCH (p:Pattern) RETURN p.id` lists them)."
             )
 
-    def failure_penalty(self, pattern_id: str, active_precondition_ids: Iterable[str]) -> float:
-        """Multiplicative penalty in [0,1] from prior contextual failures."""
+    def record_success(self, pattern_id: str, precondition_id: str) -> None:
+        """Clear the consecutive-failure streak; keep the cumulative count.
+
+        The counter behind the contextual blacklist was monotonic. Nothing anywhere
+        credited a pattern for working -- the graph, in the words of `optimise`'s own
+        comment, "only learned from failure" -- so any fixed threshold on the raw count
+        eventually excludes *every* pattern that ever fails, including one that succeeds
+        nine times in ten. On this corpus `vuln.cei_reorder` accrues roughly 0.29 failures
+        per contract visited, so it would cross a threshold of three around the tenth
+        contract and stay excluded for the rest of the class -- suppressing the principal
+        reentrancy repair and reporting the loss as a funnel result.
+
+        So the two decisions read two different numbers. `count` stays cumulative and
+        drives the soft discount, which leaves every figure in docs/BUILD_ORDER.md
+        interpretable. `streak` is consecutive failures since the last success and drives
+        the exclusion, making it a circuit breaker rather than a sentence: a context that
+        stops being wrong for a pattern lets it back in.
+
+        That is the second axis on which this differs from GasAgent's blacklist, which is
+        flat, global and permanent. This one is contextual and recoverable.
+
+        No `MATCH`-found-nothing guard here, unlike `record_failure`: there is nothing to
+        reset until a failure has been recorded, so a miss is the ordinary case.
+        """
+        with self.session() as s:
+            s.run(
+                """MATCH (p:Pattern {id:$pid})-[f:FAILED_IN]->(c:Precondition {id:$cid})
+                   SET f.streak = 0""",
+                pid=pattern_id, cid=precondition_id,
+            )
+
+    def failure_streak(self, pattern_id: str, active_precondition_ids: Iterable[str]) -> int:
+        """Consecutive failures since the last success, summed over the active context."""
+        with self.session() as s:
+            rec = s.run(
+                """MATCH (p:Pattern {id:$pid})-[f:FAILED_IN]->(c:Precondition)
+                   WHERE c.id IN $ctx
+                   RETURN coalesce(sum(f.streak),0) AS n""",
+                pid=pattern_id, ctx=list(active_precondition_ids),
+            ).single()
+        return int((rec["n"] if rec else 0) or 0)
+
+    def failure_count(self, pattern_id: str, active_precondition_ids: Iterable[str]) -> int:
+        """How often this pattern has already failed in this structural context.
+
+        The raw number, because two different decisions are made from it and they need
+        different shapes: a soft discount on the pattern's score, and a hard exclusion
+        once the count says the context is simply wrong for it. Returning only the
+        discount is what kept the second decision from being possible -- see
+        `ConstrainedRetriever`'s S3 stage.
+        """
         with self.session() as s:
             rec = s.run(
                 """MATCH (p:Pattern {id:$pid})-[f:FAILED_IN]->(c:Precondition)
@@ -227,8 +285,19 @@ class GraphStore:
                    RETURN coalesce(sum(f.count),0) AS n""",
                 pid=pattern_id, ctx=list(active_precondition_ids),
             ).single()
-        n = (rec["n"] if rec else 0) or 0
-        return 1.0 / (1.0 + float(n))
+        return int((rec["n"] if rec else 0) or 0)
+
+    def failure_penalty(self, pattern_id: str, active_precondition_ids: Iterable[str]) -> float:
+        """Multiplicative penalty in [0,1] from prior contextual failures.
+
+        Deliberately left as `1/(1+n)`. Measurement put the point at which this flips a
+        plan at a penalty of 0.0244 -- forty failures of one pattern in one context, where
+        two passes over 31 contracts accumulate at most eighteen. Steepening the curve
+        would have moved that threshold and, with it, every convergence figure in
+        docs/BUILD_ORDER.md measured under the old one. The exclusion stage gives the
+        mechanism its range instead, and leaves the discount's meaning intact.
+        """
+        return 1.0 / (1.0 + float(self.failure_count(pattern_id, active_precondition_ids)))
 
     def function_context(self, function_id: str) -> dict:
         """The graph neighbourhood a retrieved exemplar needs to be readable.

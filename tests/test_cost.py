@@ -135,3 +135,38 @@ def test_an_unverified_contract_is_not_counted_as_a_failed_strict_check():
     ok = ContractResult(name="e", compiled=True, equivalence_mode="STRICT",
                         equivalence_verified=True)
     assert aggregate([rejected, ok]).sepr == pytest.approx(1.0)
+
+
+# --------------------------------------------- unmeasured gas is not a measured zero
+
+def test_a_sweep_that_measured_no_gas_reports_none_not_zero():
+    """`+0.0000%` is how a run that measured plenty and found no change prints.
+
+    A sweep where no contract produced a gas ratio at all printed the same thing, so the
+    RQ5 frontier could read as flat when it was empty -- and flatness is the finding that
+    table exists to report. Same distinction `orr`, `sepr` and `mean_usd` already make.
+    """
+    m = aggregate([ContractResult(name="a", compiled=True)])
+    assert m.mean_runtime_ratio is None
+    assert m.mean_deploy_ratio is None
+
+
+def test_a_measured_zero_still_reads_as_zero():
+    """The control: `None` must mean unmeasured, not 'no change'."""
+    m = aggregate([ContractResult(name="a", compiled=True,
+                                  deploy_gas_before=100, deploy_gas_after=100,
+                                  runtime_gas_before=100, runtime_gas_after=100)])
+    assert m.mean_runtime_ratio == pytest.approx(0.0)
+    assert m.mean_deploy_ratio == pytest.approx(0.0)
+
+
+def test_the_pareto_renderer_says_n_a_rather_than_raising():
+    import sys
+    from pathlib import Path as _P
+
+    sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "scripts"))
+    from pareto_table import signed
+
+    assert signed(None) == "n/a"
+    assert signed(0.0) == "+0.0000%"
+    assert signed(-0.001403) == "-0.1403%"

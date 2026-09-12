@@ -200,11 +200,45 @@ class ConstrainedRetriever:
                 continue
             kept.append(p)
 
-        # --- S3: evidence ranking ---------------------------------------------------
-        scored: list[ScoredPattern] = []
+        # --- S3: contextual blacklist -----------------------------------------------
+        # The exclusion half of the feedback mechanism, and the half that was missing.
+        #
+        # `failure_penalty` discounts a pattern that has failed here before, and the
+        # discount is real but out of range: measurement put the point at which it flips
+        # a plan at 0.0244, which is forty failures of one pattern in one context, against
+        # eighteen as the most two passes over 31 contracts ever accumulated. So the arm
+        # that removes the mechanism returned a result byte-identical to keeping it.
+        #
+        # A blacklist excludes. GasAgent's does, globally and permanently; the claim made
+        # here is that ours is *contextual* -- the same pattern stays available wherever
+        # its failures were not recorded. That claim needs an exclusion to be about.
+        # Recorded in `excluded` with the count and the context, so a run says which
+        # patterns it stopped proposing and on what evidence, rather than only how many.
+        # Two numbers, because the two decisions are different questions. `count` is the
+        # cumulative history and drives the soft discount. `streak` is consecutive
+        # failures since the last success and drives the exclusion -- a circuit breaker,
+        # so a context that stops being wrong for a pattern lets it back in. Excluding on
+        # the cumulative count would eventually remove every pattern that ever fails.
+        blacklist_n = CONFIG.loop.failure_blacklist_n
+        eligible: list[Pattern] = []
+        failures: dict[str, int] = {}
         for p in kept:
-            penalty = (self.store.failure_penalty(p.id, res.active_preconditions)
-                       if self.store is not None else 1.0)
+            n = (self.store.failure_count(p.id, res.active_preconditions)
+                 if self.store is not None else 0)
+            failures[p.id] = n
+            streak = (self.store.failure_streak(p.id, res.active_preconditions)
+                      if self.store is not None and blacklist_n else 0)
+            if blacklist_n and streak >= blacklist_n:
+                ctx = ", ".join(res.active_preconditions) or "no active precondition"
+                res.excluded[p.id] = (
+                    f"contextually blacklisted: {streak} consecutive failures where {ctx}")
+                continue
+            eligible.append(p)
+
+        # --- S4: evidence ranking ---------------------------------------------------
+        scored: list[ScoredPattern] = []
+        for p in eligible:
+            penalty = 1.0 / (1.0 + failures[p.id])
             if p.family is PatternFamily.GAS:
                 raw, n = self.empirical_saving_score(p.id, facts.solc_version)
                 g = _normalise_gas(raw)
@@ -218,7 +252,7 @@ class ConstrainedRetriever:
                                    rationale=f"severity={p.severity.value if p.severity else '?'}")
             scored.append(sp)
 
-        # --- S4: SUBSUMES dedup -----------------------------------------------------
+        # --- S5: SUBSUMES dedup -----------------------------------------------------
         subsumed = {t for sp in scored for t in sp.pattern.subsumes}
         scored = [sp for sp in scored if sp.pattern.id not in subsumed]
 
@@ -268,10 +302,23 @@ class ConstrainedRetriever:
                 continue
             survivors.append(p)
 
+        # The same contextual blacklist as the per-function path. Applying it in one place
+        # and not the other would make the contract-scoped retrieval round quietly ignore
+        # evidence the function-scoped one acts on, which is the shape of defect this
+        # mechanism has already produced twice.
+        blacklist_n = CONFIG.loop.failure_blacklist_n
         scored = []
         for p in survivors:
-            penalty = (self.store.failure_penalty(p.id, union)
-                       if self.store is not None else 1.0)
+            n_fail = (self.store.failure_count(p.id, union)
+                      if self.store is not None else 0)
+            streak = (self.store.failure_streak(p.id, union)
+                      if self.store is not None and blacklist_n else 0)
+            if blacklist_n and streak >= blacklist_n:
+                ctx = ", ".join(sorted(union)) or "no active precondition"
+                res.excluded[p.id] = (
+                    f"contextually blacklisted: {streak} consecutive failures where {ctx}")
+                continue
+            penalty = 1.0 / (1.0 + n_fail)
             if p.family is PatternFamily.GAS:
                 raw, n = self.empirical_saving_score(p.id, merged.solc_version)
                 g = _normalise_gas(raw)

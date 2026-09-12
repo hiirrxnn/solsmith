@@ -260,6 +260,11 @@ def effort_over(res: dict, keep: set[str]) -> dict:
         "unsound": sum(r.get("unsound", 0) for r in rows),
         "unchecked": sum(r.get("unchecked", 0) for r in rows),
         "conflicts": sum(r.get("conflicts_ignored", 0) for r in rows),
+        # Pattern-rounds the contextual blacklist removed. Without it, a `no_feedback`
+        # null cannot be read: an arm that changed nothing because the mechanism never
+        # fired and one that changed nothing despite firing 37 times are different
+        # findings, and the first two attempts at this ablation could not tell them apart.
+        "blacklisted": sum(r.get("blacklisted", 0) for r in rows),
         "seconds": sum(r["seconds"] for r in rows),
         # `no_symbolic` can only differ from `full` where T3 concluded at all, and its
         # admission test excludes any function with an external call -- which is the
@@ -283,8 +288,8 @@ def report(results: dict[str, dict], patcher: str) -> str:
     w(f"Corpus fixed, pattern library fixed, patcher = `{patcher}`, "
       f"**{len(keep)} contracts**. Each arm disables one mechanism and nothing else.\n")
     w("| arm | planned | attempts | verified | vs full | unsound | undecided "
-      "| conflicts | disabled |")
-    w("|---|---:|---:|---:|---:|---:|---:|---:|---|")
+      "| conflicts | blacklisted | disabled |")
+    w("|---|---:|---:|---:|---:|---:|---:|---:|---:|---|")
     for arm in results:
         ab = get_ablation(arm)
         e = effort[arm]
@@ -298,9 +303,17 @@ def report(results: dict[str, dict], patcher: str) -> str:
         unsound = str(e["unsound"]) if e["unsound"] else "--"
         undec = str(e["unchecked"]) if e["unchecked"] else "--"
         confl = str(e["conflicts"]) if e["conflicts"] else "--"
+        black = str(e["blacklisted"]) if e["blacklisted"] else "--"
         w(f"| `{arm}` | {planned} | {e['attempts']} | {ver} | {vs} | {unsound} | {undec} "
-          f"| {confl} | {ab.disabled} |")
+          f"| {confl} | {black} | {ab.disabled} |")
 
+    w("`blacklisted` counts pattern-rounds the contextual blacklist excluded outright, "
+      "as opposed to merely discounting. It is there so a null can be read: this arm "
+      "returned a result identical to the full system twice, and neither artefact could "
+      "say whether the mechanism had fired and changed nothing or had never fired at "
+      "all. `--` on `no_feedback` is the mechanism correctly switched off; `--` on "
+      "`full` means no pattern reached the threshold, which is a finding about the "
+      "threshold rather than about feedback.\n")
     w("\n`vs full` is the change in verified repairs against the complete system. "
       "`n/c` means **not comparable**: that arm checks less, so its `verified` column "
       "counts a weaker claim and the honest number is `unsound` instead -- patches it "

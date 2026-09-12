@@ -92,6 +92,14 @@ class RoundOutcome:
     # inferred. RQ2 shows one such pair ships a broken contract; this counts how often a
     # planner-free system would select one at corpus scale.
     conflict_ignored: bool = False
+    # Patterns the contextual blacklist removed before this round was planned.
+    #
+    # Recorded because the alternative is an ablation nobody can read. `no_feedback`
+    # returned a null twice, and both times the artefact could not say whether the
+    # mechanism had fired and changed nothing or had never fired at all -- the exclusions
+    # existed only in a `round_start` event, which no corpus artefact keeps. A null with
+    # `blacklisted=0` and a null with `blacklisted=37` are different results.
+    blacklisted: list[str] = field(default_factory=list)
 
     @property
     def unsound(self) -> bool:
@@ -406,7 +414,9 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                 function=key, patterns=list(plan.pattern_ids),
                 mode=plan.equivalence_mode.value, accepted=False,
                 conflict_ignored=any(n.startswith("CONFLICT IGNORED")
-                                     for n in plan.notes))
+                                     for n in plan.notes),
+                blacklisted=sorted(pid for pid, why in retrieval.excluded.items()
+                                   if why.startswith("contextually blacklisted")))
             emit(stage="round_start", function=key, patterns=list(plan.pattern_ids),
                  mode=plan.equivalence_mode.value,
                  excluded=dict(retrieval.excluded))
@@ -505,6 +515,8 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                                        f"(oracle: {eq.verdict})")
                 report.total_runtime_delta += gas.total_delta
                 latest = after
+                # This context is not wrong for these patterns after all; let them back.
+                _record_success(store, ab, plan.pattern_ids, retrieval)
 
                 # Close the loop: an accepted round *is* an `Instance`. It has a
                 # measured before/after gas delta, an equivalence verdict with the tier
@@ -610,6 +622,27 @@ def _record_failure(store, ab, pattern_ids, retrieval, reason: str) -> None:
     for pid in pattern_ids:
         for cid in ctx:
             store.record_failure(pid, cid, reason[:120])
+
+
+def _record_success(store, ab, pattern_ids, retrieval) -> None:
+    """Clear the consecutive-failure streak for patterns that just worked here.
+
+    The mirror of `_record_failure`, and without it the exclusion half of the contextual
+    blacklist is a one-way ratchet: the streak only ever grows, so any threshold
+    eventually removes a pattern that succeeds most of the time. `vuln.cei_reorder`
+    accrues roughly 0.29 failures per contract on this corpus, which would cross a
+    threshold of three around the tenth contract and take the principal reentrancy repair
+    out of the rest of the class.
+
+    Gated on `ab.feedback` exactly as the failure side is, so `no_feedback` removes the
+    whole mechanism rather than half of it -- an arm that suppressed only the writes would
+    still be reading streaks the full system had cleared.
+    """
+    if store is None or not ab.feedback or not pattern_ids:
+        return
+    for pid in pattern_ids:
+        for cid in failure_context(retrieval.active_preconditions):
+            store.record_success(pid, cid)
 
 
 def _function_source(source: str, key: str) -> str | None:

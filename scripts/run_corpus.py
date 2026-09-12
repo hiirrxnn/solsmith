@@ -73,6 +73,9 @@ class ContractRow:
     usd_cost: float | None = None
     # Rounds whose plan contained a CONFLICTS_WITH pair. Zero unless the planner is off.
     conflicts_ignored: int = 0
+    # Pattern-rounds the contextual blacklist removed. Distinguishes an ablation that
+    # changed nothing from one whose mechanism never fired -- see RoundOutcome.blacklisted.
+    blacklisted: int = 0
 
     @property
     def improved_gas(self) -> bool:
@@ -159,6 +162,7 @@ def run_one(path_str: str, patcher: str, timeout: float,
         row.usd_cost = report.usd_cost
         row.unchecked = len(report.unchecked_rounds)
         row.conflicts_ignored = sum(r.conflict_ignored for r in report.rounds)
+        row.blacklisted = sum(len(r.blacklisted) for r in report.rounds)
         if row.rounds:
             row.stage = "planned"
         if row.accepted:
@@ -296,6 +300,7 @@ def summarise(rows: list[dict]) -> dict:
         "unsound_accepted": sum(r.get("unsound", 0) for r in rows),
         "unchecked_accepted": sum(r.get("unchecked", 0) for r in rows),
         "conflicts_ignored": sum(r.get("conflicts_ignored", 0) for r in rows),
+        "blacklisted": sum(r.get("blacklisted", 0) for r in rows),
         "findings_resolved": sum(len(r["resolved"]) for r in rows),
         "tiers": dict(Counter(t for r in rows for t in r["tiers"])),
         "rejections": dict(Counter(x for r in rows for x in r["reject_reasons"])),
