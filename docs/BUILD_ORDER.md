@@ -118,16 +118,59 @@ contract.
    reentrancy repair out of the rest of the class and reporting the loss as a funnel
    result. So the two decisions read two numbers — `count`, cumulative, drives the soft
    discount and leaves every figure above interpretable; `streak`, consecutive failures
-   since the last success, drives the exclusion. That makes it a circuit breaker rather
-   than a sentence, and it is the second axis on which this differs from GasAgent's
-   blacklist, which is flat, global *and permanent*. Ours is contextual and recoverable.
+   since the last success, drives the exclusion. The intent was a circuit breaker rather
+   than a sentence — contextual and recoverable, against GasAgent's flat, global and
+   permanent one. **Point 4 below measures that intent and finds it unmet**: an excluded
+   pattern is never proposed, so it never succeeds, so the streak never clears.
 
 Two comfortable explanations for the null were written down before the right one and both
 died on counting — "the planner usually has only one candidate" (94% of rounds have ≥2)
 and "the planner takes every candidate anyway" (a strict subset in 94%). Worth recording
 as method: write the measurement, not the mechanism-shaped story.
 
-Still to measure: whether the exclusion changes the funnel, and at which threshold.
+4. **Measured, and the exclusion is harmful as designed.** Same protocol, threshold 3:
+
+   | arm | planned | attempts | verified |
+   |---|---:|---:|---:|
+   | `full` | 2 | 1 | **0** |
+   | `no_feedback` | 28 | 55 | **22** |
+
+   The full system lost every repair. **29 of 31 contracts produced no round at all**,
+   silently -- retrieval returned nothing, `plan.patches` was empty, and the loop moved
+   on without recording a reason.
+
+   Two design errors, and the second falsifies a claim made above.
+
+   *The exclusion cascades.* `vuln.cei_reorder` trips first; the next-ranked repair is
+   proposed in its place, fails, trips too; and so on until retrieval is empty. Verified
+   directly: after three recorded failures the candidate list goes from
+   `[cei_reorder, explicit_overflow_check, short_circuit_ordering]` to
+   `[nonreentrant_guard, ...]` -- the substitute, which then follows the same path.
+
+   *It is not recoverable, contrary to the claim above.* An excluded pattern is never
+   proposed, so no round can succeed with it, so `record_success` never clears its
+   streak. The circuit breaker has no half-open state, so it cannot re-close. As
+   implemented the exclusion is permanent -- precisely the GasAgent property it was
+   introduced to improve on.
+
+   The root cause is the context key. `failure_context` returns a single precondition,
+   and on this corpus that is `has_external_call` for nearly every vulnerable function,
+   so **"contextual" degenerates to "global"**. That is the finding: the value of a
+   contextual blacklist is entirely a function of the granularity of its context key,
+   and at this granularity it is measurably worse than no blacklist at all.
+
+   So `failure_blacklist_n` defaults to **0** — off — on evidence rather than caution.
+   The soft discount is unaffected and stays on. Turning the exclusion back on wants two
+   changes this run has now motivated: a key on the subset the pattern actually
+   `REQUIRES`, and a trial admission that lets an excluded pattern prove itself again.
+
+   The instrumentation added for this arm had the same blind spot it was built to remove:
+   `blacklisted` was summed over rounds, and the destructive case produces none, so the
+   artefact reported 7 exclusions for a run in which 29 contracts were shut out. It now
+   counts at retrieval.
+
+Still to measure: whether a `REQUIRES`-scoped key and a trial admission make the
+exclusion pay, and at which threshold.
 
 ### 8. Baselines and ablations  *(week 18–22)*  — **RQ2 DONE, RQ4b RUNNABLE**
 `scripts/run_baseline.py` runs five arms (joint, gas_first, vuln_first and their

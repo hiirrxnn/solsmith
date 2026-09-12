@@ -20,21 +20,22 @@
     "unsound_accepted": 0,
     "unchecked_accepted": 0,
     "conflicts_ignored": 0,
+    "blacklisted": 0,
     "findings_resolved": 5,
     "tiers": {
       "T2_FUZZ": 22
     },
     "rejections": {
       "patcher no-op": 43,
-      "equivalence: exploit not closed": 12,
+      "equivalence: exploit not closed": 13,
       "equivalence: actor blind (undecided)": 18,
-      "equivalence: benign divergence": 3
+      "equivalence: benign divergence": 2
     },
     "errors": {
       "slither could not parse this contract (SlitherUnavailable)": 2,
       "RuntimeError": 1
     },
-    "wall_clock_s": 757.603684425354,
+    "wall_clock_s": 1083.6105635166168,
     "notes": [],
     "prompt_tokens": 0,
     "completion_tokens": 0,
@@ -65,7 +66,7 @@
         "patcher no-op",
         "equivalence: exploit not closed"
       ],
-      "seconds": 26.044286966323853,
+      "seconds": 36.8107750415802,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -73,7 +74,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x23a91059fdc9579a9fbd0edc5f2ea0bfdb70deb4.sol",
@@ -96,7 +98,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 24.051229238510132,
+      "seconds": 50.091529846191406,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -104,7 +106,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x4320e6f8c05b27ab4707cd1f6d5ce6f3e4b3a5a1.sol",
@@ -129,7 +132,7 @@
         "patcher no-op",
         "equivalence: exploit not closed"
       ],
-      "seconds": 25.75834012031555,
+      "seconds": 38.093180894851685,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -137,7 +140,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x4e73b32ed6c35f570686b89848e5f39f20ecc106.sol",
@@ -162,7 +166,7 @@
         "patcher no-op",
         "equivalence: exploit not closed"
       ],
-      "seconds": 25.80173921585083,
+      "seconds": 36.733311891555786,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -170,7 +174,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x561eac93c92360949ab1f1403323e6db345cbf31.sol",
@@ -195,7 +200,7 @@
         "patcher no-op",
         "equivalence: exploit not closed"
       ],
-      "seconds": 25.92564821243286,
+      "seconds": 37.35125517845154,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -203,7 +208,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x627fa62ccbb1c1b04ffaecd72a53e37fc0e17839.sol",
@@ -229,7 +235,7 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 42.65355706214905,
+      "seconds": 74.36138987541199,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -237,7 +243,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x7541b76cb60f4c60af330c208b0623b7f54bf615.sol",
@@ -259,7 +266,7 @@
         "equivalence: exploit not closed",
         "patcher no-op"
       ],
-      "seconds": 26.652870893478394,
+      "seconds": 37.17356014251709,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -267,7 +274,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x7a8721a9d64c74da899424c1b52acbf58ddc9782.sol",
@@ -290,7 +298,7 @@
         "equivalence: benign divergence",
         "patcher no-op"
       ],
-      "seconds": 25.30048418045044,
+      "seconds": 36.081499099731445,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -298,7 +306,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x7b368c4e805c3870b6c49a3f1f49f69af8662cf3.sol",
@@ -321,7 +330,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 25.624778985977173,
+      "seconds": 36.49987816810608,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -329,7 +338,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x8c7777c45481dba411450c228cb692ac3d550344.sol",
@@ -352,7 +362,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 24.059895992279053,
+      "seconds": 34.41694116592407,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -360,7 +370,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x93c32845fae42c83a70e5f06214c8433665c2ab5.sol",
@@ -383,7 +394,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 25.22087812423706,
+      "seconds": 37.535118103027344,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -391,7 +402,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x941d225236464a25eb18076df7da6a91d0f95e9e.sol",
@@ -414,7 +426,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 24.33972716331482,
+      "seconds": 34.659953117370605,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -422,7 +434,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/0x96edbe868531bd23a6c05e9d0c424ea64fb1b78b.sol",
@@ -447,7 +460,7 @@
         "patcher no-op",
         "equivalence: exploit not closed"
       ],
-      "seconds": 30.378631830215454,
+      "seconds": 35.113260984420776,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -455,7 +468,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xaae1f51cf3339f18b6d3f3bdc75a5facd744b0b8.sol",
@@ -480,7 +494,7 @@
         "patcher no-op",
         "equivalence: exploit not closed"
       ],
-      "seconds": 28.688415050506592,
+      "seconds": 34.83019495010376,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -488,7 +502,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xb5e1b1ee15c6fa0e48fce100125569d430f1bd12.sol",
@@ -511,7 +526,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 25.78455114364624,
+      "seconds": 33.106420040130615,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -519,7 +534,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xb93430ce38ac4a6bb47fb1fc085ea669353fd89e.sol",
@@ -542,7 +558,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 25.57708501815796,
+      "seconds": 32.57494616508484,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -550,7 +566,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xbaf51e761510c1a11bf48dd87c0307ac8a8c8a4f.sol",
@@ -573,7 +590,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 25.2334201335907,
+      "seconds": 32.383382081985474,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -581,7 +598,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xbe4041d55db380c5ae9d4a9b9703f1ed4e7e3888.sol",
@@ -606,7 +624,7 @@
         "patcher no-op",
         "equivalence: exploit not closed"
       ],
-      "seconds": 27.078241109848022,
+      "seconds": 35.257242918014526,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -614,7 +632,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xcead721ef5b11f1a7b530171aab69b16c5e66b6e.sol",
@@ -637,7 +656,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 25.10800313949585,
+      "seconds": 34.830565214157104,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -645,7 +664,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/0xf015c35649c82f5467c9c74b7f28ee67665aad68.sol",
@@ -668,7 +688,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 25.749112844467163,
+      "seconds": 34.303324937820435,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -676,7 +696,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/etherbank.sol",
@@ -695,10 +716,10 @@
       "exploits_closed": 0,
       "reject_reasons": [
         "patcher no-op",
-        "equivalence: benign divergence",
+        "equivalence: exploit not closed",
         "equivalence: benign divergence"
       ],
-      "seconds": 25.33305287361145,
+      "seconds": 41.96822500228882,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -706,7 +727,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/etherstore.sol",
@@ -731,7 +753,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 28.754382133483887,
+      "seconds": 39.997458934783936,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -739,7 +761,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/modifier_reentrancy.sol",
@@ -759,7 +782,7 @@
       "reject_reasons": [
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 20.653782844543457,
+      "seconds": 29.288893938064575,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -767,7 +790,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/reentrance.sol",
@@ -792,7 +816,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 30.20390009880066,
+      "seconds": 40.346490144729614,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -800,7 +824,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/reentrancy_bonus.sol",
@@ -818,7 +843,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 2.827775001525879,
+      "seconds": 3.838549852371216,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -826,7 +851,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": null,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/reentrancy_cross_function.sol",
@@ -844,7 +870,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 2.7132680416107178,
+      "seconds": 3.7042551040649414,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -852,7 +878,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": null,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/reentrancy_dao.sol",
@@ -876,7 +903,7 @@
       "reject_reasons": [
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 27.82611107826233,
+      "seconds": 39.61441373825073,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -884,7 +911,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/reentrancy_insecure.sol",
@@ -904,7 +932,7 @@
       "reject_reasons": [
         "equivalence: exploit not closed"
       ],
-      "seconds": 16.398030996322632,
+      "seconds": 23.561460256576538,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -912,7 +940,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/reentrancy_simple.sol",
@@ -937,7 +966,7 @@
         "patcher no-op",
         "equivalence: actor blind (undecided)"
       ],
-      "seconds": 29.438009023666382,
+      "seconds": 44.14900994300842,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -945,7 +974,8 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/simple_dao.sol",
@@ -970,7 +1000,7 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op"
       ],
-      "seconds": 30.406624794006348,
+      "seconds": 43.62251281738281,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -978,13 +1008,14 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     },
     {
       "path": "corpus/smartbugs/reentrancy/spank_chain_payment.sol",
       "label": "reentrancy",
       "stage": "compiled",
-      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-ygdzcqih/project/.gas-snapshot: Error: Compilation failed\n",
+      "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-opt-2bjnij0u/project/.gas-snapshot: Error: Compilation failed\n",
       "contract": "",
       "rounds": 0,
       "accepted": 0,
@@ -996,7 +1027,7 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 8.017851114273071,
+      "seconds": 11.311563968658447,
       "ablation": "no_feedback",
       "unsound": 0,
       "unchecked": 0,
@@ -1004,14 +1035,15 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": null,
-      "conflicts_ignored": 0
+      "conflicts_ignored": 0,
+      "blacklisted": 0
     }
   ],
   "run": {
     "script": "run_ablation.py",
-    "finished_utc": "2026-09-10T22:15:33+00:00",
-    "git_commit": "2951129",
-    "pipeline_digest": "282e95a14a3508ed",
+    "finished_utc": "2026-09-12T04:24:00+00:00",
+    "git_commit": "f7fdd10",
+    "pipeline_digest": "195f2368fd382694",
     "corpus": "corpus/smartbugs/reentrancy",
     "arm": "no_feedback",
     "patcher": "deterministic",

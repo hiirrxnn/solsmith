@@ -113,6 +113,10 @@ class OptimiseReport:
     original_source: str
     final_source: str
     rounds: list[RoundOutcome] = field(default_factory=list)
+    # Patterns the contextual blacklist excluded, over every retrieval this run made --
+    # including retrievals that produced no round at all, which is the destructive case
+    # and the one the per-round counter cannot see.
+    blacklisted: list[str] = field(default_factory=list)
     deploy_before: int | None = None
     deploy_after: int | None = None
     findings_before: int = 0
@@ -403,6 +407,17 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
             if contract_retrieval.facts is not None:
                 rounds.append((f"{contract} <contract scope>",
                                contract_retrieval.facts, contract_retrieval))
+
+        # Collected from every retrieval, not from the rounds that survive it. The
+        # round-level counter below misses the case that matters: when the blacklist
+        # excludes every candidate, `plan.patches` is empty, the loop `continue`s, and
+        # no `RoundOutcome` is ever created -- so a contract the mechanism shut out
+        # entirely reported `blacklisted=0`. In the measurement that exposed this, 29 of
+        # 31 contracts produced zero rounds and the artefact recorded 7 exclusions.
+        report.blacklisted.extend(
+            pid for _k, _f, r in rounds
+            for pid, why in r.excluded.items()
+            if why.startswith("contextually blacklisted"))
 
         for key, facts, retrieval in rounds:
             plan = planner.plan(retrieval)

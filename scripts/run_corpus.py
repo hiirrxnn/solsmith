@@ -162,7 +162,10 @@ def run_one(path_str: str, patcher: str, timeout: float,
         row.usd_cost = report.usd_cost
         row.unchecked = len(report.unchecked_rounds)
         row.conflicts_ignored = sum(r.conflict_ignored for r in report.rounds)
-        row.blacklisted = sum(len(r.blacklisted) for r in report.rounds)
+        # From the report, not the rounds: a contract whose every candidate was
+        # blacklisted produces no rounds, and summing over rounds reported zero for
+        # exactly the contracts the mechanism shut out.
+        row.blacklisted = len(report.blacklisted)
         if row.rounds:
             row.stage = "planned"
         if row.accepted:

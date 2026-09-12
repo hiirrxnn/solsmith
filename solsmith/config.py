@@ -119,8 +119,25 @@ class LoopConfig:
     # contribution claimed here is that the blacklist is *contextual*, and a discount that
     # provably cannot exclude within any realistic count is not a blacklist at all.
     # 0 disables the exclusion and restores discount-only behaviour.
+    # Default 0 -- OFF -- on measured evidence, not caution. At 3, over two graph-warmed
+    # passes on the 31-contract reentrancy class, the full system fell from 22 verified
+    # repairs to 0: 29 of 31 contracts produced no round at all, because the exclusion
+    # cascades. `vuln.cei_reorder` trips first, the next-ranked repair is proposed in its
+    # place, fails, trips too, and so on until retrieval returns nothing.
+    #
+    # Two things make it unrecoverable rather than merely aggressive. The context key is
+    # a single precondition (`failure_context`), and on this corpus it is
+    # `has_external_call` for nearly every vulnerable function -- so "contextual"
+    # degenerates to "global", which is the GasAgent behaviour this was meant to improve
+    # on. And an excluded pattern is never proposed, so it can never succeed, so
+    # `record_success` never clears its streak: the circuit breaker has no half-open
+    # state and cannot re-close.
+    #
+    # The soft discount is unaffected and stays on. Turning this back on wants a finer
+    # context key -- the subset the pattern actually `REQUIRES` -- and a trial admission
+    # that lets an excluded pattern prove itself again. See docs/BUILD_ORDER.md sec 7.
     failure_blacklist_n: int = field(
-        default_factory=lambda: int(_env("SOLSMITH_FAILURE_BLACKLIST_N", "3")))
+        default_factory=lambda: int(_env("SOLSMITH_FAILURE_BLACKLIST_N", "0")))
     # Joint objective weights: alpha on gas saving, beta on security gain.
     # Sweeping these traces the gas/security Pareto frontier (see docs/EXPERIMENTS.md).
     alpha_gas: float = 0.5
