@@ -49,12 +49,12 @@ discovered 143 -> parsed 140 -> compiled 139 -> planned 123 -> patched 63 -> ver
 ```
 <!-- END GENERATED: funnel -->
 
-**48 repairs, every one with its exploit demonstrated against the original and then
+**63 repairs, every one with its exploit demonstrated against the original and then
 demonstrably blocked.** All at tier T2 (differential fuzzing).
 
 The funnel losses before `planned` are worth stating plainly, because they are not the
 tool's: 3 contracts Slither cannot parse, 1 that no installed compiler accepts, and 19
-where no pattern's preconditions hold. Reporting only "48 of 143" would attribute a
+where no pattern's preconditions hold. Reporting only "63 of 143" would attribute a
 third-party parser limit to the patcher.
 
 <!-- BEGIN GENERATED: per_class -->
@@ -430,13 +430,13 @@ would no longer be comparable and the table could not have been left standing.
 ## Threats to validity
 
 **The binding constraint is getting the actor to the bug, not the patcher and no longer
-the actor.** 57 rounds are undecided because no actor robbed the original, so the honest
+the actor.** 55 rounds are undecided because no actor robbed the original, so the honest
 denominator for a repair-rate claim is *contracts whose exploit an actor can demonstrate*
 rather than *contracts in the corpus*. But the actors reach **78%** of these contracts
-when measured in isolation (RQ2b), against a 41% undecided rate in the pipeline — and the
+when measured in isolation (RQ2b), against a 31% undecided rate in the pipeline — and the
 two differ in how the finding is built and which contract is targeted, not in the actors.
 The gap between them is where the remaining loss is. Most of this project's measured gains — 10 verified repairs
-became 48 — came from actor synthesis, with **no change to patch generation at any
+became 63 — came from actor synthesis, with **no change to patch generation at any
 point**.
 
 **Single-run totals carry roughly ±1 verified.** The fuzz campaign is stochastic and

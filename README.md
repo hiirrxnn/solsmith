@@ -251,7 +251,7 @@ taken has to be explicit.
 - the LLM patcher, end to end against a real model, over the full SmartBugs corpus
 
 **RQ1, at corpus scale.** Over all 143 SmartBugs contracts the pipeline verifies
-**48 repairs with the exploit demonstrably closed**, every one at `T2_FUZZ`:
+**63 repairs with the exploit demonstrably closed**, every one at `T2_FUZZ`:
 
 <!-- BEGIN GENERATED: funnel -->
 ```
@@ -259,7 +259,7 @@ discovered 143 -> parsed 140 -> compiled 139 -> planned 123 -> patched 63 -> ver
 ```
 <!-- END GENERATED: funnel -->
 
-48 exploits demonstrably closed, 27 findings resolved.
+63 exploits demonstrably closed, 67 findings resolved.
 
 <!-- BEGIN GENERATED: per_class -->
 | class | n | planned | verified | rate |

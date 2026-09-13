@@ -60,8 +60,8 @@ The argument, in order:
 
 Then the number that makes the case:
 
-> Of 187 patches a real LLM produced, **51 changed observable behaviour for honest
-> users** while still silencing the scanner. A scanner-based tool ships all fifty-one.
+> Of 201 patches a real LLM produced, **66 changed observable behaviour for honest
+> users** while still silencing the scanner. A scanner-based tool ships all sixty-six.
 
 ## Act 3 — "Does it work at scale?"  (5 min, terminal)
 
