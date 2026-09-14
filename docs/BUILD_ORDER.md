@@ -169,8 +169,47 @@ as method: write the measurement, not the mechanism-shaped story.
    artefact reported 7 exclusions for a run in which 29 contracts were shut out. It now
    counts at retrieval.
 
-Still to measure: whether a `REQUIRES`-scoped key and a trial admission make the
-exclusion pay, and at which threshold.
+5. **Both design errors fixed, and re-measured.** `record_suppression` counts what an
+   open breaker withholds and the retriever admits one trial every
+   `failure_trial_every` suppressions -- the half-open state point 4 found missing. And
+   the breaker no longer empties the candidate set: when every survivor is blacklisted,
+   the least-discredited one (shortest streak, then fewest cumulative failures, then id)
+   is admitted on trial. The mechanism may cost a round; it may not cost the contract.
+
+   Same protocol, same threshold, both arms on pipeline digest `ff9574452cfb4b47`:
+
+   | arm | planned | attempts | verified | blacklisted | on trial |
+   |---|---:|---:|---:|---:|---:|
+   | `full` | 28 | 37 | **16** | 156 | 79 |
+   | `no_feedback` | 28 | 55 | **22** | -- | -- |
+
+   The collapse is gone -- 0 verified becomes 16, and 29 contracts with no round at all
+   become 3. It is not a vindication: six contracts verify without the mechanism and not
+   with it, and none goes the other way.
+
+   **The six are patcher coverage, not threshold.** On every one of them no round ever
+   reached a judgeable patch: three rejected every round as `patcher no-op`, three mixed
+   no-ops with undecided rounds. `DeterministicPatcher` registers rules for **5 of the
+   library's 16 patterns**, so excluding `vuln.cei_reorder` -- one of the five that does
+   anything -- promotes `vuln.nonreentrant_guard`, one of the eleven that cannot, and the
+   round writes nothing. Reproduced deterministically against the fake store in
+   `tests/test_contextual_blacklist.py`, and it matches the substitution point 4 observed
+   against a live graph.
+
+   So this arm measures the blacklist *and* the rule library's coverage together, and the
+   coverage term is the larger one. **The deterministic arm cannot price this mechanism.**
+   `failure_blacklist_n` stays 0, now on a measured net cost of six rather than on a
+   measured collapse.
+
+   The instrumentation had to be extended twice more to get here, which is the recurring
+   lesson of this section: `on_trial` did not exist, so a floor that rescued every
+   exclusion would have been indistinguishable from a blacklist that excluded nothing.
+   Both columns are still *counts*, so a run cannot yet say which pattern it excluded, nor
+   whether a trial came from the periodic timer or the floor.
+
+Still to measure: the same arm under `--patcher llm`, which can attempt any pattern and
+so removes the coverage term; and whether a `REQUIRES`-scoped context key -- point 4's
+root cause, still unaddressed -- changes the answer.
 
 ### 8. Baselines and ablations  *(week 18–22)*  — **RQ2 DONE, RQ4b RUNNABLE**
 `scripts/run_baseline.py` runs five arms (joint, gas_first, vuln_first and their
