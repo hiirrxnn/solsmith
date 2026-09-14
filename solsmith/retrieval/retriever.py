@@ -72,6 +72,12 @@ class RetrievalResult:
     facts: FunctionFacts
     candidates: list[ScoredPattern] = field(default_factory=list)
     excluded: dict[str, str] = field(default_factory=dict)   # pattern_id -> reason
+    # Patterns an open breaker would have excluded and that were let through anyway, with
+    # the reason. Held apart from `excluded` because they are opposite outcomes, and
+    # recorded at all because a trial admission is the mechanism's only route back: a run
+    # that cannot say which patterns are on trial cannot explain why one it blacklisted
+    # reappeared three contracts later.
+    admitted: dict[str, str] = field(default_factory=dict)   # pattern_id -> reason
     active_preconditions: set[str] = field(default_factory=set)
 
 
@@ -154,6 +160,73 @@ class ConstrainedRetriever:
         return base + CONFIG.loop.alpha_gas * _normalise_gas(cost) * 0.25
 
     # ------------------------------------------------------------------ pipeline
+    def _apply_blacklist(self, patterns: list[Pattern], ctx: set[str],
+                         res: RetrievalResult) -> tuple[list[Pattern], dict[str, int]]:
+        """S3: the contextual blacklist. One implementation, two callers.
+
+        `retrieve` and `retrieve_contract` each carried a copy, and the comment on the
+        second one said why that was dangerous without preventing it: applying the
+        exclusion on one path and not the other makes half the pipeline act on evidence
+        the other half ignores. A shared method is the structural version of that
+        comment.
+
+        Two numbers drive two different decisions. `count` is cumulative and feeds the
+        soft discount in S4. `streak` is consecutive failures since the last success and
+        opens the breaker -- cumulative exclusion would eventually remove every pattern
+        that has ever failed, including one that succeeds nine times in ten.
+
+        Two rules keep an open breaker from being a sentence, and the second is the
+        reason this stage could be turned on at all:
+
+        * **A trial every `failure_trial_every` suppressions.** Without it an excluded
+          pattern is never proposed, never succeeds, and never clears -- a breaker with
+          no half-open state.
+        * **The breaker never empties the candidate set.** Exclusion cascades: the
+          top-ranked repair trips, the next is proposed in its place, fails, trips too,
+          until retrieval returns nothing. Measured at threshold 3 over the reentrancy
+          class, that took the full system from 22 verified repairs to 0, with 29 of 31
+          contracts producing no round at all. So when every survivor is blacklisted the
+          least-discredited one is admitted on trial. The mechanism may cost a round; it
+          may not cost the contract.
+        """
+        blacklist_n = CONFIG.loop.failure_blacklist_n
+        trial_every = max(1, CONFIG.loop.failure_trial_every)
+        ctx_s = ", ".join(sorted(ctx)) or "no active precondition"
+
+        failures: dict[str, int] = {}
+        eligible: list[Pattern] = []
+        withheld: list[tuple[int, int, Pattern]] = []
+
+        for p in patterns:
+            n = self.store.failure_count(p.id, ctx) if self.store is not None else 0
+            failures[p.id] = n
+            streak = (self.store.failure_streak(p.id, ctx)
+                      if self.store is not None and blacklist_n else 0)
+            if not blacklist_n or streak < blacklist_n:
+                eligible.append(p)
+                continue
+            suppressed = self.store.record_suppression(p.id, ctx)
+            if suppressed % trial_every == 0:
+                res.admitted[p.id] = (
+                    f"on trial after {suppressed} suppressed proposals "
+                    f"({streak} consecutive failures where {ctx_s})")
+                eligible.append(p)
+                continue
+            res.excluded[p.id] = (
+                f"contextually blacklisted: {streak} consecutive failures where {ctx_s}")
+            withheld.append((streak, n, p))
+
+        if not eligible and withheld:
+            withheld.sort(key=lambda t: (t[0], t[1], t[2].id))
+            streak, _, best = withheld[0]
+            del res.excluded[best.id]
+            res.admitted[best.id] = (
+                f"on trial: every candidate was blacklisted here, and this one has the "
+                f"shortest failure streak ({streak}) where {ctx_s}")
+            eligible.append(best)
+
+        return eligible, failures
+
     def retrieve(self, facts: FunctionFacts, top_k: int = 8,
                  scope: PatternScope = PatternScope.FUNCTION) -> RetrievalResult:
         """Retrieve for one function.
@@ -219,21 +292,7 @@ class ConstrainedRetriever:
         # failures since the last success and drives the exclusion -- a circuit breaker,
         # so a context that stops being wrong for a pattern lets it back in. Excluding on
         # the cumulative count would eventually remove every pattern that ever fails.
-        blacklist_n = CONFIG.loop.failure_blacklist_n
-        eligible: list[Pattern] = []
-        failures: dict[str, int] = {}
-        for p in kept:
-            n = (self.store.failure_count(p.id, res.active_preconditions)
-                 if self.store is not None else 0)
-            failures[p.id] = n
-            streak = (self.store.failure_streak(p.id, res.active_preconditions)
-                      if self.store is not None and blacklist_n else 0)
-            if blacklist_n and streak >= blacklist_n:
-                ctx = ", ".join(res.active_preconditions) or "no active precondition"
-                res.excluded[p.id] = (
-                    f"contextually blacklisted: {streak} consecutive failures where {ctx}")
-                continue
-            eligible.append(p)
+        eligible, failures = self._apply_blacklist(kept, res.active_preconditions, res)
 
         # --- S4: evidence ranking ---------------------------------------------------
         scored: list[ScoredPattern] = []
@@ -306,19 +365,10 @@ class ConstrainedRetriever:
         # and not the other would make the contract-scoped retrieval round quietly ignore
         # evidence the function-scoped one acts on, which is the shape of defect this
         # mechanism has already produced twice.
-        blacklist_n = CONFIG.loop.failure_blacklist_n
+        eligible, failures = self._apply_blacklist(survivors, union, res)
         scored = []
-        for p in survivors:
-            n_fail = (self.store.failure_count(p.id, union)
-                      if self.store is not None else 0)
-            streak = (self.store.failure_streak(p.id, union)
-                      if self.store is not None and blacklist_n else 0)
-            if blacklist_n and streak >= blacklist_n:
-                ctx = ", ".join(sorted(union)) or "no active precondition"
-                res.excluded[p.id] = (
-                    f"contextually blacklisted: {streak} consecutive failures where {ctx}")
-                continue
-            penalty = 1.0 / (1.0 + n_fail)
+        for p in eligible:
+            penalty = 1.0 / (1.0 + failures[p.id])
             if p.family is PatternFamily.GAS:
                 raw, n = self.empirical_saving_score(p.id, merged.solc_version)
                 g = _normalise_gas(raw)

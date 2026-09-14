@@ -258,6 +258,33 @@ class GraphStore:
                 pid=pattern_id, cid=precondition_id,
             )
 
+    def record_suppression(self, pattern_id: str, active_precondition_ids: Iterable[str]) -> int:
+        """Count one proposal the open breaker withheld, and return the running total.
+
+        The half-open state. `streak` cannot supply it: an excluded pattern is never
+        proposed, so it never fails again, so its streak is frozen at the threshold
+        forever -- which is how a circuit breaker built here turned out to have no way
+        back, and took the full system from 22 verified repairs to 0.
+
+        So the breaker counts what it withholds. `ConstrainedRetriever` admits a trial
+        every `failure_trial_every` suppressions; the trial either succeeds, and
+        `record_success` zeroes the streak, or fails, and the breaker re-opens having
+        spent one round establishing that the context is still wrong.
+
+        Returned rather than stored-and-re-read because the decision is made on this
+        call. Summed over the active context for the same reason `failure_streak` is:
+        one pattern in one context is one breaker, however many edges carry it.
+        """
+        with self.session() as s:
+            rec = s.run(
+                """MATCH (p:Pattern {id:$pid})-[f:FAILED_IN]->(c:Precondition)
+                   WHERE c.id IN $ctx
+                   SET f.suppressed = coalesce(f.suppressed,0)+1
+                   RETURN coalesce(sum(f.suppressed),0) AS n""",
+                pid=pattern_id, ctx=list(active_precondition_ids),
+            ).single()
+        return int((rec["n"] if rec else 0) or 0)
+
     def failure_streak(self, pattern_id: str, active_precondition_ids: Iterable[str]) -> int:
         """Consecutive failures since the last success, summed over the active context."""
         with self.session() as s:

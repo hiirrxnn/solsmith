@@ -45,6 +45,7 @@ class _Failures:
         self.flat = flat or {}
         self.streaks = streaks if streaks is not None else None
         self.asked: list[tuple[str, tuple]] = []
+        self.suppressed: dict[str, int] = {}
 
     def failure_count(self, pattern_id, ctx) -> int:
         self.asked.append((pattern_id, tuple(sorted(ctx))))
@@ -57,6 +58,16 @@ class _Failures:
 
     def failure_penalty(self, pattern_id, ctx) -> float:
         return 1.0 / (1.0 + self.failure_count(pattern_id, ctx))
+
+    def record_suppression(self, pattern_id, ctx) -> int:
+        """The half-open counter, with the same running-total contract as the real store.
+
+        Not a stub returning 0: 0 % trial_every == 0, so a stub would put every
+        suppressed pattern on trial immediately and the exclusion would never be
+        observable in any test in this file.
+        """
+        self.suppressed[pattern_id] = self.suppressed.get(pattern_id, 0) + 1
+        return self.suppressed[pattern_id]
 
     @contextlib.contextmanager
     def session(self):
@@ -192,21 +203,30 @@ def test_the_contract_scoped_round_applies_it_too(threshold):
     Uses `gas.immutable_or_constant` because that path only ever sees CONTRACT-scoped
     patterns -- the cache pattern this file otherwise uses is FUNCTION-scoped and never
     reaches it, which is a way to write a test that passes without exercising anything.
+
+    `parallel_bool_mappings` is set so `gas.bitmap_role_packing` is a live candidate too.
+    With one candidate the assertion below cannot fail: the breaker never empties the
+    set, so the sole survivor is admitted on trial and the test would report "the
+    contract path ignores the blacklist" for a starved candidate list instead. Two
+    candidates separate the two outcomes, and the second one is asserted to survive.
     """
     threshold(2)
     immutable = "gas.immutable_or_constant"
-    facts = _facts(statevars_written_only_in_ctor=["owner"])
+    other = "gas.bitmap_role_packing"
+    facts = _facts(statevars_written_only_in_ctor=["owner"], parallel_bool_mappings=2)
     r = ConstrainedRetriever(_Failures(flat={immutable: 5}), load_patterns(),
                              load_preconditions())
     baseline = ConstrainedRetriever(None, load_patterns(), load_preconditions())
-    assert any(c.pattern.id == immutable
-               for c in baseline.retrieve_contract({"C.f()": facts}, top_k=8).candidates), \
-        "the pattern must be a live candidate, or the exclusion below proves nothing"
+    live = {c.pattern.id for c in baseline.retrieve_contract({"C.f()": facts}, top_k=8).candidates}
+    assert {immutable, other} <= live, \
+        "both must be live candidates, or the exclusion below proves nothing"
 
     res = r.retrieve_contract({"C.f()": facts}, top_k=8)
     assert immutable in res.excluded
     assert "blacklisted" in res.excluded[immutable]
     assert all(c.pattern.id != immutable for c in res.candidates)
+    assert any(c.pattern.id == other for c in res.candidates), \
+        "the un-blacklisted candidate must survive, or the set was starved rather than filtered"
 
 
 # ------------------------------------------------- the breaker resets, the history does not
@@ -283,3 +303,103 @@ def test_a_blacklisted_round_is_counted_on_the_outcome(threshold):
     # Precondition exclusions must not be swept into the same counter.
     assert any(not why.startswith("contextually blacklisted")
                for why in res.excluded.values()), "no control exclusion in this fixture"
+
+
+# ----------------------------------------------------- the breaker has to be able to re-close
+
+@pytest.fixture
+def trial_every():
+    """Set the half-open trial period for one test and put it back."""
+    loop = CONFIG.loop
+    original = loop.failure_trial_every
+
+    def _set(n: int) -> int:
+        object.__setattr__(loop, "failure_trial_every", n)
+        return n
+
+    yield _set
+    object.__setattr__(loop, "failure_trial_every", original)
+
+
+def test_an_open_breaker_admits_a_trial(threshold, trial_every):
+    """The half-open state, and the reason the exclusion could be turned on at all.
+
+    Without it the breaker is a sentence with the word "recoverable" on it. An excluded
+    pattern is never proposed, so it never fails again and its streak freezes at the
+    threshold; `record_success` is the only thing that clears a streak and it can only
+    fire on a round the pattern took part in. So the single path back is to let it try.
+    """
+    threshold(2)
+    trial_every(4)
+    store = _Failures(flat={CACHE: 5})
+    facts = _facts()
+
+    for attempt in (1, 2, 3):
+        res = _retrieve(store, facts)
+        assert CACHE in res.excluded, f"suppression {attempt} should still be withheld"
+        assert CACHE not in res.admitted
+
+    res = _retrieve(store, facts)
+    assert CACHE not in res.excluded
+    assert CACHE in res.admitted, "the fourth suppression is the trial"
+    assert "on trial after 4 suppressed proposals" in res.admitted[CACHE]
+    assert any(c.pattern.id == CACHE for c in res.candidates), \
+        "a trial that never reaches the candidate list is not a trial"
+
+
+def test_the_breaker_never_empties_the_candidate_set(threshold):
+    """The regression test for the collapse.
+
+    At threshold 3 over two graph-warmed passes on the reentrancy class, the full system
+    fell from 22 verified repairs to 0 and 29 of 31 contracts produced no round at all.
+    The exclusion cascades: the top-ranked repair trips, the next-ranked one is proposed
+    in its place, fails, trips too, and retrieval ends up returning nothing. A mechanism
+    that is allowed to cost a round is not allowed to cost the contract.
+    """
+    threshold(3)
+    every_pattern_is_discredited = {p.id: 9 for p in load_patterns()}
+    res = _retrieve(_Failures(flat=every_pattern_is_discredited), _facts())
+
+    assert res.candidates, \
+        "every candidate was blacklisted and retrieval returned nothing -- this is the " \
+        "cascade that took 22 verified repairs to 0"
+    survivor = res.candidates[0].pattern.id
+    assert survivor in res.admitted
+    assert "every candidate was blacklisted" in res.admitted[survivor]
+    assert survivor not in res.excluded, \
+        "the rescued pattern must not also be reported as excluded"
+
+
+def test_the_rescue_takes_the_shortest_streak(threshold):
+    """Which one is admitted is a decision, so it is asserted rather than left to dict order.
+
+    The least-discredited candidate: fewest consecutive failures in this context, then
+    fewest cumulative failures, then id. Ordering by id alone would hand the slot to
+    whichever pattern sorts first, which is how an arbitrary choice becomes a measured
+    result nobody can reproduce.
+    """
+    threshold(2)
+    streaks = {"vuln.explicit_overflow_check": 9, CACHE: 3,
+               "gas.short_circuit_ordering": 7}
+    res = _retrieve(_Failures(flat={k: 9 for k in streaks}, streaks=streaks), _facts())
+
+    assert [c.pattern.id for c in res.candidates] == [CACHE], \
+        "the shortest streak wins the trial slot"
+    assert "shortest failure streak (3)" in res.admitted[CACHE]
+
+
+def test_a_trial_is_not_offered_while_a_clean_candidate_exists(threshold):
+    """The rescue is a floor, not a preference.
+
+    It fires only when the blacklist would leave nothing. A pattern with no failures here
+    is a better answer than a discredited one on trial, and a floor that fired whenever
+    *any* pattern was excluded would quietly restore the pre-blacklist behaviour while
+    the logs claimed a mechanism was running.
+    """
+    threshold(2)
+    res = _retrieve(_Failures(flat={CACHE: 5}), _facts())
+
+    assert CACHE in res.excluded
+    assert CACHE not in res.admitted
+    assert res.candidates, "the un-blacklisted patterns are still there"
+    assert all(c.pattern.id != CACHE for c in res.candidates)

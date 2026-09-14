@@ -138,6 +138,17 @@ class LoopConfig:
     # that lets an excluded pattern prove itself again. See docs/BUILD_ORDER.md sec 7.
     failure_blacklist_n: int = field(
         default_factory=lambda: int(_env("SOLSMITH_FAILURE_BLACKLIST_N", "0")))
+    # How many suppressed proposals an open breaker sits through before it admits one
+    # trial. This is the half-open state whose absence made the exclusion permanent: an
+    # excluded pattern is never proposed, so it can never succeed, so `record_success`
+    # never clears its streak. The trial is the only way back -- it succeeds and the
+    # streak resets, or it fails and the breaker re-opens having cost one round.
+    #
+    # A period rather than a timer because the graph has no clock, and counted in
+    # *suppressions* rather than rounds so a pattern that is rarely a candidate is not
+    # re-tried on contracts it has nothing to do with.
+    failure_trial_every: int = field(
+        default_factory=lambda: int(_env("SOLSMITH_FAILURE_TRIAL_EVERY", "4")))
     # Joint objective weights: alpha on gas saving, beta on security gain.
     # Sweeping these traces the gas/security Pareto frontier (see docs/EXPERIMENTS.md).
     alpha_gas: float = 0.5
