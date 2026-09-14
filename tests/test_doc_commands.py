@@ -36,7 +36,7 @@ CREATED_BY_THE_READER = {
 
 
 def bash_blocks(doc: str) -> list[str]:
-    return re.findall(r"```bash\n(.*?)```", (ROOT / doc).read_text(), re.S)
+    return re.findall(r"```bash\n(.*?)```", (ROOT / doc).read_text(), re.DOTALL)
 
 
 @pytest.mark.parametrize("doc", DOCS)

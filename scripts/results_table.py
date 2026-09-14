@@ -587,7 +587,7 @@ def prose_drift(d: dict) -> list[tuple[str, int, str, int, int]]:
         text = path.read_text()
         generated = [(m.start(), m.end()) for m in
                      re.finditer(r"<!-- BEGIN GENERATED:.*?<!-- END GENERATED: \w+ -->",
-                                 text, re.S)]
+                                 text, re.DOTALL)]
         # Paragraph, not line: these sentences wrap, so a match can start on a different
         # line from the marker that excuses it.
         paras = [(m.start(), m.end()) for m in re.finditer(r"(?:.+\n)+", text)]

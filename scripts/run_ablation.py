@@ -327,13 +327,13 @@ def report(results: dict[str, dict], patcher: str) -> str:
     w("| arm | planned | attempts | verified | vs full | unsound | undecided "
       "| conflicts | blacklisted | on trial | disabled |")
     w("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|")
-    for arm in results:
+    for arm, res in results.items():
         ab = get_ablation(arm)
         e = effort[arm]
         planned = funnels[arm]["planned"]
         ver = funnels[arm]["verified"]
         vs = "--" if base is None or arm == "full" else delta(ver, base["verified"])
-        if results[arm].get("aborted_quota") or (
+        if res.get("aborted_quota") or (
                 base is not None and results.get("full", {}).get("aborted_quota")):
             # Not `n/c`: that means "this arm checks something else". This means "this
             # arm did not finish", and conflating them would let a spent key present as

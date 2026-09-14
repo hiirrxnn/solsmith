@@ -50,7 +50,7 @@ def test_every_long_runner_freezes_before_it_starts(runner):
     """A freeze nobody calls is the same defect one level up."""
     text = (ROOT / runner).read_text()
     assert "freeze_pipeline_digest" in text, f"{runner} never freezes its digest"
-    body = re.search(r"def main\(\).*?:\n(.*?)\n\S", text, re.S)
+    body = re.search(r"def main\(\).*?:\n(.*?)\n\S", text, re.DOTALL)
     assert body and "freeze_pipeline_digest()" in body.group(1), (
         f"{runner} imports the freeze but does not call it at the top of main(), so the "
         f"digest is still whatever the tree says when the arm finishes")
