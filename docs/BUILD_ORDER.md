@@ -207,9 +207,39 @@ as method: write the measurement, not the mechanism-shaped story.
    Both columns are still *counts*, so a run cannot yet say which pattern it excluded, nor
    whether a trial came from the periodic timer or the floor.
 
-Still to measure: the same arm under `--patcher llm`, which can attempt any pattern and
-so removes the coverage term; and whether a `REQUIRES`-scoped context key -- point 4's
-root cause, still unaddressed -- changes the answer.
+6. **Measured under `--patcher llm`, and the coverage term was the whole of it.** Same
+   corpus, same threshold, two graph-warmed passes, no quota abort:
+
+   | arm | planned | attempts | verified | blacklisted | on trial |
+   |---|---:|---:|---:|---:|---:|
+   | `full` | 28 | 78 | **23** | 125 | 69 |
+   | `no_feedback` | 28 | 88 | **23** | -- | -- |
+
+   The six repairs the mechanism destroyed under the rule library do not reappear. The
+   patterns it excludes are the other side of that same fact -- `vuln.nonreentrant_guard`
+   35x, `vuln.access_control_modifier` 34x, `gas.short_circuit_ordering` 26x, none of
+   which the rule library can apply at all.
+
+   **It is not a null.** The two arms agree on every contract's stage, round count and
+   accepted count, and differ exactly where the mechanism acts: relative to
+   `no_feedback`, the full system shifts by *benign divergence −13*, *exploit not closed
+   −3*, *undecided +9*, *no-op +10*. It suppresses sixteen rounds that would have
+   produced a patch the oracle refutes and produces nothing in their place. No repairs
+   bought, fewer wasted.
+
+   That distinction was nearly lost. `identical_to` compared four fields and the note
+   printing "byte-identical to the full system across every contract" never called it,
+   firing on a matching `verified` count instead. It now compares rejection reasons, and
+   the report consults it. The lesson is the section's own: **a null reported from a
+   check that cannot see the mechanism is not a null** -- the fourth time on this one
+   feature that the instrumentation, not the mechanism, was the thing at fault.
+
+   Single run, and the LLM arm's run-to-run variance is wide, so read ±0 as "no large
+   effect in either direction".
+
+Still to measure: whether a `REQUIRES`-scoped context key -- point 4's stated root cause,
+still unaddressed -- changes the answer, and at what threshold the exclusion starts to pay
+rather than merely not cost.
 
 ### 8. Baselines and ablations  *(week 18–22)*  — **RQ2 DONE, RQ4b RUNNABLE**
 `scripts/run_baseline.py` runs five arms (joint, gas_first, vuln_first and their
