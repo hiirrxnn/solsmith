@@ -319,19 +319,48 @@ measures nothing. Both arms take both passes: `feed_evidence` writes `Instance` 
 *every* arm, so pass one moves the ESS evidence pass two plans against, and a one-pass
 `no_feedback` against a two-pass `full` would differ in evidence as well as in feedback.
 
+**The mechanism is live, it is no longer catastrophic, and it still costs six repairs.**
+Measured three times at threshold 3 on this class. The first run put `full` at **0
+verified**, with 29 of 31 contracts producing no round at all: the exclusion cascaded --
+the top repair tripped, the next was proposed in its place, failed, tripped too, until
+retrieval returned nothing -- and it could not recover, because an excluded pattern is
+never proposed, so never succeeds, so `record_success` never clears its streak. A circuit
+breaker with no half-open state.
+
+Both are fixed. The breaker now counts what it withholds and admits one trial every
+`failure_trial_every` suppressions, and it refuses to empty the candidate set: when every
+survivor is blacklisted, the least-discredited one goes through on trial. `full` returns
+**16 verified** against `no_feedback`'s 22, and 3 contracts with no rounds rather than 29.
+
+**What the remaining six cost is patcher coverage, not the threshold.** Six contracts
+verify under `no_feedback` and not under `full`; none goes the other way. On every one of
+them, no round ever reached a judgeable patch -- three rejected every round as `patcher
+no-op`, the other three mixed no-ops with undecided rounds. The reason is in the Setup
+section: the rule library implements 5 of 16 patterns, so excluding `vuln.cei_reorder` --
+one of the five that does anything -- promotes `vuln.nonreentrant_guard`, one of the
+eleven that cannot, and the round is spent writing nothing.
+
+So this arm measures the blacklist *and* the rule library's coverage together, and the
+coverage term is the larger one. **It cannot price the mechanism on the deterministic
+patcher**, and that is an argument for re-running it with one that can attempt any
+pattern rather than for a different threshold. Both arms below ran on pipeline digest
+`ff9574452cfb4b47`.
+
 <!-- BEGIN GENERATED: rq4_feedback -->
 Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**. Each arm disables one mechanism and nothing else.
 
-| arm | planned | attempts | verified | vs full | unsound | undecided | conflicts | blacklisted | disabled |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| `full` | 2 | 1 | 0 | -- | -- | -- | -- | 7 | (nothing) |
-| `no_feedback` | 28 | 55 | 22 | +22 | -- | -- | -- | -- | feedback |
+| arm | planned | attempts | verified | vs full | unsound | undecided | conflicts | blacklisted | on trial | disabled |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `full` | 28 | 37 | 16 | -- | -- | -- | -- | 156 | 79 | (nothing) |
+| `no_feedback` | 28 | 55 | 22 | +6 | -- | -- | -- | -- | -- | feedback |
+`on trial` counts the other half of the same mechanism: pattern-rounds an open breaker withheld and then handed back, either on its periodic trial or because excluding it would have left the candidate set empty. The two columns only mean something together. The floor exists because the exclusion cascaded to nothing -- 22 verified repairs to 0 -- and that same floor is what could make the exclusion decorative, so an arm with `blacklisted` high and `on trial` equally high has not excluded anything; it has taken a round to arrive where it started.
+
 `blacklisted` counts pattern-rounds the contextual blacklist excluded outright, as opposed to merely discounting. It is there so a null can be read: this arm returned a result identical to the full system twice, and neither artefact could say whether the mechanism had fired and changed nothing or had never fired at all. `--` on `no_feedback` is the mechanism correctly switched off; `--` on `full` means no pattern reached the threshold, which is a finding about the threshold rather than about feedback.
 
 
 `vs full` is the change in verified repairs against the complete system. `n/c` means **not comparable**: that arm checks less, so its `verified` column counts a weaker claim and the honest number is `unsound` instead -- patches it accepted that the full oracle **refutes**. `undecided` is held apart from that and never folded into it: those are patches the oracle could not judge, usually because no actor could exploit the original, and calling them refutations would let infrastructure failure inflate the finding.
 
-* `no_feedback`: **+22 verified** against the full system, over 2 passes with a graph attached.
+* `no_feedback`: **+6 verified** against the full system, over 2 passes with a graph attached.
 <!-- END GENERATED: rq4_feedback -->
 
 <!-- BEGIN GENERATED: rq5 -->

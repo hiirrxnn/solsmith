@@ -133,9 +133,17 @@ class LoopConfig:
     # `record_success` never clears its streak: the circuit breaker has no half-open
     # state and cannot re-close.
     #
-    # The soft discount is unaffected and stays on. Turning this back on wants a finer
-    # context key -- the subset the pattern actually `REQUIRES` -- and a trial admission
-    # that lets an excluded pattern prove itself again. See docs/BUILD_ORDER.md sec 7.
+    # 2026-09-14: both design errors are fixed. `record_suppression` gives the breaker a
+    # half-open state, and it no longer empties the candidate set. Re-measured on the same
+    # protocol, `full` returns 16 verified against `no_feedback`'s 22 -- no longer
+    # catastrophic, still a net cost of six.
+    #
+    # The default stays 0 on that evidence. The remaining six are patcher coverage rather
+    # than threshold: the rule library implements 5 of 16 patterns, so excluding
+    # `vuln.cei_reorder` promotes `vuln.nonreentrant_guard`, which has no rule, and the
+    # round writes nothing. Turning this on wants a patcher that can attempt any pattern,
+    # and a finer context key than one precondition. See docs/RESULTS.md RQ5 and
+    # docs/BUILD_ORDER.md sec 7. The soft discount is unaffected and stays on.
     failure_blacklist_n: int = field(
         default_factory=lambda: int(_env("SOLSMITH_FAILURE_BLACKLIST_N", "0")))
     # How many suppressed proposals an open breaker sits through before it admits one
