@@ -82,7 +82,7 @@ discovered 143 -> parsed 140 -> compiled 139 -> planned 123 -> patched 63 -> ver
 ```
 <!-- END GENERATED: funnel -->
 
-48 exploits demonstrably closed, 27 findings resolved, all at T2_FUZZ.
+63 exploits demonstrably closed, 67 findings resolved, all at T2_FUZZ.
 
 <!-- BEGIN GENERATED: per_class -->
 | class | n | planned | verified | rate |

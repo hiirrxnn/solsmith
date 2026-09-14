@@ -537,9 +537,79 @@ def report_staleness() -> None:
         print(f"  {name}  (pipeline {digest})\n      regenerate: {how}", file=sys.stderr)
 
 
+# Headline figures the *prose* states, with the artefact key each must equal.
+#
+# `--check` compared only the marked blocks, so the tables were guaranteed current and
+# the sentences around them were not. Three documents said "48 repairs" beneath a
+# generated funnel reading 63, one of them the line of the demo script that is read
+# aloud; EXPERIMENTS.md said "48 exploits demonstrably closed, 27 findings resolved"
+# directly under the same funnel. Each was written when it was true and left behind by a
+# rerun, which is exactly what a generated block exists to prevent and exactly what the
+# prose around it never got.
+#
+# Deliberately a short list of phrasings that can only mean the current headline, rather
+# than every number in the docs. A sentence that legitimately quotes an old figure --
+# "10 verified repairs became 63" -- marks its paragraph `<!-- prose-check: historical -->`.
+PROSE_CLAIMS: tuple[tuple[str, str], ...] = (
+    (r"\*\*(\d+) repairs\b", "verified"),
+    (r"\b(\d+) verified repairs\b", "verified"),
+    (r'"(\d+) of 143"', "verified"),
+    (r"\b(\d+) exploits demonstrably closed\b", "exploits_closed"),
+    (r"\b(\d+) findings resolved\b", "findings_resolved"),
+)
+HISTORICAL = "<!-- prose-check: historical -->"
+
+
+def headline_figures(d: dict) -> dict[str, int]:
+    s = d["summary"]
+    return {"verified": s["funnel"]["verified"],
+            "exploits_closed": s["exploits_closed"],
+            "findings_resolved": s["findings_resolved"]}
+
+
+def prose_drift(d: dict) -> list[tuple[str, int, str, int, int]]:
+    """Headline numbers stated in prose that disagree with the deterministic artefact.
+
+    Returns (doc, line, key, said, should_be). Generated blocks are skipped -- they are
+    already checked, and checking them twice would report one drift as two.
+    """
+    want = headline_figures(d)
+    out = []
+    for path in DOCS:
+        if not path.exists():
+            continue
+        text = path.read_text()
+        generated = [(m.start(), m.end()) for m in
+                     re.finditer(r"<!-- BEGIN GENERATED:.*?<!-- END GENERATED: \w+ -->",
+                                 text, re.S)]
+        # Paragraph, not line: these sentences wrap, so a match can start on a different
+        # line from the marker that excuses it.
+        paras = [(m.start(), m.end()) for m in re.finditer(r"(?:.+\n)+", text)]
+        for pattern, key in PROSE_CLAIMS:
+            for m in re.finditer(pattern, text):
+                if any(a <= m.start() < b for a, b in generated):
+                    continue
+                para = next((text[a:b] for a, b in paras if a <= m.start() < b), "")
+                if HISTORICAL in para:
+                    continue
+                said = int(m.group(1))
+                if said != want[key]:
+                    out.append((str(path), text[:m.start()].count("\n") + 1,
+                                key, said, want[key]))
+    return out
+
+
 def write_or_check(arms: dict[str, dict | None], check: bool) -> int:
     blocks = render_blocks(arms)
     stale = 0
+    det = arms.get("deterministic")
+    if det is not None:
+        for doc, line, key, said, want in prose_drift(det):
+            stale = 1
+            print(f"\n{doc}:{line}: prose says {said} for `{key}`, the artefact says "
+                  f"{want}.\n    This one is not in a generated block -- fix the "
+                  f"sentence by hand, or mark the\n    paragraph "
+                  f"`{HISTORICAL}` if the old figure is quoted on purpose.")
     for path, names in DOCS.items():
         if not path.exists():
             continue

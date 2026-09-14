@@ -114,3 +114,65 @@ def test_an_arm_that_finished_is_never_flagged():
     rows = [{"path": f"{i}.sol"} for i in range(143)]
     assert rt.aborted({"llm": {"summary": {"aborted_quota": False}, "rows": rows}}) == []
     assert rt.aborted({"llm": {"summary": {}, "rows": rows}}) == []
+
+
+def _results_table():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("results_table", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@pytest.mark.skipif(not ARTEFACTS[0].exists(), reason="deterministic artefact not present")
+def test_the_prose_around_the_tables_is_checked_too():
+    """`--check` compared the generated blocks and nothing else.
+
+    So the tables were guaranteed current and the sentences around them were not. Three
+    documents said "48 repairs" beneath a generated funnel reading 63 -- including the one
+    line of the demo script that gets read out loud -- and EXPERIMENTS.md said "48
+    exploits demonstrably closed, 27 findings resolved" directly under that same funnel.
+
+    This asserts the check *fires*, not merely that it passes. A guard that cannot be
+    shown to fail is the defect it was written to prevent.
+    """
+    import json
+
+    mod = _results_table()
+    det = json.loads(ARTEFACTS[0].read_text())
+    assert mod.prose_drift(det) == [], (
+        "the committed docs already contradict the artefact: " f"{mod.prose_drift(det)}")
+
+    verified = det["summary"]["funnel"]["verified"]
+    doc = ROOT / "README.md"
+    original = doc.read_text()
+    assert f"**{verified} repairs" in original, "fixture phrasing has moved"
+    try:
+        doc.write_text(original.replace(f"**{verified} repairs",
+                                        f"**{verified + 5} repairs", 1))
+        found = mod.prose_drift(det)
+    finally:
+        doc.write_text(original)
+
+    assert found, "a headline number contradicting the artefact was not caught"
+    path, _line, key, said, want = found[0]
+    assert path == "README.md" and key == "verified"
+    assert (said, want) == (verified + 5, verified)
+
+
+@pytest.mark.skipif(not ARTEFACTS[0].exists(), reason="deterministic artefact not present")
+def test_a_paragraph_can_opt_out_of_the_prose_check():
+    """RESULTS.md legitimately says "10 verified repairs became 63" as history.
+
+    Without an escape the only ways to keep that sentence are to weaken the check until
+    it stops catching the real case, or to delete the history. The marker is paragraph-
+    scoped because these sentences wrap, so the number and the marker land on different
+    lines.
+    """
+    import json
+
+    mod = _results_table()
+    det = json.loads(ARTEFACTS[0].read_text())
+    assert mod.HISTORICAL in (ROOT / "docs" / "RESULTS.md").read_text(), \
+        "the historical sentence lost its marker; the check will now fail on it"
+    assert mod.prose_drift(det) == []

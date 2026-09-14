@@ -438,6 +438,7 @@ two differ in how the finding is built and which contract is targeted, not in th
 The gap between them is where the remaining loss is. Most of this project's measured gains — 10 verified repairs
 became 63 — came from actor synthesis, with **no change to patch generation at any
 point**.
+<!-- prose-check: historical -->
 
 **Single-run totals carry roughly ±1 verified.** The fuzz campaign is stochastic and
 several contracts sit near the boundary. Claims worth making are the ones that move a
