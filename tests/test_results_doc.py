@@ -176,3 +176,32 @@ def test_a_paragraph_can_opt_out_of_the_prose_check():
     assert mod.HISTORICAL in (ROOT / "docs" / "RESULTS.md").read_text(), \
         "the historical sentence lost its marker; the check will now fail on it"
     assert mod.prose_drift(det) == []
+
+
+def test_the_documented_rule_coverage_matches_the_registry():
+    """RESULTS.md states the rule library's coverage as a number and a list of names.
+
+    It is load-bearing: it is the explanation offered for 291 no-ops, and the reason the
+    feedback ablation cannot price its mechanism on the deterministic arm. Adding a sixth
+    rule without touching the sentence would leave a confound described at the wrong size,
+    which is worse than not describing it -- a reader would take the arm's null at face
+    value.
+    """
+    import re
+
+    from solsmith.agents.patcher import DeterministicPatcher
+    from solsmith.kg.patterns import load_patterns
+
+    rules = set(DeterministicPatcher().rules)
+    library = {p.id for p in load_patterns()}
+    text = DOC.read_text()
+
+    m = re.search(r"rules for \*\*(\d+) of the pattern library's (\d+) patterns\*\*", text)
+    assert m, "RESULTS.md no longer states the rule coverage; the 291 no-ops lose their cause"
+    assert (int(m.group(1)), int(m.group(2))) == (len(rules), len(library)), (
+        f"RESULTS.md says {m.group(1)} of {m.group(2)}; "
+        f"the registry has {len(rules)} of {len(library)}")
+
+    named = set(re.findall(r"`([a-z_]+)`", text[m.end():m.end() + 400]))
+    short = {r.split(".", 1)[1] for r in rules}
+    assert short <= named, f"RESULTS.md does not name every rule: missing {sorted(short - named)}"

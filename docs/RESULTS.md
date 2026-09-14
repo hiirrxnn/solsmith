@@ -22,7 +22,14 @@ not of the sample — this is what historically exploited code looks like.
 patch:
 
 * **deterministic** — a rule library. Explicitly not a contribution; it exists to
-  separate what the *pipeline* achieves from what the *model* achieves.
+  separate what the *pipeline* achieves from what the *model* achieves. It registers
+  rules for **5 of the pattern library's 16 patterns** (`cei_reorder`,
+  `check_return_value`, `explicit_overflow_check`, `access_control_modifier`,
+  `storage_to_memory_cache`), so a round that selects any of the other eleven can only
+  no-op. That coverage is the explanation for the 291 no-ops in RQ4a, and it is a
+  confound wherever an arm changes *which* pattern is selected rather than how it is
+  patched — see RQ4b's feedback arm, where excluding the one repair the patcher can
+  apply promotes one it cannot.
 * **LLM** — `gemini-flash-lite`, temperature 0, with knowledge-graph retrieval.
 
 **Ablation arms** are a second, orthogonal axis, used in RQ4b: seven configurations of
