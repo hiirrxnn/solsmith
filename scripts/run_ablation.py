@@ -60,7 +60,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from run_corpus import run_one, summarise
+from run_corpus import quota_exhausted, run_one, summarise
 
 from solsmith.eval.ablation import ABLATIONS
 from solsmith.eval.ablation import get as get_ablation
@@ -122,6 +122,7 @@ def run_arm(files: list[Path], arm: str, patcher: str, jobs: int,
         print(f"  [{arm}] --graph forces --jobs 1: feedback is order-dependent")
         jobs = 1
     rows: list[dict] = []
+    aborted = False
     with ProcessPoolExecutor(max_workers=jobs) as pool:
         futures = [pool.submit(run_one, str(f), patcher, timeout, arm, graph)
                    for f in files]
@@ -137,9 +138,24 @@ def run_arm(files: list[Path], arm: str, patcher: str, jobs: int,
                 flag = f"  conflict x{row['conflicts_ignored']}"
             print(f"  [{arm:<16} {i:>3}/{len(files)}] {mark:<10} "
                   f"{Path(row['path']).name[:38]:<38}{flag}")
+            # `run_corpus` aborts on a spent daily quota and this loop did not, although
+            # it reuses that module's worker. With `--patcher llm` the difference is the
+            # whole result: every remaining contract fails identically, the arm completes,
+            # and the artefact is a full table of zeros -- which reads as the mechanism
+            # contributing nothing rather than as an arm that never ran. An ablation is
+            # the worst place for that, because the zero is the finding.
+            if quota_exhausted(rows):
+                aborted = True
+                print(f"  [{arm}] ABORTED: the LLM daily quota is exhausted after "
+                      f"{len(rows)} of {len(files)} contracts. The rest would fail "
+                      f"identically; this arm is not a measurement.")
+                for f in futures:
+                    f.cancel()
+                break
     m = summarise(rows)
     m["ablation"] = arm
-    return {"summary": m, "rows": rows}
+    m["aborted_quota"] = aborted
+    return {"summary": m, "rows": rows, "aborted_quota": aborted}
 
 
 def delta(value: int, base: int) -> str:
@@ -290,6 +306,17 @@ def report(results: dict[str, dict], patcher: str) -> str:
     base_effort = effort.get("full")
 
     w("\n## RQ4 -- component ablations\n")
+
+    # An arm that stopped early is not a weaker measurement, it is not one. Saying so
+    # above the table rather than in a footnote, because the failure mode this guards
+    # against is someone reading a row of zeros as a result.
+    truncated = [a for a, res in results.items() if res.get("aborted_quota")]
+    if truncated:
+        w("> **Incomplete run.** " + ", ".join(f"`{a}`" for a in truncated)
+          + " stopped early on an exhausted LLM daily quota, so "
+          + ("their rows are" if len(truncated) > 1 else "its row is")
+          + " a partial corpus and the `vs full` column is withheld. Re-run on a fresh"
+          + " quota before reading anything into the numbers below.\n")
     w(f"Corpus fixed, pattern library fixed, patcher = `{patcher}`, "
       f"**{len(keep)} contracts**. Each arm disables one mechanism and nothing else.\n")
     w("| arm | planned | attempts | verified | vs full | unsound | undecided "
@@ -301,7 +328,13 @@ def report(results: dict[str, dict], patcher: str) -> str:
         planned = funnels[arm]["planned"]
         ver = funnels[arm]["verified"]
         vs = "--" if base is None or arm == "full" else delta(ver, base["verified"])
-        if ab.weakens_acceptance:
+        if results[arm].get("aborted_quota") or (
+                base is not None and results.get("full", {}).get("aborted_quota")):
+            # Not `n/c`: that means "this arm checks something else". This means "this
+            # arm did not finish", and conflating them would let a spent key present as
+            # a methodological caveat.
+            vs = "n/a"
+        elif ab.weakens_acceptance:
             # The comparison is not available, and an empty cell says that better than a
             # number nobody should read.
             vs = "n/c"
