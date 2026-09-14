@@ -342,9 +342,38 @@ eleven that cannot, and the round is spent writing nothing.
 
 So this arm measures the blacklist *and* the rule library's coverage together, and the
 coverage term is the larger one. **It cannot price the mechanism on the deterministic
-patcher**, and that is an argument for re-running it with one that can attempt any
-pattern rather than for a different threshold. Both arms below ran on pipeline digest
-`ff9574452cfb4b47`.
+patcher.** Both arms below ran on pipeline digest `ff9574452cfb4b47`.
+
+**Re-run with a patcher that has no coverage gap, and the price is zero.** The same two
+arms under `--patcher llm`, which will attempt any pattern the planner selects
+(`rq4-feedback-llm/`):
+
+| arm | planned | attempts | verified | blacklisted | on trial |
+|---|---:|---:|---:|---:|---:|
+| `full` | 28 | 78 | **23** | 125 | 69 |
+| `no_feedback` | 28 | 88 | **23** | -- | -- |
+
+The exclusion fires hard -- 125 pattern-rounds removed, 69 handed back, of which 21 were
+the floor catching a cascade and 48 were the periodic trial -- and costs nothing. The six
+repairs it destroyed under the rule library were the coverage confound, exactly as the
+diagnosis predicted, and they do not reappear here.
+
+**It is not a null, though, and the artefact now says why.** The two arms agree on every
+contract's stage, round count and accepted count, so a `verified` comparison reads ±0 --
+but they are not the same run. Relative to `no_feedback`, the full system's rounds shift
+by *benign divergence −13*, *exploit not closed −3*, *undecided +9*, *no-op +10*. The
+mechanism suppresses sixteen rounds that would have produced a patch the oracle refutes,
+and converts them into rounds that produce nothing. **On this class it buys no repairs
+and wastes fewer.** Whether that is worth a round is a design question; that it is
+happening at all was invisible until `identical_to` started comparing rejection reasons,
+having previously reported these two arms as byte-identical.
+
+What it excluded is also now on the record, and it is the patterns the rule library could
+not have applied anyway -- `vuln.nonreentrant_guard` 35x, `vuln.access_control_modifier`
+34x, `gas.short_circuit_ordering` 26x -- which is the same fact from the other side.
+
+Single run, and the LLM arm's run-to-run variance is wide (RQ4a): read the ±0 as "no
+large effect in either direction", not as a measured zero.
 
 <!-- BEGIN GENERATED: rq4_feedback -->
 Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**. Each arm disables one mechanism and nothing else.

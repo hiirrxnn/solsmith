@@ -205,10 +205,22 @@ def identical_to(res: dict, base: dict, keep: set[str]) -> bool:
     the conflicting pair -- `gas.storage_to_memory_cache` -- rewrites only 2 of the
     class's 156 functions, so the pattern the planner should have dropped was never
     applied anyway. Reporting the 22 without this reads as 22 damaged contracts.
+
+    The rejection reasons are part of the key, and were not. Without them this compared
+    four fields and the report called the result "byte-identical", which is a stronger
+    claim than the check -- and on the LLM feedback arm it was the wrong one: both arms
+    ran 98 rounds, verified the same 23 contracts and agreed on every stage, while the
+    full system produced 20 `patcher no-op` rounds against 10. That difference *is* the
+    mechanism's footprint, and it fell entirely outside what was being compared. A null
+    reported from a check that cannot see the mechanism is not a null.
+
+    Sorted rather than positional: two arms may reach the same set of outcomes in a
+    different order without that being a difference worth reporting.
     """
     def key(rows):
         return {Path(r["path"]).name: (r["stage"], r["rounds"], r["accepted"],
-                                       r["runtime_delta"])
+                                       r["runtime_delta"],
+                                       tuple(sorted(r.get("reject_reasons") or [])))
                 for r in rows if Path(r["path"]).name in keep}
     return key(res["rows"]) == key(base["rows"])
 
@@ -411,25 +423,60 @@ def report(results: dict[str, dict], patcher: str) -> str:
         if ab.needs_graph and base is not None:
             moved = funnels[arm]["verified"] - base["verified"]
             if moved == 0:
-                w(f"* `{arm}`: **measured, and it changed nothing** -- byte-identical to "
-                  f"the full system across every contract, not merely equal in the "
-                  f"`verified` column. {run.get('passes')} passes per arm with a graph "
-                  f"attached, `FAILED_IN` and `Instance` wiped between arms.")
-                w("  * The mechanism is live and connected. `failure_penalty` returns "
-                  "1/(1+n), the penalty reaches the MWIS objective, and injecting a "
-                  "penalty of 0.02 flips **all 12** of the reentrancy class's conflicting "
-                  "rounds from `vuln.cei_reorder` to `gas.storage_to_memory_cache`. It "
-                  "is not disconnected -- that was a real defect, and it was fixed before "
-                  "this run.")
-                w("  * **It is out of range.** A flip on this class needs a penalty of "
-                  "**0.0244 or lower**, which is **40 recorded failures** of one pattern "
-                  "in one structural context. Two passes over 31 contracts put the "
-                  "largest single edge at 18. The gap is one of scale rather than of "
-                  "wiring: a normalised gas score of ~122 against a severity-derived "
-                  "~0.9 is a wide margin, and a 1/(1+n) discount closes it only very "
-                  "slowly. A steeper schedule, or a floor below which a pattern is "
-                  "dropped outright rather than discounted, would be the thing to change "
-                  "-- and that is a design question this run has now priced.")
+                # `identical_to` existed and this branch never called it, so "identical
+                # across every contract" was asserted from a matching `verified` count
+                # alone. On the LLM arm that was false: same 98 rounds, same 23 verified,
+                # same stages -- and 20 `patcher no-op` rounds against 10, which is the
+                # mechanism's whole footprint.
+                same = identical_to(res, results["full"], keep)
+                detail = (f"{run.get('passes')} passes per arm with a graph attached, "
+                          f"`FAILED_IN` and `Instance` wiped between arms.")
+                if same:
+                    w(f"* `{arm}`: **measured, and it changed nothing** -- identical to "
+                      f"the full system across every contract, not merely equal in the "
+                      f"`verified` column. {detail}")
+                else:
+                    base_e = effort["full"]
+                    moved_work = {k: base_e["reasons"][k] - e["reasons"][k]
+                                  for k in set(e["reasons"]) | set(base_e["reasons"])
+                                  if base_e["reasons"][k] != e["reasons"][k]}
+                    shifted = "; ".join(f"{k} {v:+d}" for k, v in sorted(moved_work.items()))
+                    w(f"* `{arm}`: **same verified count, different work.** The two arms "
+                      f"agree on every contract's stage, round count and accepted count, "
+                      f"so the mechanism costs nothing -- but they are not the same run: "
+                      f"relative to `{arm}`, the full system's rounds shift by {shifted}. "
+                      f"{detail}")
+                # The mechanism fires in the *full* arm; `e` here is the arm with it
+                # switched off, whose `blacklisted` is 0 by construction. Reading `e`
+                # printed "it is out of range" over a run that excluded 125
+                # pattern-rounds -- a stale finding presented as this run's measurement.
+                fired = effort["full"]["blacklisted"]
+                if not fired:
+                    w("  * The mechanism is live and connected. `failure_penalty` "
+                      "returns 1/(1+n), the penalty reaches the MWIS objective, and "
+                      "injecting a penalty of 0.02 flips **all 12** of the reentrancy "
+                      "class's conflicting rounds from `vuln.cei_reorder` to "
+                      "`gas.storage_to_memory_cache`. It is not disconnected -- that was "
+                      "a real defect, and it was fixed before this run.")
+                    w("  * **It is out of range.** A flip on this class needs a penalty "
+                      "of **0.0244 or lower**, which is **40 recorded failures** of one "
+                      "pattern in one structural context. Two passes over 31 contracts "
+                      "put the largest single edge at 18. The gap is one of scale rather "
+                      "than of wiring: a normalised gas score of ~122 against a "
+                      "severity-derived ~0.9 is a wide margin, and a 1/(1+n) discount "
+                      "closes it only very slowly.")
+                else:
+                    # The two paragraphs above explain a mechanism that could not act.
+                    # This run's did, 125 times: printing "it is out of range" over that
+                    # would be a stale finding presented as a measurement of this run.
+                    full_e = effort["full"]
+                    floor = full_e["on_trial_floor"]
+                    w(f"  * **The exclusion fired and cost nothing.** "
+                      f"{fired} pattern-rounds excluded outright and "
+                      f"{full_e['on_trial']} handed back ({floor} by the floor, "
+                      f"{full_e['on_trial'] - floor} on the periodic trial), for no change in "
+                      f"verified repairs. Under a patcher that can attempt any pattern, "
+                      f"that is the mechanism's honest price: it neither pays nor costs.")
             else:
                 w(f"* `{arm}`: **{moved:+d} verified** against the full system, over "
                   f"{run.get('passes')} passes with a graph attached.")
