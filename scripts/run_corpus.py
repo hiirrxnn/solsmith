@@ -76,6 +76,10 @@ class ContractRow:
     # Pattern-rounds the contextual blacklist removed. Distinguishes an ablation that
     # changed nothing from one whose mechanism never fired -- see RoundOutcome.blacklisted.
     blacklisted: int = 0
+    # Trial admissions, counted the same way and for the same reason -- see
+    # RoundOutcome.on_trial. `blacklisted` without this cannot distinguish an exclusion
+    # that cost a candidate from one the floor handed straight back.
+    on_trial: int = 0
 
     @property
     def improved_gas(self) -> bool:
@@ -166,6 +170,7 @@ def run_one(path_str: str, patcher: str, timeout: float,
         # blacklisted produces no rounds, and summing over rounds reported zero for
         # exactly the contracts the mechanism shut out.
         row.blacklisted = len(report.blacklisted)
+        row.on_trial = len(report.on_trial)
         if row.rounds:
             row.stage = "planned"
         if row.accepted:
@@ -304,6 +309,7 @@ def summarise(rows: list[dict]) -> dict:
         "unchecked_accepted": sum(r.get("unchecked", 0) for r in rows),
         "conflicts_ignored": sum(r.get("conflicts_ignored", 0) for r in rows),
         "blacklisted": sum(r.get("blacklisted", 0) for r in rows),
+        "on_trial": sum(r.get("on_trial", 0) for r in rows),
         "findings_resolved": sum(len(r["resolved"]) for r in rows),
         "tiers": dict(Counter(t for r in rows for t in r["tiers"])),
         "rejections": dict(Counter(x for r in rows for x in r["reject_reasons"])),

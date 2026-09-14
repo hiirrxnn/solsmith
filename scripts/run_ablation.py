@@ -265,6 +265,11 @@ def effort_over(res: dict, keep: set[str]) -> dict:
         # fired and one that changed nothing despite firing 37 times are different
         # findings, and the first two attempts at this ablation could not tell them apart.
         "blacklisted": sum(r.get("blacklisted", 0) for r in rows),
+        # Trial admissions. Reported next to `blacklisted` because the two only mean
+        # something together: the floor that stops the exclusion cascading is also the
+        # thing that could make the exclusion decorative, and one column cannot say
+        # which happened.
+        "on_trial": sum(r.get("on_trial", 0) for r in rows),
         "seconds": sum(r["seconds"] for r in rows),
         # `no_symbolic` can only differ from `full` where T3 concluded at all, and its
         # admission test excludes any function with an external call -- which is the
@@ -288,8 +293,8 @@ def report(results: dict[str, dict], patcher: str) -> str:
     w(f"Corpus fixed, pattern library fixed, patcher = `{patcher}`, "
       f"**{len(keep)} contracts**. Each arm disables one mechanism and nothing else.\n")
     w("| arm | planned | attempts | verified | vs full | unsound | undecided "
-      "| conflicts | blacklisted | disabled |")
-    w("|---|---:|---:|---:|---:|---:|---:|---:|---:|---|")
+      "| conflicts | blacklisted | on trial | disabled |")
+    w("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|")
     for arm in results:
         ab = get_ablation(arm)
         e = effort[arm]
@@ -304,9 +309,17 @@ def report(results: dict[str, dict], patcher: str) -> str:
         undec = str(e["unchecked"]) if e["unchecked"] else "--"
         confl = str(e["conflicts"]) if e["conflicts"] else "--"
         black = str(e["blacklisted"]) if e["blacklisted"] else "--"
+        trial = str(e["on_trial"]) if e["on_trial"] else "--"
         w(f"| `{arm}` | {planned} | {e['attempts']} | {ver} | {vs} | {unsound} | {undec} "
-          f"| {confl} | {black} | {ab.disabled} |")
+          f"| {confl} | {black} | {trial} | {ab.disabled} |")
 
+    w("`on trial` counts the other half of the same mechanism: pattern-rounds an open "
+      "breaker withheld and then handed back, either on its periodic trial or because "
+      "excluding it would have left the candidate set empty. The two columns only mean "
+      "something together. The floor exists because the exclusion cascaded to nothing -- "
+      "22 verified repairs to 0 -- and that same floor is what could make the exclusion "
+      "decorative, so an arm with `blacklisted` high and `on trial` equally high has not "
+      "excluded anything; it has taken a round to arrive where it started.\n")
     w("`blacklisted` counts pattern-rounds the contextual blacklist excluded outright, "
       "as opposed to merely discounting. It is there so a null can be read: this arm "
       "returned a result identical to the full system twice, and neither artefact could "

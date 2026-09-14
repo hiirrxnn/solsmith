@@ -100,6 +100,16 @@ class RoundOutcome:
     # existed only in a `round_start` event, which no corpus artefact keeps. A null with
     # `blacklisted=0` and a null with `blacklisted=37` are different results.
     blacklisted: list[str] = field(default_factory=list)
+    # Patterns an open breaker withheld and that were let through anyway -- the periodic
+    # trial, or the floor that refuses to leave the candidate set empty.
+    #
+    # The mirror of `blacklisted`, and recorded for the same reason. A null whose
+    # exclusions all cost a candidate and a null whose exclusions were all rescued a line
+    # later are opposite findings about the mechanism, and `blacklisted` alone reports
+    # them identically. Without this the floor added to stop the cascade would itself be
+    # unfalsifiable: an arm could exclude 49 pattern-rounds, rescue all 49, and present
+    # as a working blacklist that changed nothing.
+    on_trial: list[str] = field(default_factory=list)
 
     @property
     def unsound(self) -> bool:
@@ -117,6 +127,10 @@ class OptimiseReport:
     # including retrievals that produced no round at all, which is the destructive case
     # and the one the per-round counter cannot see.
     blacklisted: list[str] = field(default_factory=list)
+    # Trial admissions over every retrieval this run made, on the same footing as
+    # `blacklisted` above and for the same reason: a retrieval that produced no round
+    # still says whether the breaker withheld a pattern or handed one back.
+    on_trial: list[str] = field(default_factory=list)
     deploy_before: int | None = None
     deploy_after: int | None = None
     findings_before: int = 0
@@ -418,6 +432,8 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
             pid for _k, _f, r in rounds
             for pid, why in r.excluded.items()
             if why.startswith("contextually blacklisted"))
+        report.on_trial.extend(
+            pid for _k, _f, r in rounds for pid in r.admitted)
 
         for key, facts, retrieval in rounds:
             plan = planner.plan(retrieval)
@@ -431,7 +447,8 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                 conflict_ignored=any(n.startswith("CONFLICT IGNORED")
                                      for n in plan.notes),
                 blacklisted=sorted(pid for pid, why in retrieval.excluded.items()
-                                   if why.startswith("contextually blacklisted")))
+                                   if why.startswith("contextually blacklisted")),
+                on_trial=sorted(retrieval.admitted))
             emit(stage="round_start", function=key, patterns=list(plan.pattern_ids),
                  mode=plan.equivalence_mode.value,
                  excluded=dict(retrieval.excluded))

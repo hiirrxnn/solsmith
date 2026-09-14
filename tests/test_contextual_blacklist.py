@@ -403,3 +403,36 @@ def test_a_trial_is_not_offered_while_a_clean_candidate_exists(threshold):
     assert CACHE not in res.admitted
     assert res.candidates, "the un-blacklisted patterns are still there"
     assert all(c.pattern.id != CACHE for c in res.candidates)
+
+
+def test_the_trial_admission_reaches_the_artefact():
+    """`RetrievalResult.admitted` read by nobody would be the defect this repo keeps finding.
+
+    A field that is declared, populated and never consumed is how `failure_penalty` came
+    to be multiplied into a score the planner did not read -- live, correct, and unable to
+    affect anything. The floor and the trial are only measurable if the count leaves the
+    retriever, so this pins the path: retriever -> optimise -> corpus row -> table.
+    """
+    import dataclasses
+    import inspect
+    import pathlib
+
+    from solsmith import optimise as opt
+    from solsmith.retrieval.retriever import RetrievalResult
+
+    fields = {f.name for f in dataclasses.fields(RetrievalResult)}
+    assert "admitted" in fields
+
+    for cls in (opt.RoundOutcome, opt.OptimiseReport):
+        names = {f.name for f in dataclasses.fields(cls)}
+        assert "on_trial" in names, f"{cls.__name__} drops the trial count"
+        assert "blacklisted" in names, f"{cls.__name__} drops the exclusion count"
+
+    src = inspect.getsource(opt.optimise)
+    assert "retrieval.admitted" in src or "r.admitted" in src, (
+        "optimise never reads RetrievalResult.admitted, so every trial admission is "
+        "invisible and `blacklisted` alone cannot be interpreted")
+
+    for script in ("scripts/run_corpus.py", "scripts/run_ablation.py"):
+        text = pathlib.Path(script).read_text()
+        assert "on_trial" in text, f"{script} does not carry the trial count"
