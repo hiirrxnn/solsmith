@@ -832,6 +832,21 @@ this file was produced by a system whose contextual blacklist could not fire, an
 `no_feedback` arm would have ablated a component that was already off. `optimise` now
 records failures too.
 
+**Measured 2026-09-14, and the arm's verdict is that it cannot deliver one.** At
+threshold 3 the full system verifies 16 against `no_feedback`'s 22 — a net cost of six,
+down from a total collapse to 0 before the breaker was given a half-open state and a
+floor. The six are diagnosable and they are not about the threshold: `DeterministicPatcher`
+implements 5 of the pattern library's 16 patterns, so excluding `vuln.cei_reorder` — one
+of the five that does anything — promotes `vuln.nonreentrant_guard`, one of the eleven
+that cannot, and the round is spent writing nothing. On all six lost contracts, no round
+ever produced a patch the oracle could judge.
+
+So this arm measures the blacklist and the rule library's coverage together, and the
+coverage term is the larger one. **A null or a negative here is not attributable to the
+mechanism under this patcher**, which is a threat to the validity of the arm rather than a
+result from it, and is why it is being re-run with `--patcher llm`. See docs/RESULTS.md
+RQ5 and docs/BUILD_ORDER.md §7.5 for the full sequence.
+
 ## RQ5 — The gas/security frontier
 Sweep α ∈ [0,1] in `PatchPlanner.pareto_frontier`. Plot gas saved against high/medium
 findings resolved. No prior system can produce this curve because none optimises both.
@@ -891,3 +906,15 @@ same silent-rot failure in slower motion.
    is closed, not that the class is eliminated.
 5. **Detector-defined security.** Slither findings are a proxy for vulnerability, the
    same proxy SCPatcher relies on. Manual review of a sample is the mitigation.
+6. **The rule library's coverage confounds every arm that changes *which* pattern is
+   selected.** `DeterministicPatcher` implements 5 of the pattern library's 16 patterns,
+   so a round that selects one of the other eleven can only no-op. An arm that reorders
+   or removes candidates therefore has two ways to lose a repair -- the mechanism was
+   wrong, or the mechanism promoted a pattern nothing can apply -- and the deterministic
+   arm cannot separate them. Measured on `no_feedback`: all six repairs it costs are the
+   second kind. `no_planner` and `no_constraints` are exposed to the same confound and
+   returned nulls, which is the direction that hides it, since a null looks the same
+   either way. The mitigation is to re-run any arm whose conclusion depends on candidate
+   *selection* with `--patcher llm`, which can attempt any pattern; arms that only change
+   what is *accepted* -- `no_outer_loop`, `no_symbolic` -- are unaffected, and RQ4b's
+   load-bearing row is one of those.
