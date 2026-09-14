@@ -480,6 +480,12 @@ DOCS: dict[Path, tuple[str, ...]] = {
     # 65% against an artefact reading 71%, no-ops at 221 against 199, and "10 to 44"
     # against a funnel of 48 four lines above.
     Path("README.md"): ("funnel", "per_class"),
+    # No generated blocks, and listed anyway: the prose check iterates this mapping, and
+    # DEMO.md is the document read out loud in front of an examiner. It was carrying "Of
+    # 187 patches a real LLM produced, 51 changed observable behaviour" against an
+    # artefact reading 201 and 66 -- the worst possible place for a stale number and the
+    # only doc nothing was watching.
+    Path("docs/DEMO.md"): (),
 }
 
 
