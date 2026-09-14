@@ -9,9 +9,42 @@
 // two slides that fit in PowerPoint overflow on the night. Georgia and Arial
 // ship with both macOS and Windows.
 //
-// Numbers are transcribed from docs/RESULTS.md, which is itself generated from
-// the run artefacts. Nothing checks this file against them, so a corpus rerun
-// that moves a figure has to be carried across by hand.
+// Numbers are READ, not transcribed. An earlier version carried them as
+// literals and was stale within a day -- it claimed 590 tests against 597, and
+// the same habit had already put "48 repairs" on three pages beneath a funnel
+// reading 63. Both figures below come from the same artefact the results
+// chapter is generated from, and the test count from pytest itself.
+//
+// Deliberately no fallback. A build script that quietly ships last week's
+// number when the artefact is missing is worse than one that stops.
+const { execFileSync } = require("child_process");
+const fs = require("fs");
+const path = require("path");
+
+const ROOT = path.resolve(__dirname, "..", "..");
+
+function artefact() {
+  const f = path.join(ROOT, "rq1-smartbugs-deterministic.json");
+  if (!fs.existsSync(f)) {
+    throw new Error(`no ${f} -- regenerate it with scripts/run_corpus.py before the deck`);
+  }
+  return JSON.parse(fs.readFileSync(f, "utf8")).summary;
+}
+
+function testCount() {
+  const out = execFileSync(path.join(ROOT, ".venv/bin/python"),
+                           ["-m", "pytest", "--collect-only", "-q"],
+                           { cwd: ROOT, encoding: "utf8" });
+  const m = out.match(/(\d+) tests collected/);
+  if (!m) throw new Error("could not read the test count from pytest --collect-only");
+  return Number(m[1]);
+}
+
+const SUMMARY = artefact();
+const N_CONTRACTS = String(SUMMARY.funnel.discovered);
+const N_VERIFIED = String(SUMMARY.funnel.verified);
+const N_TESTS = String(testCount());
+
 const PptxGenJS = require("pptxgenjs");
 
 const INK="141B2D", INK2="212C47", CARD="2A3652";
@@ -53,7 +86,7 @@ s.addText("Making sure a bug fix is really a fix.", { x:M, y:2.98, w:10.5, h:0.6
 s.addText("We repair smart contracts — then prove the repair worked by watching a real attacker fail.",
           { x:M, y:3.66, w:10.8, h:0.5, isTextBox:true, margin:0, fontFace:BODY, fontSize:15, color:MIST });
 
-const t1 = [["143","real hacked contracts tested"],["63","repairs proven, not assumed"],["590","automated tests, all green"]];
+const t1 = [[N_CONTRACTS,"real hacked contracts tested"],[N_VERIFIED,"repairs proven, not assumed"],[N_TESTS,"automated tests, all green"]];
 t1.forEach(([n,l],i) => {
   const x = M + i*(3.71+0.30);
   card(s, x, 4.62, 3.71, 1.16, INK2);
@@ -166,11 +199,11 @@ s.addNotes("Spend the most time here — test two is the thesis. The formal name
 s = pres.addSlide();
 s.background = { color: INK };
 kicker(s, "WHERE IT STANDS", REDLT);
-title(s, "Proven on 143 real hacked contracts", "FFFFFF");
+title(s, `Proven on ${N_CONTRACTS} real hacked contracts`, "FFFFFF");
 
-const nums = [["143","real hacked contracts,\nnone of them chosen by us"],
-              ["63","repairs verified by watching\nthe attack succeed, then fail"],
-              ["590","automated tests,\nall passing"]];
+const nums = [[N_CONTRACTS,"real hacked contracts,\nnone of them chosen by us"],
+              [N_VERIFIED,"repairs verified by watching\nthe attack succeed, then fail"],
+              [N_TESTS,"automated tests,\nall passing"]];
 nums.forEach(([n,l],i) => {
   const x = M + i*(3.71+0.30);
   card(s, x, 1.94, 3.71, 1.34, INK2);
