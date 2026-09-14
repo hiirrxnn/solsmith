@@ -44,7 +44,22 @@ def main() -> int:
         """).single()
 
     if rec is None:
-        print("\n  no traversable function -- the code layer has nodes but no edges")
+        # Two different failures reach this branch and they want opposite responses, so
+        # the message has to name which one. Reporting "has nodes but no edges" against a
+        # code layer of zero nodes sends the reader after a missing-edge bug when the
+        # graph is simply not in this database -- which is the live hazard here, because
+        # two Neo4j instances contend for 7687 and only the container's has the code
+        # layer. This is the pre-flight check the demo runs; it has to be readable.
+        if n_code == 0:
+            print("\n  the code layer is EMPTY -- 0 nodes, not a missing-edge problem.")
+            print("  Retrieval will return nothing and say nothing. Most likely this is")
+            print("  the wrong Neo4j: the 211,937-node graph lives in the Docker volume")
+            print("  (./.neo4j/data), while a native install carries the pattern layer")
+            print("  only. See docs/DEMO.md. To build it here instead:")
+            print("      solsmith index --corpus <dir> --neo4j     (hours)")
+        else:
+            print(f"\n  no traversable function -- the code layer has {n_code:,} nodes "
+                  f"and no READS/WRITES/GUARDED_BY/CALLS edges between them")
         store.close()
         return 1
 

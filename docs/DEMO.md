@@ -5,16 +5,40 @@ number rather than a claim.
 
 ## Before she arrives
 
+**Start the container, not the native install.** There are two Neo4j
+instances on this machine and only one of them has the code layer:
+
+| | database | holds |
+|---|---|---|
+| `solsmith-neo4j` (Docker, `./.neo4j/data`) | 279 MB | pattern layer **and** the 211,937-node code graph |
+| Homebrew, `/opt/homebrew/var/neo4j` | 1.8 MB | pattern layer only |
+
+They bind the same ports (7474, 7687), so exactly one can run. Verified
+2026-09-14: the native one was up, `graph_report.py` printed `code-layer nodes
+0`, and Act 1's "Retrieved from the knowledge graph" panel has nothing to show
+in that state. Rebuilding the code layer natively is `solsmith index --corpus
+<dir> --neo4j`, which takes hours -- not a demo-morning operation.
+
 ```bash
-docker start solsmith-neo4j            # the graph; ~40s to accept connections
-.venv/bin/python -m solsmith.cli serve # http://127.0.0.1:8000
+/opt/homebrew/opt/neo4j/bin/neo4j stop    # free 7474/7687 if it is running
+open -a Docker                            # then wait for the whale to settle
+docker start solsmith-neo4j               # ~40s to accept connections
 ```
 
-Check both are up:
+```bash
+.venv/bin/python -m solsmith.cli serve    # http://127.0.0.1:8000
+```
+
+**Check the code layer is there before she arrives.** This is the one
+pre-flight check that matters, because the pipeline runs perfectly well
+against a graph with no code layer -- it just retrieves nothing, silently:
 
 ```bash
 .venv/bin/python scripts/graph_report.py | tail -20
 ```
+
+`code-layer nodes` must read six figures, not `0`. If it reads 0 you are
+pointed at the wrong instance.
 
 Have a second terminal open at the repo root. Have `docs/EXPERIMENTS.md` open in
 an editor for the follow-up questions.
@@ -118,10 +142,9 @@ posture and the one to lead with.
 
 | symptom | cause | fix |
 |---|---|---|
-| graph stages fail | Neo4j container stopped | `docker start solsmith-neo4j`, wait 40s |
-| ...and Docker is not running | Neo4j also runs natively | `/opt/homebrew/opt/neo4j/bin/neo4j start`, then `python scripts/build_kg.py` |
-| graph stages run but `function_context` is empty | only the pattern layer is seeded | `solsmith index --corpus <dir> --neo4j` builds the code layer (hours) |
-| `ServiceUnavailable` | Docker Desktop not running | `open -a Docker`, then the above |
+| graph stages fail, or `ServiceUnavailable` | Docker Desktop not running | `open -a Docker`, wait, then `docker start solsmith-neo4j` |
+| ...and the container will not bind its ports | the native Neo4j has them | `/opt/homebrew/opt/neo4j/bin/neo4j stop`, then `docker start solsmith-neo4j` |
+| graph stages run but `function_context` is empty, or `graph_report.py` says `code-layer nodes 0` | you are on the native instance, which has only the pattern layer | stop it and start the container; rebuilding natively is `solsmith index --corpus <dir> --neo4j`, hours |
 | LLM patcher errors | free-tier quota spent | demo with `--patcher deterministic` |
 | a shell script dies on an arm64 wheel | Intel Homebrew bash under Rosetta | scripts re-exec themselves; see `scripts/e2e.sh` |
 
