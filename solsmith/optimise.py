@@ -110,6 +110,12 @@ class RoundOutcome:
     # unfalsifiable: an arm could exclude 49 pattern-rounds, rescue all 49, and present
     # as a working blacklist that changed nothing.
     on_trial: list[str] = field(default_factory=list)
+    # The subset of `on_trial` the floor rescued rather than the periodic timer trialled.
+    # Held apart because a run whose admissions are nearly all floor rescues has a
+    # blacklist that excluded every candidate and was caught by its own guard -- the
+    # cascade, still happening, merely survived. That is a different finding from a
+    # breaker periodically re-testing a context, and one number cannot report both.
+    on_trial_floor: list[str] = field(default_factory=list)
 
     @property
     def unsound(self) -> bool:
@@ -131,6 +137,7 @@ class OptimiseReport:
     # `blacklisted` above and for the same reason: a retrieval that produced no round
     # still says whether the breaker withheld a pattern or handed one back.
     on_trial: list[str] = field(default_factory=list)
+    on_trial_floor: list[str] = field(default_factory=list)
     deploy_before: int | None = None
     deploy_after: int | None = None
     findings_before: int = 0
@@ -434,6 +441,9 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
             if why.startswith("contextually blacklisted"))
         report.on_trial.extend(
             pid for _k, _f, r in rounds for pid in r.admitted)
+        report.on_trial_floor.extend(
+            pid for _k, _f, r in rounds
+            for pid, kind in r.trial_kind.items() if kind == "floor")
 
         for key, facts, retrieval in rounds:
             plan = planner.plan(retrieval)
@@ -448,7 +458,9 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                                      for n in plan.notes),
                 blacklisted=sorted(pid for pid, why in retrieval.excluded.items()
                                    if why.startswith("contextually blacklisted")),
-                on_trial=sorted(retrieval.admitted))
+                on_trial=sorted(retrieval.admitted),
+                on_trial_floor=sorted(p for p, k in retrieval.trial_kind.items()
+                                      if k == "floor"))
             emit(stage="round_start", function=key, patterns=list(plan.pattern_ids),
                  mode=plan.equivalence_mode.value,
                  excluded=dict(retrieval.excluded))

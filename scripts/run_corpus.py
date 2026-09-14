@@ -80,6 +80,14 @@ class ContractRow:
     # RoundOutcome.on_trial. `blacklisted` without this cannot distinguish an exclusion
     # that cost a candidate from one the floor handed straight back.
     on_trial: int = 0
+    on_trial_floor: int = 0
+    # Which patterns, not how many. Three times now a question about this mechanism could
+    # not be answered from its own artefact -- whether it had fired, whether the floor
+    # handed back everything it excluded, and which pattern an exclusion actually removed.
+    # A count answers none of them; the diagnosis for the six repairs the blacklist costs
+    # had to be reconstructed from the patcher's rule registry instead.
+    blacklisted_patterns: dict = field(default_factory=dict)
+    on_trial_patterns: dict = field(default_factory=dict)
 
     @property
     def improved_gas(self) -> bool:
@@ -171,6 +179,9 @@ def run_one(path_str: str, patcher: str, timeout: float,
         # exactly the contracts the mechanism shut out.
         row.blacklisted = len(report.blacklisted)
         row.on_trial = len(report.on_trial)
+        row.on_trial_floor = len(report.on_trial_floor)
+        row.blacklisted_patterns = dict(Counter(report.blacklisted))
+        row.on_trial_patterns = dict(Counter(report.on_trial))
         if row.rounds:
             row.stage = "planned"
         if row.accepted:
@@ -310,6 +321,11 @@ def summarise(rows: list[dict]) -> dict:
         "conflicts_ignored": sum(r.get("conflicts_ignored", 0) for r in rows),
         "blacklisted": sum(r.get("blacklisted", 0) for r in rows),
         "on_trial": sum(r.get("on_trial", 0) for r in rows),
+        "on_trial_floor": sum(r.get("on_trial_floor", 0) for r in rows),
+        "blacklisted_patterns": dict(sum(
+            (Counter(r.get("blacklisted_patterns") or {}) for r in rows), Counter())),
+        "on_trial_patterns": dict(sum(
+            (Counter(r.get("on_trial_patterns") or {}) for r in rows), Counter())),
         "findings_resolved": sum(len(r["resolved"]) for r in rows),
         "tiers": dict(Counter(t for r in rows for t in r["tiers"])),
         "rejections": dict(Counter(x for r in rows for x in r["reject_reasons"])),

@@ -286,6 +286,11 @@ def effort_over(res: dict, keep: set[str]) -> dict:
         # thing that could make the exclusion decorative, and one column cannot say
         # which happened.
         "on_trial": sum(r.get("on_trial", 0) for r in rows),
+        "on_trial_floor": sum(r.get("on_trial_floor", 0) for r in rows),
+        "blacklisted_patterns": sum(
+            (Counter(r.get("blacklisted_patterns") or {}) for r in rows), Counter()),
+        "on_trial_patterns": sum(
+            (Counter(r.get("on_trial_patterns") or {}) for r in rows), Counter()),
         "seconds": sum(r["seconds"] for r in rows),
         # `no_symbolic` can only differ from `full` where T3 concluded at all, and its
         # admission test excludes any function with an external call -- which is the
@@ -345,6 +350,24 @@ def report(results: dict[str, dict], patcher: str) -> str:
         trial = str(e["on_trial"]) if e["on_trial"] else "--"
         w(f"| `{arm}` | {planned} | {e['attempts']} | {ver} | {vs} | {unsound} | {undec} "
           f"| {confl} | {black} | {trial} | {ab.disabled} |")
+
+    # Which patterns, and by which rule. A blacklist arm that reports only totals cannot
+    # say what it removed, and the diagnosis of the six repairs this mechanism costs had
+    # to be reconstructed from the patcher's rule registry because of exactly that.
+    for arm, e in effort.items():
+        if not e["blacklisted_patterns"]:
+            continue
+        w(f"\n**What `{arm}` excluded**, most often first:\n")
+        for pid, c in e["blacklisted_patterns"].most_common(6):
+            back = e["on_trial_patterns"].get(pid, 0)
+            w(f"* `{pid}` — excluded {c}x, handed back {back}x")
+        floor = e["on_trial_floor"]
+        total = e["on_trial"]
+        if total:
+            w(f"\nOf {total} trial admissions, **{floor} were the floor** — every "
+              f"candidate blacklisted, the least-discredited one let through — and "
+              f"{total - floor} were the periodic trial. A high floor share means the "
+              f"cascade is still happening and is being caught rather than prevented.\n")
 
     w("`on trial` counts the other half of the same mechanism: pattern-rounds an open "
       "breaker withheld and then handed back, either on its periodic trial or because "

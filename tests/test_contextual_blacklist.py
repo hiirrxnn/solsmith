@@ -479,3 +479,57 @@ def test_excluding_the_repair_promotes_one_the_patcher_cannot_apply(threshold):
     assert after[0].pattern.id not in rules, (
         f"expected the exclusion to promote a pattern the rule library cannot apply; "
         f"{clean[0].pattern.id} -> {after[0].pattern.id}, which does have a rule")
+
+
+def test_the_two_kinds_of_trial_are_distinguishable(threshold, trial_every):
+    """A periodic trial and a floor rescue mean opposite things about the mechanism.
+
+    The periodic one is the breaker testing whether a context is still wrong. The floor is
+    the cascade running to the end of the candidate list and being *caught* -- the failure
+    mode that took 22 verified repairs to 0 is still occurring, and only the guard is
+    stopping it. An arm reporting one `on trial` total cannot tell a working breaker from
+    a blacklist that excludes everything and is rescued by its own floor.
+
+    Classified in the retriever rather than by matching the prefix of `admitted`'s prose,
+    because four counters in this repository are already coupled to sentences.
+    """
+    threshold(2)
+    trial_every(4)
+
+    # Everything discredited: the exclusion empties the set and the floor has to fire.
+    everything = {p.id: 9 for p in load_patterns()}
+    res = _retrieve(_Failures(flat=everything), _facts())
+    assert res.candidates
+    kinds = {res.trial_kind[c.pattern.id] for c in res.candidates
+             if c.pattern.id in res.trial_kind}
+    assert kinds == {"floor"}, f"expected a floor rescue, got {kinds}"
+
+    # One pattern discredited, others clean: no trial at all until the timer comes round.
+    store = _Failures(flat={CACHE: 5})
+    facts = _facts()
+    for _ in range(3):
+        _retrieve(store, facts)
+    res = _retrieve(store, facts)
+    assert res.trial_kind.get(CACHE) == "periodic", (
+        "the fourth suppression is the periodic trial, not a floor rescue")
+
+
+def test_the_trial_kind_reaches_the_artefact():
+    """Declared-and-unread is the defect this whole mechanism keeps producing."""
+    import dataclasses
+    import inspect
+    import pathlib
+
+    from solsmith import optimise as opt
+    from solsmith.retrieval.retriever import RetrievalResult
+
+    assert "trial_kind" in {f.name for f in dataclasses.fields(RetrievalResult)}
+    for cls in (opt.RoundOutcome, opt.OptimiseReport):
+        assert "on_trial_floor" in {f.name for f in dataclasses.fields(cls)}, \
+            f"{cls.__name__} cannot distinguish a floor rescue from a periodic trial"
+    assert "trial_kind" in inspect.getsource(opt.optimise)
+
+    corpus = pathlib.Path("scripts/run_corpus.py").read_text()
+    for field_name in ("on_trial_floor", "blacklisted_patterns", "on_trial_patterns"):
+        assert field_name in corpus, f"run_corpus drops {field_name}"
+    assert "blacklisted_patterns" in pathlib.Path("scripts/run_ablation.py").read_text()

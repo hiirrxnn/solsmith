@@ -78,6 +78,15 @@ class RetrievalResult:
     # that cannot say which patterns are on trial cannot explain why one it blacklisted
     # reappeared three contracts later.
     admitted: dict[str, str] = field(default_factory=dict)   # pattern_id -> reason
+    # pattern_id -> "periodic" | "floor". The two admissions mean opposite things about
+    # the mechanism and `admitted` alone cannot separate them: a periodic trial is the
+    # breaker testing whether a context is still wrong, while a floor rescue is the
+    # cascade reaching the end of the candidate list and being caught. An arm whose
+    # admissions are mostly floor rescues has a blacklist that excluded everything and
+    # was saved by its own guard, which is not the same finding as one that trialled.
+    # Classified here rather than by matching the prefix of `admitted`'s prose, because
+    # this repository has four counters coupled to sentences already.
+    trial_kind: dict[str, str] = field(default_factory=dict)
     active_preconditions: set[str] = field(default_factory=set)
 
 
@@ -210,6 +219,7 @@ class ConstrainedRetriever:
                 res.admitted[p.id] = (
                     f"on trial after {suppressed} suppressed proposals "
                     f"({streak} consecutive failures where {ctx_s})")
+                res.trial_kind[p.id] = "periodic"
                 eligible.append(p)
                 continue
             res.excluded[p.id] = (
@@ -223,6 +233,7 @@ class ConstrainedRetriever:
             res.admitted[best.id] = (
                 f"on trial: every candidate was blacklisted here, and this one has the "
                 f"shortest failure streak ({streak}) where {ctx_s}")
+            res.trial_kind[best.id] = "floor"
             eligible.append(best)
 
         return eligible, failures
