@@ -148,7 +148,7 @@ const parts = [
  ["1","It finds the weakness", INK,
   "Compiles the contract for real, measures what it actually costs to run, and puts the standard industry scanner over it."],
  ["2","It looks up how real code solves this", INK,
-  "We built a searchable map of about 97,000 functions taken from live contracts — 211,937 facts, linked together — and it asks that map how this situation is normally handled."],
+  "We built a searchable map of about 97,000 functions taken from live contracts — 211,893 facts, linked together — and it asks that map how this situation is normally handled."],
  ["3","It writes a fix, then has to prove it", RED,
   "A fix is never accepted because it looks right. It is accepted only if it survives the two tests on the next slide."],
 ];

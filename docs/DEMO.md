@@ -10,7 +10,7 @@ instances on this machine and only one of them has the code layer:
 
 | | database | holds |
 |---|---|---|
-| `solsmith-neo4j` (Docker, `./.neo4j/data`) | 279 MB | pattern layer **and** the 211,937-node code graph |
+| `solsmith-neo4j` (Docker, `./.neo4j/data`) | 279 MB | pattern layer **and** the 211,893-node code graph |
 | Homebrew, `/opt/homebrew/var/neo4j` | 1.8 MB | pattern layer only |
 
 They bind the same ports (7474, 7687), so exactly one can run. Verified

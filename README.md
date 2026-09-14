@@ -10,7 +10,7 @@ optimization* problem, not a rewriting problem —
 > constraints that differ per patch type.
 
 Running end to end on 143 historically vulnerable contracts from SmartBugs, against a
-211,941-node knowledge graph built from 97,013 functions of real Etherscan Solidity.
+211,893-node code graph built from 97,013 functions of real Etherscan Solidity.
 **Every repair it accepts has had its exploit demonstrated against the original and then
 demonstrably blocked by the patch** — no repair is claimed on a static analyser's
 say-so. `docs/EXPERIMENTS.md` carries the funnel, the per-class table and the caveats;
@@ -172,7 +172,7 @@ python scripts/build_kg.py                       # 16 patterns, 21 preconditions
 The password has to match `Neo4jConfig`'s default or your `.env`, and
 `set-initial-password` only takes effect *before* the database is first started.
 
-`build_kg.py` seeds the **pattern layer** only. The 211,941-node figure quoted above is
+`build_kg.py` seeds the **pattern layer** only. The 211,893-node figure quoted above is
 the **code layer**, which is a separate ingestion — `solsmith index --corpus <dir>
 --neo4j` — and takes hours over a real Etherscan sample. Everything in this README runs
 without it: corpus runs read the local vector index in `.kgindex`, and the code layer adds
@@ -246,7 +246,8 @@ taken has to be explicit.
 - the dual loop running end to end on `bench/vault`
 
 - the Neo4j layer, populated and queried: 16 patterns, 21 preconditions, 6 properties,
-  a **211,937-node / 428,945-edge** code graph, and measured `Instance` evidence
+  a **211,893-node / 428,904-edge** code layer over 97,013 functions, and measured
+  `Instance` evidence
 
 - the LLM patcher, end to end against a real model, over the full SmartBugs corpus
 
@@ -357,7 +358,17 @@ pattern-layer nodes  44        pattern-layer edges  41
                                    FAILED_IN 1 | EVIDENCE_FOR 1
 
 TOTAL  211,937 nodes   428,945 edges
+```
 
+The headline figure elsewhere in this README is the **code layer** (211,893 / 428,904),
+not the total. The total moves: `record_failure` and `record_success` `MERGE` a
+`Precondition` node for any context they are handed, so the pattern layer grows by a few
+nodes and edges as the feedback mechanism runs. Quoting a total as a fixed number is how
+the same graph came to be described as 211,941 in one paragraph and 211,937 in another.
+
+The same command prints a sample of the edges that make it a graph rather than a table:
+
+```
 gas.storage_to_memory_cache -MAY_VIOLATE-> reentrancy_safe  when ['has_external_call']
 gas.storage_to_memory_cache -MAY_VIOLATE-> cei_compliant    when ['has_external_call']
 Instance -EVIDENCE_FOR-> gas.storage_to_memory_cache: runtime=-188 deploy=+400 tier=T2_FUZZ
