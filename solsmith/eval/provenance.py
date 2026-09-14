@@ -29,7 +29,34 @@ def git_commit() -> str:
     return p.stdout.strip() if p.returncode == 0 else ""
 
 
+_FROZEN: str | None = None
+
+
+def freeze_pipeline_digest() -> str:
+    """Pin the digest to the code as it is *now*, for the rest of this process.
+
+    `stamp()` is called when an arm finishes writing, which is hours after it started, and
+    `pipeline_digest()` reads the files from disk. So an edit landing mid-sweep makes the
+    artefact record a digest for code that never produced it -- silently, and in the one
+    field `results_table.py` uses to decide whether two arms may be compared side by side.
+    The failure is worse than a missing stamp: it asserts comparability that was not
+    checked.
+
+    Long runs are the norm here (a corpus arm is about an hour, a sweep two to four), so
+    "do not touch the tree while it runs" is a convention that will be broken. Calling
+    this once at the top of a runner turns it into a mechanism.
+    """
+    global _FROZEN
+    _FROZEN = _compute_pipeline_digest()
+    return _FROZEN
+
+
 def pipeline_digest() -> str:
+    """The digest for this run: frozen at start if a runner asked for that, else current."""
+    return _FROZEN if _FROZEN is not None else _compute_pipeline_digest()
+
+
+def _compute_pipeline_digest() -> str:
     """A hash of the code that can change a measurement, ignoring everything else.
 
     The commit is the wrong thing to compare two artefacts on. A commit that only touches

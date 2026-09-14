@@ -34,7 +34,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from solsmith.eval.ablation import get as get_ablation
-from solsmith.eval.provenance import stamp
+from solsmith.eval.provenance import freeze_pipeline_digest, stamp
 from solsmith.kg.corpus import label_for
 
 
@@ -361,6 +361,10 @@ def preflight_graph() -> None:
 
 
 def main() -> int:
+    # Frozen before the sweep starts: `stamp()` runs at the write, hours later, and
+    # reads the tree from disk -- so an edit mid-run would record a digest for code
+    # that never produced this artefact. See provenance.freeze_pipeline_digest.
+    freeze_pipeline_digest()
     ap = argparse.ArgumentParser()
     ap.add_argument("--corpus", type=Path, required=True)
     ap.add_argument("--limit", type=int, default=0)

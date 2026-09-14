@@ -64,7 +64,7 @@ from run_corpus import quota_exhausted, run_one, summarise
 
 from solsmith.eval.ablation import ABLATIONS
 from solsmith.eval.ablation import get as get_ablation
-from solsmith.eval.provenance import stamp
+from solsmith.eval.provenance import freeze_pipeline_digest, stamp
 
 DEFAULT_ARMS = ["full", "no_code_rag", "no_constraints", "no_safety_edges",
                 "no_planner", "no_outer_loop", "no_symbolic"]
@@ -482,6 +482,10 @@ def load_arm(out_dir: Path, arm: str) -> dict | None:
 
 
 def main() -> int:
+    # Before anything runs: `stamp()` fires hours later, at each arm's write, and reads
+    # the tree from disk. Freezing here is what makes the recorded digest describe the
+    # code that actually produced the arm.
+    freeze_pipeline_digest()
     ap = argparse.ArgumentParser()
     ap.add_argument("--corpus", type=Path, required=True)
     ap.add_argument("--reuse", action="store_true",
