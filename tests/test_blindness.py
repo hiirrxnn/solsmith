@@ -100,15 +100,22 @@ def test_the_committed_figures_are_what_the_chapter_quotes():
     contract, which recovered seven contracts; and `security_delta` stopped collapsing
     co-located findings of the same check, which raises `shipped` because a function with
     three `unchecked-send` findings is now three findings rather than one.
+
+    Third, 2026-09-15: a re-measurement on the current tree, 460 rounds -> 486. Everything
+    scaled with the extra rounds and `verified` did not move at all -- shipped 170 -> 177,
+    refuted 52 -> 56, undecided 55 -> 58, vacuous 46 -> 47, benign divergence 6 -> 9. That
+    is the shape to expect from more rounds reaching the oracle on the same corpus: the
+    denominator grows, the refutation share drifts 30.6% -> 31.6%, and the repairs that
+    survive the oracle stay exactly where they were. One contract newly reached `planned`.
     """
     import json
 
     b = blindness(json.loads(ARTEFACT.read_text()))
     assert b["verified"] == 63
-    assert b["refuted"] == 52
-    assert b["vacuous"] == 46
-    assert b["benign divergence"] == 6
-    assert b["shipped"] == 170
+    assert b["refuted"] == 56
+    assert b["vacuous"] == 47
+    assert b["benign divergence"] == 9
+    assert b["shipped"] == 177
     # The invariant behind the split, which is what actually needs guarding: every
     # refutation is one or the other, and nothing is counted twice.
     assert b["refuted"] == b["vacuous"] + b["benign divergence"]

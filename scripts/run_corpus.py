@@ -377,7 +377,7 @@ def summarise(rows: list[dict]) -> dict:
     }
 
 
-def preflight_graph() -> None:
+def preflight_graph() -> int:
     """Refuse to start against a graph that is not seeded, and say how to seed it.
 
     Checked once here rather than discovered inside a worker. `record_failure` opens with
@@ -399,8 +399,26 @@ def preflight_graph() -> None:
     try:
         with store.session() as s:
             present = {r["id"] for r in s.run("MATCH (p:Pattern) RETURN p.id AS id")}
+            # The code layer is optional -- the blacklist and evidence layers work
+            # without it -- so this reports rather than refuses. It has to report,
+            # though: two Neo4j instances on this machine both bind 7687, only one
+            # carries the 211k-node code graph, and whichever is up decides whether
+            # retrieval has exemplars to show. Against the pattern-only one the
+            # pipeline runs perfectly and `function_context` simply returns nothing.
+            code_nodes = s.run(
+                "MATCH (n) WHERE n:Contract OR n:Function OR n:StateVar OR n:Modifier "
+                "RETURN count(n) AS n").single()["n"]
     finally:
         store.close()
+    if not code_nodes:
+        print("  NOTE: this graph has no code layer, so retrieval will show no "
+              "exemplars.\n"
+              "  Two Neo4j instances contend for 7687 here and only one carries it; "
+              "check\n"
+              "  `python scripts/graph_report.py`. The run is still valid -- the "
+              "blacklist and\n"
+              "  evidence layers do not need it -- and the artefact records the count.",
+              file=sys.stderr)
     missing = expected - present
     if missing:
         raise SystemExit(
@@ -409,6 +427,7 @@ def preflight_graph() -> None:
             f"Run `python scripts/build_kg.py` first -- otherwise every FAILED_IN write "
             f"fails and the feedback loop this flag exists to enable is off."
         )
+    return int(code_nodes)
 
 
 def main() -> int:
@@ -444,8 +463,9 @@ def main() -> int:
     # fall through to the full system and produce a duplicate column labelled as an
     # ablation, which is worse than no result.
     get_ablation(args.ablation)
+    code_layer_nodes = None
     if args.graph:
-        preflight_graph()
+        code_layer_nodes = preflight_graph()
     rows: list[dict] = []
     resumed_from: dict | None = None
     if args.resume:
@@ -577,6 +597,11 @@ def main() -> int:
         "run": stamp("run_corpus.py", corpus=str(args.corpus), patcher=args.patcher,
                      ablation=args.ablation, jobs=args.jobs, limit=args.limit,
                      timeout=args.timeout,
+                     # Recorded whenever a graph was attached, so "was code-layer RAG
+                     # live for this run?" is answerable from the artefact instead of
+                     # from whoever remembers which database was up that day.
+                     **({"code_layer_nodes": code_layer_nodes}
+                        if args.graph else {}),
                      **({"resumed_from": {
                          "git_commit": resumed_from.get("git_commit"),
                          "finished_utc": resumed_from.get("finished_utc"),

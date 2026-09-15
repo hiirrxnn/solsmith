@@ -52,7 +52,7 @@ figure here is a rate over a population it was not measured on.
 
 <!-- BEGIN GENERATED: funnel -->
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 123 -> patched 63 -> verified 63
+discovered 143 -> parsed 140 -> compiled 139 -> planned 124 -> patched 63 -> verified 63
 ```
 <!-- END GENERATED: funnel -->
 
@@ -67,7 +67,7 @@ third-party parser limit to the patcher.
 <!-- BEGIN GENERATED: per_class -->
 | class | n | planned | verified | rate |
 |---|---:|---:|---:|---:|
-| `unchecked_low_level_calls` | 52 | 43 | 28 | **54%** |
+| `unchecked_low_level_calls` | 52 | 44 | 28 | **54%** |
 | `reentrancy` | 31 | 28 | 22 | **71%** |
 | `access_control` | 18 | 16 | 8 | **44%** |
 | `arithmetic` | 15 | 14 | 5 | **33%** |
@@ -121,11 +121,11 @@ delta, so a round rejected on equivalence grounds had already passed everything 
 work checks. It is a patch such a system ships.
 
 <!-- BEGIN GENERATED: blindness -->
-> **These arms were measured on different revisions** — `deterministic` at 74f86fc (pipeline 00b3d59d52325486), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
+> **These arms were measured on different revisions** — `deterministic` at 6aaa867 (pipeline 33551ea93213a063), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
 
 | arm | patches a detector-only verifier ships | of those, refuted | vacuous | benign divergence |
 |---|---:|---:|---:|---:|
-| deterministic | 170 | **52** (31%) | 46 | 6 |
+| deterministic | 177 | **56** (32%) | 47 | 9 |
 | LLM | 199 | **96** (48%) | 30 | 66 |
 <!-- END GENERATED: blindness -->
 
@@ -172,12 +172,12 @@ with no quota failures.
 <!-- BEGIN GENERATED: arms -->
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 176 | 291 | **63** | **35.8%** | 63 |
+| deterministic | 186 | 307 | **63** | **33.9%** | 63 |
 | LLM | 201 | 65 | 35 | 17.4% | 35 |
 <!-- END GENERATED: arms -->
 
 <!-- BEGIN GENERATED: overlap -->
-> **These arms were measured on different revisions** — `deterministic` at 74f86fc (pipeline 00b3d59d52325486), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
+> **These arms were measured on different revisions** — `deterministic` at 6aaa867 (pipeline 33551ea93213a063), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
 
 Verified sets: **33 in common**, 30 only the rule library, 2 only the model (`0x7541b76c`, `simple_suicide`).
 <!-- END GENERATED: overlap -->
@@ -192,10 +192,10 @@ not its third significant figure.
 <!-- BEGIN GENERATED: rejections -->
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
-| no rule / no change | 291 | 65 |
-| undecided (actor could not exploit the original) | 55 | 67 |
-| refuted -- patch left the exploit open | 46 | 30 |
-| refuted -- behaviour changed on honest input | 6 | 66 |
+| no rule / no change | 307 | 65 |
+| undecided (actor could not exploit the original) | 58 | 67 |
+| refuted -- patch left the exploit open | 47 | 30 |
+| refuted -- behaviour changed on honest input | 9 | 66 |
 <!-- END GENERATED: rejections -->
 
 **The model's breadth is real.** No-ops fall from 291 to 65: a rule library cannot
@@ -423,11 +423,11 @@ The second is a statement about the *patcher*, not about the contracts, and it i
 ## RQ6 — what a repair costs
 
 <!-- BEGIN GENERATED: cost -->
-> **These arms were measured on different revisions** — `deterministic` at 74f86fc (pipeline 00b3d59d52325486), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
+> **These arms were measured on different revisions** — `deterministic` at 6aaa867 (pipeline 33551ea93213a063), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
 
 | arm | rounds (median) | s/contract median | mean | elapsed | s per repair | tokens | tokens per repair | USD | USD per repair |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| deterministic | 3 | 46 | 61 | 2.4 h | **138** | 0 | 0 | $0.0000 | **$0.0000** |
+| deterministic | 3 | 53 | 70 | 2.8 h | **158** | 0 | 0 | $0.0000 | **$0.0000** |
 | LLM | 3 | 86 | 106 | 4.2 h | **433** | 609,205 | 17,406 | $0.0876 | **$0.0025** |
 <!-- END GENERATED: cost -->
 
