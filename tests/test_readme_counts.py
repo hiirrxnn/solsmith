@@ -37,3 +37,58 @@ def test_the_readme_states_the_library_it_ships():
     assert vuln == sum(p.family is PatternFamily.VULN for p in patterns)
     assert preconds == len(load_preconditions())
     assert props == len(load_security_properties())
+
+
+# ------------------------------------------------- headline figures quoted in prose
+
+def _arm_figures() -> dict[str, dict]:
+    """Verified, attempts, survival and benign divergence, per arm, from the artefacts."""
+    import json
+    import sys
+
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root / "scripts"))
+    from results_table import arm_stats, blindness
+
+    out = {}
+    for name, fname in (("rules", "rq1-smartbugs-deterministic.json"),
+                        ("llm", "rq1-smartbugs-llm.json")):
+        path = root / fname
+        if not path.exists():                                   # pragma: no cover
+            continue
+        d = json.loads(path.read_text())
+        out[name] = {**arm_stats(d), "benign": blindness(d)["benign divergence"]}
+    return out
+
+
+def test_the_readme_headline_comparison_matches_the_artefacts():
+    """The one paragraph a reader takes the result from, checked against the data.
+
+    `results_table.py --check` guards the *generated* blocks, and this paragraph is not
+    one -- it is hand-written prose quoting the same figures. So it drifts silently, and
+    it had: a re-measurement took the rule arm from 176 attempts to 186 and its benign
+    divergences from 6 to 9, the generated tables followed, and this sentence still said
+    "63 of 176 (36%)" and "the rule-based patcher's 6".
+
+    Numbers rather than a sentence pattern, so the prose can be rewritten freely and only
+    a genuine disagreement fails. Stated as "what must appear somewhere in the README",
+    which is the weakest check that still catches the drift.
+    """
+    figures = _arm_figures()
+    if "rules" not in figures or "llm" not in figures:           # pragma: no cover
+        import pytest
+        pytest.skip("corpus artefacts not present in this checkout")
+
+    text = (ROOT / "README.md").read_text()
+    missing = []
+    for arm, f in figures.items():
+        claim = f"{f['verified']} of {f['attempts']}"
+        if claim not in text:
+            missing.append(f"{arm}: expected {claim!r} (survival {f['survival']:.0%}, "
+                           f"benign divergence {f['benign']})")
+    assert not missing, (
+        "the README's headline comparison disagrees with the committed artefacts:\n  "
+        + "\n  ".join(missing)
+        + "\n\nThese are hand-written prose, so `results_table.py --write` does not fix "
+          "them. Update the sentence, or re-check the arm."
+    )
