@@ -255,8 +255,9 @@ an arm that weakens *acceptance* is not comparable on verified counts, so
 oracle refutes; and a refutation is held apart from an undecided round, because a harness
 that will not compile is infrastructure and counting it would inflate the finding.
 
-Remaining: `raw_llm` and `self_refine`, which need the LLM patcher, and `no_feedback`,
-which needs Neo4j and two passes. Original note follows.
+Remaining: `raw_llm` and `self_refine`, which need the LLM patcher and compete with the
+corpus LLM arm for the same daily quota. `no_feedback` is done -- it ran under both
+patchers; see section 7 points 4-6. Original note follows.
 
 Reproduce the five baselines. Build `sequential` carefully; it carries the argument.
 

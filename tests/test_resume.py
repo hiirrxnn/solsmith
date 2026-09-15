@@ -109,11 +109,17 @@ def test_main_refuses_to_resume_across_a_pipeline_change():
 
     root = Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory() as d:
+        # A corpus of its own rather than the repo's: `corpus/` is gitignored, so a test
+        # that points at it fails in any checkout that has not downloaded SmartBugs --
+        # and fails for the wrong reason, because file discovery runs before the resume
+        # check and exits first with "no .sol files".
+        corpus = Path(d) / "corpus"
+        corpus.mkdir()
+        (corpus / "b.sol").write_text("pragma solidity ^0.4.24;\ncontract B {}\n")
         out = _artefact(Path(d), [{"path": "a.sol", "error": ""}], digest="not-this-tree")
         proc = subprocess.run(
             [sys.executable, str(root / "scripts" / "run_corpus.py"),
-             "--corpus", str(root / "corpus" / "smartbugs" / "reentrancy"),
-             "--resume", "--out", str(out)],
+             "--corpus", str(corpus), "--resume", "--out", str(out)],
             capture_output=True, text=True, cwd=root, check=False)
-    assert proc.returncode == 2, proc.stdout[-500:]
+    assert proc.returncode == 2, (proc.stdout[-400:], proc.stderr[-400:])
     assert "measured by different code" in proc.stderr
