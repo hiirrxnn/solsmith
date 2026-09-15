@@ -50,7 +50,9 @@ def test_every_detector_class_registers():
 
     try:
         sl = Slither(str(FIXTURE))
-    except Exception as exc:                                    # pragma: no cover
+    except Exception as exc:              # noqa: BLE001  # pragma: no cover
+        # Broad on purpose: any compilation failure here is an environment problem
+        # (missing solc, wrong version) and must skip rather than fail the suite.
         pytest.skip(f"no solc for the fixture: {type(exc).__name__}")
 
     failed = []
