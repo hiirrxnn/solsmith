@@ -123,3 +123,43 @@ def test_main_refuses_to_resume_across_a_pipeline_change():
             capture_output=True, text=True, cwd=root, check=False)
     assert proc.returncode == 2, (proc.stdout[-400:], proc.stderr[-400:])
     assert "measured by different code" in proc.stderr
+
+
+def test_the_abort_banner_reads_as_whole_sentences():
+    """The resume hint was inserted into the middle of the existing warning.
+
+    It printed "The remaining 8 contracts / Re-run with --resume tomorrow ... / would all
+    fail the same way", splitting a sentence across three lines of unrelated advice. This
+    is the one message in the runner that someone reads while deciding whether a result is
+    usable, and it was garbled at exactly that moment -- by an edit whose only purpose was
+    to make that moment easier to act on.
+
+    Checked by reassembling the printed lines, because the defect is invisible in the
+    source: each individual string is well-formed and only their order is wrong.
+    """
+    import ast
+    import inspect
+    import re
+    import textwrap
+
+    import run_corpus
+
+    tree = ast.parse(textwrap.dedent(inspect.getsource(run_corpus.main)))
+    # Every string the abort block prints, in source order. Taken from the AST rather
+    # than by regex because the surrounding code is full of f-strings whose braces and
+    # quotes defeat any pattern simple enough to trust.
+    pieces: list[str] = []
+    collecting = False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "print":
+            for arg in node.args:
+                for sub in ast.walk(arg):
+                    if isinstance(sub, ast.Constant) and isinstance(sub.value, str):
+                        if "ABORTED:" in sub.value:
+                            collecting = True
+                        if collecting:
+                            pieces.append(sub.value)
+    text = re.sub(r"\s+", " ", " ".join(pieces))
+    assert "contracts would all fail the same way" in text, text
+    assert text.index("record of an experiment") < text.index("--resume"), (
+        "the resume advice must follow the warning, not interrupt it")

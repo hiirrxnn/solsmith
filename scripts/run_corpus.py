@@ -520,13 +520,15 @@ def main() -> int:
                 print(f"\n  {'!' * 60}")
                 print("  ABORTED: the LLM daily quota is exhausted. The remaining "
                       f"{total - len(rows)} contracts")
-                print("  Re-run with --resume tomorrow to finish them; the results "
-                      "already in the")
-                print("  artefact are kept and only the missing contracts are measured.")
                 print("  would all fail the same way. These results are NOT a "
                       "measurement of the")
                 print("  pipeline -- they are a record of an experiment that could not "
                       "run.")
+                print("")
+                print("  Re-run with --resume tomorrow to finish them. What is already "
+                      "measured is")
+                print("  kept; only the missing contracts and today's quota casualties "
+                      "are run again.")
                 print(f"  {'!' * 60}")
                 for f in futures:
                     f.cancel()
