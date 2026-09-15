@@ -524,7 +524,7 @@ def main() -> int:
                       "measurement of the")
                 print("  pipeline -- they are a record of an experiment that could not "
                       "run.")
-                print("")
+                print()
                 print("  Re-run with --resume tomorrow to finish them. What is already "
                       "measured is")
                 print("  kept; only the missing contracts and today's quota casualties "
