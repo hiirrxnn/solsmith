@@ -45,7 +45,12 @@ So the shape of the result is: **a stronger patcher raises the attempt count, no
 accept count.** Breadth is cheap and faithfulness is not. Any future model should be
 evaluated on survival rate, not on how many patches it is willing to write.
 
-Per-class, deterministic arm (all ten classes):
+Per-class, deterministic arm, seven of the ten classes. *(As recorded. Superseded by the
+targeting fixes of 2026-09-10; the current figures are the generated `per_class` table in
+the next section, and they are much higher — `reentrancy` 19% → **71%**,
+`unchecked_low_level_calls` 2% → **54%**, `access_control` 0% → **44%**, `arithmetic`
+0% → **33%**. This table is kept because the paragraph below it is the reasoning those
+fixes overturned, and that is worth being able to read.)*
 
 | class | n | planned | verified |
 |---|---:|---:|---:|
@@ -60,6 +65,13 @@ Per-class, deterministic arm (all ten classes):
 The zeros are honest and mostly the deterministic patcher's: it carries rules for a
 handful of patterns, so outside reentrancy it no-ops. The LLM arm reaches 17% on
 `denial_of_service` and 19% on `reentrancy`.
+
+*(That paragraph was wrong, and wrong in an instructive way. The zeros were not the rule
+library's coverage — they were `select_target` repairing the wrong contract in a
+multi-contract file. Four classes went from 0% to between 33% and 54% without a single
+new rule being written. "The patcher cannot do this" is the most comfortable explanation
+available for a zero, and it was reached here without checking which contract the patcher
+had been pointed at.)*
 
 Artefacts: `rq1-smartbugs-deterministic.json`, `rq1-smartbugs-llm-partial.json`
 (the latter named for what it is), and the single-class pair
