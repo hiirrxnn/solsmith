@@ -237,6 +237,49 @@ as method: write the measurement, not the mechanism-shaped story.
    Single run, and the LLM arm's run-to-run variance is wide, so read ±0 as "no large
    effect in either direction".
 
+7. **The `REQUIRES`-scoped key, measured without running anything.** The key space under
+   each scheme is derivable from the corpus and the library, so point 4's claim is
+   checkable directly. Over the 31-contract reentrancy class, 85 functions with an active
+   context:
+
+   | | distinct key values | edges per failure |
+   |---|---:|---:|
+   | now (alphabetically first active precondition) | **2** | 1.00 |
+   | scoped (`requires` ∩ active) | **7** | 1.00 |
+
+   The two current values are `has_external_call` (148) and `no_external_call` (76) --
+   the key describes *the function*, so every pattern on every function lands in one of
+   two buckets. The scoped key describes *why the pattern applies*:
+   `storage_to_memory_cache` → `repeated_state_read`, `access_control_modifier` →
+   `unprotected_state_mutation`, `cei_reorder` → `write_after_external_call`,
+   `replace_weak_randomness` → `timestamp_in_branch`. It also preserves the one-edge
+   invariant `failure_context` was written to protect: the intersection is a single
+   precondition on every function measured, so a failed round still costs one edge.
+
+   Read carelessly the per-pattern *count* looks like a regression -- three patterns go
+   from two keys to one. That is the point rather than a cost: their failures stop being
+   split across two buckets that mean nothing and are attributed to the one condition that
+   made the pattern applicable.
+
+8. **A defect found on the way there, and deferred on purpose.** The analysis turned up
+   one function whose precondition set is self-contradictory --
+   `ModifierEntrancy.airDrop()` reports `no_external_call` **and**
+   `write_after_external_call`. `_function_facts` counts calls over `fn.nodes` only, while
+   the reentrancy detectors that set `state_write_after_call` follow modifiers. The call
+   is in `supportsToken()`, a modifier.
+
+   The cost is not the contradiction but what it blocks: `vuln.nonreentrant_guard`
+   requires `has_external_call`, so it is excluded with "unmet preconditions" -- the
+   reentrancy guard denied on a reentrancy vulnerability because the call sits in a
+   modifier. `modifier_reentrancy.sol` is the SWC registry's canonical case for that exact
+   shape, so the pipeline is blind on the contract written to demonstrate it. Counting the
+   modifiers' nodes gives 1 and unblocks the guard.
+
+   Not fixed yet: it changes which patterns retrieval offers, and a 135-contract LLM
+   partial is waiting on a resume that stays sound only while the pipeline does not move.
+   Recorded as `xfail(strict=True)` in `tests/test_modifier_external_calls.py`, which
+   turns into a failure the moment the fix lands and the marker is left behind.
+
 Still to measure: whether a `REQUIRES`-scoped context key -- point 4's stated root cause,
 still unaddressed -- changes the answer, and at what threshold the exclusion starts to pay
 rather than merely not cost.
