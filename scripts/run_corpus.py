@@ -34,7 +34,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from solsmith.eval.ablation import get as get_ablation
-from solsmith.eval.provenance import freeze_pipeline_digest, stamp
+from solsmith.eval.provenance import (
+    freeze_pipeline_digest,
+    pipeline_digest,
+    rows_of,
+    stamp,
+)
 from solsmith.kg.corpus import label_for
 
 
@@ -288,6 +293,36 @@ def quota_exhausted(rows: list[dict], threshold: int = 3) -> bool:
     return len(recent) >= threshold
 
 
+def resumable(out: Path, files: list[Path]) -> tuple[list[dict], list[Path], dict | None]:
+    """Rows worth keeping from a previous run, the files still to do, and its provenance.
+
+    One day's free-tier quota buys roughly 128 of the 143 SmartBugs contracts under the
+    LLM patcher, so that arm cannot be measured in a single day -- and had no way to be
+    finished across two, because `--out` was rewritten from scratch every time. The arm
+    sat permanently stale as a result. This is how it gets finished.
+
+    Two rules keep a resumed artefact honest rather than merely complete.
+
+    **A quota casualty is not a result.** Rows whose error carries `QUOTA_MARKER` are
+    dropped and re-run. Keeping them would bake the spent key into the artefact as though
+    the contract had been measured and failed, which is the shape `quota_exhausted`
+    exists to refuse.
+
+    **Rows measured by different code do not belong in one artefact.** The caller compares
+    the returned provenance against `pipeline_digest()` and refuses on a mismatch. That
+    field exists to stop two pipeline states being averaged into one column, and resuming
+    across an edit is the easiest imaginable way to do it by accident.
+    """
+    if not out.exists():
+        return [], list(files), None
+    payload = json.loads(out.read_text())
+    prior = payload.get("run") if isinstance(payload, dict) else None
+    keep = [r for r in rows_of(payload)
+            if QUOTA_MARKER not in (r.get("error") or "")]
+    done = {r["path"] for r in keep}
+    return keep, [f for f in files if str(f) not in done], prior
+
+
 def summarise(rows: list[dict]) -> dict:
     n = len(rows)
     stages = Counter(r["stage"] for r in rows)
@@ -393,6 +428,9 @@ def main() -> int:
                     help="attach Neo4j, so FAILED_IN feedback and graph evidence are "
                          "live (see --jobs: feedback is order-dependent)")
     ap.add_argument("--out", type=Path, default=Path("rq1.json"))
+    ap.add_argument("--resume", action="store_true",
+                    help="keep the results already in --out and run only the contracts "
+                         "missing from it; quota casualties are always re-run")
     args = ap.parse_args()
 
     files = sorted(args.corpus.rglob("*.sol"))
@@ -408,9 +446,31 @@ def main() -> int:
     get_ablation(args.ablation)
     if args.graph:
         preflight_graph()
+    rows: list[dict] = []
+    resumed_from: dict | None = None
+    if args.resume:
+        rows, files, prior = resumable(args.out, files)
+        if prior and prior.get("pipeline_digest") != pipeline_digest():
+            print(f"refusing to resume {args.out}: it was measured by different code\n"
+                  f"  artefact pipeline_digest {prior.get('pipeline_digest')}\n"
+                  f"  this tree               {pipeline_digest()}\n\n"
+                  f"Merging rows from two pipeline states into one artefact is exactly "
+                  f"what that\nfield exists to prevent -- the resulting column would "
+                  f"average two systems and\nsay so nowhere. Re-run the arm without "
+                  f"--resume, or check out the revision it\nwas measured at.",
+                  file=sys.stderr)
+            return 2
+        resumed_from = prior
+        if not files:
+            print(f"{args.out} already covers every contract; nothing to resume")
+            return 0
+        if rows:
+            print(f"resuming {args.out}: {len(rows)} contract(s) kept, "
+                  f"{len(files)} to run")
+
+    total = len(rows) + len(files)
     print(f"running {len(files)} contracts, {args.jobs} jobs, "
           f"patcher={args.patcher}, ablation={args.ablation}\n")
-    rows: list[dict] = []
     aborted = False
     t0 = time.time()
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
@@ -427,7 +487,10 @@ def main() -> int:
                 extra = f" {row['runtime_delta']:+d} gas"
                 if row["exploits_closed"]:
                     extra += f", {row['exploits_closed']} exploit(s) closed"
-            print(f"  [{i:>3}/{len(files)}] {mark:<10} {Path(row['path']).name[:44]:<44}{extra}")
+            # Counted over the whole corpus, not over this process's share of it: on a
+            # resumed run `[3/15]` beside a 143-contract arm reads as catastrophic loss.
+            print(f"  [{len(rows):>3}/{total}] {mark:<10} "
+                  f"{Path(row['path']).name[:44]:<44}{extra}")
 
             if quota_exhausted(rows):
                 # Abort rather than grind through the remaining contracts producing the
@@ -436,7 +499,10 @@ def main() -> int:
                 aborted = True
                 print(f"\n  {'!' * 60}")
                 print("  ABORTED: the LLM daily quota is exhausted. The remaining "
-                      f"{len(files) - i} contracts")
+                      f"{total - len(rows)} contracts")
+                print("  Re-run with --resume tomorrow to finish them; the results "
+                      "already in the")
+                print("  artefact are kept and only the missing contracts are measured.")
                 print("  would all fail the same way. These results are NOT a "
                       "measurement of the")
                 print("  pipeline -- they are a record of an experiment that could not "
@@ -504,9 +570,17 @@ def main() -> int:
             print(f"{label:<28} {len(rs):>4} {pl / len(rs):>7.0%} {ve / len(rs):>8.0%}")
 
     args.out.write_text(json.dumps({
+        # `resumed_from` keeps a resumed artefact from claiming to be one measurement.
+        # It is assembled across sessions by construction, and the reader is entitled to
+        # know which revision and when -- the digests are checked equal before any merge,
+        # so the rows are comparable, but "comparable" is not "taken together".
         "run": stamp("run_corpus.py", corpus=str(args.corpus), patcher=args.patcher,
                      ablation=args.ablation, jobs=args.jobs, limit=args.limit,
-                     timeout=args.timeout),
+                     timeout=args.timeout,
+                     **({"resumed_from": {
+                         "git_commit": resumed_from.get("git_commit"),
+                         "finished_utc": resumed_from.get("finished_utc"),
+                     }} if resumed_from else {})),
         "summary": m, "rows": rows,
     }, indent=2, default=str))
     print(f"\n{time.time() - t0:.0f}s wall clock, wrote {args.out}")
