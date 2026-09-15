@@ -29,6 +29,7 @@ import time
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, field
+from dataclasses import fields as dataclass_fields
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -319,6 +320,19 @@ def resumable(out: Path, files: list[Path]) -> tuple[list[dict], list[Path], dic
     prior = payload.get("run") if isinstance(payload, dict) else None
     keep = [r for r in rows_of(payload)
             if QUOTA_MARKER not in (r.get("error") or "")]
+    # Checked here rather than discovered inside `summarise`, where a row missing a field
+    # surfaces as `KeyError: 'stage'` from inside a Counter comprehension and names
+    # neither the artefact nor the row. A resumed run reads a file written hours or days
+    # earlier, possibly by hand, so the boundary is the place to be strict.
+    required = {f.name for f in dataclass_fields(ContractRow)}
+    for r in keep:
+        short = set(required) - set(r)
+        if short:
+            raise SystemExit(
+                f"{out}: row {r.get('path', '?')} is missing {sorted(short)}. "
+                f"This artefact cannot be resumed -- it was not written by this version "
+                f"of run_corpus.py, or it has been edited."
+            )
     done = {r["path"] for r in keep}
     return keep, [f for f in files if str(f) not in done], prior
 
@@ -450,6 +464,9 @@ def main() -> int:
     ap.add_argument("--resume", action="store_true",
                     help="keep the results already in --out and run only the contracts "
                          "missing from it; quota casualties are always re-run")
+    ap.add_argument("--resume-across-pipelines", action="store_true",
+                    help="allow --resume when the artefact was measured by different "
+                         "code; the artefact records that it spans two pipeline states")
     args = ap.parse_args()
 
     files = sorted(args.corpus.rglob("*.sol"))
@@ -468,18 +485,31 @@ def main() -> int:
         code_layer_nodes = preflight_graph()
     rows: list[dict] = []
     resumed_from: dict | None = None
+    spans_states = False
     if args.resume:
         rows, files, prior = resumable(args.out, files)
-        if prior and prior.get("pipeline_digest") != pipeline_digest():
+        spans_states = bool(prior) and prior.get("pipeline_digest") != pipeline_digest()
+        if spans_states and not args.resume_across_pipelines:
             print(f"refusing to resume {args.out}: it was measured by different code\n"
                   f"  artefact pipeline_digest {prior.get('pipeline_digest')}\n"
                   f"  this tree               {pipeline_digest()}\n\n"
                   f"Merging rows from two pipeline states into one artefact is exactly "
                   f"what that\nfield exists to prevent -- the resulting column would "
-                  f"average two systems and\nsay so nowhere. Re-run the arm without "
-                  f"--resume, or check out the revision it\nwas measured at.",
+                  f"average two systems and say so\nnowhere.\n\n"
+                  f"An arm needing more than one day of quota cannot avoid this forever: "
+                  f"any edit to\nthe package or this runner, down to a print statement, "
+                  f"changes the digest. So there\nis an override, "
+                  f"--resume-across-pipelines, and it is not a way to silence the "
+                  f"check:\nthe merged artefact records both digests and "
+                  f"`spans_pipeline_states`, so a reader can\nsee the arm was assembled "
+                  f"across two states and diff them. Use it once you have\nlooked at "
+                  f"that diff; re-run the arm when you have not.",
                   file=sys.stderr)
             return 2
+        if spans_states:
+            print(f"  resuming ACROSS pipeline states: "
+                  f"{prior.get('pipeline_digest')} -> {pipeline_digest()}; "
+                  f"recorded in the artefact.", file=sys.stderr)
         resumed_from = prior
         if not files:
             print(f"{args.out} already covers every contract; nothing to resume")
@@ -607,7 +637,12 @@ def main() -> int:
                      **({"resumed_from": {
                          "git_commit": resumed_from.get("git_commit"),
                          "finished_utc": resumed_from.get("finished_utc"),
-                     }} if resumed_from else {})),
+                         "pipeline_digest": resumed_from.get("pipeline_digest"),
+                     },
+                         # True only when an operator passed the override, and then it is
+                         # the first thing a reader needs to know about this file.
+                         "spans_pipeline_states": spans_states}
+                        if resumed_from else {})),
         "summary": m, "rows": rows,
     }, indent=2, default=str))
     print(f"\n{time.time() - t0:.0f}s wall clock, wrote {args.out}")
