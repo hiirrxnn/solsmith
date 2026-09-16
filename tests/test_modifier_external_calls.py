@@ -10,15 +10,23 @@ The two therefore disagree, and the precondition set comes out self-contradictor
       n_external_calls      : 0      -> `no_external_call` active
       state_write_after_call: True   -> `write_after_external_call` active
 
-Both cannot be true. The cost is not the contradiction, it is what the contradiction
-blocks: `vuln.nonreentrant_guard` requires `has_external_call`, so on this function it is
-excluded with "unmet preconditions: has_external_call" -- the reentrancy guard denied on a
-reentrancy vulnerability, because the call sits in a modifier.
+Both cannot be true. `modifier_reentrancy.sol` is the SWC registry's canonical case for
+exactly this shape -- the call hidden in `supportsToken()` -- and counting the modifiers'
+nodes as well gives 1, which makes the set consistent.
 
-`modifier_reentrancy.sol` is the SWC registry's canonical case for exactly this shape, so
-the pipeline is blind on the one contract written to demonstrate it. Counting the
-modifiers' nodes as well gives 1 and unblocks the guard; verified against Slither directly
-before this test was written.
+**What it costs is less than it first appears, and the first version of this docstring
+overstated it.** `vuln.nonreentrant_guard` requires `has_external_call` and is indeed
+excluded here with "unmet preconditions". But `vuln.cei_reorder` *subsumes* it and is
+offered on this function both before and after the fix, so the S4 dedup would drop the
+guard regardless, for a correct reason. Re-extracting the whole corpus under both versions:
+`n_external_calls` changes on 1 of 419 functions, active preconditions on 1, and the
+**candidate set on none**. No repair is lost today.
+
+Worth fixing anyway, because the count reaches further than retrieval:
+`symbolic_eligible` gates tier 3 on `n_external_calls == 0`, and the contextual blacklist
+keys on `has_external_call`. A wrong count reaches the oracle's tier selection, which is
+also why this cannot ride in under `--resume-across-pipelines` -- it can change a row even
+where it changes no candidate.
 
 Marked `xfail(strict=True)` rather than fixed on the spot. The fix changes which patterns
 retrieval offers, so it changes measurements -- and a 135-contract LLM partial is waiting
@@ -72,11 +80,18 @@ def test_a_call_in_a_modifier_counts_as_an_external_call():
 @pytest.mark.skipif(not CONTRACT.exists(), reason="SmartBugs corpus not present")
 @pytest.mark.xfail(strict=True,
                    reason="blocked by the same miscount: has_external_call is not active")
-def test_the_reentrancy_guard_is_offered_on_a_modifier_reentrancy():
-    """The cost, stated as the thing a reader cares about."""
+def test_the_guard_is_not_excluded_for_want_of_an_external_call():
+    """Asserts the exclusion *reason* disappears, not that the guard becomes a candidate.
+
+    An earlier version asserted the latter and would have stayed red after a correct fix:
+    `vuln.cei_reorder` subsumes the guard and is offered on this function, so S4 drops it
+    whatever the preconditions say. The defect is that it is excluded at S1 for a fact
+    that is false; being deduped at S4 afterwards is the library working.
+    """
     from solsmith.kg.patterns import load_patterns, load_preconditions
     from solsmith.retrieval.retriever import ConstrainedRetriever
 
     retr = ConstrainedRetriever(None, load_patterns(), load_preconditions())
     res = retr.retrieve(_airdrop_facts(), top_k=16)
-    assert "vuln.nonreentrant_guard" in {c.pattern.id for c in res.candidates}
+    why = res.excluded.get("vuln.nonreentrant_guard", "")
+    assert "has_external_call" not in why, why

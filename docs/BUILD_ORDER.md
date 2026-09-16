@@ -268,15 +268,34 @@ as method: write the measurement, not the mechanism-shaped story.
    the reentrancy detectors that set `state_write_after_call` follow modifiers. The call
    is in `supportsToken()`, a modifier.
 
-   The cost is not the contradiction but what it blocks: `vuln.nonreentrant_guard`
-   requires `has_external_call`, so it is excluded with "unmet preconditions" -- the
-   reentrancy guard denied on a reentrancy vulnerability because the call sits in a
-   modifier. `modifier_reentrancy.sol` is the SWC registry's canonical case for that exact
-   shape, so the pipeline is blind on the contract written to demonstrate it. Counting the
-   modifiers' nodes gives 1 and unblocks the guard.
+   `vuln.nonreentrant_guard` requires `has_external_call`, so it is excluded with "unmet
+   preconditions" on this function. **That reads worse than it is, and the first version
+   of this note said so too strongly** -- "the reentrancy guard denied on a reentrancy
+   vulnerability". Applying the fix and re-extracting the whole corpus says otherwise:
 
-   Not fixed yet: it changes which patterns retrieval offers, and a 135-contract LLM
-   partial is waiting on a resume that stays sound only while the pipeline does not move.
+   | across all 419 corpus functions | changed |
+   |---|---:|
+   | `n_external_calls` | 1 |
+   | active preconditions | 1 |
+   | **candidate set** | **0** |
+
+   No repair was ever lost. `vuln.cei_reorder` **subsumes** `vuln.nonreentrant_guard`, and
+   `cei_reorder` is offered on `airDrop()` both before and after -- so the S4 dedup would
+   have dropped the guard anyway, for a correct reason. The claim to keep is the narrow
+   one: the precondition set is self-contradictory, which is a latent defect rather than a
+   live loss.
+
+   It is still worth fixing, and not only for tidiness. `has_external_call` is what the
+   blacklist keys on for two of the seven patterns above, and `symbolic_eligible` gates
+   T3 on `n_external_calls == 0` -- so a wrong count reaches the oracle's tier selection,
+   not just retrieval. That last consumer is also why the fix cannot be smuggled in under
+   `--resume-across-pipelines` while the LLM arm is mid-resume: it can change a row, even
+   if on this corpus it does not change a candidate.
+
+   The same blindness exists twice. `corpus.count_external_calls` repeats the expression
+   and its docstring says "matching `kg/facts.py`", so the fix is one function used by
+   both rather than the same edit made twice.
+
    Recorded as `xfail(strict=True)` in `tests/test_modifier_external_calls.py`, which
    turns into a failure the moment the fix lands and the marker is left behind.
 
