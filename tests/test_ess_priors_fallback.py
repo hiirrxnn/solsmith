@@ -141,12 +141,23 @@ def test_sync_priors_refuses_to_replace_evidence_with_less_of_it():
     if not committed.exists():                                  # pragma: no cover
         pytest.skip("no committed priors in this checkout")
 
+    before = committed.read_bytes()
     proc = subprocess.run(
         [sys.executable, str(root / "scripts" / "sync_priors.py"), "--out", str(committed),
          "--check"],
         capture_output=True, text=True, cwd=root, check=False)
-    # `--check` never writes, whatever it concludes; this asserts the safe mode stays safe.
-    assert proc.returncode in (0, 1), proc.stderr[-400:]
+
+    # 0 in sync, 1 the graph is ahead (drift through use -- what the check is for),
+    # 2 the graph is *behind*, meaning it is not the graph these priors came from. The
+    # third code exists so `e2e.sh` can skip an environment mismatch while still failing
+    # on real drift; without it a fresh database makes the suite red and teaches everyone
+    # to ignore it. This test pinned `(0, 1)` and caught the new code immediately, which
+    # is the check working rather than the change being wrong.
+    assert proc.returncode in (0, 1, 2), proc.stderr[-400:]
+    if proc.returncode == 2:
+        assert "not the graph these priors came from" in proc.stderr
+    # Whatever it concluded, `--check` must never write.
+    assert committed.read_bytes() == before, "--check modified the priors file"
 
 
 def test_the_shrink_guard_is_opt_out_not_opt_in():

@@ -59,9 +59,28 @@ def main() -> int:
     if not patterns:
         print("  (no measured evidence on the graph yet)")
 
+    # Computed before the `--check` return so both modes agree about what a shrink is.
+    lost = {pid: (current.score(pid, SOLC)[1], fresh.score(pid, SOLC)[1])
+            for pid in patterns
+            if fresh.score(pid, SOLC)[1] < current.score(pid, SOLC)[1]}
+
     if args.check:
-        print(f"\n{len(drift)} pattern(s) drifted" if drift else "\nin sync")
-        return 1 if drift else 0
+        if not drift:
+            print("\nin sync")
+            return 0
+        # Two different situations wear the same drift. The graph being *ahead* is drift
+        # through ordinary use -- `optimise` records an Instance per accepted round -- and
+        # is what this check exists to catch. The graph being *behind* means it is simply
+        # not the graph these priors came from: a fresh database, or one wiped between
+        # ablation arms. That is an environment mismatch, not a stale file, and a caller
+        # that cannot tell them apart has to treat every fresh machine as a failure.
+        if lost:
+            print(f"\n{len(drift)} pattern(s) drifted, and the graph holds FEWER "
+                  f"observations than the file for {', '.join(sorted(lost))} -- this is "
+                  f"not the graph these priors came from.", file=sys.stderr)
+            return 2
+        print(f"\n{len(drift)} pattern(s) drifted")
+        return 1
 
     # Refuse to overwrite measurements with fewer measurements.
     #
@@ -72,9 +91,6 @@ def main() -> int:
     # only one in the library with a real measured saving -- the one whose loss makes the
     # gas half of the objective go quiet. Following the instructions would have degraded a
     # committed measurement and reported success.
-    lost = {pid: (current.score(pid, SOLC)[1], fresh.score(pid, SOLC)[1])
-            for pid in patterns
-            if fresh.score(pid, SOLC)[1] < current.score(pid, SOLC)[1]}
     if lost and not args.shrink:
         print("\nrefusing to write: the graph holds *fewer* observations than the file "
               "for", file=sys.stderr)

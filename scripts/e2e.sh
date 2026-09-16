@@ -96,12 +96,49 @@ s.close()
 PROBE
 }
 
+code_layer_nodes() {
+  "$PY" - <<'PROBE' 2>/dev/null || echo 0
+from solsmith.kg.store import GraphStore
+s = GraphStore()
+with s.session() as sess:
+    print(sess.run("MATCH (n) WHERE n:Contract OR n:Function OR n:StateVar "
+                   "OR n:Modifier RETURN count(n) AS n").single()["n"])
+s.close()
+PROBE
+}
+
 if [ "$NEO4J" = "1" ] && neo4j_up; then
-  stage "graph: counts"             "$PY" scripts/graph_report.py
+  # Two Neo4j instances on this machine bind 7687 and only one carries the code graph.
+  # Reporting its absence as a failed stage makes this script red on every run against
+  # the pattern-only one, and a check that is always red is a check nobody reads.
+  if [ "$(code_layer_nodes)" -gt 0 ]; then
+    stage "graph: counts"           "$PY" scripts/graph_report.py
+  else
+    skipped "graph: counts"         "pattern-layer-only graph; the code layer is in the Docker instance"
+  fi
+
   # `optimise` records an Instance per accepted round, so the portable priors file
   # drifts from the graph through ordinary use -- silently, since it only matters on
-  # machines with no database.
-  stage "priors: mirror in sync"    "$PY" scripts/sync_priors.py --check
+  # machines with no database. That is what this stage is for, and it still fails on it.
+  #
+  # Exit 2 is the other thing: the graph holds *fewer* observations than the file, which
+  # means it is not the graph these priors came from -- a fresh database, or one wiped
+  # between ablation arms. An environment mismatch is not a stale file, and treating
+  # every fresh machine as a failure is how a suite trains people to ignore it.
+  printf '  %-34s' "priors: mirror in sync"
+  # Exit code captured explicitly: inside `if cmd; then ... elif [ $? -eq 2 ]` the `$?`
+  # belongs to the `if` test, not to cmd, and the branch silently never fires.
+  "$PY" scripts/sync_priors.py --check >"$LOG/priors__mirror_in_sync.log" 2>&1
+  rc=$?
+  if [ $rc -eq 0 ]; then
+    printf '\033[32mPASS\033[0m\n'; pass=$((pass+1))
+  elif [ $rc -eq 2 ]; then
+    printf '\033[2mSKIP\033[0m  (%s)\n' "graph holds fewer observations than .ess-priors.json"
+    skip=$((skip+1))
+  else
+    printf '\033[31mFAIL\033[0m  (%s)\n' "$LOG/priors__mirror_in_sync.log"; fail=$((fail+1))
+    tail -15 "$LOG/priors__mirror_in_sync.log" | sed 's/^/      | /'
+  fi
   if [ -d "$INDEX" ]; then
     stage "retrieve: graph-enriched" "$PY" -m solsmith.cli retrieve fixtures/Staking.sol --index "$INDEX" --neo4j
   fi
