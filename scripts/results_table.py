@@ -82,6 +82,31 @@ def aborted(arms: dict[str, dict | None]) -> list[tuple[str, Path, int]]:
     return out
 
 
+def assembled(arms: dict[str, dict | None]) -> list[tuple[str, str, str]]:
+    """Arms whose rows were measured by more than one version of the pipeline.
+
+    `run_corpus.py --resume` refuses by default when the artefact's `pipeline_digest`
+    differs from the tree, and `--resume-across-pipelines` overrides that while recording
+    both digests and `spans_pipeline_states`. The override is legitimate -- an arm needing
+    two days of quota cannot avoid a digest change forever -- but the resulting column is
+    a different kind of object from one measured in a single sitting, and a reader of the
+    tables is entitled to know.
+
+    Reported, never refused: the operator asserted the diff could not change a row, and
+    this cannot re-check that. What it can do is stop the assertion from being invisible.
+    Recording a fact and then reading it nowhere is the defect this repository keeps
+    finding, and this one was committed here two days ago.
+    """
+    out: list[tuple[str, str, str]] = []
+    for name, d in arms.items():
+        run = (d or {}).get("run") or {}
+        if run.get("spans_pipeline_states"):
+            out.append((name,
+                        str((run.get("resumed_from") or {}).get("pipeline_digest")),
+                        str(run.get("pipeline_digest"))))
+    return out
+
+
 def arm_stats(d: dict) -> dict:
     rows = d["rows"]
     c = Counter(x for r in rows for x in r["reject_reasons"])
@@ -676,6 +701,11 @@ def main() -> int:
             print(f"\nNOTE: `{name}` ({path}) aborted on the LLM quota and is "
                   f"{missing} contract(s) short; its figures describe a subset.",
                   file=sys.stderr)
+        for name, was, now in assembled(arms):
+            print(f"\nNOTE: `{name}` was assembled across two pipeline states "
+                  f"({was} -> {now}) via --resume-across-pipelines. Its rows were not all "
+                  f"measured by one version of the code; diff those revisions before "
+                  f"treating the column as a single measurement.", file=sys.stderr)
         return rc
 
     sep = " & " if args.format == "latex" else " | "

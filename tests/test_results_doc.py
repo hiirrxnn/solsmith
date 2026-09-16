@@ -205,3 +205,43 @@ def test_the_documented_rule_coverage_matches_the_registry():
     named = set(re.findall(r"`([a-z_]+)`", text[m.end():m.end() + 400]))
     short = {r.split(".", 1)[1] for r in rules}
     assert short <= named, f"RESULTS.md does not name every rule: missing {sorted(short - named)}"
+
+
+def test_an_arm_assembled_across_two_pipelines_is_surfaced():
+    """`--resume-across-pipelines` records `spans_pipeline_states`, and until now nothing
+    read it -- so an arm whose rows came from two versions of the code published its
+    tables with no indication.
+
+    Exactly the gap `aborted_quota` had, committed here two days later by the same hand.
+    Reported rather than refused: the override is legitimate for an arm that needs more
+    than one day of quota, and the operator asserted the diff could not change a row. This
+    only stops that assertion from being invisible to a reader of the tables.
+    """
+    import sys
+    from pathlib import Path as _P
+
+    sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "scripts"))
+    import results_table as rt
+
+    plain = {"run": {"pipeline_digest": "aaa"}, "summary": {}, "rows": []}
+    spanned = {"run": {"pipeline_digest": "bbb", "spans_pipeline_states": True,
+                       "resumed_from": {"pipeline_digest": "aaa"}},
+               "summary": {}, "rows": []}
+    assert rt.assembled({"deterministic": plain, "llm": plain}) == []
+    flagged = rt.assembled({"deterministic": plain, "llm": spanned})
+    assert flagged == [("llm", "aaa", "bbb")]
+
+
+def test_a_plain_resume_is_not_flagged():
+    """The control. A resume whose digest matched needs no note -- every row came from one
+    version of the code, which is the ordinary case and must stay quiet."""
+    import sys
+    from pathlib import Path as _P
+
+    sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "scripts"))
+    import results_table as rt
+
+    resumed = {"run": {"pipeline_digest": "aaa", "spans_pipeline_states": False,
+                       "resumed_from": {"pipeline_digest": "aaa"}},
+               "summary": {}, "rows": []}
+    assert rt.assembled({"llm": resumed}) == []
