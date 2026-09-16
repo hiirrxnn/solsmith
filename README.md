@@ -298,11 +298,11 @@ as undecided. A verifier that never refutes anything should have read as suspici
 rather than reassuring.
 
 **Rule library against the model, both arms over the same 143 contracts.** The
-rule-based patcher verifies 63 of 186 attempts (**34%**); the LLM verifies 35 of 201
-(**17%**). The model attempts 1.08x as often and repairs 44% fewer, because **66 of its
-201 patches changed observable behaviour on honest input** while still silencing the
+rule-based patcher verifies 63 of 186 attempts (**34%**); the LLM verifies 45 of 307
+(**15%**). The model attempts 1.65x as often and repairs 29% fewer, because **77 of its
+307 patches changed observable behaviour on honest input** while still silencing the
 detector — against the rule-based patcher's 9. A system that verifies with a static
-analyser ships all sixty-six.
+analyser ships all seventy-seven.
 
 An earlier revision of this file said the model "earns its place, and narrowly", on a
 verified set that was then a strict superset of the rule library's. It is not one now: 33
