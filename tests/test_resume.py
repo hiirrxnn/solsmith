@@ -16,6 +16,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from run_corpus import QUOTA_MARKER, resumable
@@ -247,3 +249,52 @@ def test_a_short_row_is_refused_at_the_boundary_not_inside_summarise():
     msg = str(exc.value)
     assert "cannot be resumed" in msg
     assert "a.sol" in msg and "stage" in msg, msg
+
+
+@pytest.mark.xfail(strict=True,
+                   reason="spans_pipeline_states is computed per-resume, not carried "
+                          "forward; fix deferred until the corpus arms finish")
+def test_spanning_two_pipelines_is_sticky_across_a_later_resume():
+    """Once an artefact holds rows from two pipeline states, it always does.
+
+    The flag is computed fresh on every resume as "prior digest != this tree". That is
+    right the first time and wrong afterwards: a second resume sees a prior the first
+    resume already rewrote, finds the digests equal, and sets the flag to False --
+    erasing the record that 130 of the rows came from somewhere else.
+
+    Observed on the real LLM arm. It was resumed across a digest change on 2026-09-15,
+    then again within one state on the 16th, and the completed artefact claimed all 142
+    rows came from one version of the code. The rows are fine; the provenance was not,
+    and provenance that quietly becomes false is worse than none, because the note it
+    feeds looks like a check that ran.
+
+    The fix is to OR with the prior's flag and to append to a digest chain rather than
+    overwrite a single `resumed_from`. `results_table.assembled` already reads the chain.
+    """
+    import json
+    import subprocess
+    import tempfile
+
+    root = Path(__file__).resolve().parents[1]
+    with tempfile.TemporaryDirectory() as d:
+        corpus = Path(d) / "corpus"
+        corpus.mkdir()
+        for name in ("a.sol", "b.sol"):
+            (corpus / name).write_text("pragma solidity ^0.4.24;\ncontract C {}\n")
+        out = _artefact(Path(d), [_row(str(corpus / "a.sol"))])
+        # A prior that already records a span, with a digest matching this tree.
+        payload = json.loads(out.read_text())
+        from solsmith.eval.provenance import pipeline_digest
+
+        payload["run"]["pipeline_digest"] = pipeline_digest()
+        payload["run"]["spans_pipeline_states"] = True
+        out.write_text(json.dumps(payload))
+
+        subprocess.run(
+            [sys.executable, str(root / "scripts" / "run_corpus.py"),
+             "--corpus", str(corpus), "--resume", "--jobs", "1", "--out", str(out)],
+            capture_output=True, text=True, cwd=root, check=False)
+        merged = json.loads(out.read_text())
+
+    assert merged["run"]["spans_pipeline_states"] is True, (
+        "a later resume erased the record that earlier rows came from another pipeline")

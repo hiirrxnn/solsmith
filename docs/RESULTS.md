@@ -121,12 +121,12 @@ delta, so a round rejected on equivalence grounds had already passed everything 
 work checks. It is a patch such a system ships.
 
 <!-- BEGIN GENERATED: blindness -->
-> **These arms were measured on different revisions** — `deterministic` at 6aaa867 (pipeline 33551ea93213a063), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
+> **These arms were measured on different revisions** — `deterministic` at 6aaa867 (pipeline 33551ea93213a063), `llm` at c534514 (pipeline 3115cb40090aa442). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
 
 | arm | patches a detector-only verifier ships | of those, refuted | vacuous | benign divergence |
 |---|---:|---:|---:|---:|
 | deterministic | 177 | **56** (32%) | 47 | 9 |
-| LLM | 199 | **96** (48%) | 30 | 66 |
+| LLM | 268 | **117** (44%) | 40 | 77 |
 <!-- END GENERATED: blindness -->
 
 **The two patchers fail in opposite directions, and only one direction is catchable by
@@ -173,13 +173,13 @@ with no quota failures.
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
 | deterministic | 186 | 307 | **63** | **33.9%** | 63 |
-| LLM | 201 | 65 | 35 | 17.4% | 35 |
+| LLM | 307 | 91 | 45 | 14.7% | 45 |
 <!-- END GENERATED: arms -->
 
 <!-- BEGIN GENERATED: overlap -->
-> **These arms were measured on different revisions** — `deterministic` at 6aaa867 (pipeline 33551ea93213a063), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
+> **These arms were measured on different revisions** — `deterministic` at 6aaa867 (pipeline 33551ea93213a063), `llm` at c534514 (pipeline 3115cb40090aa442). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
 
-Verified sets: **33 in common**, 30 only the rule library, 2 only the model (`0x7541b76c`, `simple_suicide`).
+Verified sets: **43 in common**, 20 only the rule library, 2 only the model (`0x7541b76c`, `simple_suicide`).
 <!-- END GENERATED: overlap -->
 
 **Read the LLM column as approximate.** Two runs of one class on identical code at
@@ -192,10 +192,10 @@ not its third significant figure.
 <!-- BEGIN GENERATED: rejections -->
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
-| no rule / no change | 307 | 65 |
-| undecided (actor could not exploit the original) | 58 | 67 |
-| refuted -- patch left the exploit open | 47 | 30 |
-| refuted -- behaviour changed on honest input | 9 | 66 |
+| no rule / no change | 307 | 91 |
+| undecided (actor could not exploit the original) | 58 | 106 |
+| refuted -- patch left the exploit open | 47 | 40 |
+| refuted -- behaviour changed on honest input | 9 | 77 |
 <!-- END GENERATED: rejections -->
 
 **The model's breadth is real.** No-ops fall from 291 to 65: a rule library cannot
@@ -423,12 +423,12 @@ The second is a statement about the *patcher*, not about the contracts, and it i
 ## RQ6 — what a repair costs
 
 <!-- BEGIN GENERATED: cost -->
-> **These arms were measured on different revisions** — `deterministic` at 6aaa867 (pipeline 33551ea93213a063), `llm` at 2812c41 (pipeline unknown). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
+> **These arms were measured on different revisions** — `deterministic` at 6aaa867 (pipeline 33551ea93213a063), `llm` at c534514 (pipeline 3115cb40090aa442). Rows that put two arms side by side are comparisons, and a comparison needs the same code on both sides; treat the cross-arm figures as provisional until every arm is re-run on one revision. This banner disappears on its own when they match.
 
 | arm | rounds (median) | s/contract median | mean | elapsed | s per repair | tokens | tokens per repair | USD | USD per repair |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | deterministic | 3 | 53 | 70 | 2.8 h | **158** | 0 | 0 | $0.0000 | **$0.0000** |
-| LLM | 3 | 86 | 106 | 4.2 h | **433** | 609,205 | 17,406 | $0.0876 | **$0.0025** |
+| LLM | 3 | 79 | 104 | 4.1 h | **331** | 962,321 | 21,385 | $0.1381 | **$0.0031** |
 <!-- END GENERATED: cost -->
 
 **The model costs 2.7x more wall clock per verified repair**, and that compounds the

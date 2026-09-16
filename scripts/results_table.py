@@ -100,9 +100,18 @@ def assembled(arms: dict[str, dict | None]) -> list[tuple[str, str, str]]:
     out: list[tuple[str, str, str]] = []
     for name, d in arms.items():
         run = (d or {}).get("run") or {}
-        if run.get("spans_pipeline_states"):
-            out.append((name,
-                        str((run.get("resumed_from") or {}).get("pipeline_digest")),
+        if not run.get("spans_pipeline_states"):
+            continue
+        prior = run.get("resumed_from") or {}
+        # `resumed_from` holds only the *immediately* preceding artefact, so a second
+        # resume overwrites the digest of the first and the pair collapses to
+        # "x -> x" -- a note that announces a span and then shows none. `chain` carries
+        # every state that contributed rows, when the artefact has one.
+        chain = [str(c) for c in (prior.get("pipeline_digest_chain") or [])]
+        if len(chain) >= 2:
+            out.append((name, " -> ".join(chain[:-1]), chain[-1]))
+        else:
+            out.append((name, str(prior.get("pipeline_digest")),
                         str(run.get("pipeline_digest"))))
     return out
 

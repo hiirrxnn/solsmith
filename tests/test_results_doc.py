@@ -245,3 +245,38 @@ def test_a_plain_resume_is_not_flagged():
                        "resumed_from": {"pipeline_digest": "aaa"}},
                "summary": {}, "rows": []}
     assert rt.assembled({"llm": resumed}) == []
+
+
+def test_a_two_hop_resume_does_not_collapse_to_one_digest():
+    """`resumed_from` records only the immediately preceding artefact.
+
+    The LLM arm was resumed twice: once across a digest change, once within one. The
+    second resume overwrote `resumed_from.pipeline_digest` with a value equal to the
+    current tree, so the note read "x -> x" -- announcing a span and then showing none,
+    which is worse than silence because it looks checked.
+    """
+    import sys
+    from pathlib import Path as _P
+
+    sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "scripts"))
+    import results_table as rt
+
+    collapsed = {"run": {"pipeline_digest": "bbb", "spans_pipeline_states": True,
+                         "resumed_from": {"pipeline_digest": "bbb",
+                                          "pipeline_digest_chain": ["aaa", "bbb"]}},
+                 "summary": {}, "rows": []}
+    assert rt.assembled({"llm": collapsed}) == [("llm", "aaa", "bbb")]
+
+
+def test_a_chain_of_three_states_is_shown_in_order():
+    import sys
+    from pathlib import Path as _P
+
+    sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "scripts"))
+    import results_table as rt
+
+    three = {"run": {"pipeline_digest": "ccc", "spans_pipeline_states": True,
+                     "resumed_from": {"pipeline_digest": "ccc",
+                                      "pipeline_digest_chain": ["aaa", "bbb", "ccc"]}},
+             "summary": {}, "rows": []}
+    assert rt.assembled({"llm": three}) == [("llm", "aaa -> bbb", "ccc")]
