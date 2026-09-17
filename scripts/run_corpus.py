@@ -488,8 +488,18 @@ def main() -> int:
     spans_states = False
     if args.resume:
         rows, files, prior = resumable(args.out, files)
-        spans_states = bool(prior) and prior.get("pipeline_digest") != pipeline_digest()
-        if spans_states and not args.resume_across_pipelines:
+        # Sticky, and OR-ed rather than recomputed. The flag used to be derived fresh on
+        # every resume as "prior digest != this tree", which is right the first time and
+        # wrong afterwards: the second resume reads a prior the first one rewrote, finds
+        # the digests equal, and sets it back to False -- erasing the record that earlier
+        # rows came from somewhere else. Observed on the real LLM arm, which finished
+        # claiming all 143 rows came from one version of the code when 130 did not.
+        spans_states = bool(prior) and (
+            prior.get("pipeline_digest") != pipeline_digest()
+            or bool(prior.get("spans_pipeline_states"))
+        )
+        crossing_now = bool(prior) and prior.get("pipeline_digest") != pipeline_digest()
+        if crossing_now and not args.resume_across_pipelines:
             print(f"refusing to resume {args.out}: it was measured by different code\n"
                   f"  artefact pipeline_digest {prior.get('pipeline_digest')}\n"
                   f"  this tree               {pipeline_digest()}\n\n"
@@ -506,7 +516,7 @@ def main() -> int:
                   f"that diff; re-run the arm when you have not.",
                   file=sys.stderr)
             return 2
-        if spans_states:
+        if crossing_now:
             print(f"  resuming ACROSS pipeline states: "
                   f"{prior.get('pipeline_digest')} -> {pipeline_digest()}; "
                   f"recorded in the artefact.", file=sys.stderr)
@@ -638,6 +648,16 @@ def main() -> int:
                          "git_commit": resumed_from.get("git_commit"),
                          "finished_utc": resumed_from.get("finished_utc"),
                          "pipeline_digest": resumed_from.get("pipeline_digest"),
+                         # Every state that contributed rows, in order. `resumed_from`
+                         # alone holds only the immediately preceding artefact, so a
+                         # second resume collapses the pair to "x -> x" and the note it
+                         # feeds announces a span while showing none.
+                         "pipeline_digest_chain": [
+                             *(((resumed_from.get("resumed_from") or {})
+                                .get("pipeline_digest_chain"))
+                               or [resumed_from.get("pipeline_digest")]),
+                             pipeline_digest(),
+                         ] if spans_states else None,
                      },
                          # True only when an operator passed the override, and then it is
                          # the first thing a reader needs to know about this file.

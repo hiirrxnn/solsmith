@@ -112,6 +112,44 @@ def _slots_optimal(widths: list[int]) -> int:
 
 # ──────────────────────────────────────────────────────────── finding attribution
 
+def count_external_calls(fn) -> int:
+    """Number of external calls a function makes, modifiers included.
+
+    Counted per CFG node as low-level plus high-level calls. Slither's
+    `Function.external_calls_as_expressions` looks like the obvious API and silently
+    returns an empty list on slither 0.11 -- it reports zero external calls for a function
+    whose body is plainly `msg.sender.call{value: amt}("")`. Nothing raises, so the only
+    symptom is a fact that is quietly false.
+
+    **Modifier bodies count.** A call a modifier makes is a call the function makes: it
+    runs on every invocation. Slither's reentrancy detectors already follow modifiers,
+    which is where `state_write_after_call` comes from, so counting `fn.nodes` alone made
+    the two disagree and produced a self-contradictory precondition set --
+    `ModifierEntrancy.airDrop()` holding `no_external_call` *and*
+    `write_after_external_call` at once, because its external call is inside
+    `supportsToken()`.
+
+    That costs nothing on this corpus today: re-extracting all 419 functions changes this
+    count on one and the retrieved candidate set on none, because `vuln.cei_reorder`
+    subsumes the guard that the wrong count excluded. It is worth being right anyway,
+    because the count reaches past retrieval -- `verify.equivalence.symbolic_eligible`
+    gates tier 3 on `n_external_calls == 0`, and the contextual blacklist keys on
+    `has_external_call`.
+
+    One implementation, two callers. `kg/corpus.py` carried a byte-identical copy whose
+    docstring said "matching `kg/facts.py`" -- a convention that had already drifted once
+    by the time anyone looked.
+    """
+    seen: set[int] = set()
+    nodes = list(fn.nodes)
+    for mod in getattr(fn, "modifiers", []) or []:
+        for n in getattr(mod, "nodes", []) or []:
+            if id(n) not in seen:
+                seen.add(id(n))
+                nodes.append(n)
+    return sum(len(n.low_level_calls) + len(n.high_level_calls) for n in nodes)
+
+
 def finding_function_names(finding: dict) -> set[str]:
     """Which functions a Slither finding is about.
 
@@ -377,8 +415,7 @@ class FactExtractor:
                         ctor_only: set[str]) -> FunctionFacts:
         nodes = list(fn.nodes)
 
-        # external calls: Slither splits low-level from high-level; both count.
-        n_ext = sum(len(n.low_level_calls) + len(n.high_level_calls) for n in nodes)
+        n_ext = count_external_calls(fn)
 
         has_loop = any(n.type in (NodeType.STARTLOOP, NodeType.IFLOOP) for n in nodes)
         bounded = self._bounded_loop_counter(nodes)

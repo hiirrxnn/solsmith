@@ -28,12 +28,11 @@ keys on `has_external_call`. A wrong count reaches the oracle's tier selection, 
 also why this cannot ride in under `--resume-across-pipelines` -- it can change a row even
 where it changes no candidate.
 
-Marked `xfail(strict=True)` rather than fixed on the spot. The fix changes which patterns
-retrieval offers, so it changes measurements -- and a 135-contract LLM partial is waiting
-on a resume that only stays sound while the pipeline does not move. `--resume-across-
-pipelines` exists for changes that cannot affect a row; this one can. It lands once that
-arm is complete, and strict xfail means the marker cannot be left behind afterwards: the
-moment the fix is in, this test XPASSes and the suite fails until the marker goes.
+Held as `xfail(strict=True)` for two days while the LLM corpus arm was resumed across two
+sessions, because the fix changes `symbolic_eligible` and so can change a row. Landed once
+all three arms were complete and matching. The strict marker is what made that safe to
+defer: the moment the fix went in, both tests XPASSed and the suite failed until the
+markers came out.
 """
 from __future__ import annotations
 
@@ -70,16 +69,11 @@ def test_the_precondition_set_is_not_self_contradictory():
 
 
 @pytest.mark.skipif(not CONTRACT.exists(), reason="SmartBugs corpus not present")
-@pytest.mark.xfail(strict=True,
-                   reason="n_external_calls ignores modifier nodes; fix deferred until "
-                          "the LLM corpus arm is resumed and complete")
 def test_a_call_in_a_modifier_counts_as_an_external_call():
     assert _airdrop_facts().n_external_calls >= 1
 
 
 @pytest.mark.skipif(not CONTRACT.exists(), reason="SmartBugs corpus not present")
-@pytest.mark.xfail(strict=True,
-                   reason="blocked by the same miscount: has_external_call is not active")
 def test_the_guard_is_not_excluded_for_want_of_an_external_call():
     """Asserts the exclusion *reason* disappears, not that the guard becomes a candidate.
 

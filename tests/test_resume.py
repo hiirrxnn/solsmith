@@ -239,7 +239,6 @@ def test_a_short_row_is_refused_at_the_boundary_not_inside_summarise():
     """
     import tempfile
 
-    import pytest
 
     with tempfile.TemporaryDirectory() as d:
         tmp = Path(d)
@@ -251,9 +250,6 @@ def test_a_short_row_is_refused_at_the_boundary_not_inside_summarise():
     assert "a.sol" in msg and "stage" in msg, msg
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="spans_pipeline_states is computed per-resume, not carried "
-                          "forward; fix deferred until the corpus arms finish")
 def test_spanning_two_pipelines_is_sticky_across_a_later_resume():
     """Once an artefact holds rows from two pipeline states, it always does.
 
@@ -268,8 +264,10 @@ def test_spanning_two_pipelines_is_sticky_across_a_later_resume():
     and provenance that quietly becomes false is worse than none, because the note it
     feeds looks like a check that ran.
 
-    The fix is to OR with the prior's flag and to append to a digest chain rather than
-    overwrite a single `resumed_from`. `results_table.assembled` already reads the chain.
+    Fixed by OR-ing with the prior's flag rather than recomputing it, and by appending to
+    a digest chain instead of overwriting a single `resumed_from`. `results_table.assembled`
+    reads the chain, so a two-hop resume prints the states it actually spanned instead of
+    "x -> x".
     """
     import json
     import subprocess

@@ -274,16 +274,10 @@ def compiler_version(sl) -> str | None:
     return str(version) if version else None
 
 
-def count_external_calls(fn) -> int:
-    """Number of external calls made by a function.
-
-    Counted per CFG node as low-level plus high-level calls, matching `kg/facts.py`.
-    Slither's `Function.external_calls_as_expressions` looks like the obvious API and
-    silently returns an empty list on slither 0.11 -- it reports zero external calls for
-    a function whose body is plainly `msg.sender.call{value: amt}("")`. Nothing raises,
-    so the only symptom is a fact that is quietly false.
-    """
-    return sum(len(n.low_level_calls) + len(n.high_level_calls) for n in fn.nodes)
+# Re-exported, not reimplemented. This module used to carry a byte-identical copy whose
+# docstring promised it matched `kg/facts.py`; the two then disagreed about whether a call
+# inside a modifier counts, and only one of them was fixed. See the canonical definition.
+from .facts import count_external_calls
 
 
 def _writes_after_call(fn) -> bool:
