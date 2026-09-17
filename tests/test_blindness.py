@@ -107,15 +107,25 @@ def test_the_committed_figures_are_what_the_chapter_quotes():
     is the shape to expect from more rounds reaching the oracle on the same corpus: the
     denominator grows, the refutation share drifts 30.6% -> 31.6%, and the repairs that
     survive the oracle stay exactly where they were. One contract newly reached `planned`.
+
+    Fourth, 2026-09-17, and worth naming precisely because it is *small*. A re-run on the
+    identical tree gave identical stages, identical round counts and identical `verified`
+    -- and shipped 177 -> 176, refuted 56 -> 54, benign divergence 9 -> 8. **The
+    deterministic arm is not bit-deterministic at the rejection-reason level**, because
+    tier 2 is a fuzz campaign: which counterexample it finds varies between runs, so a
+    round rejected as a benign divergence in one run can be rejected as vacuous in
+    another. `verified` has been stable across every re-run; the refutation split moves by
+    one or two. A change of this size in these fields is noise, not a finding -- which is
+    also why `verified` is the number the chapter leads with.
     """
     import json
 
     b = blindness(json.loads(ARTEFACT.read_text()))
     assert b["verified"] == 63
-    assert b["refuted"] == 56
-    assert b["vacuous"] == 47
-    assert b["benign divergence"] == 9
-    assert b["shipped"] == 177
+    assert b["refuted"] == 54
+    assert b["vacuous"] == 46
+    assert b["benign divergence"] == 8
+    assert b["shipped"] == 176
     # The invariant behind the split, which is what actually needs guarding: every
     # refutation is one or the other, and nothing is counted twice.
     assert b["refuted"] == b["vacuous"] + b["benign divergence"]
