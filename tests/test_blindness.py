@@ -117,15 +117,21 @@ def test_the_committed_figures_are_what_the_chapter_quotes():
     another. `verified` has been stable across every re-run; the refutation split moves by
     one or two. A change of this size in these fields is noise, not a finding -- which is
     also why `verified` is the number the chapter leads with.
+
+    Fifth, 2026-09-17: the per-contract limit raised from 300s to 900s. Timeouts fell 6 ->
+    1, four contracts that had been cut off reached a plan, rounds rose 486 -> 613 and
+    shipped 176 -> 198 -- and `verified` stayed at 63. The limit had been discarding real
+    work, none of which produced a repair. It also showed `verified` is stable only *away
+    from* the timeout boundary: at 300s, `rubixi.sol` (253s) flipped one re-run to 62.
     """
     import json
 
     b = blindness(json.loads(ARTEFACT.read_text()))
     assert b["verified"] == 63
-    assert b["refuted"] == 54
-    assert b["vacuous"] == 46
+    assert b["refuted"] == 55
+    assert b["vacuous"] == 47
     assert b["benign divergence"] == 8
-    assert b["shipped"] == 176
+    assert b["shipped"] == 198
     # The invariant behind the split, which is what actually needs guarding: every
     # refutation is one or the other, and nothing is counted twice.
     assert b["refuted"] == b["vacuous"] + b["benign divergence"]

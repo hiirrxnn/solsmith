@@ -325,6 +325,11 @@ def splice(doc: str, block: str, body: str, where: Path | str = "docs/RESULTS.md
     return f"{head}{b}\n{body.strip()}\n{e}{tail}"
 
 
+# Run parameters that change *what* is measured, so two arms must agree on them to be
+# compared. Kept beside the check rather than inside it so a new parameter is one edit.
+COMPARABLE_PARAMETERS = ("corpus", "limit", "timeout", "ablation")
+
+
 def provenance_warning(arms: dict[str, dict | None]) -> str:
     """A banner when the arms being compared did not come from the same pipeline.
 
@@ -352,15 +357,42 @@ def provenance_warning(arms: dict[str, dict | None]) -> str:
         # exactly what a worker re-imports.
         seen[name] = (run.get("pipeline_digest", "") or "unknown",
                       run.get("git_commit", "") or "unknown")
-    if len({d for d, _ in seen.values()}) <= 1:
+    code_differs = len({d for d, _ in seen.values()}) > 1
+
+    # The digest covers code and nothing else. Two arms at the same digest can still have
+    # been measured differently: a contract cut off at a 300s limit in one arm runs to
+    # completion at 900s in the other, and on this corpus that moved five contracts and
+    # 127 rounds. `patcher` is excluded because it is the variable the comparison exists to
+    # vary; `jobs` because it changes speed, not what is measured.
+    params: dict[str, dict[str, str]] = {}
+    for name, payload in arms.items():
+        if not isinstance(payload, dict):
+            continue
+        run = payload.get("run") or {}
+        params[name] = {k: str(run.get(k, "unknown"))
+                        for k in COMPARABLE_PARAMETERS}
+    differing = sorted(k for k in COMPARABLE_PARAMETERS
+                       if len({p[k] for p in params.values()}) > 1)
+
+    if not code_differs and not differing:
         return ""
-    detail = ", ".join(f"`{a}` at {c} (pipeline {d})" for a, (d, c) in sorted(seen.items()))
-    return (
-        "> **These arms were measured on different revisions** — " + detail + ". Rows "
-        "that put two arms side by side are comparisons, and a comparison needs the same "
-        "code on both sides; treat the cross-arm figures as provisional until every arm "
-        "is re-run on one revision. This banner disappears on its own when they match.\n"
-    )
+    parts: list[str] = []
+    if code_differs:
+        detail = ", ".join(f"`{a}` at {c} (pipeline {d})"
+                           for a, (d, c) in sorted(seen.items()))
+        parts.append("> **These arms were measured on different revisions** — " + detail
+                     + ".")
+    if differing:
+        detail = "; ".join(
+            f"`{k}` " + ", ".join(f"{a}={params[a][k]}" for a in sorted(params))
+            for k in differing)
+        parts.append("> **These arms were measured with different settings** — " + detail
+                     + ".")
+    return "\n".join(parts) + (
+        " Rows that put two arms side by side are comparisons, and a comparison needs the "
+        "same code and the same settings on both sides; treat the cross-arm figures as "
+        "provisional until every arm is re-run to match. This banner disappears on its "
+        "own when they do.\n")
 
 
 def timeout_note(det: dict) -> str:

@@ -256,10 +256,10 @@ taken has to be explicit.
 
 <!-- BEGIN GENERATED: funnel -->
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 124 -> patched 63 -> verified 63
+discovered 143 -> parsed 140 -> compiled 139 -> planned 128 -> patched 63 -> verified 63
 ```
 
-6 of the 15 contracts that compiled but never reached a plan were stopped by the 300s per-contract wall-clock limit rather than by anything the pipeline decided.
+1 of the 11 contracts that compiled but never reached a plan were stopped by the 900s per-contract wall-clock limit rather than by anything the pipeline decided.
 <!-- END GENERATED: funnel -->
 
 63 exploits demonstrably closed, 67 findings resolved.
@@ -267,12 +267,12 @@ discovered 143 -> parsed 140 -> compiled 139 -> planned 124 -> patched 63 -> ver
 <!-- BEGIN GENERATED: per_class -->
 | class | n | planned | verified | rate |
 |---|---:|---:|---:|---:|
-| `unchecked_low_level_calls` | 52 | 44 | 28 | **54%** |
+| `unchecked_low_level_calls` | 52 | 46 | 28 | **54%** |
 | `reentrancy` | 31 | 28 | 22 | **71%** |
 | `access_control` | 18 | 16 | 8 | **44%** |
 | `arithmetic` | 15 | 14 | 5 | **33%** |
-| `bad_randomness` | 8 | 7 | 0 | 0% |
-| `denial_of_service` | 6 | 4 | 0 | 0% |
+| `bad_randomness` | 8 | 8 | 0 | 0% |
+| `denial_of_service` | 6 | 5 | 0 | 0% |
 | `front_running` | 4 | 4 | 0 | 0% |
 | `other` | 3 | 3 | 0 | 0% |
 | `short_addresses` | 1 | 1 | 0 | 0% |
@@ -300,11 +300,16 @@ as undecided. A verifier that never refutes anything should have read as suspici
 rather than reassuring.
 
 **Rule library against the model, both arms over the same 143 contracts.** The
-rule-based patcher verifies 63 of 185 attempts (**34%**); the LLM verifies 45 of 307
-(**15%**). The model attempts 1.66x as often and repairs 29% fewer, because **77 of its
+rule-based patcher verifies 63 of 208 attempts (**30%**); the LLM verifies 45 of 307
+(**15%**). The model attempts 1.48x as often and repairs 29% fewer, because **77 of its
 307 patches changed observable behaviour on honest input** while still silencing the
 detector — against the rule-based patcher's 8. A system that verifies with a static
 analyser ships all seventy-seven.
+
+*The attempt ratio is provisional.* The rule arm was re-measured with a 900s per-contract
+limit, which let four previously truncated contracts reach a plan (+127 rounds, no change
+to `verified`); the LLM arm still holds its 300s measurement and is being re-run at the
+same limit. `verified` for both arms is unaffected by the limit on this corpus.
 
 An earlier revision of this file said the model "earns its place, and narrowly", on a
 verified set that was then a strict superset of the rule library's. It is not one now: 33

@@ -326,3 +326,47 @@ def test_a_run_with_no_timeouts_adds_no_sentence():
         "rows": [{"error": ""}, {"error": ""}],
     }
     assert rt.timeout_note(det) == ""
+
+
+def test_the_banner_fires_on_different_settings_at_the_same_digest():
+    """The digest covers code and nothing else.
+
+    Two arms can share a digest and still have been measured differently. A contract cut
+    off at a 300s limit in one arm runs to completion at 900s in the other, and on this
+    corpus raising the limit moved five contracts and 127 rounds. Before this, those two
+    arms would have been compared with no warning at all, because the only thing checked
+    was whether the code matched.
+    """
+    import sys
+    from pathlib import Path as _P
+
+    sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "scripts"))
+    import results_table as rt
+
+    def arm(timeout):
+        return {"run": {"pipeline_digest": "same", "git_commit": "c", "corpus": "x",
+                        "limit": 0, "timeout": timeout, "ablation": "full"},
+                "summary": {}, "rows": []}
+
+    banner = rt.provenance_warning({"deterministic": arm(900.0), "llm": arm(300.0)})
+    assert "different settings" in banner
+    assert "timeout" in banner and "900.0" in banner and "300.0" in banner
+    assert "different revisions" not in banner, "the code matched and must not be blamed"
+
+
+def test_the_patcher_is_allowed_to_differ():
+    """The control. `patcher` is the variable the comparison exists to vary, so two arms
+    that differ only in it are the ordinary, correct case and must stay silent."""
+    import sys
+    from pathlib import Path as _P
+
+    sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "scripts"))
+    import results_table as rt
+
+    def arm(patcher):
+        return {"run": {"pipeline_digest": "same", "git_commit": "c", "corpus": "x",
+                        "limit": 0, "timeout": 900.0, "ablation": "full",
+                        "patcher": patcher}, "summary": {}, "rows": []}
+
+    assert rt.provenance_warning({"deterministic": arm("deterministic"),
+                                  "llm": arm("llm")}) == ""
