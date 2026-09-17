@@ -280,3 +280,49 @@ def test_a_chain_of_three_states_is_shown_in_order():
                                       "pipeline_digest_chain": ["aaa", "bbb", "ccc"]}},
              "summary": {}, "rows": []}
     assert rt.assembled({"llm": three}) == [("llm", "aaa -> bbb", "ccc")]
+
+
+def test_the_funnel_attributes_wall_clock_timeouts():
+    """`compiled -> planned` is not all the pipeline's doing.
+
+    A contract cut off at `--timeout` never reaches retrieval and is recorded at the stage
+    it had got to, which is one this project owns -- so six wall-clock casualties read as
+    planning failures. Exactly the attribution defect already fixed for contracts Slither
+    cannot parse, which were moved out of `compiled` for the same reason.
+
+    Generated rather than written, because the count moves with the corpus and the limit,
+    and a hand-written sentence under a generated block is the drift this file exists for.
+    """
+    import sys
+    from pathlib import Path as _P
+
+    sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "scripts"))
+    import results_table as rt
+
+    det = {
+        "run": {"timeout": 300.0},
+        "summary": {"funnel": {"discovered": 10, "parsed": 10, "compiled": 10,
+                               "planned": 6, "patched": 4, "verified": 4}},
+        "rows": [{"error": "timeout: exceeded 300s"}, {"error": "timeout: exceeded 300s"},
+                 {"error": ""}, {"error": "does not compile"}],
+    }
+    block = rt.timeout_note(det)
+    assert "2 of the 4 contracts" in block, block
+    assert "300s per-contract wall-clock limit" in block
+
+
+def test_a_run_with_no_timeouts_adds_no_sentence():
+    """The control: the note must appear only when it has something to attribute."""
+    import sys
+    from pathlib import Path as _P
+
+    sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "scripts"))
+    import results_table as rt
+
+    det = {
+        "run": {"timeout": 300.0},
+        "summary": {"funnel": {"discovered": 4, "parsed": 4, "compiled": 4,
+                               "planned": 4, "patched": 4, "verified": 4}},
+        "rows": [{"error": ""}, {"error": ""}],
+    }
+    assert rt.timeout_note(det) == ""

@@ -54,6 +54,8 @@ figure here is a rate over a population it was not measured on.
 ```
 discovered 143 -> parsed 140 -> compiled 139 -> planned 124 -> patched 63 -> verified 63
 ```
+
+6 of the 15 contracts that compiled but never reached a plan were stopped by the 300s per-contract wall-clock limit rather than by anything the pipeline decided.
 <!-- END GENERATED: funnel -->
 
 **63 repairs, every one with its exploit demonstrated against the original and then

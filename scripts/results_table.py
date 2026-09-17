@@ -363,6 +363,32 @@ def provenance_warning(arms: dict[str, dict | None]) -> str:
     )
 
 
+def timeout_note(det: dict) -> str:
+    """How much of `compiled -> planned` was a wall-clock limit rather than a decision.
+
+    The funnel alone attributes every stage drop to the pipeline. A contract cut off at
+    `--timeout` never reaches retrieval and is recorded at the stage it had got to, which
+    is one this project owns -- so wall-clock casualties read as planning failures with
+    nothing anywhere saying otherwise. That is the attribution defect already fixed for
+    contracts Slither cannot parse, which were moved out of `compiled` for this reason.
+
+    It matters more than a footnote suggests: on this corpus six contracts are cut off,
+    and two more sit within 25% of the limit, so which side of it they land on depends on
+    machine load. One of them (`rubixi.sol`, 253s against a 300s limit) flipped a re-run
+    from 63 verified to 62.
+
+    Generated rather than written, because the count moves with the corpus and the limit.
+    """
+    f = det["summary"]["funnel"]
+    timeouts = sum(1 for r in rows_of(det) if "timeout" in (r.get("error") or ""))
+    if not timeouts:
+        return ""
+    limit = (det.get("run") or {}).get("timeout") or 0
+    return (f"\n\n{timeouts} of the {f['compiled'] - f['planned']} contracts that "
+            f"compiled but never reached a plan were stopped by the {limit:.0f}s "
+            f"per-contract wall-clock limit rather than by anything the pipeline decided.")
+
+
 def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
     """The doc's generated blocks, keyed by marker name."""
     det = arms.get("deterministic")
@@ -378,7 +404,7 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
     if det:
         f = det["summary"]["funnel"]
         out["funnel"] = "```\n" + " -> ".join(
-            f"{k} {v}" for k, v in f.items()) + "\n```"
+            f"{k} {v}" for k, v in f.items()) + "\n```" + timeout_note(det)
         rows = ["| class | n | planned | verified | rate |", "|---|---:|---:|---:|---:|"]
         for cls, (n, planned, ver) in sorted(
                 per_class(det).items(), key=lambda kv: (-kv[1][2], kv[0])):
