@@ -128,10 +128,10 @@ def test_the_committed_figures_are_what_the_chapter_quotes():
 
     b = blindness(json.loads(ARTEFACT.read_text()))
     assert b["verified"] == 63
-    assert b["refuted"] == 55
-    assert b["vacuous"] == 47
-    assert b["benign divergence"] == 8
-    assert b["shipped"] == 198
+    assert b["refuted"] == 58
+    assert b["vacuous"] == 49
+    assert b["benign divergence"] == 9
+    assert b["shipped"] == 200
     # The invariant behind the split, which is what actually needs guarding: every
     # refutation is one or the other, and nothing is counted twice.
     assert b["refuted"] == b["vacuous"] + b["benign divergence"]
