@@ -541,6 +541,29 @@ the largest contract in the file, while the pipeline passes Slither's actual fin
 targets the contract under repair. Whatever separates those two is what the pipeline
 loses, and it is no longer the actors' capability.
 
+**Measured, 2026-09-18: it loses very little.** Intersecting the two per contract rather
+than comparing counts:
+
+<!-- BEGIN GENERATED: actor_gap -->
+| | contracts |
+|---|---:|
+| contracts with a blind round *and* a firing standalone actor | 30 |
+| of those, verified anyway — the blind rounds cost nothing | 18 |
+| of those, not verified | 12 |
+| **verified while the validator calls them unexploitable** | **0** |
+<!-- END GENERATED: actor_gap -->
+
+The blind rounds land overwhelmingly on contracts that fail for a different reason. Of the
+twelve that did not verify, every one is dominated by `patcher no-op` -- four, five,
+eleven, nineteen no-op rounds against one or two blind ones -- so the binding constraint
+there is the rule library's coverage, not the actor's reach. The eighteen that verified
+had blind rounds on other functions entirely, which cost nothing at all.
+
+The last row is the one that matters. A contract verified while the validator says no
+actor can exploit it would mean the existential half was discharged against an actor that
+cannot act -- unsound rather than merely pessimistic. It is zero, and
+`tests/test_blindness.py` pins it at zero.
+
 That is worth stating as a process point rather than only a result. The table had been
 edited to match what the fixes were believed to achieve, which is the one thing a results
 table must never be; had it been generated from the start, the re-run would have happened

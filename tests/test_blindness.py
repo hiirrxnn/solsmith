@@ -170,3 +170,41 @@ def test_rounds_are_measured_over_contracts_that_reached_the_loop():
     from results_table import cost
 
     assert cost(_timed((1, 3, 10), (1, 3, 10), (0, 0, 1)))["median_rounds"] == 3
+
+
+# ------------------------------------- the existential half, checked against the actors
+
+def test_nothing_is_verified_that_no_actor_can_exploit():
+    """The one way the CONDITIONAL obligation could be unsound rather than pessimistic.
+
+    A repair counts only if the exploit it closes was demonstrably open, so a contract the
+    pipeline verified while `validate_attackers.py` says no actor can exploit it would mean
+    the existential half was discharged against an actor that cannot act. Every other
+    disagreement between the two measurements is conservative -- a blind actor rejects a
+    correct repair, which costs a result and claims nothing false.
+
+    The two are measured differently on purpose (the validator hand-builds a finding and
+    targets the largest contract in a file; the pipeline passes Slither's findings and
+    targets the contract under repair), so their counts are not expected to agree. This
+    intersection is the part that must.
+    """
+    import json
+    from pathlib import Path as _P
+
+    reach_path = _P(__file__).resolve().parents[1] / "attackers.json"
+    if not (reach_path.exists() and ARTEFACT.exists()):          # pragma: no cover
+        pytest.skip("needs both the corpus arm and the reach measurement")
+
+    from solsmith.eval.provenance import rows_of
+
+    reach = {_P(r["path"]).name: r
+             for r in rows_of(json.loads(reach_path.read_text()))}
+    rows = {_P(r["path"]).name: r
+            for r in rows_of(json.loads(ARTEFACT.read_text()))}
+    blind = {k for k, r in reach.items() if r.get("verdict") == "actor_blind"}
+    verified = {k for k, r in rows.items() if r["stage"] == "verified"}
+    unsound = sorted(verified & blind)
+    assert not unsound, (
+        "these contracts were verified -- meaning an exploit was demonstrated against the "
+        f"original -- while the actor validator reports no actor can exploit them: {unsound}"
+    )

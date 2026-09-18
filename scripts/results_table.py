@@ -395,6 +395,41 @@ def provenance_warning(arms: dict[str, dict | None]) -> str:
         "own when they do.\n")
 
 
+def actor_gap(det: dict | None, reach_rows: list[dict] | None) -> str:
+    """What the pipeline actually loses to actor blindness, as opposed to what it looks like.
+
+    `validate_attackers.py` reaches most of the corpus in isolation while the pipeline
+    still records many rounds undecided for want of an exploitable original, and
+    docs/EXPERIMENTS.md names that gap as the interesting quantity: "whatever separates
+    those two is what the pipeline loses". The two are measured differently -- the script
+    hand-builds a finding and targets the largest contract in the file, the pipeline passes
+    Slither's findings and targets the contract under repair -- so a raw difference of
+    counts answers nothing.
+
+    This intersects them per contract instead. The load-bearing number is the last one: a
+    contract the pipeline verified while the validator says no actor can exploit it would
+    mean the CONDITIONAL obligation was discharged against an actor that cannot act, which
+    is the one way this could be unsound rather than merely pessimistic.
+    """
+    if not det or not reach_rows:
+        return ""
+    reach = {Path(r["path"]).name: r for r in reach_rows}
+    rows = {Path(r["path"]).name: r for r in rows_of(det)}
+    fires = {k for k, r in reach.items() if r.get("verdict") == "actor_fires"}
+    blind = {k for k, r in reach.items() if r.get("verdict") == "actor_blind"}
+    und = {k for k, r in rows.items()
+           if any("actor blind" in x for x in (r.get("reject_reasons") or []))}
+    ver = {k for k, r in rows.items() if r["stage"] == "verified"}
+    both = und & fires
+    return (
+        f"| contracts with a blind round *and* a firing standalone actor | {len(both)} |\n"
+        f"| of those, verified anyway — the blind rounds cost nothing | {len(both & ver)} |\n"
+        f"| of those, not verified | {len(both - ver)} |\n"
+        f"| **verified while the validator calls them unexploitable** | "
+        f"**{len(ver & blind)}** |"
+    )
+
+
 def timeout_note(det: dict) -> str:
     """How much of `compiled -> planned` was a wall-clock limit rather than a decision.
 
@@ -433,6 +468,11 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
     reach = reach_table()
     if reach:
         out["reach"] = reach
+    reach_rows = (rows_of(json.loads(ATTACKERS.read_text()))
+                  if ATTACKERS.exists() else None)
+    gap = actor_gap(det, reach_rows)
+    if gap:
+        out["actor_gap"] = ("| | contracts |\n|---|---:|\n" + gap)
     if det:
         f = det["summary"]["funnel"]
         out["funnel"] = "```\n" + " -> ".join(
@@ -566,7 +606,8 @@ DOCS: dict[Path, tuple[str, ...]] = {
     # EXPERIMENTS.md is a lab notebook and most of its tables are history that should
     # stay as it was recorded. Only the section that calls itself the *current* result is
     # generated; its headline said 41 verified against an artefact reading 48.
-    Path("docs/EXPERIMENTS.md"): ("funnel", "per_class", "overlap", "reach", "arms",
+    Path("docs/EXPERIMENTS.md"): ("funnel", "per_class", "overlap", "reach", "actor_gap",
+                                 "arms",
                                   "rejections"),
     # The most-read file, and the one that had drifted furthest: it quoted reentrancy at
     # 65% against an artefact reading 71%, no-ops at 221 against 199, and "10 to 44"
