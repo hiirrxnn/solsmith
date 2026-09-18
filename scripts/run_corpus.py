@@ -294,6 +294,37 @@ def quota_exhausted(rows: list[dict], threshold: int = 3) -> bool:
     return len(recent) >= threshold
 
 
+def write_artefact(out: Path, run: dict, summary: dict, rows: list[dict], *,
+                   in_progress: bool) -> None:
+    """Write the artefact, atomically, and say whether the run is still going.
+
+    A corpus arm used to be written exactly once, at the end. A run interrupted before
+    that -- killed, crashed, or a session ending under it -- left nothing at all: 123 of
+    143 contracts and several hours of LLM quota evaporated on 2026-09-18 because the
+    process was stopped twenty contracts from the finish. `--resume` cannot help when
+    there is no file to resume from.
+
+    So every completed contract rewrites it. The cost is one `json.dumps` of a few hundred
+    kilobytes against a contract that took tens of seconds to measure.
+
+    Two details that are the whole point:
+
+    **Atomic.** Written to a sibling `.tmp` and renamed, because the failure this exists
+    to survive is the process dying, and dying midway through `write_text` would replace a
+    good checkpoint with a truncated one.
+
+    **`in_progress`.** A checkpoint holding 123 rows is otherwise indistinguishable from a
+    complete run over 123 contracts -- the exact "looks finished and is not" shape that
+    `aborted_quota` was added for. It is true on every checkpoint and false only on the
+    final write, and `results_table.py` refuses to publish while it is set.
+    """
+    payload = {"run": {**run, "in_progress": in_progress},
+               "summary": summary, "rows": rows}
+    tmp = out.with_name(out.name + ".tmp")
+    tmp.write_text(json.dumps(payload, indent=2, default=str))
+    tmp.replace(out)
+
+
 def resumable(out: Path, files: list[Path]) -> tuple[list[dict], list[Path], dict | None]:
     """Rows worth keeping from a previous run, the files still to do, and its provenance.
 
@@ -528,6 +559,39 @@ def main() -> int:
             print(f"resuming {args.out}: {len(rows)} contract(s) kept, "
                   f"{len(files)} to run")
 
+    def make_run() -> dict:
+        """The provenance block, evaluated fresh at every write.
+
+        `stamp()` records `finished_utc`, so building this once up front would stamp every
+        checkpoint -- and the final artefact -- with the moment the run *started*.
+        """
+        return stamp("run_corpus.py", corpus=str(args.corpus), patcher=args.patcher,
+            ablation=args.ablation, jobs=args.jobs, limit=args.limit,
+            timeout=args.timeout,
+            # Recorded whenever a graph was attached, so "was code-layer RAG
+            # live for this run?" is answerable from the artefact instead of
+            # from whoever remembers which database was up that day.
+            **({"code_layer_nodes": code_layer_nodes}
+               if args.graph else {}),
+            **({"resumed_from": {
+                "git_commit": resumed_from.get("git_commit"),
+                "finished_utc": resumed_from.get("finished_utc"),
+                "pipeline_digest": resumed_from.get("pipeline_digest"),
+                # Every state that contributed rows, in order. `resumed_from`
+                # alone holds only the immediately preceding artefact, so a
+                # second resume collapses the pair to "x -> x" and the note it
+                # feeds announces a span while showing none.
+                "pipeline_digest_chain": [
+                    *(((resumed_from.get("resumed_from") or {})
+                       .get("pipeline_digest_chain"))
+                      or [resumed_from.get("pipeline_digest")]),
+                    pipeline_digest(),
+                ] if spans_states else None,
+            },
+                # True only when an operator passed the override, and then it is
+                # the first thing a reader needs to know about this file.
+                "spans_pipeline_states": spans_states}
+               if resumed_from else {}))
     total = len(rows) + len(files)
     print(f"running {len(files)} contracts, {args.jobs} jobs, "
           f"patcher={args.patcher}, ablation={args.ablation}\n")
@@ -551,6 +615,10 @@ def main() -> int:
             # resumed run `[3/15]` beside a 143-contract arm reads as catastrophic loss.
             print(f"  [{len(rows):>3}/{total}] {mark:<10} "
                   f"{Path(row['path']).name[:44]:<44}{extra}")
+
+            # Checkpoint after every contract. The alternative is what this used to do:
+            # write once at the end, and lose the whole run to any interruption.
+            write_artefact(args.out, make_run(), summarise(rows), rows, in_progress=True)
 
             if quota_exhausted(rows):
                 # Abort rather than grind through the remaining contracts producing the
@@ -631,40 +699,7 @@ def main() -> int:
             ve = sum(1 for r in rs if r["accepted"])
             print(f"{label:<28} {len(rs):>4} {pl / len(rs):>7.0%} {ve / len(rs):>8.0%}")
 
-    args.out.write_text(json.dumps({
-        # `resumed_from` keeps a resumed artefact from claiming to be one measurement.
-        # It is assembled across sessions by construction, and the reader is entitled to
-        # know which revision and when -- the digests are checked equal before any merge,
-        # so the rows are comparable, but "comparable" is not "taken together".
-        "run": stamp("run_corpus.py", corpus=str(args.corpus), patcher=args.patcher,
-                     ablation=args.ablation, jobs=args.jobs, limit=args.limit,
-                     timeout=args.timeout,
-                     # Recorded whenever a graph was attached, so "was code-layer RAG
-                     # live for this run?" is answerable from the artefact instead of
-                     # from whoever remembers which database was up that day.
-                     **({"code_layer_nodes": code_layer_nodes}
-                        if args.graph else {}),
-                     **({"resumed_from": {
-                         "git_commit": resumed_from.get("git_commit"),
-                         "finished_utc": resumed_from.get("finished_utc"),
-                         "pipeline_digest": resumed_from.get("pipeline_digest"),
-                         # Every state that contributed rows, in order. `resumed_from`
-                         # alone holds only the immediately preceding artefact, so a
-                         # second resume collapses the pair to "x -> x" and the note it
-                         # feeds announces a span while showing none.
-                         "pipeline_digest_chain": [
-                             *(((resumed_from.get("resumed_from") or {})
-                                .get("pipeline_digest_chain"))
-                               or [resumed_from.get("pipeline_digest")]),
-                             pipeline_digest(),
-                         ] if spans_states else None,
-                     },
-                         # True only when an operator passed the override, and then it is
-                         # the first thing a reader needs to know about this file.
-                         "spans_pipeline_states": spans_states}
-                        if resumed_from else {})),
-        "summary": m, "rows": rows,
-    }, indent=2, default=str))
+    write_artefact(args.out, make_run(), m, rows, in_progress=False)
     print(f"\n{time.time() - t0:.0f}s wall clock, wrote {args.out}")
     return 0
 

@@ -296,3 +296,66 @@ def test_spanning_two_pipelines_is_sticky_across_a_later_resume():
 
     assert merged["run"]["spans_pipeline_states"] is True, (
         "a later resume erased the record that earlier rows came from another pipeline")
+
+
+def test_an_interrupted_run_leaves_a_resumable_checkpoint():
+    """The defect that cost 123 contracts of LLM quota on 2026-09-18.
+
+    The artefact was written exactly once, at the end, so a run killed twenty contracts
+    from the finish left nothing at all -- and `--resume` cannot resume from a file that
+    does not exist. Every completed contract now rewrites it.
+
+    Killed with SIGKILL rather than SIGTERM on purpose: the point is to survive the case
+    where no cleanup handler runs, which is what a session ending under the process looks
+    like.
+    """
+    import json
+    import os
+    import signal
+    import subprocess
+    import tempfile
+    import time
+
+    root = Path(__file__).resolve().parents[1]
+    corpus = root / "corpus" / "smartbugs" / "reentrancy"
+    if not corpus.exists():                                      # pragma: no cover
+        pytest.skip("SmartBugs corpus not present")
+
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d) / "arm.json"
+        proc = subprocess.Popen(
+            [sys.executable, "-u", str(root / "scripts" / "run_corpus.py"),
+             "--corpus", str(corpus), "--limit", "4", "--jobs", "2",
+             "--patcher", "deterministic", "--out", str(out)],
+            cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        deadline = time.time() + 300
+        while time.time() < deadline and not out.exists():
+            time.sleep(2)
+        wrote_early = out.exists()
+        os.kill(proc.pid, signal.SIGKILL)
+        proc.wait(timeout=60)
+
+        assert wrote_early, "nothing was written before the run was killed"
+        payload = json.loads(out.read_text())
+
+    assert payload["rows"], "the checkpoint holds no rows"
+    assert payload["run"]["in_progress"] is True, (
+        "a checkpoint must say so, or it reads as a finished run over fewer contracts")
+
+
+def test_a_checkpoint_is_refused_for_publication():
+    """`in_progress` has to reach the reporting side, or the guard is decoration."""
+    import sys as _sys
+    from pathlib import Path as _P
+
+    _sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "scripts"))
+    import results_table as rt
+
+    done = {"run": {"in_progress": False}, "summary": {},
+            "rows": [{"path": f"{i}.sol"} for i in range(10)]}
+    mid = {"run": {"in_progress": True}, "summary": {},
+           "rows": [{"path": f"{i}.sol"} for i in range(4)]}
+    assert rt.aborted({"deterministic": done, "llm": done}) == []
+    flagged = rt.aborted({"deterministic": done, "llm": mid})
+    assert [n for n, _, _ in flagged] == ["llm"]
+    assert flagged[0][2] == 6

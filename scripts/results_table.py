@@ -72,11 +72,19 @@ def aborted(arms: dict[str, dict | None]) -> list[tuple[str, Path, int]]:
     """
     out: list[tuple[str, Path, int]] = []
     for name, d in arms.items():
-        if not d or not d.get("summary", {}).get("aborted_quota"):
+        if not d:
+            continue
+        # `in_progress` is the same refusal for a different cause. Runs now checkpoint
+        # after every contract so an interruption leaves something resumable, and a
+        # checkpoint holding 123 rows is otherwise indistinguishable from a finished run
+        # over 123 contracts. The flag is cleared only by the final write.
+        if not (d.get("summary", {}).get("aborted_quota")
+                or d.get("run", {}).get("in_progress")):
             continue
         rows = rows_of(d)
         expected = max((len(rows_of(o)) for o in arms.values()
-                        if o and not o.get("summary", {}).get("aborted_quota")),
+                        if o and not (o.get("summary", {}).get("aborted_quota")
+                                      or o.get("run", {}).get("in_progress"))),
                        default=len(rows))
         out.append((name, ARMS[name], max(expected - len(rows), 0)))
     return out
@@ -810,7 +818,10 @@ def main() -> int:
     if partial and args.write:
         print("refusing to write: an arm did not finish.\n", file=sys.stderr)
         for name, path, missing in partial:
-            print(f"  {name} ({path}) aborted on the LLM quota, "
+            why = ("is still running or was interrupted mid-run"
+                   if (arms[name] or {}).get("run", {}).get("in_progress")
+                   else "aborted on the LLM quota")
+            print(f"  {name} ({path}) {why}, "
                   f"{missing} contract(s) short of the other arms", file=sys.stderr)
         print("\nThe artefact says so itself (`summary.aborted_quota`), and publishing a "
               "corpus-wide\nverified count, per-class breakdown and cost-per-repair from "
