@@ -92,3 +92,44 @@ def test_the_readme_headline_comparison_matches_the_artefacts():
         + "\n\nThese are hand-written prose, so `results_table.py --write` does not fix "
           "them. Update the sentence, or re-check the arm."
     )
+
+
+PROVISIONAL = "The attempt ratio is provisional"
+
+
+def test_the_provisional_caveat_matches_whether_the_arms_actually_match():
+    """A hand-written caveat must not outlive the condition it describes.
+
+    The README's headline compares two arms. When they were last measured with different
+    settings -- the rule arm at a 900s per-contract limit, the LLM arm still at 300s -- the
+    cross-arm ratio is not a like-for-like figure, and the paragraph says so. The generated
+    tables get that warning from `provenance_warning`, which disappears on its own; this
+    sentence does not, and would sit there claiming a mismatch long after the arms agreed.
+
+    So the same source decides both. If the arms match and the caveat is still present it
+    is stale; if they do not match and it is missing, the README states a comparison it
+    has no right to. Either way this fails and names which.
+    """
+    import json
+    import sys
+    from pathlib import Path as _P
+
+    sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "scripts"))
+    import results_table as rt
+
+    arms = {name: json.loads(p.read_text()) if p.exists() else None
+            for name, p in rt.ARMS.items()}
+    if not all(arms.values()):                                  # pragma: no cover
+        pytest.skip("both corpus arms are needed to judge this")
+
+    mismatched = bool(rt.provenance_warning(arms))
+    present = PROVISIONAL in (ROOT / "README.md").read_text()
+
+    if mismatched and not present:
+        raise AssertionError(
+            "the arms were measured differently and the README's headline compares them "
+            "anyway:\n" + rt.provenance_warning(arms))
+    if present and not mismatched:
+        raise AssertionError(
+            f"the arms now match, so {PROVISIONAL!r} is stale -- remove that sentence "
+            "from README.md")
