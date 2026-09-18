@@ -370,3 +370,47 @@ def test_the_patcher_is_allowed_to_differ():
 
     assert rt.provenance_warning({"deterministic": arm("deterministic"),
                                   "llm": arm("llm")}) == ""
+
+
+def test_the_prose_guard_watches_the_llm_headline_the_demo_reads_aloud():
+    """`PROSE_CLAIMS` only ever read the deterministic artefact.
+
+    The one sentence in `docs/DEMO.md` that is spoken to an examiner -- "Of N patches a
+    real LLM produced, M changed observable behaviour for honest users" -- quotes the LLM
+    arm, and no pattern covered it. It said 201 and 66 against an artefact holding 307 and
+    77, in the document with the least tolerance for a stale number.
+    """
+    import sys
+    from pathlib import Path as _P
+
+    sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "scripts"))
+    import results_table as rt
+
+    keys = {k for _, k in rt.PROSE_CLAIMS}
+    assert {"llm_attempts", "llm_benign"} <= keys
+
+    det = {"summary": {"funnel": {"verified": 1}, "exploits_closed": 1,
+                       "findings_resolved": 1}}
+    llm = {"rows": [{"rounds": 9, "accepted": 2, "exploits_closed": 0,
+                     "reject_reasons": ["equivalence: benign divergence"] * 3}]}
+    want = rt.headline_figures(det, llm)
+    assert want["llm_attempts"] == 9 and want["llm_benign"] == 3
+
+
+def test_the_reentrancy_class_claim_is_not_mistaken_for_the_corpus_one():
+    """README states the same shape of claim about the 31-contract reentrancy class,
+    where the right answer is a different number. A bare `(\\d+) changed observable
+    behaviour` flagged that correct sentence as drift -- and a guard that cries wolf on a
+    true statement is one somebody switches off."""
+    import re
+    import sys
+    from pathlib import Path as _P
+
+    sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "scripts"))
+    import results_table as rt
+
+    class_scoped = ("of 69 LLM patches on the reentrancy class, **26 changed observable "
+                    "behaviour while still silencing the detector**")
+    for pattern, key in rt.PROSE_CLAIMS:
+        if key == "llm_benign":
+            assert not re.search(pattern, class_scoped), pattern

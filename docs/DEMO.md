@@ -5,43 +5,42 @@ number rather than a claim.
 
 ## Before she arrives
 
-**Start the container, not the native install.** There are two Neo4j
-instances on this machine and only one of them has the code layer:
+**The demo needs no database, no Docker and no API key.** Verified end to end on
+2026-09-18 with nothing but the repo and a Python venv: the browser demo calls
+`optimise()` without a graph store, so the "Retrieved from the knowledge graph" panel is
+served from the on-disk index `.kgindex/`, not from Neo4j. The patcher dropdown already
+defaults to `deterministic (no API key)`.
 
-| | database | holds |
-|---|---|---|
-| `solsmith-neo4j` (Docker, `./.neo4j/data`) | 279 MB | pattern layer **and** the 211,893-node code graph |
-| Homebrew, `/opt/homebrew/var/neo4j` | 1.8 MB | pattern layer only |
-
-They bind the same ports (7474, 7687), so exactly one can run. Verified
-2026-09-14: the native one was up, `graph_report.py` printed `code-layer nodes
-0`, and Act 1's "Retrieved from the knowledge graph" panel has nothing to show
-in that state. Rebuilding the code layer natively is `solsmith index --corpus
-<dir> --neo4j`, which takes hours -- not a demo-morning operation.
-
-```bash
-/opt/homebrew/opt/neo4j/bin/neo4j stop    # free 7474/7687 if it is running
-open -a Docker                            # then wait for the whale to settle
-docker start solsmith-neo4j               # ~40s to accept connections
-```
+Earlier versions of this script opened with a Docker dance — stop the native Neo4j, start
+the container, check the code layer is not zero — on the belief that Act 1's retrieval
+panel needed it. It does not, and that instruction was the single most fragile thing in
+the demo. See the footnote if you want the graph up for questions.
 
 ```bash
 .venv/bin/python -m solsmith.cli serve    # http://127.0.0.1:8000
 ```
 
-**Check the code layer is there before she arrives.** This is the one
-pre-flight check that matters, because the pipeline runs perfectly well
-against a graph with no code layer -- it just retrieves nothing, silently:
+**One pre-flight, and it is worth doing the night before, not the morning of.** Load
+**Staking** and press **Optimise** once. It takes ~100 seconds and warms the Foundry
+build cache, so the live run in front of her is the same length rather than a cold one.
+You are looking for the PIPELINE panel to end on:
 
-```bash
-.venv/bin/python scripts/graph_report.py | tail -20
+```
+done — 2/3 rounds accepted, −88 runtime, +800 deploy, findings 4->3
 ```
 
-`code-layer nodes` must read six figures, not `0`. If it reads 0 you are
-pointed at the wrong instance.
+If that line appears, every part of the demo works. If the page is blank, the tab loaded
+before the server was ready — reload it.
 
-Have a second terminal open at the repo root. Have `docs/EXPERIMENTS.md` open in
-an editor for the follow-up questions.
+Have a second terminal open at the repo root. Have `docs/EXPERIMENTS.md` open in an editor
+for the follow-up questions.
+
+> **Footnote — the graph.** Nothing in the three acts reads Neo4j, but `solsmith analyse
+> --neo4j` and `solsmith retrieve --neo4j` do, so start it if you plan to show those. Two
+> instances bind 7474/7687 and only the Docker one carries the 211k-node code layer:
+> `/opt/homebrew/opt/neo4j/bin/neo4j stop`, then `open -a Docker`, then `docker start
+> solsmith-neo4j` (~40s). `scripts/graph_report.py` must show six figures for `code-layer
+> nodes`; `0` means you are on the native instance.
 
 ---
 
@@ -84,8 +83,8 @@ The argument, in order:
 
 Then the number that makes the case:
 
-> Of 201 patches a real LLM produced, **66 changed observable behaviour for honest
-> users** while still silencing the scanner. A scanner-based tool ships all sixty-six.
+> Of 307 patches a real LLM produced, **77 changed observable behaviour for honest
+> users** while still silencing the scanner. A scanner-based tool ships all seventy-seven.
 
 ## Act 3 — "Does it work at scale?"  (5 min, terminal)
 
@@ -142,10 +141,11 @@ posture and the one to lead with.
 
 | symptom | cause | fix |
 |---|---|---|
-| graph stages fail, or `ServiceUnavailable` | Docker Desktop not running | `open -a Docker`, wait, then `docker start solsmith-neo4j` |
-| ...and the container will not bind its ports | the native Neo4j has them | `/opt/homebrew/opt/neo4j/bin/neo4j stop`, then `docker start solsmith-neo4j` |
-| graph stages run but `function_context` is empty, or `graph_report.py` says `code-layer nodes 0` | you are on the native instance, which has only the pattern layer | stop it and start the container; rebuilding natively is `solsmith index --corpus <dir> --neo4j`, hours |
-| LLM patcher errors | free-tier quota spent | demo with `--patcher deterministic` |
+| the page is blank | the tab loaded before uvicorn was listening | reload it; `curl -s -o /dev/null -w '%{http_code}' 127.0.0.1:8000` should say 200 |
+| Optimise takes far longer than ~100s | something else is using the CPU — a corpus run in another terminal | `pkill -f run_corpus` and re-run; a background arm makes the live demo two to three times slower |
+| LLM patcher errors | free-tier quota spent, and it resets at **Pacific** midnight, not local | leave the dropdown on `deterministic`; it needs no key and produces the same verified result on `Staking` and `Vault` |
+| `ServiceUnavailable` from a `--neo4j` CLI command | no graph running — the three acts never need one | see the graph footnote above |
+| `graph_report.py` says `code-layer nodes 0` | you are on the native instance, which has only the pattern layer | stop it, start the container; rebuilding natively takes hours |
 | a shell script dies on an arm64 wheel | Intel Homebrew bash under Rosetta | scripts re-exec themselves; see `scripts/e2e.sh` |
 
 **Fall back to `--patcher deterministic` for the live demo.** It needs no API key, no

@@ -695,24 +695,41 @@ PROSE_CLAIMS: tuple[tuple[str, str], ...] = (
     (r'"(\d+) of 143"', "verified"),
     (r"\b(\d+) exploits demonstrably closed\b", "exploits_closed"),
     (r"\b(\d+) findings resolved\b", "findings_resolved"),
+    # The LLM arm. Every pattern above reads the deterministic artefact, so the one
+    # sentence in the demo script that is *read aloud* -- "Of N patches a real LLM
+    # produced, M changed observable behaviour for honest users" -- was watched by
+    # nothing. It said 201 and 66 against an artefact holding 307 and 77.
+    (r"Of (\d+) patches a real LLM produced", "llm_attempts"),
+    # Both corpus-wide phrasings, and deliberately not a bare "N changed observable
+    # behaviour": README states the same shape of claim about the 31-contract reentrancy
+    # class, where the right answer is a different number entirely. A guard that cannot
+    # tell the two scopes apart reports a correct sentence as drift, and a guard that
+    # cries wolf gets switched off.
+    (r"(\d+) changed observable behaviour for honest", "llm_benign"),
+    (r"\*\*(\d+) of its \d+ patches changed observable behaviour", "llm_benign"),
 )
 HISTORICAL = "<!-- prose-check: historical -->"
 
 
-def headline_figures(d: dict) -> dict[str, int]:
+def headline_figures(d: dict, llm: dict | None = None) -> dict[str, int]:
     s = d["summary"]
-    return {"verified": s["funnel"]["verified"],
-            "exploits_closed": s["exploits_closed"],
-            "findings_resolved": s["findings_resolved"]}
+    out = {"verified": s["funnel"]["verified"],
+           "exploits_closed": s["exploits_closed"],
+           "findings_resolved": s["findings_resolved"]}
+    if llm:
+        st = arm_stats(llm)
+        out["llm_attempts"] = st["attempts"]
+        out["llm_benign"] = st["buckets"]["equivalence: benign divergence"]
+    return out
 
 
-def prose_drift(d: dict) -> list[tuple[str, int, str, int, int]]:
+def prose_drift(d: dict, llm: dict | None = None) -> list[tuple[str, int, str, int, int]]:
     """Headline numbers stated in prose that disagree with the deterministic artefact.
 
     Returns (doc, line, key, said, should_be). Generated blocks are skipped -- they are
     already checked, and checking them twice would report one drift as two.
     """
-    want = headline_figures(d)
+    want = headline_figures(d, llm)
     out = []
     for path in DOCS:
         if not path.exists():
@@ -731,6 +748,8 @@ def prose_drift(d: dict) -> list[tuple[str, int, str, int, int]]:
                 para = next((text[a:b] for a, b in paras if a <= m.start() < b), "")
                 if HISTORICAL in para:
                     continue
+                if key not in want:        # that arm is not committed in this checkout
+                    continue
                 said = int(m.group(1))
                 if said != want[key]:
                     out.append((str(path), text[:m.start()].count("\n") + 1,
@@ -743,7 +762,7 @@ def write_or_check(arms: dict[str, dict | None], check: bool) -> int:
     stale = 0
     det = arms.get("deterministic")
     if det is not None:
-        for doc, line, key, said, want in prose_drift(det):
+        for doc, line, key, said, want in prose_drift(det, arms.get("llm")):
             stale = 1
             print(f"\n{doc}:{line}: prose says {said} for `{key}`, the artefact says "
                   f"{want}.\n    This one is not in a generated block -- fix the "
