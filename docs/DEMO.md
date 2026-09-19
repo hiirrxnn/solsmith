@@ -281,6 +281,21 @@ posture and the one to lead with.
 
 ---
 
+## One thing deliberately left undone
+
+`scripts/e2e.sh` reports `priors: mirror in sync` as **failed**, and that is correct rather
+than broken. The graph has learned from its own verified runs and now holds more evidence
+than the portable `.ess-priors.json` — `gas.storage_to_memory_cache` at 9 measured
+instances against the file's 3. That is drift through ordinary use, which is exactly what
+the check is for.
+
+It was not synced before the demo on purpose. `.ess-priors.json` feeds pattern ranking, so
+changing it is changing a measurement input, and the Vault run was verified against the
+current values. Sync it *after* the demo, with `python scripts/sync_priors.py`, and
+re-measure the arms alongside.
+
+`scripts/demo_preflight.sh` does not check this, so the demo pre-flight stays clean.
+
 ## If something breaks
 
 **Check the machine is idle before she arrives.** `uptime` — the first load figure should
