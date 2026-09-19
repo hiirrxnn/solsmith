@@ -45,7 +45,16 @@ class OptimiseRequest(BaseModel):
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(STATIC / "index.html")
+    # Never cached. The page is a single file that carries all the markup *and* all the
+    # JavaScript, so a stale copy silently runs old front-end code against a current
+    # server: the "knowledge graph connected" line was added, served correctly, and did
+    # not appear in the browser twice, because the tab was still running yesterday's
+    # script. Nothing errors -- an event with no `case` is simply dropped -- so the only
+    # symptom is a panel that quietly says less than it should, in a demo.
+    return FileResponse(STATIC / "index.html", headers={
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+        "Pragma": "no-cache",
+    })
 
 
 @app.get("/api/examples")

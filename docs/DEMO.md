@@ -1,7 +1,15 @@
 # Demo script
 
-Fifteen minutes, three acts. Each act answers one question, and each ends on a
-number rather than a claim.
+Eighteen minutes, four acts. Each answers one question and ends on a number rather than a
+claim. Act 0 is the one to drop if you are running short — Act 1 demonstrates the graph
+working, so the others still stand without it.
+
+| | question | where | mins |
+|---|---|---|---|
+| Act 0 | "you built a knowledge graph — show me" | terminal + Neo4j Browser | 3 |
+| Act 1 | "what does it do?" | browser, LLM + Vault | 5 |
+| Act 2 | "why should I believe the fix is real?" | talking | 5 |
+| Act 3 | "does it work at scale?" | terminal | 5 |
 
 ## Before she arrives
 
@@ -44,6 +52,81 @@ for the follow-up questions.
 > `/opt/homebrew/opt/neo4j/bin/neo4j stop`, then `open -a Docker`, then `docker start
 > solsmith-neo4j` (~40s). `scripts/graph_report.py` must show six figures for `code-layer
 > nodes`; `0` means you are on the native instance.
+
+---
+
+## Act 0 — "You built a knowledge graph. Show me."  (3 min, terminal + browser)
+
+Act 1 shows what the graph *does*. This shows that it exists. Skip it only if you are
+short on time — it is the segment that answers "is this a real graph or a lookup table".
+
+**1. The scale, in one command.**
+
+```bash
+.venv/bin/python scripts/graph_report.py
+```
+
+> 211,893 code-layer nodes — 97,013 functions, 81,506 state variables, 21,562 contracts,
+> 11,812 modifiers — and 428,904 edges across DECLARES, READS, WRITES, CALLS, GUARDED_BY,
+> INHERITS, OWNS. Built by static analysis over Etherscan and SmartBugs, not hand-written.
+
+**2. The graph itself, in Neo4j Browser** — <http://localhost:7474> (user `neo4j`,
+password from `.env`). This is the bit that lands: it is a real database, not a diagram.
+
+*The reasoning layer — paste this first:*
+
+```cypher
+MATCH p=(:Pattern)-[]->() RETURN p
+```
+
+Sixteen patterns and 43 edges. Point at one edge in particular:
+
+> `vuln.cei_reorder` —CONFLICTS_WITH→ `gas.storage_to_memory_cache`
+
+That is the whole thesis in one relationship. The security repair wants to move the
+external call *after* the state writes; the gas rewrite wants to hoist a repeated read
+*before* it. Applying both naively breaks the contract, and the planner resolves it as a
+maximum-weight independent set over exactly these edges. Also visible: `ENABLES`
+(`access_control_modifier` → `bitmap_role_packing`), `ESTABLISHES`, `MAY_VIOLATE`.
+
+*The code layer — then this:*
+
+```cypher
+MATCH p=(c:Contract {name:'CLRSToken'})-[:DECLARES|OWNS]->() RETURN p LIMIT 40
+```
+
+A real deployed token, its functions and its storage. Swap the name for anything; there
+are 21,562 of them.
+
+*If she asks "how do you know a function is guarded?":*
+
+```cypher
+MATCH p=(f:Function)-[:GUARDED_BY]->(:Modifier) WHERE f.n_external_calls > 0 RETURN p LIMIT 25
+```
+
+29,539 `GUARDED_BY` edges. This is where `unprotected_state_mutation` comes from — the
+preconditions are read off the graph, not guessed.
+
+**3. The optimisation is a real objective, not a rule list.**
+
+```bash
+.venv/bin/python -m solsmith.cli frontier fixtures/Vault.sol --steps 5
+```
+
+Watch `Vault.withdraw()` as α moves from 0 to 1: at α=1.0 the plan **drops**
+`access_control_modifier` and keeps only `cei_reorder`. The planner is trading security
+against gas under one objective function, and you can see the plan change. GasAgent has no
+security term and SCPatcher has no gas term, so neither can produce that row.
+
+**4. Retrieval is graph-weighted, not nearest-neighbour.**
+
+```bash
+.venv/bin/python -m solsmith.cli retrieve fixtures/Vault.sol --index .kgindex --neo4j
+```
+
+Look at the `d=… → …` column on `Vault.ratio()`: `SafeMath.mul` moves from 1.004 to
+**0.148** because the graph has seen that construction 890 times. Vector similarity
+proposes; graph frequency decides.
 
 ---
 
