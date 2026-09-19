@@ -28,6 +28,17 @@ the demo. See the footnote if you want the graph up for questions.
 .venv/bin/python -m solsmith.cli serve    # http://127.0.0.1:8000
 ```
 
+**Then check everything in one command:**
+
+```bash
+bash scripts/demo_preflight.sh
+```
+
+Fifteen checks — Docker, the graph and its code layer, the Neo4j browser, the server, the
+front end being uncacheable, LLM quota, the backup dump, every Act 0 and Act 3 command, and
+the machine's load. It prints the failing command's own output, so a red line tells you
+what to do rather than only that something is wrong.
+
 **One pre-flight, and it is worth doing the night before, not the morning of.** Set the
 patcher to **LLM**, load **Vault**, press **Optimise** once. It warms the Foundry build
 cache so the live run is the same length rather than a cold one, and it confirms the key
@@ -70,8 +81,32 @@ short on time — it is the segment that answers "is this a real graph or a look
 > 11,812 modifiers — and 428,904 edges across DECLARES, READS, WRITES, CALLS, GUARDED_BY,
 > INHERITS, OWNS. Built by static analysis over Etherscan and SmartBugs, not hand-written.
 
-**2. The graph itself, in Neo4j Browser** — <http://localhost:7474> (user `neo4j`,
-password from `.env`). This is the bit that lands: it is a real database, not a diagram.
+**2. A guided tour, no login required.**
+
+```bash
+.venv/bin/python scripts/graph_tour.py
+```
+
+Five sections, each printing the Cypher that produced it before the rows, so she can see
+the query and the answer together:
+
+- **scale** — every label and relationship type with its count, read live
+- **the reasoning layer** — `CONFLICTS_WITH`, `ENABLES`, `MAY_VIOLATE` laid out; this is
+  the input to the planner's maximum-weight independent set
+- **the code layer** — `EtheramaCore`, a real Etherscan contract, with
+  `getUserReward` making **9 external calls and carrying no guard**. That is the shape the
+  whole system exists to find, in a contract nobody curated
+- **where a precondition comes from** — `unprotected_state_mutation` shown as the Cypher
+  that computes it, against 29,539 `GUARDED_BY` edges. Not a guess, a query
+- **what the graph has learned** — `EVIDENCE_FOR` instances from this system's own
+  verified runs, with mean measured gas per pattern
+
+Prefer this to the browser when she is watching. It needs no password, cannot fail to
+connect mid-sentence, and shows the query rather than just the picture.
+
+**3. The graph itself, in Neo4j Browser** — <http://localhost:7474>, optional, and worth
+it for one screen. **Log in before she arrives** (user `neo4j`, password from `.env`);
+fumbling a login live is the one avoidable stumble here. Then:
 
 *The reasoning layer — paste this first:*
 
@@ -107,7 +142,7 @@ MATCH p=(f:Function)-[:GUARDED_BY]->(:Modifier) WHERE f.n_external_calls > 0 RET
 29,539 `GUARDED_BY` edges. This is where `unprotected_state_mutation` comes from — the
 preconditions are read off the graph, not guessed.
 
-**3. The optimisation is a real objective, not a rule list.**
+**4. The optimisation is a real objective, not a rule list.**
 
 ```bash
 .venv/bin/python -m solsmith.cli frontier fixtures/Vault.sol --steps 5
@@ -118,7 +153,7 @@ Watch `Vault.withdraw()` as α moves from 0 to 1: at α=1.0 the plan **drops**
 against gas under one objective function, and you can see the plan change. GasAgent has no
 security term and SCPatcher has no gas term, so neither can produce that row.
 
-**4. Retrieval is graph-weighted, not nearest-neighbour.**
+**5. Retrieval is graph-weighted, not nearest-neighbour.**
 
 ```bash
 .venv/bin/python -m solsmith.cli retrieve fixtures/Vault.sol --index .kgindex --neo4j
@@ -243,8 +278,17 @@ posture and the one to lead with.
 
 ## If something breaks
 
+**Check the machine is idle before she arrives.** `uptime` — the first load figure should
+be under about 5. Act 1 takes **~77 seconds** on a quiet machine and **585 seconds** on a
+busy one; the same run, measured both ways on the same day. Spotlight indexing, a Docker
+cold start and a test suite together were enough to do that. If load is high, wait, or
+close things, or say up front that it will take a couple of minutes.
+
 | symptom | cause | fix |
 |---|---|---|
+| Act 1 takes minutes instead of ~77s | machine load, almost always | `uptime`; Spotlight or a background corpus run is the usual culprit |
+| `docker ps` hangs and never returns | Docker Desktop's backend is wedged — seen after a rapid stop/start under heavy load | `pkill -9 -f "Docker Desktop"; pkill -9 -f com.docker.backend; open -a Docker`, then `docker start solsmith-neo4j`. It came back in seconds |
+| the graph is gone entirely | container or volume lost | restore from the dump: `.neo4j/backup/neo4j-*.dump`, 112 MB, via `neo4j-admin database load neo4j --from-path=.neo4j/backup --overwrite-destination=true` |
 | the page is blank | the tab loaded before uvicorn was listening | reload it; `curl -s -o /dev/null -w '%{http_code}' 127.0.0.1:8000` should say 200 |
 | Optimise takes far longer than ~100s | something else is using the CPU — a corpus run in another terminal | `pkill -f run_corpus` and re-run; a background arm makes the live demo two to three times slower |
 | LLM patcher errors | free-tier quota spent, and it resets at **Pacific** midnight, not local | leave the dropdown on `deterministic`; it needs no key and produces the same verified result on `Staking` and `Vault` |

@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Everything the demo depends on, checked in one command.
+#
+# Written after a full end-to-end rehearsal found three things that a "looks fine" glance
+# would have missed: a browser serving a cached front end, a graph that was up but never
+# connected to, and an Act 1 that took 585s instead of 77s because the machine was busy.
+# Re-exec natively if we landed under Rosetta. `scripts/e2e.sh` has carried this guard
+# for a while and this script was written without it -- so its first full run reported the
+# LLM key dead, slither missing and numpy broken, none of which was true. On an Apple
+# Silicon Mac with an Intel Homebrew, /usr/local/bin/bash is x86_64-only and shadows
+# Apple's universal /bin/bash; every universal2 child inherits x86_64, and .venv/bin/python
+# then cannot load the arm64 wheels it was installed with.
+if [ "$(uname -s)" = "Darwin" ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null)" = "1" ]; then
+  exec arch -arm64 /bin/bash "$0" "$@"
+fi
+
+cd "$(dirname "$0")/.." || exit 1
+PY=.venv/bin/python
+# Slither shells out to `solc` by name, so the venv's bin must be on PATH.
+export PATH="$PWD/.venv/bin:$PATH"
+pass=0; fail=0; warn=0
+chk() {
+  local out
+  if out=$(eval "$2" 2>&1); then printf '  \033[32mPASS\033[0m  %s\n' "$1"; pass=$((pass+1))
+  else
+    printf '  \033[31mFAIL\033[0m  %s\n' "$1"; fail=$((fail+1))
+    # The last lines of the failure, indented. A pre-flight that says only "FAIL" makes
+    # you re-run the command by hand to learn anything, which is the moment you least
+    # want to be improvising.
+    printf '        %s\n' "$(printf '%s' "$out" | tail -3)"
+  fi
+}
+
+echo "── services ──"
+chk "docker daemon"           "docker info"
+chk "graph container running" "docker ps --filter name=solsmith-neo4j --filter status=running -q | grep -q ."
+chk "graph has the code layer" "$PY -c \"from solsmith.kg.store import GraphStore; s=GraphStore(); n,_=s.counts(); assert sum(n.values())>200000; s.close()\""
+chk "neo4j browser"           "curl -sf -o /dev/null http://localhost:7474"
+chk "demo server"             "curl -sf -o /dev/null http://127.0.0.1:8000/"
+# GET, not HEAD: FastAPI does not put custom headers on a HEAD response, so `curl -I`
+# reports this as missing when it is present. That false failure cost a real diagnosis.
+chk "front end is uncacheable" "curl -s -D- -o /dev/null http://127.0.0.1:8000/ | grep -qi no-store"
+chk "LLM quota alive"         "$PY -c \"import openai;from solsmith.config import CONFIG;openai.OpenAI(api_key=CONFIG.llm.api_key,base_url=CONFIG.llm.base_url).chat.completions.create(model=CONFIG.llm.model,max_tokens=5,messages=[{'role':'user','content':'ok'}])\""
+chk "graph backup on disk"    "ls .neo4j/backup/neo4j-*.dump"
+
+echo "── act 0 commands ──"
+chk "graph_report.py"         "$PY scripts/graph_report.py"
+chk "graph_tour.py"           "$PY scripts/graph_tour.py"
+chk "tour shows the conflict" "$PY scripts/graph_tour.py 2>/dev/null | grep -q vuln.cei_reorder"
+chk "frontier"                "$PY -m solsmith.cli frontier fixtures/Vault.sol --steps 5"
+chk "retrieve --neo4j"        "$PY -m solsmith.cli retrieve fixtures/Vault.sol --index .kgindex --neo4j"
+
+echo "── act 3 commands ──"
+chk "funnel"                  "$PY -c \"import json;json.load(open('rq1-smartbugs-deterministic.json'))['summary']['funnel']\""
+chk "rq4 table"               "grep -A2 shipped rq4/rq4-table.md"
+
+echo "── machine ──"
+# macOS prints "load averages: 5.81 4.39 3.95" -- space separated, no commas, so a
+# `cut -d,` here silently returns all three glued together and every comparison is wrong.
+load=$(uptime | sed 's/.*averages*: //' | awk '{print $1}' | tr -d ',')
+if awk "BEGIN{exit !($load < 5)}"; then
+  printf '  \033[32mPASS\033[0m  load is %s (Act 1 ~77s)\n' "$load"; pass=$((pass+1))
+else
+  printf '  \033[33mWARN\033[0m  load is %s — Act 1 can take minutes; wait or close things\n' "$load"; warn=$((warn+1))
+fi
+
+echo
+printf '  %d passed, %d failed, %d warning\n' "$pass" "$fail" "$warn"
+[ "$fail" -eq 0 ]

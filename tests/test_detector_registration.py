@@ -76,3 +76,34 @@ def test_the_detector_count_has_not_dropped():
         f"slither exposes {n} detectors, down from {KNOWN_GOOD}. Findings will fall and "
         f"the funnel will not say why -- identify what was removed before lowering this."
     )
+
+
+# ------------------------------------------------------------------ the demo's graph tour
+
+def test_the_graph_tour_runs_against_a_live_graph():
+    """`scripts/graph_tour.py` is read out in front of an examiner, so it must not be the
+    thing that discovers the database moved.
+
+    Skips when no graph is reachable -- that is the ordinary state on a machine without
+    Docker up, and failing there would make the suite red for a reason unrelated to the
+    code. What it will not do is pass quietly when the graph is present and the queries
+    are wrong.
+    """
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parents[1]
+    try:
+        from solsmith.kg.store import GraphStore
+
+        GraphStore().close()
+    except Exception:                                           # pragma: no cover
+        pytest.skip("no reachable Neo4j")
+
+    proc = subprocess.run([sys.executable, str(root / "scripts" / "graph_tour.py")],
+                          capture_output=True, text=True, cwd=root, check=False)
+    assert proc.returncode == 0, proc.stderr[-500:]
+    for heading in ("scale", "reasoning layer", "code layer", "precondition", "learned"):
+        assert heading in proc.stdout, f"section missing: {heading}"
+    # The edge the thesis turns on must actually be in the output.
+    assert "vuln.cei_reorder" in proc.stdout and "conflicts with" in proc.stdout
