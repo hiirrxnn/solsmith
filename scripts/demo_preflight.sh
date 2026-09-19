@@ -62,7 +62,7 @@ chk "rq4 table"               "grep -A2 shipped rq4/rq4-table.md"
 
 echo "── machine ──"
 if awk "BEGIN{exit !($load < 5)}"; then
-  printf '  \033[32mPASS\033[0m  load was %s before this ran (Act 1 ~77s)\n' "$load"; pass=$((pass+1))
+  printf '  \033[32mPASS\033[0m  load was %s before this ran (Act 1 ~59s)\n' "$load"; pass=$((pass+1))
 else
   printf '  \033[33mWARN\033[0m  load is %s — Act 1 can take minutes; wait or close things\n' "$load"; warn=$((warn+1))
 fi
