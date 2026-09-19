@@ -34,7 +34,7 @@ the demo. See the footnote if you want the graph up for questions.
 bash scripts/demo_preflight.sh
 ```
 
-Fifteen checks — Docker, the graph and its code layer, the Neo4j browser, the server, the
+Thirteen checks — the graph and its code layer, the Neo4j browser, the server, the
 front end being uncacheable, LLM quota, the backup dump, every Act 0 and Act 3 command, and
 the machine's load. It prints the failing command's own output, so a red line tells you
 what to do rather than only that something is wrong.
@@ -57,12 +57,17 @@ it caches `index.html` and that is how the graph line came to be missing once.
 Have a second terminal open at the repo root. Have `docs/EXPERIMENTS.md` open in an editor
 for the follow-up questions.
 
-> **Footnote — the graph.** Nothing in the three acts reads Neo4j, but `solsmith analyse
-> --neo4j` and `solsmith retrieve --neo4j` do, so start it if you plan to show those. Two
-> instances bind 7474/7687 and only the Docker one carries the 211k-node code layer:
-> `/opt/homebrew/opt/neo4j/bin/neo4j stop`, then `open -a Docker`, then `docker start
-> solsmith-neo4j` (~40s). `scripts/graph_report.py` must show six figures for `code-layer
-> nodes`; `0` means you are on the native instance.
+> **Footnote — the graph.** It runs natively now and starts with the machine:
+> `/opt/homebrew/opt/neo4j/bin/neo4j start` (~35s to accept connections), browser at
+> <http://localhost:7474>, user `neo4j`, password from `.env`. It holds the full
+> 211,893-node code layer.
+>
+> It used to live in Docker. Docker Desktop's VM burned roughly **three cores at idle** to
+> serve a container using 2.4%, which is most of why one Act 1 run took 585 seconds; its
+> daemon also wedged for thirty minutes after a stop/start under that load. The database
+> was dumped and loaded into the native instance on 2026-09-20 — same 211,957 nodes,
+> 428,968 edges — and Act 1 went from 77s to **59s**. Docker is no longer used or needed.
+> The container and its volume are still there if you ever want them back.
 
 ---
 
@@ -279,16 +284,16 @@ posture and the one to lead with.
 ## If something breaks
 
 **Check the machine is idle before she arrives.** `uptime` — the first load figure should
-be under about 5. Act 1 takes **~77 seconds** on a quiet machine and **585 seconds** on a
-busy one; the same run, measured both ways on the same day. Spotlight indexing, a Docker
-cold start and a test suite together were enough to do that. If load is high, wait, or
-close things, or say up front that it will take a couple of minutes.
+be under about 5. Act 1 takes **~59 seconds** on a quiet machine and **585 seconds** on a
+busy one; the same run, measured both ways. Spotlight indexing and a test suite are enough
+to do that. If load is high, wait or close things, or say up front that it will take a
+couple of minutes.
 
 | symptom | cause | fix |
 |---|---|---|
-| Act 1 takes minutes instead of ~77s | machine load, almost always | `uptime`; Spotlight or a background corpus run is the usual culprit |
-| `docker ps` hangs and never returns | Docker Desktop's backend is wedged — seen after a rapid stop/start under heavy load | `pkill -9 -f "Docker Desktop"; pkill -9 -f com.docker.backend; open -a Docker`, then `docker start solsmith-neo4j`. It came back in seconds |
-| the graph is gone entirely | container or volume lost | restore from the dump: `.neo4j/backup/neo4j-*.dump`, 112 MB, via `neo4j-admin database load neo4j --from-path=.neo4j/backup --overwrite-destination=true` |
+| Act 1 takes minutes instead of ~59s | machine load, almost always | `uptime`; Spotlight is the usual culprit. Do not start Docker — it costs ~3 cores at idle |
+| "no knowledge graph reachable" in the panel | native Neo4j is not running | `/opt/homebrew/opt/neo4j/bin/neo4j start`, wait ~35s |
+| the graph is gone entirely | data directory lost | `cp .neo4j/backup/neo4j-*.dump /tmp/loadsrc/neo4j.dump`, then `neo4j-admin database load neo4j --from-path=/tmp/loadsrc`. Takes about six seconds |
 | the page is blank | the tab loaded before uvicorn was listening | reload it; `curl -s -o /dev/null -w '%{http_code}' 127.0.0.1:8000` should say 200 |
 | Optimise takes far longer than ~100s | something else is using the CPU — a corpus run in another terminal | `pkill -f run_corpus` and re-run; a background arm makes the live demo two to three times slower |
 | LLM patcher errors | free-tier quota spent, and it resets at **Pacific** midnight, not local | leave the dropdown on `deterministic`; it needs no key and produces the same verified result on `Staking` and `Vault` |

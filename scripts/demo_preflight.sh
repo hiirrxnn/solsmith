@@ -19,6 +19,10 @@ PY=.venv/bin/python
 # Slither shells out to `solc` by name, so the venv's bin must be on PATH.
 export PATH="$PWD/.venv/bin:$PATH"
 pass=0; fail=0; warn=0
+# Sampled before this script does anything. Measured at the end it reports the load *this
+# script just created* -- graph_tour twice, frontier and retrieve are not cheap -- so it
+# warned on every run regardless of the machine, which is how a warning gets ignored.
+load=$(uptime | sed 's/.*averages*: //' | awk '{print $1}' | tr -d ',')
 chk() {
   local out
   if out=$(eval "$2" 2>&1); then printf '  \033[32mPASS\033[0m  %s\n' "$1"; pass=$((pass+1))
@@ -32,9 +36,11 @@ chk() {
 }
 
 echo "── services ──"
-chk "docker daemon"           "docker info"
-chk "graph container running" "docker ps --filter name=solsmith-neo4j --filter status=running -q | grep -q ."
-chk "graph has the code layer" "$PY -c \"from solsmith.kg.store import GraphStore; s=GraphStore(); n,_=s.counts(); assert sum(n.values())>200000; s.close()\""
+# No Docker check. The graph used to live in a container and Docker Desktop's VM burned
+# ~3 cores at idle to serve a container using 2.4% -- which is what turned a 77s Act 1 into
+# a 585s one. The same database now runs natively, so what matters is that *a* graph is up
+# with its code layer, not how it is hosted.
+chk "graph up with code layer" "$PY -c \"from solsmith.kg.store import GraphStore; s=GraphStore(); n,_=s.counts(); assert sum(n.get(k,0) for k in ('Contract','Function','StateVar','Modifier'))>200000; s.close()\""
 chk "neo4j browser"           "curl -sf -o /dev/null http://localhost:7474"
 chk "demo server"             "curl -sf -o /dev/null http://127.0.0.1:8000/"
 # GET, not HEAD: FastAPI does not put custom headers on a HEAD response, so `curl -I`
@@ -55,11 +61,8 @@ chk "funnel"                  "$PY -c \"import json;json.load(open('rq1-smartbug
 chk "rq4 table"               "grep -A2 shipped rq4/rq4-table.md"
 
 echo "── machine ──"
-# macOS prints "load averages: 5.81 4.39 3.95" -- space separated, no commas, so a
-# `cut -d,` here silently returns all three glued together and every comparison is wrong.
-load=$(uptime | sed 's/.*averages*: //' | awk '{print $1}' | tr -d ',')
 if awk "BEGIN{exit !($load < 5)}"; then
-  printf '  \033[32mPASS\033[0m  load is %s (Act 1 ~77s)\n' "$load"; pass=$((pass+1))
+  printf '  \033[32mPASS\033[0m  load was %s before this ran (Act 1 ~77s)\n' "$load"; pass=$((pass+1))
 else
   printf '  \033[33mWARN\033[0m  load is %s — Act 1 can take minutes; wait or close things\n' "$load"; warn=$((warn+1))
 fi
