@@ -286,8 +286,17 @@ function diffView(a, b) {
 
 function handle(d) {
   switch (d.stage) {
-    case 'scaffold':
+    case 'graph':
+      // Which knowledge graph answered, if any. The panel below fills either way -- from
+      // Neo4j when it is reachable and from the on-disk index when it is not -- so
+      // without this line the two are indistinguishable on screen, and they are not the
+      // same claim about the system.
       stages.innerHTML = '';
+      stage(d.connected
+        ? `knowledge graph connected — <b>${d.code_layer_nodes.toLocaleString()}</b> code-layer nodes of <b>${d.nodes.toLocaleString()}</b>`
+        : `no knowledge graph reachable — retrieval falls back to the local index <span class="s">(${esc(d.detail || '')})</span>`);
+      break;
+    case 'scaffold':
       stage(`scaffolded a Foundry project for <b>${esc(d.contract)}</b>`); break;
     case 'baseline':
       stage(`baseline measured — deploy <b>${d.deploy_gas ?? 'n/a'}</b>, <b>${d.findings}</b> findings` +

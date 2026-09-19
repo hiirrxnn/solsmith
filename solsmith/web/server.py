@@ -63,6 +63,36 @@ def examples() -> dict:
     return {"examples": out}
 
 
+def open_graph(emit) -> object | None:
+    """The knowledge graph, when one is reachable, and `None` when it is not.
+
+    The demo ran without this for its whole life: `optimise` was called with no `store`,
+    so retrieval fell back to the on-disk `.kgindex` and three graph-gated mechanisms were
+    silently inert -- measured ESS evidence from `Instance` nodes, the contextual
+    blacklist, and the code-layer context that turns a retrieved exemplar from a bare
+    function body into one carrying its guards and state. The panel still filled, which is
+    exactly why nobody noticed.
+
+    Degrades rather than fails. A missing database is the normal state on a laptop and
+    must not turn a working demo into a stack trace -- but it is *announced*, because the
+    difference between "retrieved from the knowledge graph" and "retrieved from a local
+    index" is the difference between two different claims about the system.
+    """
+    try:
+        from ..kg.store import GraphStore
+
+        store = GraphStore()
+        nodes, _ = store.counts()
+        code = sum(nodes.get(k, 0) for k in ("Contract", "Function", "StateVar", "Modifier"))
+        emit({"stage": "graph", "connected": True, "code_layer_nodes": code,
+              "nodes": sum(nodes.values())})
+        return store
+    except Exception as exc:                              # noqa: BLE001
+        emit({"stage": "graph", "connected": False,
+              "detail": f"{type(exc).__name__}: {exc}"[:200]})
+        return None
+
+
 @app.post("/api/optimise")
 def run(req: OptimiseRequest) -> StreamingResponse:
     events: queue.Queue = queue.Queue()
@@ -71,11 +101,12 @@ def run(req: OptimiseRequest) -> StreamingResponse:
         tmp = Path(tempfile.mkdtemp(prefix="solsmith-web-"))
         target = tmp / "Input.sol"
         target.write_text(req.source)
+        store = open_graph(events.put)
         try:
             report = optimise(
                 target, patcher_kind=req.patcher, alpha=req.alpha, beta=req.beta,
                 index_path=Path(".kgindex"), priors_path=Path(".ess-priors.json"),
-                on_event=events.put,
+                store=store, on_event=events.put,
             )
             events.put({"stage": "report", "report": {
                 **{k: v for k, v in asdict(report).items() if k != "rounds"},
@@ -93,6 +124,8 @@ def run(req: OptimiseRequest) -> StreamingResponse:
             # single most common thing a user hits, and it is useful information.
             events.put({"stage": "error", "message": f"{type(exc).__name__}: {exc}"})
         finally:
+            if store is not None:
+                store.close()
             events.put(None)
 
     threading.Thread(target=work, daemon=True).start()

@@ -20,17 +20,20 @@ the demo. See the footnote if you want the graph up for questions.
 .venv/bin/python -m solsmith.cli serve    # http://127.0.0.1:8000
 ```
 
-**One pre-flight, and it is worth doing the night before, not the morning of.** Load
-**Staking** and press **Optimise** once. It takes ~100 seconds and warms the Foundry
-build cache, so the live run in front of her is the same length rather than a cold one.
-You are looking for the PIPELINE panel to end on:
+**One pre-flight, and it is worth doing the night before, not the morning of.** Set the
+patcher to **LLM**, load **Vault**, press **Optimise** once. It warms the Foundry build
+cache so the live run is the same length rather than a cold one, and it confirms the key
+has quota. You are looking for two things:
 
 ```
-done — 2/3 rounds accepted, −88 runtime, +800 deploy, findings 4->3
+knowledge graph connected — 211,893 code-layer nodes of 211,941     <- first line
+done — 2/4 rounds accepted, ... findings 5->3                       <- last line
 ```
 
-If that line appears, every part of the demo works. If the page is blank, the tab loaded
-before the server was ready — reload it.
+If both appear, every part of the demo works. If the first line says *no knowledge graph
+reachable*, the container is down — see the footnote. If the page is blank, the tab loaded
+before the server was ready; reload it. If the browser shows an old layout, hard-reload —
+it caches `index.html` and that is how the graph line came to be missing once.
 
 Have a second terminal open at the repo root. Have `docs/EXPERIMENTS.md` open in an editor
 for the follow-up questions.
@@ -46,24 +49,42 @@ for the follow-up questions.
 
 ## Act 1 — "What does it do?"  (5 min, the browser)
 
-Load **Staking** from the dropdown and press **Optimise**. Talk over the ~90s.
+Set the patcher to **LLM**, load **Vault**, press **Optimise**. ~2.5 minutes; talk over it.
 
-The contract is built so the two rewrites genuinely interfere: `claim()` is both a
-storage-caching candidate *and* a CEI violation, and applying both naively breaks an
-event. Say that before it finishes, so the result lands.
+Measured over five runs at temperature 0, the *verdicts* are stable and the *gas number is
+not* — say the shape out loud, never a specific saving:
+
+| | |
+|---|---|
+| `Vault.withdraw()` | **ACCEPTED**, CONDITIONAL, `T2_FUZZ`, exploit closed |
+| `Vault.ratio(uint256)` | **ACCEPTED**, STRICT, `T3_SYMBOLIC` |
+| `Vault.deposit()` | rejected — no actor could rob the original, so *undecided*, never *fixed* |
+| `Vault <contract scope>` | rejected — `benign_equiv=False`, the model changed honest behaviour |
+| summary | `2/4 rounds accepted, findings 5->3` |
+
+Runtime gas came back −5731 twice and −188 once, because the model picks a different
+caching strategy each time. Quote "it found a real saving", not a figure.
 
 Point at, in order:
 
-1. **PIPELINE** — it scaffolds a real Foundry project, measures a real gas baseline,
-   runs Slither. Nothing is simulated.
-2. **The plan, and the exclusions.** Every pattern it *didn't* apply is listed with the
-   precondition that failed. This is the knowledge graph reasoning, visible.
-3. **Retrieved from the knowledge graph** — real functions from real Etherscan
-   contracts, with a trust score from how often that construction appears across the
-   corpus.
-4. **The verdict.** `claim()` accepts as CONDITIONAL with **exploit-closed** at
-   `T2_FUZZ`; `shareOf()` accepts as STRICT at `T3_SYMBOLIC` for -88 gas.
-5. **VERIFIED DIFF** — and the word *verified* is the point of act 2.
+1. **knowledge graph connected — 211,893 code-layer nodes.** First line in the panel. The
+   retrieval below is served from Neo4j, not from a local file.
+2. **PIPELINE** — a real Foundry project, a real gas baseline, real Slither findings.
+   Nothing is simulated.
+3. **The plan, and the exclusions.** Every pattern it did *not* apply, with the
+   precondition that failed. This is the graph reasoning, visible.
+4. **Retrieved from the knowledge graph** — real functions from real Etherscan contracts,
+   with a trust score from how often that construction appears across the corpus.
+5. **`withdraw()` accepted with exploit closed**, and **`ratio()` accepted at the symbolic
+   tier**. Those two are the thesis's two objectives, met on one contract in one run.
+6. **The contract-scope rejection.** This is the one to linger on: the model wrote a patch
+   that compiles and satisfies Slither, and the oracle refused it because honest users
+   would have seen a difference. A scanner-based tool ships that patch. Act 2 is why.
+
+**If you have two minutes spare, run Staking on LLM afterwards.** It rejects `claim()` for
+the same reason — `benign_equiv=False`, five runs out of five — and lands on
+`1/3 accepted, findings 4->4`. Two different contracts, same refusal, is a stronger claim
+than one. Do not lead with it: on its own it looks like a tool that repaired nothing.
 
 ## Act 2 — "Why should I believe the fix is real?"  (5 min)
 
@@ -148,9 +169,12 @@ posture and the one to lead with.
 | `graph_report.py` says `code-layer nodes 0` | you are on the native instance, which has only the pattern layer | stop it, start the container; rebuilding natively takes hours |
 | a shell script dies on an arm64 wheel | Intel Homebrew bash under Rosetta | scripts re-exec themselves; see `scripts/e2e.sh` |
 
-**Fall back to `--patcher deterministic` for the live demo.** It needs no API key, no
-network, and produces the same verified result on `Staking` and `Vault`. Show the LLM
-only if quota is confirmed available that morning.
+**Fall back to `deterministic` only if the key dies mid-demo.** It needs no API key and
+no network. Be aware it tells a *different* story on the same contracts: the rule library
+writes a correct CEI reorder, so `Staking.claim()` is accepted with the exploit closed and
+the summary reads `2/3 accepted, findings 4->3`. That is a better funnel and a weaker
+argument — nothing gets refused, so the oracle never visibly does its job. Use it to keep
+the demo alive, not as the version you would rather show.
 
 ## One-liner if she asks for the thesis in a sentence
 
