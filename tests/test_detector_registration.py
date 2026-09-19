@@ -97,7 +97,9 @@ def test_the_graph_tour_runs_against_a_live_graph():
         from solsmith.kg.store import GraphStore
 
         GraphStore().close()
-    except Exception:                                           # pragma: no cover
+    except Exception:            # noqa: BLE001  # pragma: no cover
+        # Broad on purpose: any failure to reach Neo4j -- driver, auth, socket -- means
+        # the same thing here, that there is no graph to tour.
         pytest.skip("no reachable Neo4j")
 
     proc = subprocess.run([sys.executable, str(root / "scripts" / "graph_tour.py")],
