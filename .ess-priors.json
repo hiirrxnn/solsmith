@@ -4,36 +4,95 @@
     "runtime_deltas": [
       -188,
       -88,
-      -88
+      -88,
+      -88,
+      -88,
+      -88,
+      -88,
+      -188,
+      -188
     ],
     "deploy_deltas": [
       400,
       800,
-      800
+      800,
+      800,
+      800,
+      800,
+      800,
+      400,
+      400
     ],
     "solc_versions": [
       "0.8.35",
       "",
+      "0.8.35",
+      "0.8.35",
+      "0.8.35",
+      "0.8.35",
+      "0.8.35",
+      "0.8.35",
       "0.8.35"
     ],
     "solc_version": "0.8.35",
-    "source": "fixtures/Staking.sol"
+    "source": "/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-web-_1xc87_f/Input.sol"
   },
   "vuln.cei_reorder": {
     "pattern_id": "vuln.cei_reorder",
     "runtime_deltas": [
       0,
-      0
+      0,
+      0,
+      0,
+      -5543,
+      0,
+      -5543
     ],
     "deploy_deltas": [
       0,
-      0
+      0,
+      0,
+      0,
+      49444,
+      0,
+      49444
     ],
     "solc_versions": [
       "",
+      "0.8.35",
+      "0.8.35",
+      "0.8.35",
+      "0.8.35",
+      "0.8.35",
       "0.8.35"
     ],
     "solc_version": "0.8.35",
-    "source": "fixtures/Staking.sol"
+    "source": "/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-web-qll7hji0/Input.sol"
+  },
+  "vuln.access_control_modifier": {
+    "pattern_id": "vuln.access_control_modifier",
+    "runtime_deltas": [
+      0,
+      0,
+      -5543,
+      0,
+      -5543
+    ],
+    "deploy_deltas": [
+      0,
+      0,
+      49444,
+      0,
+      49444
+    ],
+    "solc_versions": [
+      "0.8.35",
+      "0.8.35",
+      "0.8.35",
+      "0.8.35",
+      "0.8.35"
+    ],
+    "solc_version": "0.8.35",
+    "source": "/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-web-qll7hji0/Input.sol"
   }
 }

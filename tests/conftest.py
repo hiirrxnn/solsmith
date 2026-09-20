@@ -19,6 +19,8 @@ So this file provides the safe way to reload, and a guard that fails the test wh
 from __future__ import annotations
 
 import importlib
+import os
+import pathlib
 
 import pytest
 
@@ -27,6 +29,18 @@ import solsmith.config as _cfg
 # Captured at collection, before any test can reload the module. This is the object every
 # `from ..config import CONFIG` in the package is holding.
 _CANONICAL = _cfg.CONFIG
+
+# Put the venv's bin on PATH for the whole session.
+#
+# Slither shells out to `solc` by name. In a shell where the venv is not activated it is
+# not found, and the suite does not fail cleanly: two tests error and **thirty quietly
+# skip**, so the run reports "616 passed, 30 skipped" and looks like a pass. The same
+# suite is 646 passed / 2 skipped one `export` later. A result that depends on how the
+# shell was set up is the defect this file already exists for -- it was an untracked
+# `.env` last time and it is PATH now.
+_VENV_BIN = pathlib.Path(__file__).resolve().parents[1] / ".venv" / "bin"
+if _VENV_BIN.is_dir():
+    os.environ["PATH"] = f"{_VENV_BIN}{os.pathsep}{os.environ.get('PATH', '')}"
 
 
 @pytest.fixture
