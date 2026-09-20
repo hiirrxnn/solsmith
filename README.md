@@ -259,10 +259,10 @@ taken has to be explicit.
 discovered 143 -> parsed 140 -> compiled 139 -> planned 128 -> patched 63 -> verified 63
 ```
 
-2 of the 11 contracts that compiled but never reached a plan were stopped by the 900s per-contract wall-clock limit rather than by anything the pipeline decided.
+1 of the 11 contracts that compiled but never reached a plan were stopped by the 900s per-contract wall-clock limit rather than by anything the pipeline decided.
 <!-- END GENERATED: funnel -->
 
-63 exploits demonstrably closed, 68 findings resolved.
+63 exploits demonstrably closed, 67 findings resolved.
 
 <!-- BEGIN GENERATED: per_class -->
 | class | n | planned | verified | rate |
@@ -300,7 +300,7 @@ as undecided. A verifier that never refutes anything should have read as suspici
 rather than reassuring.
 
 **Rule library against the model, both arms over the same 143 contracts.** The
-rule-based patcher verifies 63 of 210 attempts (**30%**); the LLM verifies 45 of 307
+rule-based patcher verifies 63 of 208 attempts (**30%**); the LLM verifies 45 of 307
 (**15%**). The model attempts 1.46x as often and repairs 29% fewer, because **77 of its
 307 patches changed observable behaviour on honest input** while still silencing the
 detector — against the rule-based patcher's 8. A system that verifies with a static
