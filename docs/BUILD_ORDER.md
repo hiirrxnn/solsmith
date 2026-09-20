@@ -105,6 +105,18 @@ contract.
    `_normalise_gas(121.99)`, the normalised measured saving of the gas pattern the repair
    competes with, and the ordering inverts exactly where `0.5·0.9·penalty < 0.5·0.0244`.
 
+   **That threshold moved on 2026-09-21, and the conclusion softens with it.** Syncing the
+   priors from the graph took `gas.storage_to_memory_cache` from 3 measurements to 9, and
+   its normalised score from 0.0244 to **0.0405**. The same arithmetic now puts the flip at
+   **21 failures** rather than 40, against the 18 that two passes accumulate. The margin
+   goes from 2.2x out of reach to 1.17x — close enough that a third pass, or a corpus with
+   one more conflicting contract, would cross it.
+
+   Which is worth saying plainly: the original finding was "the discount is real and out of
+   range", and it was measured against the evidence available at the time. Better evidence
+   for the *gas* side of the conflict, not any change to the discount, is what moved it.
+   The mechanism did not improve; the number it competes against did.
+
 3. **The fix is the half the mechanism never had.** A blacklist excludes; this one only
    discounted, and provably could not exclude. So the retriever gained a stage between
    the safety exclusion and evidence ranking, which drops a pattern outright once it has
