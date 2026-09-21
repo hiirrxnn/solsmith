@@ -123,13 +123,10 @@ delta, so a round rejected on equivalence grounds had already passed everything 
 work checks. It is a patch such a system ships.
 
 <!-- BEGIN GENERATED: blindness -->
-> **These arms were measured on different revisions** — `deterministic` at 76ea6f2 (pipeline ba9b26991bf9d571), `llm` at c534514 (pipeline 3115cb40090aa442).
-> **These arms were measured with different settings** — `timeout` deterministic=900.0, llm=300.0. Rows that put two arms side by side are comparisons, and a comparison needs the same code and the same settings on both sides; treat the cross-arm figures as provisional until every arm is re-run to match. This banner disappears on its own when they do.
-
 | arm | patches a detector-only verifier ships | of those, refuted | vacuous | benign divergence |
 |---|---:|---:|---:|---:|
 | deterministic | 198 | **58** (29%) | 48 | 10 |
-| LLM | 268 | **117** (44%) | 40 | 77 |
+| LLM | 328 | **139** (42%) | 51 | 88 |
 <!-- END GENERATED: blindness -->
 
 **The two patchers fail in opposite directions, and only one direction is catchable by
@@ -176,14 +173,11 @@ with no quota failures.
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
 | deterministic | 208 | 412 | **63** | **30.3%** | 63 |
-| LLM | 307 | 91 | 45 | 14.7% | 45 |
+| LLM | 393 | 128 | 44 | 11.2% | 44 |
 <!-- END GENERATED: arms -->
 
 <!-- BEGIN GENERATED: overlap -->
-> **These arms were measured on different revisions** — `deterministic` at 76ea6f2 (pipeline ba9b26991bf9d571), `llm` at c534514 (pipeline 3115cb40090aa442).
-> **These arms were measured with different settings** — `timeout` deterministic=900.0, llm=300.0. Rows that put two arms side by side are comparisons, and a comparison needs the same code and the same settings on both sides; treat the cross-arm figures as provisional until every arm is re-run to match. This banner disappears on its own when they do.
-
-Verified sets: **43 in common**, 20 only the rule library, 2 only the model (`0x7541b76c`, `simple_suicide`).
+Verified sets: **40 in common**, 23 only the rule library, 4 only the model (`0x3a0e9acd`, `0x627fa62c`, `0x7541b76c`, `simple_suicide`).
 <!-- END GENERATED: overlap -->
 
 **Read the LLM column as approximate.** Two runs of one class on identical code at
@@ -196,23 +190,23 @@ not its third significant figure.
 <!-- BEGIN GENERATED: rejections -->
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
-| no rule / no change | 412 | 91 |
-| undecided (actor could not exploit the original) | 77 | 106 |
-| refuted -- patch left the exploit open | 48 | 40 |
-| refuted -- behaviour changed on honest input | 10 | 77 |
+| no rule / no change | 412 | 128 |
+| undecided (actor could not exploit the original) | 77 | 144 |
+| refuted -- patch left the exploit open | 48 | 51 |
+| refuted -- behaviour changed on honest input | 10 | 88 |
 <!-- END GENERATED: rejections -->
 
-**The model's breadth is real.** No-ops fall from 291 to 65: a rule library cannot
-anticipate the shapes real code takes, and five hand-written rules leave 291 of 467 rounds
+**The model's breadth is real.** No-ops fall from 412 to 128: a rule library cannot
+anticipate the shapes real code takes, and five hand-written rules leave 412 of 620 rounds
 with nothing to apply.
 
-**Its faithfulness is not, and the gap widened once targeting was fixed.** 66 of 201
-attempts — **33%** — changed observable behaviour on honest input, against the rule
-library's 6 of 176, which is 3.4%. Those patches compile and they silence the detector. A
-system that verifies with a static analyser ships all sixty-six.
+**Its faithfulness is not.** 88 of 393 attempts — **22.4%** — changed observable behaviour
+on honest input, against the rule library's 10 of 208, which is 4.8%. Those patches compile
+and they silence the detector. A system that verifies with a static analyser ships all
+eighty-eight.
 
 **Survival rate is the metric that follows.** More attempts is not more repairs: the model
-attempts 1.14x as often and verifies **44% fewer** — 35 against 63. A stronger model
+attempts 1.89x as often and verifies **30% fewer** — 44 against 63. A stronger model
 raises the denominator; only a more faithful one raises the ratio. Reporting repair counts
 hides this entirely.
 
@@ -223,14 +217,14 @@ rule library's. It is not, and the reversal is not the model getting worse: befo
 first in the file, and a model that rewrites the whole file sometimes repaired the right
 one by accident. Pointed at the contract that actually ships, on 0.4.x code, its patches
 are refuted more often than the rule library's narrow, conservative rewrites. What the
-model still buys is reach — the 65 no-ops — and what it costs is a benign-divergence rate
-ten times higher.
+model still buys is reach — no-ops fall from 412 to 128 — and what it costs is a
+benign-divergence rate nearly five times higher.
 
-The two contracts only the model repairs are worth naming, because they show what the
+The four contracts only the model repairs are worth naming, because they show what the
 breadth buys. `0x7541b76c` (U_BANK) is a contract the deterministic CEI rule *declines*
 outright — its state write sits inside the call's success branch, so hoisting it would
 debit on a failed transfer — and the model wrote a repair for a shape a line-moving rule
-correctly refuses to touch. The eleven the rule library alone repairs are the other side
+correctly refuses to touch. The twenty-three the rule library alone repairs are the other side
 of the same coin: a rule that fires is exact, and a model that rewrites freely more often
 changes something it should not.
 
@@ -427,13 +421,10 @@ The second is a statement about the *patcher*, not about the contracts, and it i
 ## RQ6 — what a repair costs
 
 <!-- BEGIN GENERATED: cost -->
-> **These arms were measured on different revisions** — `deterministic` at 76ea6f2 (pipeline ba9b26991bf9d571), `llm` at c534514 (pipeline 3115cb40090aa442).
-> **These arms were measured with different settings** — `timeout` deterministic=900.0, llm=300.0. Rows that put two arms side by side are comparisons, and a comparison needs the same code and the same settings on both sides; treat the cross-arm figures as provisional until every arm is re-run to match. This banner disappears on its own when they do.
-
 | arm | rounds (median) | s/contract median | mean | elapsed | s per repair | tokens | tokens per repair | USD | USD per repair |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | deterministic | 3 | 47 | 77 | 3.1 h | **175** | 0 | 0 | $0.0000 | **$0.0000** |
-| LLM | 3 | 79 | 104 | 4.1 h | **331** | 962,321 | 21,385 | $0.1381 | **$0.0031** |
+| LLM | 3 | 74 | 118 | 4.7 h | **385** | 1,730,051 | 39,319 | $0.2587 | **$0.0059** |
 <!-- END GENERATED: cost -->
 
 **The model costs 2.7x more wall clock per verified repair**, and that compounds the

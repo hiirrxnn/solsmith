@@ -300,36 +300,36 @@ as undecided. A verifier that never refutes anything should have read as suspici
 rather than reassuring.
 
 **Rule library against the model, both arms over the same 143 contracts.** The
-rule-based patcher verifies 63 of 208 attempts (**30%**); the LLM verifies 45 of 307
-(**15%**). The model attempts 1.46x as often and repairs 29% fewer, because **77 of its
-307 patches changed observable behaviour on honest input** while still silencing the
-detector — against the rule-based patcher's 8. A system that verifies with a static
-analyser ships all seventy-seven.
+rule-based patcher verifies 63 of 208 attempts (**30%**); the LLM verifies 44 of 393
+(**11%**). The model attempts 1.89x as often and repairs 30% fewer, because **88 of its
+393 patches changed observable behaviour on honest input** while still silencing the
+detector — against the rule-based patcher's 10. A system that verifies with a static
+analyser ships all eighty-eight.
 
-*The attempt ratio is provisional.* The rule arm was re-measured with a 900s per-contract
-limit, which let four previously truncated contracts reach a plan (+127 rounds, no change
-to `verified`); the LLM arm still holds its 300s measurement and is being re-run at the
-same limit. `verified` for both arms is unaffected by the limit on this corpus.
+*The arms now match.* The LLM arm was re-run at the same 900s per-contract limit on
+2026-09-21, on the same pipeline revision, so the attempt ratio is no longer provisional —
+the incomparability banner the generator prints over cross-arm tables has cleared itself.
+`verified` for both arms is unaffected by the limit on this corpus.
 
 An earlier revision of this file said the model "earns its place, and narrowly", on a
-verified set that was then a strict superset of the rule library's. It is not one now: 33
-contracts are common, 30 are the rule library's alone and 2 are the model's. The reversal
+verified set that was then a strict superset of the rule library's. It is not one now: 40
+contracts are common, 23 are the rule library's alone and 4 are the model's. The reversal
 is not the model getting worse — before `select_target`, the subject of a repair was
 whichever contract was declared first in the file, and a model that rewrites the whole
 file sometimes repaired the right one by accident. What the model still buys is reach:
-no-ops fall from 291 to 65, and it repairs two contracts no hand-written rule reaches,
+no-ops fall from 412 to 128, and it repairs four contracts no hand-written rule reaches,
 including one whose state write sits inside the call's success branch, a shape the
 deterministic CEI rule correctly refuses to touch.
 
 **RQ3, what a detector-based verifier would ship.** Equivalence is checked after the
 compile, the author's tests and the Slither delta, so a round rejected on equivalence
 grounds had already passed everything prior work checks. Counting those:
-**a detector-only verifier ships 139 patches from the rule library, 34 of them refutable,
-and 223 from the model, 80 of them refutable.**
+**a detector-only verifier ships 198 patches from the rule library, 58 of them refutable,
+and 328 from the model, 139 of them refutable.**
 
-The asymmetry is the finding. The rule library fails *vacuously* — 29 of its 34, a
+The asymmetry is the finding. The rule library fails *vacuously* — 48 of its 58, a
 syntactically correct rewrite that does not close the hole. The model fails by *breaking
-honest behaviour* — 56 of its 80. A prior system could in principle catch the second with
+honest behaviour* — 88 of its 139. A prior system could in principle catch the second with
 a differential suite over benign inputs; nothing short of running the attack catches the
 first.
 

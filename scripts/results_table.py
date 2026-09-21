@@ -715,6 +715,28 @@ PROSE_CLAIMS: tuple[tuple[str, str], ...] = (
     # cries wolf gets switched off.
     (r"(\d+) changed observable behaviour for honest", "llm_benign"),
     (r"\*\*(\d+) of its \d+ patches changed observable behaviour", "llm_benign"),
+    # Eleven more figures drifted past this guard on 2026-09-21 -- in README, RESULTS
+    # and EXPERIMENTS at once -- when the LLM arm was re-measured at the matched 900s
+    # limit. Every one of them is a *cross-arm* number, which is the class the generator
+    # already refuses to print without an incomparability banner. The banner cleared
+    # itself when the arms matched; the hand-written sentences around it did not, so the
+    # documents quoted the previous run beside a table showing this one. Phrasings are
+    # kept narrow on purpose: see the note above about a guard that cries wolf.
+    (r"the LLM verifies (\d+) of \d+", "llm_verified"),
+    (r"the LLM verifies \d+ of (\d+)", "llm_attempts"),
+    (r"the rule library verifies \d+ to the model's (\d+)", "llm_verified"),
+    (r"patcher verifies (\d+) of \d+ attempts", "verified"),
+    (r"[Nn]o-ops fall from (\d+) to \d+", "det_noop"),
+    (r"[Nn]o-ops fall from \d+ to (\d+)", "llm_noop"),
+    (r"rules leave (\d+) of \d+ rounds", "det_noop"),
+    (r"rules leave \d+ of (\d+) rounds", "det_rounds"),
+    (r"ships (\d+) patches from the rule library", "det_shipped"),
+    (r"rule library, (\d+) of them refutable", "det_refuted"),
+    (r"and (\d+) from the model, \d+ of them refutable", "llm_shipped"),
+    (r"from the model, (\d+) of them refutable", "llm_refuted"),
+    (r"(\d+) contracts are common", "overlap_common"),
+    (r"(\d+) are the rule library's alone", "overlap_only_rules"),
+    (r"and (\d+) are the model's", "overlap_only_model"),
 )
 HISTORICAL = "<!-- prose-check: historical -->"
 
@@ -724,10 +746,24 @@ def headline_figures(d: dict, llm: dict | None = None) -> dict[str, int]:
     out = {"verified": s["funnel"]["verified"],
            "exploits_closed": s["exploits_closed"],
            "findings_resolved": s["findings_resolved"]}
+    det_stats, det_blind = arm_stats(d), blindness(d)
+    out["det_noop"] = det_stats["no_op"]
+    out["det_rounds"] = det_stats["rounds"]
+    out["det_shipped"] = det_blind["shipped"]
+    out["det_refuted"] = det_blind["refuted"]
     if llm:
         st = arm_stats(llm)
+        bl = blindness(llm)
         out["llm_attempts"] = st["attempts"]
         out["llm_benign"] = st["buckets"]["equivalence: benign divergence"]
+        out["llm_verified"] = st["verified"]
+        out["llm_noop"] = st["no_op"]
+        out["llm_shipped"] = bl["shipped"]
+        out["llm_refuted"] = bl["refuted"]
+        v = verified_sets({"deterministic": d, "llm": llm})
+        out["overlap_common"] = v["common"]
+        out["overlap_only_rules"] = v["only_rules"]
+        out["overlap_only_model"] = v["only_model"]
     return out
 
 

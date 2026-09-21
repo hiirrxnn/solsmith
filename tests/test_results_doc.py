@@ -388,13 +388,27 @@ def test_the_prose_guard_watches_the_llm_headline_the_demo_reads_aloud():
 
     keys = {k for _, k in rt.PROSE_CLAIMS}
     assert {"llm_attempts", "llm_benign"} <= keys
+    # Added 2026-09-21. Eleven further figures drifted through the guard at once when the
+    # LLM arm was re-measured at the matched limit, because each was a cross-arm
+    # comparison phrased in a way no pattern matched. The generator had already cleared
+    # its own incomparability banner; the prose beside it still quoted the run before.
+    assert {"llm_verified", "llm_noop", "det_noop", "det_rounds", "det_shipped",
+            "det_refuted", "llm_shipped", "llm_refuted", "overlap_common",
+            "overlap_only_rules", "overlap_only_model"} <= keys
 
     det = {"summary": {"funnel": {"verified": 1}, "exploits_closed": 1,
-                       "findings_resolved": 1}}
-    llm = {"rows": [{"rounds": 9, "accepted": 2, "exploits_closed": 0,
+                       "findings_resolved": 1},
+           "rows": [{"path": "a.sol", "rounds": 5, "accepted": 1, "exploits_closed": 1,
+                     "reject_reasons": ["patcher no-op"] * 2}]}
+    llm = {"rows": [{"path": "b.sol", "rounds": 9, "accepted": 2, "exploits_closed": 0,
                      "reject_reasons": ["equivalence: benign divergence"] * 3}]}
     want = rt.headline_figures(det, llm)
     assert want["llm_attempts"] == 9 and want["llm_benign"] == 3
+    assert want["llm_verified"] == 2 and want["llm_noop"] == 0
+    assert want["det_noop"] == 2 and want["det_rounds"] == 5
+    # Disjoint verified sets, so the overlap keys must not read as agreement.
+    assert want["overlap_common"] == 0
+    assert want["overlap_only_rules"] == 1 and want["overlap_only_model"] == 1
 
 
 def test_the_reentrancy_class_claim_is_not_mistaken_for_the_corpus_one():
