@@ -19,8 +19,7 @@ So this file provides the safe way to reload, and a guard that fails the test wh
 from __future__ import annotations
 
 import importlib
-import os
-import pathlib
+import shutil
 
 import pytest
 
@@ -30,17 +29,20 @@ import solsmith.config as _cfg
 # `from ..config import CONFIG` in the package is holding.
 _CANONICAL = _cfg.CONFIG
 
-# Put the venv's bin on PATH for the whole session.
+# The venv's bin is on PATH for the whole session because importing `solsmith` above put
+# it there -- see `solsmith/__init__.py`. This used to be an inline copy here, one of
+# three independent copies (conftest, `scripts/demo_preflight.sh`, `docs/DEMO.md`) none
+# of which covered the others.
 #
-# Slither shells out to `solc` by name. In a shell where the venv is not activated it is
-# not found, and the suite does not fail cleanly: two tests error and **thirty quietly
-# skip**, so the run reports "616 passed, 30 skipped" and looks like a pass. The same
-# suite is 646 passed / 2 skipped one `export` later. A result that depends on how the
-# shell was set up is the defect this file already exists for -- it was an untracked
-# `.env` last time and it is PATH now.
-_VENV_BIN = pathlib.Path(__file__).resolve().parents[1] / ".venv" / "bin"
-if _VENV_BIN.is_dir():
-    os.environ["PATH"] = f"{_VENV_BIN}{os.pathsep}{os.environ.get('PATH', '')}"
+# Why it matters to the suite specifically: Slither shells out to `solc` by name, and
+# without it two tests error and **thirty quietly skip**, so the run reports
+# "616 passed, 30 skipped" and looks like a pass. The same suite is 646 passed /
+# 2 skipped one `export` later. A result that depends on how the shell was set up is the
+# defect this file already exists for -- it was an untracked `.env` last time.
+assert shutil.which("solc"), (
+    "solc is not on PATH and solsmith/__init__.py did not put it there; the suite would "
+    "report thirty skips as a pass"
+)
 
 
 @pytest.fixture

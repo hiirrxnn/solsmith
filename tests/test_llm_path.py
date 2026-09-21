@@ -299,6 +299,42 @@ def test_finish_reason_length_with_nothing_usable_leaves_the_source_alone():
     assert "truncated" in r.notes and "REASONING_EFFORT" in r.notes
 
 
+def test_an_unusable_response_is_distinguishable_from_a_no_op_the_model_chose():
+    """`notes` could not answer "which kind of no-op is this?", and nothing else tried.
+
+    `_result` takes care to tell a truncated response from one carrying no complete
+    source -- and both, like a model that deliberately returned the input unchanged,
+    reach `optimise` as `result.source == before_source`. That branch read only
+    `source`, so all three became one artefact bucket: `patcher no-op`, 128 rounds in
+    the 2026-09-21 LLM arm, the largest single rejection cause and the denominator
+    under the 63-vs-44 comparison the thesis leads with.
+
+    "The model declined to change anything" is a finding about the model. "We could not
+    use what it said" is a finding about us. Counting them together lets the second
+    masquerade as the first, which flatters the verifier and slanders the patcher.
+    """
+    original = "contract C { uint x; }"
+
+    truncated = PatcherAgent(client=FakeClient(reply="cut off", finish_reason="length"))
+    r = truncated.apply(_plan(), _facts(), original, "C", set())
+    assert r.source == original
+    assert "truncated" in r.unusable, "the truncation diagnostic is not machine-readable"
+
+    unparseable = PatcherAgent(client=FakeClient(reply="Sure! Here is my advice: ..."))
+    r = unparseable.apply(_plan(), _facts(), original, "C", set())
+    assert r.source == original
+    assert "no complete Solidity source" in r.unusable
+
+    # The control, and the half that makes the field mean anything: a model that really
+    # did return the input unchanged is a no-op with *nothing* to report. If `unusable`
+    # were set here too it would be a synonym for the bucket it exists to split.
+    fence = "```solidity\n" + original + "\n```"
+    genuine = PatcherAgent(client=FakeClient(reply=fence))
+    r = genuine.apply(_plan(), _facts(), original, "C", set())
+    assert r.source.strip() == original.strip()
+    assert r.unusable == "", "a no-op the model chose must not be blamed on parsing"
+
+
 def test_the_contract_is_chosen_over_an_illustrative_snippet():
     """A reply that opens with a snippet of the changed function used to win.
 

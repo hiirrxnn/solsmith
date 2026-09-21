@@ -488,6 +488,21 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
 
             if result.source.strip() == before_source.strip():
                 outcome.reason = "patcher returned the source unchanged"
+                # The reason string is deliberately unchanged: it is the key the corpus
+                # artefact counts as `patcher no-op` and the tables read by name. What
+                # was missing is *which* no-op this is. `_result` distinguishes a
+                # truncated response from one holding no complete source, and then that
+                # diagnostic died here, because this branch reads only `result.source`.
+                #
+                # So the artefact could not separate "the model declined to change
+                # anything" from "we could not use what it said" -- 128 rounds in one
+                # bucket, the largest rejection cause in the arm the thesis compares
+                # against the rule library. Routed to `report.notes`, which the corpus
+                # runner already prints loudly under "reported a measurement that could
+                # not be determined", because that is exactly what this is.
+                if result.unusable:
+                    report.notes.append(
+                        f"{contract}.{outcome.function}: {result.unusable}")
                 _record_failure(store, ab, plan.pattern_ids, retrieval, outcome.reason)
                 report.rounds.append(outcome)
                 # This branch `continue`s past the emit below, so a vacuous round used

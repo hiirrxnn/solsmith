@@ -22,6 +22,17 @@ class PatchResult:
     raw: str
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    # Why this result carries the *original* source, when it does: "" for a genuine
+    # no-op the model chose, and a diagnostic for a response that could not be used.
+    #
+    # `notes` cannot answer this -- it holds the raw response on success and a
+    # diagnostic on failure, so a reader cannot tell which it is looking at. The two
+    # outcomes then reached the artefact as one bucket: `patcher no-op`, 128 of them,
+    # the largest single rejection cause in the LLM arm and the denominator under the
+    # headline 63-vs-44 comparison. "The model declined to change anything" and "we
+    # could not parse what the model said" are different findings, and one of them is
+    # ours.
+    unusable: str = ""
 
 
 def _retry_delay_hint(message: str) -> float | None:
@@ -95,15 +106,17 @@ def _result(raw: str, applied: list[str], fallback: str,
     """
     patched = _extract_solidity(raw)
     if finish == "length" and not patched:
+        note = ("response truncated (finish_reason=length): the model ran out of "
+                "output budget. On a thinking model, reasoning counts against "
+                "max_tokens -- set SOLSMITH_LLM_REASONING_EFFORT=low.")
         return PatchResult(
             source=fallback, applied=[], raw=raw, prompt_tokens=pt, completion_tokens=ct,
-            notes="response truncated (finish_reason=length): the model ran out of "
-                  "output budget. On a thinking model, reasoning counts against "
-                  "max_tokens -- set SOLSMITH_LLM_REASONING_EFFORT=low.")
+            notes=note, unusable=note)
     if not patched:
+        note = "no complete Solidity source in the response"
         return PatchResult(
             source=fallback, applied=[], raw=raw, prompt_tokens=pt, completion_tokens=ct,
-            notes="no complete Solidity source in the response")
+            notes=note, unusable=note)
     return PatchResult(source=patched, applied=applied, notes=raw, raw=raw,
                        prompt_tokens=pt, completion_tokens=ct)
 
@@ -320,8 +333,13 @@ class SelfRefinePatcher(PatcherAgent):
             if revised.source.strip() != result.source.strip():
                 result = revised
 
+        # `unusable` carried from the surviving result, not dropped here. This method
+        # builds a fresh PatchResult rather than returning `_result`'s, so a field added
+        # to the dataclass defaults to "" on this path unless it is threaded explicitly
+        # -- which is how `usd_cost` came to read $0.00 for every contract.
         return PatchResult(source=result.source, applied=[], notes=" | ".join(notes),
-                           raw=result.raw, prompt_tokens=pt, completion_tokens=ct)
+                           raw=result.raw, prompt_tokens=pt, completion_tokens=ct,
+                           unusable=result.unusable)
 
 
 def _terse_note(text: str, limit: int = 80) -> str:

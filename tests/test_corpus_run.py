@@ -32,6 +32,29 @@ def test_rejection_reasons_collapse_to_comparable_causes():
     assert _bucket("equivalence not established: mode=STRICT") == "equivalence: other"
 
 
+def test_the_no_op_bucket_still_carries_a_diagnostic_when_it_is_our_fault():
+    """The no-op branch in `optimise` must consume `PatchResult.unusable`.
+
+    A wiring guard, not a behaviour test: exercising the branch end to end needs a
+    Foundry project and a live patcher, and the branch itself is three lines. What it
+    pins is the thing that actually broke -- `_result` distinguishes a truncated
+    response from one holding no complete Solidity, and the consumer read only
+    `result.source`, so the distinction was computed and discarded.
+
+    The reason string is asserted *unchanged* on purpose. It is the key `_bucket` maps
+    to `patcher no-op` above and the corpus tables read by name; fixing the diagnostic
+    by renaming the bucket would silently reset every comparison that quotes it.
+    """
+    src = (Path(__file__).resolve().parents[1] / "solsmith" / "optimise.py").read_text()
+    branch = src.split("patcher returned the source unchanged", 1)[1][:1200]
+    assert "result.unusable" in branch, (
+        "the no-op branch no longer reads the diagnostic; a truncated LLM response is "
+        "again indistinguishable from a model that declined to change anything")
+    assert "report.notes.append" in branch, (
+        "the diagnostic is read but not recorded, so it reaches no artefact")
+    assert _bucket("patcher returned the source unchanged") == "patcher no-op"
+
+
 def test_the_two_halves_of_an_equivalence_failure_are_not_the_same_result():
     """They mean opposite things, and one of them is the contribution.
 
