@@ -182,7 +182,10 @@ proposes; graph frequency decides.
 
 ## Act 1 — "What does it do?"  (5 min, the browser)
 
-Set the patcher to **LLM**, load **Vault**, press **Optimise**. ~2.5 minutes; talk over it.
+Set the patcher to **LLM**, load **Vault**, press **Optimise**. **About a minute** on a
+quiet machine with the cache warm — 61s measured 2026-09-21, 59s the day before. The
+"~2.5 minutes" this line used to claim came from a run competing with a corpus sweep;
+see the load row in the recovery table if it runs long.
 
 Measured over five runs at temperature 0, the *verdicts* are stable and the *gas number is
 not* — say the shape out loud, never a specific saving:
@@ -195,8 +198,9 @@ not* — say the shape out loud, never a specific saving:
 | `Vault <contract scope>` | rejected — `benign_equiv=False`, the model changed honest behaviour |
 | summary | `2/4 rounds accepted, findings 5->3` |
 
-Runtime gas came back −5731 twice and −188 once, because the model picks a different
-caching strategy each time. Quote "it found a real saving", not a figure.
+Runtime gas came back −5731 on three of four runs and −188 on the fourth, because the
+model picks a different caching strategy each time. Three in four is not stability worth
+quoting — the fourth run is the honest one. Quote "it found a real saving", not a figure.
 
 Point at, in order:
 
