@@ -24,6 +24,16 @@ the container, check the code layer is not zero — on the belief that Act 1's r
 panel needed it. It does not, and that instruction was the single most fragile thing in
 the demo. See the footnote if you want the graph up for questions.
 
+**First line in every terminal you open, including the second one.** Slither shells out
+to `solc` *by name*, and `solc` lives in the venv — so `.venv/bin/python -m solsmith.cli
+frontier ...` dies with `No such file or directory: 'solc'` in a fresh shell, despite
+naming the interpreter explicitly. `demo_preflight.sh` exports this itself, which is why
+it can pass while the very commands it checked fail when you type them.
+
+```bash
+export PATH="$PWD/.venv/bin:$PATH"
+```
+
 ```bash
 .venv/bin/python -m solsmith.cli serve    # http://127.0.0.1:8000
 ```
