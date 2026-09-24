@@ -59,9 +59,19 @@ def _is_daily_quota(message: str) -> bool:
     return bool(re.search(r"PerDay|per day|RequestsPerDay", message, re.IGNORECASE))
 
 
+# A declaration with its body opening -- `contract A is B, C {` -- not merely the word.
+# Prose such as "no changes were needed to contract WalletLibrary." matched the looser
+# `contract\s+\w+`, and an unfenced reply saying so was written out as the patched file.
+_DECLARATION = re.compile(r"\b(?:abstract\s+)?(?:contract|library)\s+\w+[^;{}]*\{")
+
+# An opening fence with any info string, in any case: ```solidity, ```Solidity, ```sol,
+# a bare ```. The old pattern accepted only lowercase `solidity`/`sol` -- see below.
+_FENCE_OPEN = r"```[^\n`]*\n"
+
+
 def _looks_like_source(text: str) -> bool:
     """Whether this is a whole Solidity file rather than a fragment of one."""
-    return "pragma solidity" in text or bool(re.search(r"\b(contract|library)\s+\w+", text))
+    return "pragma solidity" in text or bool(_DECLARATION.search(text))
 
 
 def _extract_solidity(text: str) -> str:
@@ -80,18 +90,36 @@ def _extract_solidity(text: str) -> str:
     * A fragment is indistinguishable from a file once it is on disk, and shows up as a
       compile error blamed on the patch rather than on the parsing.
 
+    A fourth, found 2026-09-24 when the LLM arm began recording *why* a response was
+    unusable and 20 rounds in its first 61 contracts said "no complete Solidity
+    source": the opening fence had to be lowercase `solidity` or `sol`. A reply fenced
+    ```Solidity did not match as an opener, so the *closing* fence was taken for one
+    and everything after it -- the model's closing remark -- was searched for a contract.
+    A complete, valid patch was discarded and counted against the model; ```SOLIDITY went
+    the other way and wrote the fence markers into the file, a compile error blamed on
+    the patch. Any info string in any case now opens a fence, a closed block consumes
+    its own closing fence so that fence can never be read as an opener, and a truncated
+    reply resumes from its *last* unclosed fence rather than its first.
+
     So: prefer fenced blocks that look like a complete source, longest first, and return
     "" rather than something that cannot be one. The caller reports that as a failed
     patch instead of writing it out.
     """
-    blocks = re.findall(r"```(?:solidity|sol)?\s*\n(.*?)```", text, re.DOTALL)
+    blocks = re.findall(_FENCE_OPEN + r"(.*?)```", text, re.DOTALL)
     candidates = [b.strip() for b in blocks if _looks_like_source(b)]
     if candidates:
         return max(candidates, key=len)
-    # No closed fence. An unterminated one still marks where the code starts, which is
-    # the truncation case worth recovering as far as it goes.
-    m = re.search(r"```(?:solidity|sol)?\s*\n(.*)", text, re.DOTALL)
-    tail = (m.group(1) if m else text).strip()
+    fences = [m.start() for m in re.finditer("```", text)]
+    if len(fences) % 2 == 1:
+        # An odd count means the last fence opened a block that never closed: the
+        # truncation case, worth recovering as far as it goes -- and it is the last
+        # fence, not the first, because a reply may close a snippet before the contract.
+        m = re.match(_FENCE_OPEN + r"(.*)", text[fences[-1]:], re.DOTALL)
+        tail = m.group(1).strip() if m else ""
+    elif not fences:
+        tail = text.strip()           # an unfenced reply: bare source, or prose
+    else:
+        return ""                     # closed blocks, none of them a contract
     return tail if _looks_like_source(tail) else ""
 
 
@@ -113,7 +141,12 @@ def _result(raw: str, applied: list[str], fallback: str,
             source=fallback, applied=[], raw=raw, prompt_tokens=pt, completion_tokens=ct,
             notes=note, unusable=note)
     if not patched:
-        note = "no complete Solidity source in the response"
+        # The opening of what the model actually sent, so the artefact can say *which*
+        # kind of unusable this was -- a fragment, prose, a refusal, an odd fence. Twenty
+        # of these in the first 61 contracts of an LLM arm could not be told apart without
+        # re-asking the model, because nothing kept the reply.
+        opening = " ".join(raw.split())[:100]
+        note = f"no complete Solidity source in the response (it began: {opening!r})"
         return PatchResult(
             source=fallback, applied=[], raw=raw, prompt_tokens=pt, completion_tokens=ct,
             notes=note, unusable=note)

@@ -55,7 +55,7 @@ import json
 import sys
 import time
 from collections import Counter
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import as_completed
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -65,6 +65,7 @@ from run_corpus import quota_exhausted, run_one, summarise
 from solsmith.eval.ablation import ABLATIONS
 from solsmith.eval.ablation import get as get_ablation
 from solsmith.eval.provenance import freeze_pipeline_digest, stamp
+from solsmith.workers import worker_pool
 
 DEFAULT_ARMS = ["full", "no_code_rag", "no_constraints", "no_safety_edges",
                 "no_planner", "no_outer_loop", "no_symbolic"]
@@ -198,7 +199,7 @@ def run_arm(files: list[Path], arm: str, patcher: str, jobs: int,
         jobs = 1
     rows: list[dict] = []
     aborted = False
-    with ProcessPoolExecutor(max_workers=jobs) as pool:
+    with worker_pool(jobs) as pool:
         futures = [pool.submit(run_one, str(f), patcher, timeout, arm, graph)
                    for f in files]
         for i, fut in enumerate(as_completed(futures), 1):

@@ -531,6 +531,11 @@ results reproducible and also makes each one a single sample, so how much a diff
 sample moves them is measured rather than assumed:
 
 <!-- BEGIN GENERATED: seeds -->
+*Not yet run.* Produce it with:
+
+```bash
+scripts/reproduce.py --only seed-0x2a,seed-0x1,seed-0x2,seed-0x3,seed-0x4
+```
 <!-- END GENERATED: seeds -->
 
 Claims worth making are the ones that survive that range.

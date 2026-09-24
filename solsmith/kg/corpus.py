@@ -33,6 +33,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..workers import worker_pool
+
 try:
     from slither import Slither
 except ImportError:      # keeps the module importable without the toolchain
@@ -523,9 +525,8 @@ def ingest_corpus(root: Path | str, solc_version: str | None = None, limit: int 
             absorb(i, rows, crows, err)
         return assign_trust(docs), failures
 
-    from concurrent.futures import ProcessPoolExecutor
 
-    with ProcessPoolExecutor(max_workers=jobs) as pool:
+    with worker_pool(jobs) as pool:
         for i, (rows, crows, err) in enumerate(
                 pool.map(_ingest_one, work, chunksize=8), 1):
             absorb(i, rows, crows, err)

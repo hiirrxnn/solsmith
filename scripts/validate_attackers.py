@@ -34,12 +34,13 @@ import sys
 import tempfile
 import time
 from collections import Counter
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import as_completed
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from solsmith.eval.provenance import stamp
+from solsmith.workers import worker_pool
 
 # SmartBugs class -> the Slither detector that selects the matching actor.
 #
@@ -187,7 +188,7 @@ def main() -> int:
     print(f"probing {len(jobs)} contracts across "
           f"{len({c for _, c in jobs})} classes, {args.jobs} jobs\n")
     rows = []
-    with ProcessPoolExecutor(max_workers=args.jobs) as pool:
+    with worker_pool(args.jobs) as pool:
         futures = [pool.submit(probe, p, c) for p, c in jobs]
         for i, fut in enumerate(as_completed(futures), 1):
             row = fut.result()

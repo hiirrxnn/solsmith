@@ -30,7 +30,7 @@ import sys
 import tempfile
 import time
 from collections import Counter
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import as_completed
 from dataclasses import dataclass, field
 from dataclasses import fields as dataclass_fields
 from pathlib import Path
@@ -46,6 +46,7 @@ from solsmith.eval.provenance import (
 )
 from solsmith.kg.corpus import label_for
 from solsmith.paths import ESS_PRIORS, KG_INDEX
+from solsmith.workers import worker_pool
 
 
 def scrub_scratch(message: str) -> str:
@@ -638,7 +639,7 @@ def main() -> int:
           f"patcher={args.patcher}, ablation={args.ablation}\n")
     aborted = False
     t0 = time.time()
-    with ProcessPoolExecutor(max_workers=args.jobs) as pool:
+    with worker_pool(args.jobs) as pool:
         futures = {pool.submit(run_one, str(f), args.patcher, args.timeout,
                                args.ablation, args.graph): f
                    for f in files}

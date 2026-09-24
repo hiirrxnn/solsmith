@@ -671,3 +671,34 @@ def test_an_already_checked_call_is_not_wrapped_twice():
 
     src = 'contract C { function f() public {\n        require(owner.send(x));\n} }'
     assert D._check_return_value(src, "f") == src
+
+
+FULL = "pragma solidity ^0.4.9;\ncontract A {\n  function f() public {}\n}"
+
+
+@pytest.mark.parametrize("fence", ["solidity", "Solidity", "SOLIDITY", "sol", "", "solidity "])
+def test_any_fence_info_string_opens_a_block(fence):
+    """```Solidity used to fail to open a block, so the *closing* fence was read as an
+    opener and a complete, valid contract was discarded as "no complete source"."""
+    assert _extract_solidity(f"```{fence}\n{FULL}\n```\nclosing remark").strip() == FULL
+
+
+def test_a_truncated_contract_after_a_closed_snippet_is_recovered():
+    """The fallback resumed from the *first* fence, which here is the snippet's."""
+    text = f"```solidity\nfunction f() {{ }}\n```\nThe full contract:\n```solidity\n{FULL}"
+    assert _extract_solidity(text).strip() == FULL
+
+
+def test_prose_that_names_a_contract_is_not_written_out_as_one():
+    """`contract\\s+\\w+` matched "no changes were needed to contract WalletLibrary.", and
+    an unfenced reply saying so became the patched file -- a compile error blamed on the
+    patch."""
+    assert _extract_solidity("No changes were needed to contract WalletLibrary.") == ""
+    assert _extract_solidity("```solidity\nfunction f() public { x = 1; }\n```") == ""
+
+
+def test_an_unusable_reply_is_recorded_with_how_it_began():
+    agent = PatcherAgent(client=FakeClient(reply="I would rather not change this contract."))
+    r = agent.apply(_plan(), _facts(), "contract C { uint x; }", "C", set())
+    assert r.unusable.startswith("no complete Solidity source")
+    assert "I would rather not" in r.unusable, "the reply's opening was not kept"
