@@ -34,6 +34,7 @@ from solsmith.kg.patterns import load_patterns, load_preconditions
 from solsmith.kg.priors import PriorSet
 from solsmith.kg.schema import PatternFamily
 from solsmith.measure.gas import feed_evidence, measure_delta
+from solsmith.paths import ESS_PRIORS
 from solsmith.retrieval.constraints import evaluate
 from solsmith.verify.forge import ForgeRunner
 
@@ -177,7 +178,7 @@ def main() -> int:
     ap.add_argument("--contract", default=None)
     ap.add_argument("--solc", default=None)
     ap.add_argument("--patcher", choices=["llm", "deterministic"], default="deterministic")
-    ap.add_argument("--out", type=Path, default=Path(".ess-priors.json"))
+    ap.add_argument("--out", type=Path, default=ESS_PRIORS)
     ap.add_argument("--neo4j", action="store_true",
                     help="also write measurements as Instance nodes")
     ap.add_argument("-v", "--verbose", action="store_true")

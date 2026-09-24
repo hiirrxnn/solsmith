@@ -330,6 +330,19 @@ $('#go').onclick = async () => {
       body: JSON.stringify({source, patcher: $('#patcher').value,
                             alpha: +$('#alpha').value, beta: 1 - $('#alpha').value}),
     });
+    // A refused request -- 409 while another run is in flight, 422 for a bad input --
+    // carries JSON, not an event stream. Reading it as a stream found no `data:` lines,
+    // handled nothing, and left the panel on "starting" with no indication why.
+    if (!res.ok) {
+      let detail = res.statusText;
+      try {
+        const body = await res.json();
+        detail = typeof body.detail === 'string' ? body.detail
+               : (body.detail || []).map(d => `${(d.loc || []).slice(-1)[0]}: ${d.msg}`).join('; ');
+      } catch (_) { /* keep statusText */ }
+      handle({stage: 'error', message: `${res.status}: ${detail}`});
+      return;
+    }
     const reader = res.body.getReader();
     const dec = new TextDecoder();
     let buf = '';

@@ -16,31 +16,52 @@ from __future__ import annotations
 
 import json
 import queue
+import shutil
 import tempfile
 import threading
 from dataclasses import asdict
 from pathlib import Path
+from typing import Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from .. import paths
 from ..optimise import optimise
 
 STATIC = Path(__file__).parent / "static"
 # Anchored to the repo, not the working directory. `Path("fixtures")` resolves against
 # the cwd, so `solsmith serve` started from anywhere else served an empty example list
 # and said nothing about why.
-FIXTURES = Path(__file__).resolve().parents[2] / "fixtures"
+FIXTURES = paths.FIXTURES
 
 app = FastAPI(title="SolSmith")
 
 
+# The largest of 5,369 real verified contracts in the corpus is 192 KB. A megabyte is
+# five times that, and bounds what one request can make this process write to disk and
+# hand to solc, Slither and a fuzzer.
+MAX_SOURCE_BYTES = 1_000_000
+
+
 class OptimiseRequest(BaseModel):
-    source: str
-    patcher: str = "deterministic"
-    alpha: float = 0.5
-    beta: float = 0.5
+    # Validated here rather than discovered inside the pipeline. An unknown patcher used
+    # to reach `optimise`, scaffold a Foundry project, measure a baseline, and only then
+    # fail; an alpha of 7 was accepted and quietly weighted gas seven times over.
+    source: str = Field(min_length=1, max_length=MAX_SOURCE_BYTES)
+    patcher: Literal["deterministic", "llm"] = "deterministic"
+    alpha: float = Field(0.5, ge=0.0, le=1.0)
+    beta: float = Field(0.5, ge=0.0, le=1.0)
+
+
+# One optimisation at a time. Each run is a compile, a Slither pass and a fuzz campaign
+# per round, and two concurrent runs do not finish in twice the time -- they contend for
+# the same cores and the same forge build cache, and a run that crosses a per-round
+# timeout under contention reports a *verdict* that it would not report alone. A second
+# click while one is running gets a 409 saying so, rather than a silently slower and
+# possibly different answer.
+_RUNNING = threading.Lock()
 
 
 @app.get("/")
@@ -104,17 +125,22 @@ def open_graph(emit) -> object | None:
 
 @app.post("/api/optimise")
 def run(req: OptimiseRequest) -> StreamingResponse:
+    if not _RUNNING.acquire(blocking=False):
+        raise HTTPException(status_code=409, detail=(
+            "an optimisation is already running; this server runs one at a time so "
+            "that concurrent runs cannot change each other's timeouts and verdicts"))
     events: queue.Queue = queue.Queue()
 
     def work():
         tmp = Path(tempfile.mkdtemp(prefix="solsmith-web-"))
-        target = tmp / "Input.sol"
-        target.write_text(req.source)
-        store = open_graph(events.put)
+        store = None
         try:
+            target = tmp / "Input.sol"
+            target.write_text(req.source)
+            store = open_graph(events.put)
             report = optimise(
                 target, patcher_kind=req.patcher, alpha=req.alpha, beta=req.beta,
-                index_path=Path(".kgindex"), priors_path=Path(".ess-priors.json"),
+                index_path=paths.KG_INDEX, priors_path=paths.ESS_PRIORS,
                 store=store, on_event=events.put,
             )
             events.put({"stage": "report", "report": {
@@ -135,6 +161,10 @@ def run(req: OptimiseRequest) -> StreamingResponse:
         finally:
             if store is not None:
                 store.close()
+            # `optimise` removes its own Foundry project; the directory holding the
+            # pasted input and the `.optimised.sol` written beside it was never removed.
+            shutil.rmtree(tmp, ignore_errors=True)
+            _RUNNING.release()
             events.put(None)
 
     threading.Thread(target=work, daemon=True).start()

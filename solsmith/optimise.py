@@ -51,6 +51,7 @@ from .kg.priors import PriorSet
 from .kg.schema import EquivalenceMode
 from .kg.store import failure_context
 from .measure.gas import feed_evidence, measure_delta
+from .paths import ESS_PRIORS
 from .retrieval.planner import PatchPlanner
 from .retrieval.retriever import ConstrainedRetriever
 from .scaffold import make_project
@@ -296,10 +297,26 @@ def select_target(slither, fallback: str, findings: list[dict] | None = None) ->
     return max(ranked, key=lambda t: (t[0], t[1]))[2]
 
 
+# RQ4a's two baselines are patchers, not ablation arms, and that is the point: they vary
+# how the patch is produced and leave every measurement downstream identical -- same
+# target, same harness, same tiered oracle, same funnel. Scoring a baseline differently
+# from the system it is a baseline for confounds the comparison.
+#
+# Looked up strictly. This was `.get(patcher_kind, PatcherAgent)`, so an unknown name --
+# a typo of "deterministic" -- silently became the *LLM* patcher: an arm labelled one
+# thing, measured as another, and billed to an API key.
+PATCHERS = {
+    "deterministic": DeterministicPatcher,
+    "llm": PatcherAgent,
+    "raw_llm": RawLLMPatcher,
+    "self_refine": SelfRefinePatcher,
+}
+
+
 def optimise(source_path: Path | str, patcher_kind: str = "llm",
              alpha: float = 0.5, beta: float = 0.5, solc: str | None = None,
              index_path: Path | str | None = None,
-             priors_path: Path | str = ".ess-priors.json",
+             priors_path: Path | str = ESS_PRIORS,
              store=None, keep_workdir: Path | None = None,
              verbose: bool = False, on_event=None,
              ablation: Ablation | str = FULL) -> OptimiseReport:
@@ -314,6 +331,10 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
     let it decide -- so `RoundOutcome.oracle_verdict` records what the full criterion
     would have said and the arm's unsound acceptances can be counted rather than assumed.
     """
+    if patcher_kind not in PATCHERS:
+        # Before any Slither or Foundry work, so a typo costs nothing.
+        raise ValueError(f"unknown patcher {patcher_kind!r}; expected one of "
+                         f"{', '.join(sorted(PATCHERS))}")
     ab = get_ablation(ablation) if isinstance(ablation, str) else ablation
     def emit(**payload):
         if on_event is not None:
@@ -337,16 +358,19 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
     if ab.code_rag and index_path and Path(index_path).exists():
         from .retrieval.rag import CodeIndex
         code_index = CodeIndex.load(index_path)
+    elif ab.code_rag and index_path:
+        report.notes.append(f"no code index at {index_path}: code retrieval is off for "
+                            f"this run (build one with `solsmith index`)")
 
-    # RQ4a's two baselines are patchers, not ablation arms, and that is the point: they
-    # vary how the patch is produced and leave every measurement downstream identical --
-    # same target, same harness, same tiered oracle, same funnel. Scoring a baseline
-    # differently from the system it is a baseline for confounds the comparison.
-    patcher = {
-        "deterministic": DeterministicPatcher,
-        "raw_llm": RawLLMPatcher,
-        "self_refine": SelfRefinePatcher,
-    }.get(patcher_kind, PatcherAgent)()
+    # Without a graph the ESS priors are the *only* gas evidence, and an empty PriorSet
+    # scores every gas pattern zero -- the planner then picks repairs at every alpha and
+    # the gas/security trade-off is gone. That used to happen silently whenever the
+    # process started outside the checkout; it is now a note on the report.
+    if store is None and not Path(priors_path).exists():
+        report.notes.append(f"no ESS priors at {priors_path} and no graph: every gas "
+                            f"pattern scores 0, so alpha cannot trade gas against security")
+
+    patcher = PATCHERS[patcher_kind]()
     retriever = ConstrainedRetriever(store, load_patterns(), load_preconditions(),
                                      priors=PriorSet.load(priors_path),
                                      safety_edges=ab.safety_edges,

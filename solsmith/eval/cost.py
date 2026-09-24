@@ -33,6 +33,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..paths import MODEL_PRICES
+
 # USD per 1,000,000 tokens. Recorded 2026-09-06 from each provider's public pricing page.
 # Treat as a default to be overridden, not as a fact that stays true.
 DEFAULT_PRICES: dict[str, dict[str, float]] = {
@@ -44,7 +46,7 @@ DEFAULT_PRICES: dict[str, dict[str, float]] = {
 }
 
 PRICES_ENV = "SOLSMITH_MODEL_PRICES"
-PRICES_FILE = ".model-prices.json"
+PRICES_FILE = str(MODEL_PRICES)
 
 
 @dataclass(frozen=True)

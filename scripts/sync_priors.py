@@ -20,13 +20,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from solsmith.kg.priors import PriorSet
 from solsmith.kg.store import GraphStore
+from solsmith.paths import ESS_PRIORS
 
 SOLC = "0.8.20"          # only affects the displayed score, not what is written
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", type=Path, default=Path(".ess-priors.json"))
+    ap.add_argument("--out", type=Path, default=ESS_PRIORS)
     ap.add_argument("--check", action="store_true",
                     help="report drift and exit non-zero; do not write")
     ap.add_argument("--shrink", action="store_true",

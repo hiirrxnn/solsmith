@@ -45,6 +45,7 @@ from solsmith.eval.provenance import (
     stamp,
 )
 from solsmith.kg.corpus import label_for
+from solsmith.paths import ESS_PRIORS, KG_INDEX
 
 
 def scrub_scratch(message: str) -> str:
@@ -179,8 +180,8 @@ def run_one(path_str: str, patcher: str, timeout: float,
         signal.setitimer(signal.ITIMER_REAL, timeout)
     try:
         report = optimise(path, patcher_kind=patcher,
-                          index_path=Path(".kgindex"),
-                          priors_path=Path(".ess-priors.json"),
+                          index_path=KG_INDEX,
+                          priors_path=ESS_PRIORS,
                           store=store, ablation=ablation)
         row.stage = "patched" if report.rounds else "compiled"
         row.contract = report.contract

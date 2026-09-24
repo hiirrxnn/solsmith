@@ -24,7 +24,9 @@ import math
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-DEFAULT_PATH = Path(".ess-priors.json")
+from ..paths import ESS_PRIORS
+
+DEFAULT_PATH = ESS_PRIORS
 
 
 @dataclass

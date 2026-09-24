@@ -78,3 +78,65 @@ def test_the_server_binds_only_to_loopback():
     src = inspect.getsource(server)
     assert "127.0.0.1" in src
     assert "0.0.0.0" not in src
+
+
+# ───────────────────────────────────────────── request bounds
+
+@pytest.mark.parametrize("body, why", [
+    ({"source": ""}, "an empty contract"),
+    ({"source": "x" * 1_000_001}, "a source over the 1 MB cap"),
+    ({"source": "contract C {}", "patcher": "determinstic"}, "a misspelt patcher"),
+    ({"source": "contract C {}", "alpha": 7}, "an alpha outside [0, 1]"),
+    ({"source": "contract C {}", "beta": -0.1}, "a beta outside [0, 1]"),
+])
+def test_bad_requests_are_rejected_before_any_work(client, body, why):
+    """Each of these used to reach `optimise`. A misspelt patcher scaffolded a Foundry
+    project and measured a baseline before failing; an alpha of 7 was accepted and
+    weighted gas seven times over."""
+    r = client.post("/api/optimise", json=body)
+    assert r.status_code == 422, f"{why} was accepted"
+
+
+def test_a_second_run_is_refused_while_one_is_in_flight(client):
+    """Concurrent runs contend for cores and the forge cache, and a round that crosses a
+    timeout under contention reports a verdict it would not report alone."""
+    from solsmith.web import server
+
+    assert server._RUNNING.acquire(blocking=False), "lock held before the test began"
+    try:
+        r = client.post("/api/optimise", json={"source": "contract C {}"})
+        assert r.status_code == 409
+        assert "already running" in r.json()["detail"]
+    finally:
+        server._RUNNING.release()
+
+
+def test_the_lock_and_the_scratch_directory_are_released_when_a_run_fails(
+        client, monkeypatch):
+    """A run that raises must not leave the server permanently busy, nor its input on
+    disk -- the handler's scratch directory was never removed, on success or failure."""
+    import tempfile
+
+    from solsmith.web import server
+
+    made: list[Path] = []
+    real_mkdtemp = tempfile.mkdtemp
+
+    def tracking_mkdtemp(*a, **kw):
+        path = real_mkdtemp(*a, **kw)
+        made.append(Path(path))
+        return path
+
+    def boom(*_a, **_kw):
+        raise RuntimeError("input contract does not compile")
+
+    monkeypatch.setattr(server.tempfile, "mkdtemp", tracking_mkdtemp)
+    monkeypatch.setattr(server, "optimise", boom)
+    monkeypatch.setattr(server, "open_graph", lambda emit: None)
+
+    r = client.post("/api/optimise", json={"source": "contract C {}"})
+    assert r.status_code == 200
+    assert "does not compile" in r.text, "the failure was not streamed to the client"
+    assert server._RUNNING.acquire(blocking=False), "the lock was left held"
+    server._RUNNING.release()
+    assert made and not made[0].exists(), "the scratch directory was left behind"

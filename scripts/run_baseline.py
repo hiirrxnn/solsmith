@@ -42,6 +42,7 @@ from solsmith.kg.patterns import load_patterns, load_preconditions
 from solsmith.kg.priors import PriorSet
 from solsmith.kg.schema import PatternFamily
 from solsmith.measure.gas import measure_delta
+from solsmith.paths import ESS_PRIORS
 from solsmith.retrieval.planner import PatchPlanner
 from solsmith.retrieval.retriever import ConstrainedRetriever
 from solsmith.verify.forge import ForgeRunner
@@ -164,7 +165,7 @@ def main() -> int:
     ap.add_argument("--contract", required=True)
     ap.add_argument("--solc", default=None)
     ap.add_argument("--patcher", choices=["llm", "deterministic"], default="deterministic")
-    ap.add_argument("--priors", type=Path, default=Path(".ess-priors.json"))
+    ap.add_argument("--priors", type=Path, default=ESS_PRIORS)
     ap.add_argument("--arms",
                     default="joint,gas_first,vuln_first,"
                             "gas_first_guarded,vuln_first_guarded")

@@ -21,6 +21,8 @@ import os
 import sys
 from pathlib import Path
 
+from .paths import ESS_PRIORS, KG_INDEX
+
 # ─────────────────────────────────────────────────────────────── output helpers
 
 _COLOR = sys.stdout.isatty() and os.environ.get("NO_COLOR") is None
@@ -507,7 +509,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     i = sub.add_parser("index", help="build the code KG + vector index from a corpus")
     i.add_argument("--corpus", type=Path, required=True, help="directory of .sol files")
-    i.add_argument("--out", type=Path, default=Path(".kgindex"))
+    i.add_argument("--out", type=Path, default=KG_INDEX)
     i.add_argument("--encoder", choices=["tfidf", "codebert"], default="tfidf")
     i.add_argument("--solc", default=None)
     i.add_argument("--limit", type=int, default=0, help="only the first N files")
@@ -525,7 +527,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     r = sub.add_parser("retrieve", help="KG-RAG: retrieve repair exemplars for a function")
     r.add_argument("target", type=Path)
-    r.add_argument("--index", type=Path, default=Path(".kgindex"))
+    r.add_argument("--index", type=Path, default=KG_INDEX)
     r.add_argument("--fn", default=None, help="only functions whose signature contains this")
     r.add_argument("--solc", default=None)
     r.add_argument("--top-k", type=int, default=3, help="final references (paper: K=3)")
@@ -543,9 +545,9 @@ def build_parser() -> argparse.ArgumentParser:
     o.add_argument("--alpha", type=float, default=0.5, help="weight on gas saving")
     o.add_argument("--beta", type=float, default=0.5, help="weight on security gain")
     o.add_argument("--solc", default=None)
-    o.add_argument("--index", type=Path, default=Path(".kgindex"),
+    o.add_argument("--index", type=Path, default=KG_INDEX,
                    help="code KG index for retrieval exemplars")
-    o.add_argument("--priors", type=Path, default=Path(".ess-priors.json"))
+    o.add_argument("--priors", type=Path, default=ESS_PRIORS)
     o.add_argument("--neo4j", action="store_true")
     o.add_argument("--report", default=None, help="also write a JSON report here")
     o.add_argument("--keep-workdir", type=Path, default=None,
