@@ -1,0 +1,50 @@
+# Lint, types and tests on every push and pull request.
+#
+# What this can and cannot check, stated so a green badge is not over-read:
+#   * It runs the unit and integration suite against real forge, solc and Slither.
+#   * It has no Neo4j, no LLM key and no SmartBugs corpus, so tests that need them
+#     skip -- each skip names what it wanted. The corpus experiments themselves are
+#     reproduced with `scripts/reproduce.py`, which takes days, not with CI.
+# `scripts/check.sh` runs the same three gates locally.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev,web]"
+      - name: ruff (pinned in the dev extra, so the rule set is fixed)
+        run: ruff check .
+      - name: mypy
+        run: mypy
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.10 is the floor `requires-python` promises; 3.12 is what the experiments ran on.
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - uses: foundry-rs/foundry-toolchain@v1
+      - run: pip install -e ".[dev,web,symbolic]"
+      - name: solc versions the fixtures and tests compile against
+        run: |
+          solc-select install 0.4.25 0.4.26 0.5.17 0.8.36
+          solc-select use 0.8.36
+      - run: solsmith doctor || true   # informational: shows which optional parts are off
+      - run: pytest -q -rs

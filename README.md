@@ -59,6 +59,8 @@ solsmith/
                rag.py     SCPatcher k-NN + three-stage rerank over the code layer
   agents/      prompts, patcher/refiner, LangGraph dual loop
   optimise.py  end-to-end entry point;  scaffold.py  throwaway Foundry projects
+  doctor.py    `solsmith doctor`: required vs optional toolchain, with the fix for each
+  paths.py     data files anchored to the checkout, never to the working directory
   web/         FastAPI server + single-page front end (`solsmith serve`)
   verify/      Forge runner, Slither delta, tiered equivalence, harness generator
   measure/     gas deltas, evidence feedback into the KG
@@ -73,22 +75,61 @@ scripts/       build_kg.py, run_pipeline.py, fetch_corpus.sh, eval_retrieval.py
                validate_attackers.py  adversarial reach, per vulnerability class
                results_table.py  regenerates the tables in docs/, and --check fails
                                  the build when a doc has drifted from the artefacts
-docs/          BUILD_ORDER.md, EXPERIMENTS.md
+               reproduce.py  every committed artefact from one command, scheduled
+                             around the LLM quota
+               check.sh      ruff, mypy and pytest -- the gates CI runs
+docs/          BUILD_ORDER.md, EXPERIMENTS.md, RESULTS.md (generated tables), DEMO.md
 ```
 
 ## Quick start
 
-Analysis needs only Slither and a solc — no database, no LLM, no API key:
+Python 3.10+ and [Foundry](https://getfoundry.sh). From a clone:
 
 ```bash
-pip install slither-analyzer
-cd tools && npm install && export PATH="$PWD:$PATH" && cd ..   # solc-js shim, see tools/README.md
+python3 -m venv .venv
+.venv/bin/pip install -e ".[dev,web,symbolic]"
+.venv/bin/solc-select install 0.4.25 0.4.26 0.5.17 0.8.36
+.venv/bin/solc-select use 0.8.36
+brew install foundry                              # or: curl -L https://foundry.paradigm.xyz | bash
 
-python -m solsmith.cli analyse fixtures/Vault.sol -v
-python -m solsmith.cli frontier fixtures/Roles.sol --fn sweep
-python -m solsmith.cli patterns
-pytest -q                                       # unit tests; no toolchain required
+.venv/bin/solsmith doctor                         # what works, what is off, how to turn it on
 ```
+
+`doctor` separates what is **required** (Python, forge, solc, Slither — without them no
+contract can be optimised, and it exits 1) from what is **optional** and names the
+capability each one switches on: halmos for the symbolic tier, Neo4j for the live graph,
+an API key for the LLM patcher, the corpus for reproducing the experiments.
+
+With only the required part:
+
+```bash
+.venv/bin/solsmith analyse fixtures/Vault.sol -v                     # facts, retrieval, plan
+.venv/bin/solsmith optimise fixtures/Vault.sol --patcher deterministic   # verified rewrite
+.venv/bin/solsmith serve                                             # http://127.0.0.1:8000
+bash scripts/check.sh                                                # ruff, mypy, pytest: what CI runs
+```
+
+Tests that need something your machine lacks skip and say which tool they wanted; they do
+not pass vacuously. Apple silicon: run scripts with `/bin/bash`, not an Intel Homebrew
+bash — the latter forces x86_64 children that cannot load the venv's arm64 wheels, and
+every shell script here guards against it.
+
+**Reproducing the results.** Every table in `docs/` is generated from committed JSON
+artefacts, and each artefact records the pipeline digest, the digest of the script that
+produced it, every configuration value it ran with (including the LLM model and
+temperature) and the toolchain versions. One command regenerates all of them:
+
+```bash
+bash scripts/fetch_corpus.sh                      # SmartBugs + Etherscan sample
+.venv/bin/python scripts/reproduce.py --plan      # what is stale, and what would run
+.venv/bin/python scripts/reproduce.py             # run until everything is current
+.venv/bin/python scripts/results_table.py --write # rebuild the tables from the artefacts
+```
+
+It runs one step at a time, puts LLM work first whenever the free-tier quota is live and
+resumes it after the daily reset, and fills the gaps with deterministic steps: about a
+day of compute and three to four days of wall clock. `--no-llm` reproduces everything
+that needs no API key.
 
 Two commands worth knowing before anything else. The first runs every stage of the
 pipeline and reports pass/fail per stage, skipping what your machine cannot supply; the

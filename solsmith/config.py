@@ -164,11 +164,26 @@ class LoopConfig:
 
 
 @dataclass(frozen=True)
+class VerifyConfig:
+    # The seed for every forge fuzz campaign: the equivalence harness, the author's tests
+    # and the gas snapshot. Empty means forge picks one per run, which is what it did
+    # until 2026-09-24 -- and why only `verified` ever reproduced. The same round on the
+    # same code was classed "benign divergence" on two runs and "actor blind" on the
+    # third, so the refutation split -- RQ3, the blindness table, the thesis's central
+    # contribution -- moved between runs of unchanged code. Fixing the seed makes each
+    # campaign one reproducible sample; it changes which inputs are tried, not how many,
+    # so it neither strengthens nor weakens the oracle in expectation. Recorded in every
+    # artefact's `run.config`.
+    fuzz_seed: str = field(default_factory=lambda: _env("SOLSMITH_FUZZ_SEED", "0x2a"))
+
+
+@dataclass(frozen=True)
 class Config:
     llm: LLMConfig = field(default_factory=LLMConfig)
     neo4j: Neo4jConfig = field(default_factory=Neo4jConfig)
     tools: ToolConfig = field(default_factory=ToolConfig)
     loop: LoopConfig = field(default_factory=LoopConfig)
+    verify: VerifyConfig = field(default_factory=VerifyConfig)
 
 
 CONFIG = Config()

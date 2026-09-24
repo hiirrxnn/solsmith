@@ -26,7 +26,8 @@ patch:
   rules for **5 of the pattern library's 16 patterns** (`cei_reorder`,
   `check_return_value`, `explicit_overflow_check`, `access_control_modifier`,
   `storage_to_memory_cache`), so a round that selects any of the other eleven can only
-  no-op. That coverage is the explanation for the 291 no-ops in RQ4a, and it is a
+  no-op. That coverage is the explanation for the rule library's no-op count in RQ4a,
+  and it is a
   confound wherever an arm changes *which* pattern is selected rather than how it is
   patched — see RQ4b's feedback arm, where excluding the one repair the patcher can
   apply promotes one it cannot.
@@ -228,6 +229,26 @@ correctly refuses to touch. The twenty-three the rule library alone repairs are 
 of the same coin: a rule that fires is exact, and a model that rewrites freely more often
 changes something it should not.
 
+### Against the same model without the system
+
+The comparison above is rule library against model. The question a reviewer asks first is
+the other one: is the system doing anything a well-prompted model does not do by itself?
+Three arms over the reentrancy class, one variable -- how the patch is produced. `raw_llm`
+is a single pass with no plan, no library, no preconditions and no retrieval;
+`self_refine` iterates on its own critique with no compiler, fuzzer or analyser; `llm` is
+the full system. Everything downstream -- target, harness, tiered oracle, funnel -- is
+identical, so a baseline cannot ship an unsound patch through *this* funnel; what differs
+is how many rounds each burns, how its failures split between refuted and undecided, and
+what a verified repair costs.
+
+<!-- BEGIN GENERATED: rq4a -->
+*Not yet run.* This section is generated from `rq4a/rq4a-table.md`, which does not exist in this checkout. Produce it with:
+
+```bash
+scripts/reproduce.py --only rq4a-llm,rq4a-raw_llm,rq4a-self_refine && scripts/rq4a_table.py --dir rq4a --out rq4a/rq4a-table.md
+```
+<!-- END GENERATED: rq4a -->
+
 ## RQ4b — which components are load-bearing?
 
 Each arm disables exactly one mechanism, holding corpus, pattern library, patcher and
@@ -304,8 +325,6 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
   * 3 changed observable behaviour on honest input, which the universal half catches.
 * `no_symbolic`: **cannot differ on this corpus.** The full system reached tier 3 on 0 accepted rounds, because `symbolic_eligible` admits only functions with no loop and no external call -- and the external call is the vulnerability for reentrancy and unchecked-call, which is most of this corpus. The arm is sound and the corpus cannot exercise it.
 <!-- END GENERATED: rq4 -->
-
-## RQ5 — the gas/security frontier
 
 ### The self-improvement arm, measured separately
 
@@ -389,6 +408,8 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 
 * `no_feedback`: **+6 verified** against the full system, over 2 passes with a graph attached.
 <!-- END GENERATED: rq4_feedback -->
+
+## RQ5 — the gas/security frontier
 
 <!-- BEGIN GENERATED: rq5 -->
 11 weightings, alpha on gas and beta = 1 - alpha on security. Each row is a full pipeline run at that weighting, not a predicted plan.

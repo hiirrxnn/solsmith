@@ -65,3 +65,29 @@ def test_optimise_refuses_before_scaffolding_when_the_toolchain_is_missing(forge
     forge_at("/nonexistent/forge")
     with pytest.raises(RuntimeError, match="toolchain incomplete"):
         optimise(tmp_path / "absent.sol", patcher_kind="deterministic")
+
+
+def test_rosetta_translation_is_named_rather_than_left_as_an_import_error(monkeypatch):
+    """Under an Intel Homebrew bash the failure used to be `ImportError: ... incompatible
+    architecture` from cbor2 or numpy, naming neither Rosetta nor bash."""
+    import subprocess
+
+    class _Translated:
+        stdout = "1\n"
+
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: _Translated())
+    check = doctor._rosetta()
+    assert check.status == doctor.FAIL
+    assert "Rosetta" in check.detail and "/bin/bash" in check.fix
+    with pytest.raises(RuntimeError, match="Rosetta"):
+        doctor.require_toolchain()
+
+
+def test_native_execution_passes_the_architecture_check(monkeypatch):
+    import subprocess
+
+    class _Native:
+        stdout = "0\n"
+
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: _Native())
+    assert doctor._rosetta().status == doctor.OK

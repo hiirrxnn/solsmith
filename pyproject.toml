@@ -34,7 +34,8 @@ symbolic = ["halmos>=0.3"]
 # `ruff>=0.5` meant "lint clean" had no fixed meaning: the same tree passed or failed
 # depending on which release a machine happened to resolve. Upgrading is a deliberate
 # edit to this line, reviewed with whatever the new release starts reporting.
-dev = ["pytest>=8.0", "ruff==0.16.2", "mypy>=1.10", "httpx>=0.27"]
+dev = ["pytest>=8.0", "ruff==0.16.2", "mypy>=1.10", "httpx>=0.27",
+       "tomli>=2.0; python_version < '3.11'"]
 
 [project.scripts]
 solsmith = "solsmith.cli:app"

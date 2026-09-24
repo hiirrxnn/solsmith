@@ -55,6 +55,31 @@ def _version(binary: str, *args: str) -> str:
     return line[0][:80] if line else "(no version output)"
 
 
+def _rosetta() -> Check:
+    """Apple silicon running this interpreter under x86_64 translation.
+
+    An Intel-only Homebrew bash first on PATH turns every `bash script.sh` into an x86_64
+    process, and its Python children then cannot load the venv's arm64 wheels -- the
+    failure surfaces as `ImportError: ... incompatible architecture` from whichever
+    compiled dependency happens to load first (cbor2, numpy), naming neither Rosetta nor
+    bash. It has cost this project an afternoon more than once.
+    """
+    import platform
+
+    try:
+        translated = subprocess.run(["sysctl", "-n", "sysctl.proc_translated"],
+                                    capture_output=True, check=False, text=True,
+                                    timeout=5).stdout.strip() == "1"
+    except (OSError, subprocess.TimeoutExpired):
+        translated = False
+    if translated:
+        return Check("arch", FAIL, f"running as {platform.machine()} under Rosetta: the "
+                     f"venv's arm64 wheels cannot load",
+                     "start it from /bin/bash or prefix with `arch -arm64`; an Intel "
+                     "Homebrew bash is probably first on PATH")
+    return Check("arch", OK, platform.machine())
+
+
 def _forge() -> Check:
     found = _binary(CONFIG.tools.forge)
     if not found:
@@ -162,7 +187,7 @@ def _data() -> list[Check]:
     return out
 
 
-REQUIRED = (_python, _forge, _solc, _slither)
+REQUIRED = (_python, _rosetta, _forge, _solc, _slither)
 
 
 def checks() -> list[Check]:
@@ -177,6 +202,9 @@ def require_toolchain() -> None:
     in a corpus sweep. `doctor` is where versions are reported.
     """
     missing = []
+    arch = _rosetta()
+    if arch.status == FAIL:
+        missing.append(f"arch ({arch.detail}; {arch.fix})")
     if not _binary(CONFIG.tools.forge):
         missing.append(f"forge ({CONFIG.tools.forge!r} not on PATH; install Foundry from "
                        f"https://getfoundry.sh or set SOLSMITH_FOUNDRY_BIN)")

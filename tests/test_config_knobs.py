@@ -90,3 +90,37 @@ def test_env_example_offers_no_setting_the_code_ignores():
              for m in re.findall(r"SOLSMITH_[A-Z0-9_]+", p.read_text())}
     stray = {v for v in offered if v.startswith("SOLSMITH_")} - known
     assert not stray, f".env.example offers variables config.py never reads: {sorted(stray)}"
+
+
+def test_every_setting_the_code_reads_is_offered_in_env_example():
+    """The direction the test above did not check. `.env.example` omitted the token
+    budget and both blacklist knobs, and offered DeepSeek at temperature 0.2 while the
+    experiments ran Gemini at 0 -- so a reader who copied it reproduced a different
+    configuration and had no way to see why."""
+    env = ROOT / ".env.example"
+    offered = {line.split("=", 1)[0].strip()
+               for line in env.read_text().splitlines()
+               if line.strip() and not line.lstrip().startswith("#") and "=" in line}
+    read = {m for m in re.findall(r'_(?:env|tool)\("((?:SOLSMITH|NEO4J)_[A-Z0-9_]+)"',
+                                  (ROOT / "solsmith" / "config.py").read_text())}
+    missing = read - offered
+    assert not missing, f"config.py reads variables .env.example never offers: {sorted(missing)}"
+
+
+def test_every_fuzz_campaign_is_seeded():
+    """Unseeded, the same round on the same code was classed "benign divergence" twice
+    and "actor blind" once in three runs, so the refutation split -- RQ3 -- moved between
+    runs of unchanged code. All three forge invocations that fuzz must carry the seed."""
+    from solsmith.config import CONFIG
+    from solsmith.verify.forge import fuzz_seed_args
+
+    assert fuzz_seed_args() == ["--fuzz-seed", CONFIG.verify.fuzz_seed]
+    # Every forge `test` or `snapshot` invocation, in either calling style.
+    # To the end of the argv list: an argument like `str(harness_path)` has its own `)`.
+    invocation = re.compile(r'(?:tools\.forge,\s*|_run\(\[)"(?:test|snapshot)"[^\]]*\]',
+                            re.DOTALL)
+    for rel in ("solsmith/verify/equivalence.py", "solsmith/verify/forge.py"):
+        calls = invocation.findall((ROOT / rel).read_text())
+        assert calls, f"{rel}: found no forge invocation -- the pattern has gone stale"
+        unseeded = [c for c in calls if "fuzz_seed_args()" not in c]
+        assert not unseeded, f"{rel}: unseeded forge call: {unseeded[0][:80]}"

@@ -14,7 +14,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-import tomllib
+# `tomllib` is 3.11+, and `requires-python` promises 3.10 -- the one test that checks the
+# two agree was itself unimportable on the oldest version it protects.
+if sys.version_info >= (3, 11):
+    import tomllib
+else:                                                     # pragma: no cover
+    import tomli as tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 PYPROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text())

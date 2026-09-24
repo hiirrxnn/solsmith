@@ -49,6 +49,7 @@ from pathlib import Path
 
 from ..config import CONFIG
 from ..kg.schema import EquivalenceMode
+from .forge import fuzz_seed_args
 
 
 class Tier(str, Enum):
@@ -297,7 +298,7 @@ class EquivalenceVerifier:
         # where nothing read it.
         proc = subprocess.run(
             [CONFIG.tools.forge, "test", "--match-path", str(harness_path),
-             "--fuzz-runs", str(self.fuzz_runs), "--json"],
+             "--fuzz-runs", str(self.fuzz_runs), *fuzz_seed_args(), "--json"],
             cwd=self.root, capture_output=True, check=False, text=True, timeout=1800,
         )
         elapsed = time.time() - t0

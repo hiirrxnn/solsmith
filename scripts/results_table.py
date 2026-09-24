@@ -574,6 +574,9 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
 # own question and its own artefact; duplicating the rendering here is how two versions
 # of one number come to exist.
 IMPORTED = {
+    "rq4a": (Path("rq4a/rq4a-table.md"),
+             ("scripts/reproduce.py --only rq4a-llm,rq4a-raw_llm,rq4a-self_refine && "
+              "scripts/rq4a_table.py --dir rq4a --out rq4a/rq4a-table.md")),
     "rq4": (Path("rq4/rq4-table.md"),
             "scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy"),
     # A separate sweep by necessity, not by choice: `no_feedback` is the one arm that
@@ -614,7 +617,7 @@ def imported_block(name: str) -> str:
 
 DOCS: dict[Path, tuple[str, ...]] = {
     Path("docs/RESULTS.md"): ("funnel", "per_class", "arms", "rejections", "blindness",
-                              "cost", "overlap", "rq4", "rq4_feedback", "rq5"),
+                              "cost", "overlap", "rq4a", "rq4", "rq4_feedback", "rq5"),
     # EXPERIMENTS.md is a lab notebook and most of its tables are history that should
     # stay as it was recorded. Only the section that calls itself the *current* result is
     # generated; its headline said 41 verified against an artefact reading 48.

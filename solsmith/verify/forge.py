@@ -10,6 +10,13 @@ from typing import cast
 
 from ..config import CONFIG
 
+
+def fuzz_seed_args() -> list[str]:
+    """`--fuzz-seed` for every forge invocation that fuzzes; see `VerifyConfig`."""
+    seed = CONFIG.verify.fuzz_seed
+    return ["--fuzz-seed", seed] if seed else []
+
+
 # Sentinel: "forge had no estimate to give", as distinct from "the estimate is unbounded".
 _MISSING = object()
 
@@ -78,7 +85,8 @@ class ForgeRunner:
         if not fb.compiled:
             return fb
 
-        p = self._run(["test", "--json", "--no-match-path", self.HARNESS_GLOB])
+        p = self._run(["test", "--json", "--no-match-path", self.HARNESS_GLOB,
+                       *fuzz_seed_args()])
         combined = p.stdout + p.stderr
         if "No tests found" in combined:
             # A contract supplied without a suite is the normal case for `solsmith
@@ -123,7 +131,9 @@ class ForgeRunner:
         Fuzz tests are recorded at their **median**, not their mean. The mean is dragged
         by the tail of expensive branches, and the tail moves between runs as the seed
         changes; comparing two means across a patch measures the sampler as much as the
-        patch. The median is what a `--fuzz-seed`-free re-run reproduces.
+        patch. The median is what a `--fuzz-seed`-free re-run reproduces -- and since
+        2026-09-24 the seed is fixed (`CONFIG.verify.fuzz_seed`), so a re-run
+        reproduces the whole distribution.
         """
         # The harness must be excluded here for the same reason as in `test()`, and it
         # is easy to miss: `snapshot` accepts the same filters but applies none by
@@ -131,7 +141,8 @@ class ForgeRunner:
         # the gas column and every delta is then computed over a different denominator.
         out_file = self.root / ".gas-snapshot"
         proc = self._run(["snapshot", "--snap", str(out_file),
-                          "--no-match-path", self.HARNESS_GLOB])
+                          "--no-match-path", self.HARNESS_GLOB,
+                          *fuzz_seed_args()])
         if not out_file.exists():
             raise RuntimeError(
                 f"forge snapshot wrote no file at {out_file}: "
