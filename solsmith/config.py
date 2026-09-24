@@ -157,6 +157,13 @@ class LoopConfig:
     # re-tried on contracts it has nothing to do with.
     failure_trial_every: int = field(
         default_factory=lambda: int(_env("SOLSMITH_FAILURE_TRIAL_EVERY", "4")))
+    # Which precondition a `FAILED_IN` edge is keyed on; see `kg.store.failure_context`.
+    # "first_active" is the original key. "requires" keys on the pattern's own
+    # requirement, and is kept as a measured alternative rather than the default because
+    # it is provably one key per pattern -- a global blacklist -- and under the rule
+    # library it cost ten repairs where "first_active" cost six.
+    failure_key: str = field(
+        default_factory=lambda: _env("SOLSMITH_FAILURE_KEY", "first_active"))
     # Joint objective weights: alpha on gas saving, beta on security gain.
     # Sweeping these traces the gas/security Pareto frontier (see docs/EXPERIMENTS.md).
     alpha_gas: float = 0.5
@@ -171,7 +178,9 @@ class VerifyConfig:
     # same code was classed "benign divergence" on two runs and "actor blind" on the
     # third, so the refutation split -- RQ3, the blindness table, the thesis's central
     # contribution -- moved between runs of unchanged code. Fixing the seed makes each
-    # campaign one reproducible sample; it changes which inputs are tried, not how many,
+    # campaign one reproducible sample -- together with single-threaded fuzzing, which
+    # `verify.forge.fuzz_seed_args` adds, because forge's parallel fuzzing races and a
+    # seed alone did not reproduce a run. It changes which inputs are tried, not how many,
     # so it neither strengthens nor weakens the oracle in expectation. Recorded in every
     # artefact's `run.config`.
     fuzz_seed: str = field(default_factory=lambda: _env("SOLSMITH_FUZZ_SEED", "0x2a"))

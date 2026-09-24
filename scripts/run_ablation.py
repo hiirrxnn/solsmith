@@ -124,6 +124,17 @@ def set_blacklist_threshold(n: int) -> None:
     object.__setattr__(CONFIG.loop, "failure_blacklist_n", n)
 
 
+def set_failure_key(scheme: str) -> None:
+    """Set the context-key scheme for this sweep and every worker it spawns; see
+    `set_blacklist_threshold` for why both the environment and CONFIG are set."""
+    import os
+
+    from solsmith.config import CONFIG
+
+    os.environ["SOLSMITH_FAILURE_KEY"] = scheme
+    object.__setattr__(CONFIG.loop, "failure_key", scheme)
+
+
 def snapshot_learned() -> dict:
     """Everything `wipe_learned` deletes, so the sweep can put it back when it ends.
 
@@ -389,6 +400,23 @@ def effort_over(res: dict, keep: set[str]) -> dict:
     }
 
 
+def _blacklist_notes(w) -> None:
+    w("`on trial` counts the other half of the same mechanism: pattern-rounds an open "
+      "breaker withheld and then handed back, either on its periodic trial or because "
+      "excluding it would have left the candidate set empty. The two columns only mean "
+      "something together. The floor exists because the exclusion cascaded to nothing -- "
+      "22 verified repairs to 0 -- and that same floor is what could make the exclusion "
+      "decorative, so an arm with `blacklisted` high and `on trial` equally high has not "
+      "excluded anything; it has taken a round to arrive where it started.\n")
+    w("`blacklisted` counts pattern-rounds the contextual blacklist excluded outright, "
+      "as opposed to merely discounting. It is there so a null can be read: this arm "
+      "returned a result identical to the full system twice, and neither artefact could "
+      "say whether the mechanism had fired and changed nothing or had never fired at "
+      "all. `--` on `no_feedback` is the mechanism correctly switched off; `--` on "
+      "`full` means no pattern reached the threshold, which is a finding about the "
+      "threshold rather than about feedback.\n")
+
+
 def report(results: dict[str, dict], patcher: str) -> str:
     out: list[str] = []
     w = out.append
@@ -410,11 +438,25 @@ def report(results: dict[str, dict], patcher: str) -> str:
           + ("their rows are" if len(truncated) > 1 else "its row is")
           + " a partial corpus and the `vs full` column is withheld. Re-run on a fresh"
           + " quota before reading anything into the numbers below.\n")
+    # The blacklist columns and their two paragraphs describe a mechanism that is off
+    # unless a sweep turns it on. Printed unconditionally, every table carried two
+    # columns of `--` and two paragraphs explaining an exclusion that could not happen.
+    loops = [((r.get("run") or {}).get("config") or {}).get("loop") or {}
+             for r in results.values()]
+    threshold = max((lp.get("failure_blacklist_n") or 0 for lp in loops), default=0)
+    keys = sorted({lp.get("failure_key", "first_active") for lp in loops if lp})
+    blacklist_on = threshold > 0 or any(e["blacklisted"] for e in effort.values())
+    setting = (f" Contextual blacklist at threshold {threshold}, context key "
+               f"{' / '.join(f'`{k}`' for k in keys) or '`first_active`'}."
+               if blacklist_on else "")
     w(f"Corpus fixed, pattern library fixed, patcher = `{patcher}`, "
-      f"**{len(keep)} contracts**. Each arm disables one mechanism and nothing else.\n")
+      f"**{len(keep)} contracts**. Each arm disables one mechanism and nothing else."
+      f"{setting}\n")
+    extra_head = " blacklisted | on trial |" if blacklist_on else ""
+    extra_rule = "---:|---:|" if blacklist_on else ""
     w("| arm | planned | attempts | verified | vs full | unsound | undecided "
-      "| conflicts | blacklisted | on trial | disabled |")
-    w("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|")
+      f"| conflicts |{extra_head} disabled |")
+    w(f"|---|---:|---:|---:|---:|---:|---:|---:|{extra_rule}---|")
     for arm, res in results.items():
         ab = get_ablation(arm)
         e = effort[arm]
@@ -436,8 +478,9 @@ def report(results: dict[str, dict], patcher: str) -> str:
         confl = str(e["conflicts"]) if e["conflicts"] else "--"
         black = str(e["blacklisted"]) if e["blacklisted"] else "--"
         trial = str(e["on_trial"]) if e["on_trial"] else "--"
+        extra = f" {black} | {trial} |" if blacklist_on else ""
         w(f"| `{arm}` | {planned} | {e['attempts']} | {ver} | {vs} | {unsound} | {undec} "
-          f"| {confl} | {black} | {trial} | {ab.disabled} |")
+          f"| {confl} |{extra} {ab.disabled} |")
 
     # Which patterns, and by which rule. A blacklist arm that reports only totals cannot
     # say what it removed, and the diagnosis of the six repairs this mechanism costs had
@@ -457,20 +500,8 @@ def report(results: dict[str, dict], patcher: str) -> str:
               f"{total - floor} were the periodic trial. A high floor share means the "
               f"cascade is still happening and is being caught rather than prevented.\n")
 
-    w("`on trial` counts the other half of the same mechanism: pattern-rounds an open "
-      "breaker withheld and then handed back, either on its periodic trial or because "
-      "excluding it would have left the candidate set empty. The two columns only mean "
-      "something together. The floor exists because the exclusion cascaded to nothing -- "
-      "22 verified repairs to 0 -- and that same floor is what could make the exclusion "
-      "decorative, so an arm with `blacklisted` high and `on trial` equally high has not "
-      "excluded anything; it has taken a round to arrive where it started.\n")
-    w("`blacklisted` counts pattern-rounds the contextual blacklist excluded outright, "
-      "as opposed to merely discounting. It is there so a null can be read: this arm "
-      "returned a result identical to the full system twice, and neither artefact could "
-      "say whether the mechanism had fired and changed nothing or had never fired at "
-      "all. `--` on `no_feedback` is the mechanism correctly switched off; `--` on "
-      "`full` means no pattern reached the threshold, which is a finding about the "
-      "threshold rather than about feedback.\n")
+    if blacklist_on:
+        _blacklist_notes(w)
     w("\n`vs full` is the change in verified repairs against the complete system. "
       "`n/c` means **not comparable**: that arm checks less, so its `verified` column "
       "counts a weaker claim and the honest number is `unsound` instead -- patches it "
@@ -650,6 +681,9 @@ def main() -> int:
                     help="consecutive failures before the contextual blacklist excludes a "
                          "pattern (0 = off, the default). The feedback arms in docs/ were "
                          "measured at 3")
+    ap.add_argument("--failure-key", choices=["first_active", "requires"], default=None,
+                    help="which precondition a FAILED_IN edge is keyed on; see "
+                         "kg.store.failure_context. Recorded in each arm's config")
     ap.add_argument("--passes", type=int, default=1,
                     help="passes over the corpus per arm; the last one is measured and "
                          "the earlier ones warm the graph. Only meaningful with --graph")
@@ -660,6 +694,8 @@ def main() -> int:
     args = ap.parse_args()
     if args.blacklist_n is not None:
         set_blacklist_threshold(args.blacklist_n)
+    if args.failure_key is not None:
+        set_failure_key(args.failure_key)
 
     arms = [a.strip() for a in args.arms.split(",") if a.strip()]
     for a in arms:

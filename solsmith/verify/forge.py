@@ -12,9 +12,22 @@ from ..config import CONFIG
 
 
 def fuzz_seed_args() -> list[str]:
-    """`--fuzz-seed` for every forge invocation that fuzzes; see `VerifyConfig`."""
+    """`--fuzz-seed` and `--threads 1` for every forge invocation that fuzzes.
+
+    The seed alone is not enough, and for a while that was believed otherwise. Forge 1.7
+    fuzzes on every logical core by default, and which worker reaches a failing input
+    first is a race: a probe that fails on one random input in a thousand failed after
+    1,056 runs and then 2,238 runs *under the same seed*. With `--threads 1` the same
+    seed fails at the same run every time (132, 132, 132; seed 0x2: 209, 209). The
+    `threads` key in foundry.toml does not do this -- only the flag.
+
+    Measured on the reentrancy class before adopting it: single-threaded runs matched
+    each other on every field of all 31 rows, *and* matched the multi-threaded run at the
+    same seed, so it changes no verdict -- and per-contract time fell about 20%, because
+    four corpus workers each running an 8-thread forge had put 32 threads on 8 cores.
+    """
     seed = CONFIG.verify.fuzz_seed
-    return ["--fuzz-seed", seed] if seed else []
+    return ["--fuzz-seed", seed, "--threads", "1"] if seed else []
 
 
 # Sentinel: "forge had no estimate to give", as distinct from "the estimate is unbounded".

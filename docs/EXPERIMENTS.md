@@ -190,6 +190,7 @@ ran every contract with no quota failures, at temperature 0.
 | undecided (actor could not exploit the original) | 77 | 144 |
 | refuted -- patch left the exploit open | 48 | 51 |
 | refuted -- behaviour changed on honest input | 10 | 88 |
+| rejected -- broke the project's tests | 0 | 0 |
 <!-- END GENERATED: rejections -->
 
 <!-- BEGIN GENERATED: overlap -->

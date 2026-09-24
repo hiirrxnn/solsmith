@@ -44,6 +44,13 @@ BUCKETS = [
      "undecided (actor could not exploit the original)"),
     ("equivalence: exploit not closed", "refuted -- patch left the exploit open"),
     ("equivalence: benign divergence", "refuted -- behaviour changed on honest input"),
+    # Visible since 2026-09-24. These were filed as "measurement failed" -- documented as
+    # the toolchain declining to measure, not a fault in the patch -- because `forge
+    # snapshot` raised on the failing suite before the tests were checked. Re-measured,
+    # 10 of the rule library's 10 and 53 of the model's 54 were patches that broke the
+    # project's tests, usually by no longer deploying. Not part of the blindness count:
+    # a detector-only verifier runs the tests too, so it would not have shipped these.
+    ("tests", "rejected -- broke the project's tests"),
 ]
 # How an arm is named in the write-up, as against the artefact filename it is keyed by.
 DISPLAY = {"deterministic": "deterministic", "llm": "LLM"}
@@ -591,6 +598,11 @@ IMPORTED = {
     # `--patcher deterministic` is not optional: `run_pipeline.py` defaults to the LLM,
     # and RQ5 was measured with the rule library -- rq5-table.md says so -- so this hint
     # without it regenerated the table under a different patcher.
+    "rq4_feedback_requires": (Path("rq4-feedback-requires/rq4-table.md"),
+                              ("scripts/run_ablation.py --corpus "
+                               "corpus/smartbugs/reentrancy --arms full,no_feedback "
+                               "--graph --passes 2 --blacklist-n 3 --failure-key requires "
+                               "--timeout 900 --out-dir rq4-feedback-requires")),
     "rq5": (Path("rq5-table.md"),
             ("scripts/run_pipeline.py --bench ./bench --pareto --patcher deterministic "
              "--out rq5-pareto.json && "
@@ -660,8 +672,8 @@ def imported_block(name: str) -> str:
 
 DOCS: dict[Path, tuple[str, ...]] = {
     Path("docs/RESULTS.md"): ("funnel", "per_class", "arms", "rejections", "blindness",
-                              "cost", "overlap", "rq4a", "rq4", "rq4_feedback", "rq5",
-                              "seeds"),
+                              "cost", "overlap", "rq4a", "rq4", "rq4_feedback",
+                              "rq4_feedback_requires", "rq5", "seeds"),
     # EXPERIMENTS.md is a lab notebook and most of its tables are history that should
     # stay as it was recorded. Only the section that calls itself the *current* result is
     # generated; its headline said 41 verified against an artefact reading 48.
@@ -717,6 +729,10 @@ ARTEFACTS: tuple[tuple[str, str], ...] = (
      ("scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy "
       "--arms full,no_feedback --graph --passes 2 --blacklist-n 3 --timeout 900 "
       "--out-dir rq4-feedback")),
+    ("rq4-feedback-requires/rq4-*.json",
+     ("scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy "
+      "--arms full,no_feedback --graph --passes 2 --blacklist-n 3 --failure-key requires "
+      "--timeout 900 --out-dir rq4-feedback-requires")),
     ("rq4-feedback-llm/rq4-*.json",
      ("scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy --patcher llm "
       "--arms full,no_feedback --graph --passes 2 --blacklist-n 3 --timeout 900 "

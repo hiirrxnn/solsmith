@@ -317,24 +317,27 @@ as method: write the measurement, not the mechanism-shaped story.
    **Landed 2026-09-17** (`faa08bb`) once the arms in flight had finished; the markers
    came out and the tests pass.
 
-9. **The `REQUIRES`-scoped key, implemented** (2026-09-24, `59a5151`). `failure_context`
-   now keys a failure on the first precondition the pattern `REQUIRES` that is active,
-   falling back to the old key only when it requires nothing active. The retriever
-   computes the key once per candidate and records it on `RetrievalResult.failure_keys`,
-   and both writers read it from there, so the edge a failure writes is the edge the next
-   retrieval reads. On the test fixture the old key put `cei_reorder`,
-   `storage_to_memory_cache` and `explicit_overflow_check` on `has_external_call`; the new
-   one puts them on `write_after_external_call`, `repeated_state_read` and
-   `solc_lt_0_8_0`.
+9. **The `REQUIRES`-scoped key: implemented, measured, and a global blacklist by
+   construction** (2026-09-24). Implemented as point 7 specified -- the first precondition
+   the pattern requires that is active -- and at first made the default. The measurement
+   said otherwise: under the rule library at threshold 3 it cost **ten** repairs, against
+   six for the original key. The reason is structural, and point 7's analysis missed it:
+   stage S1 admits a pattern as a candidate only when *every* precondition it requires is
+   active, so `requires ∩ active == requires` for every candidate and the key is a
+   constant per pattern. One breaker per pattern is GasAgent's flat global blacklist --
+   the design the contextual one exists to improve on. Point 7's "7 distinct values
+   against 2" counted values *across* patterns and never within one.
 
-   It changes no RQ1 row -- corpus arms run without `--graph` -- and it changes what the
-   feedback ablations measure. Both feedback sweeps are re-measured on it by
-   `scripts/reproduce.py`, now at an explicit, recorded `--blacklist-n 3`: the originals
-   were run with that threshold set in the environment, which reached no artefact.
+   So the original key is the default again and the requirement key is a named option
+   (`SOLSMITH_FAILURE_KEY=requires`, `run_ablation.py --failure-key`). Both feedback
+   sweeps are measured on one pipeline by `scripts/reproduce.py`, at an explicit, recorded
+   `--blacklist-n 3`; the originals set that threshold in the environment, which reached
+   no artefact. A key contextual *within* a pattern would have to come from what varies
+   across the functions it applies to -- `active - requires` -- which the requirement key
+   discards by construction.
 
-Still to measure: whether the scoped key changes point 6's answer, and at what threshold
-the exclusion starts to pay rather than merely not cost. The first is the re-measurement
-above; the second wants a threshold sweep once it has landed.
+Still open: a key built from `active - requires`, and at what threshold (if any) the
+exclusion starts to pay rather than merely not cost. `failure_blacklist_n` stays 0.
 
 ### 8. Baselines and ablations  *(week 18–22)*  — **RQ2 DONE, RQ4b RUNNABLE**
 `scripts/run_baseline.py` runs five arms (joint, gas_first, vuln_first and their

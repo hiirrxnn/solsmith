@@ -16,6 +16,8 @@ from .schema import (
     SecurityProperty,
 )
 
+FAILURE_KEYS = ("first_active", "requires")
+
 
 def failure_context(active_precondition_ids: Iterable[str],
                     requires: Iterable[str] = ()) -> list[str]:
@@ -26,24 +28,27 @@ def failure_context(active_precondition_ids: Iterable[str],
     both writers -- `optimise` and the LangGraph dual loop -- read it from there, so the
     edge a failure writes is by construction the edge the next retrieval reads.
 
-    A single precondition, so one failed round costs one edge: the **alphabetically first
-    precondition the pattern `REQUIRES` that is active here**. Only when the pattern
-    requires nothing active -- no requirements, or a requirement the `no_constraints`
-    ablation let through unmet -- does it fall back to the first active precondition.
+    A single precondition, so one failed round costs one edge. Two schemes, chosen by
+    `CONFIG.loop.failure_key`; the retriever passes `requires` only under "requires":
 
-    The previous key was that fallback, for every pattern. It described *the function*
-    rather than *why the pattern applied*, and on the reentrancy class it took two values
-    -- `has_external_call` and `no_external_call` -- so every pattern on every function
-    landed in one of two buckets and "contextual" degenerated to "global"
-    (docs/BUILD_ORDER.md section 7, points 4 and 7). Measured over the same 85 functions,
-    the scoped key takes seven values and still costs exactly one edge per failure,
-    because the intersection is a single precondition on every function measured:
-    `storage_to_memory_cache` -> `repeated_state_read`, `access_control_modifier` ->
-    `unprotected_state_mutation`, `cei_reorder` -> `write_after_external_call`.
+    * **first_active** (default, and the original): the alphabetically first active
+      precondition. It describes the *function*, not the pattern -- on the reentrancy
+      class it takes two values, `has_external_call` and `no_external_call` -- so each
+      pattern's failures fall into one of two buckets by function shape.
+    * **requires**: the first precondition the pattern `REQUIRES` that is active. This
+      was proposed as the fix for the above (docs/BUILD_ORDER.md section 7, point 7)
+      and implemented on 2026-09-24 as its default, which was wrong: stage S1 admits a
+      pattern as a candidate only when *every* precondition it requires is active, so
+      `requires ∩ active == requires` for every candidate and the key is a **constant
+      per pattern** -- one breaker per pattern, which is GasAgent's flat global blacklist,
+      the design the contextual one exists to improve on. Point 7's "7 distinct values
+      against 2" counted values across patterns and never within one. Measured under the
+      rule library at threshold 3 it cost ten repairs, against six for first_active.
 
-    Three patterns go from two keys to one under this scheme. That reads like a loss of
-    resolution and is the opposite: their failures stop being split across two buckets
-    that meant nothing and are attributed to the one condition that made them applicable.
+    A key that is contextual *within* a pattern has to come from what varies across the
+    functions the pattern applies to -- `active - requires` -- which the requirement key
+    discards by construction. Neither scheme makes the exclusion pay, and
+    `failure_blacklist_n` stays 0.
     """
     active = set(active_precondition_ids)
     scoped = sorted(active.intersection(requires))

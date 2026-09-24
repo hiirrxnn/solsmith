@@ -1,17 +1,17 @@
-"""The contextual blacklist's key describes why a pattern applied, not the function.
+"""Which precondition a contextual-blacklist failure is keyed on, and what that implies.
 
-`failure_context` used to return the alphabetically first *active* precondition for every
-pattern. On the reentrancy class that took two values -- `has_external_call` and
-`no_external_call` -- so a failure of `storage_to_memory_cache` and a failure of
-`cei_reorder` on the same function landed on the same edge, and "contextual" degenerated
-to "global" (docs/BUILD_ORDER.md section 7, points 4 and 7). The key is now the first
-precondition the pattern `REQUIRES` that is active here.
+Two schemes (`CONFIG.loop.failure_key`). The original, "first_active", keys on the
+alphabetically first active precondition -- it describes the *function*, so each
+pattern's failures land in one of a couple of buckets by function shape. "requires" was
+proposed as the fix and briefly made the default; it keys on the pattern's own
+requirement, and stage S1 guarantees every requirement is active for every candidate, so
+it is **one key per pattern**: a global blacklist by construction. Both are tested here,
+the second including that property, because it is the finding rather than a detail.
 
-Two further properties are pinned, because the obvious implementation breaks each:
+Two invariants hold under either scheme, because the obvious implementation breaks each:
 
 * **The reader and the writer use one key.** The retriever records it on
-  `RetrievalResult.failure_keys` and both writers read it back. Recomputing it in each
-  writer is how three sites came to agree only by coincidence.
+  `RetrievalResult.failure_keys` and both writers read it back.
 * **One failure is still one edge.** `failure_penalty` sums over edges, so a key of two
   preconditions would double-charge every failure.
 """
@@ -19,6 +19,9 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
+from solsmith.config import CONFIG
 from solsmith.eval.ablation import get as get_ablation
 from solsmith.kg.patterns import load_patterns, load_preconditions
 from solsmith.kg.store import failure_context
@@ -32,7 +35,7 @@ CEI = "vuln.cei_reorder"
 
 # ------------------------------------------------------------------ the key itself
 
-def test_the_key_is_the_required_precondition_not_the_first_active_one():
+def test_the_two_schemes_pick_different_preconditions():
     active = {"has_external_call", "repeated_state_read", "write_after_external_call"}
     # Alphabetically first active is `has_external_call` -- the old key for every pattern.
     assert failure_context(active) == ["has_external_call"]
@@ -42,8 +45,11 @@ def test_the_key_is_the_required_precondition_not_the_first_active_one():
         "write_after_external_call"]
 
 
-def test_two_patterns_on_one_function_no_longer_share_an_edge():
-    """The property the old key lacked, and the reason it was changed."""
+def test_under_requires_two_patterns_on_one_function_get_different_keys():
+    """True, and it was the argument for the scheme -- but it varies the key *across*
+    patterns. What a contextual blacklist needs is variation *within* one pattern across
+    the functions it applies to, and there the requirement key is constant; see
+    `test_the_requires_key_is_one_constant_per_pattern`."""
     active = {"has_external_call", "repeated_state_read", "write_after_external_call"}
     cache = failure_context(active, requires=["repeated_state_read"])
     cei = failure_context(active, requires=["write_after_external_call"])
@@ -74,17 +80,55 @@ def _facts() -> FunctionFacts:
     return f
 
 
-def test_every_candidate_carries_a_key_scoped_to_what_it_requires():
-    patterns = {p.id: p for p in load_patterns()}
-    res = ConstrainedRetriever(None, load_patterns(), load_preconditions()).retrieve(
+@pytest.fixture
+def scheme():
+    """Set CONFIG.loop.failure_key for one test and put it back."""
+    loop = CONFIG.loop
+    original = loop.failure_key
+
+    def _set(name: str) -> None:
+        object.__setattr__(loop, "failure_key", name)
+
+    yield _set
+    object.__setattr__(loop, "failure_key", original)
+
+
+def _retrieve():
+    return ConstrainedRetriever(None, load_patterns(), load_preconditions()).retrieve(
         _facts(), top_k=16)
-    assert res.candidates, "fixture should produce candidates"
+
+
+def test_the_default_key_is_the_first_active_precondition_for_every_pattern():
+    res = _retrieve()
+    first = sorted(res.active_preconditions)[:1]
+    assert res.candidates
+    assert all(res.failure_keys[c.pattern.id] == first for c in res.candidates)
+
+
+def test_the_requires_key_is_one_constant_per_pattern(scheme):
+    """The property that makes it a global blacklist. S1 admits a candidate only when all
+    its requirements are active, so the key never depends on the function: the same
+    pattern gets the same key on two functions that share nothing else."""
+    scheme("requires")
+    patterns = {p.id: p for p in load_patterns()}
+    res = _retrieve()
     for c in res.candidates:
-        key = res.failure_keys.get(c.pattern.id)
-        assert key is not None, f"{c.pattern.id} has no key; its writer would fall back"
-        scoped = set(patterns[c.pattern.id].requires) & res.active_preconditions
-        if scoped:
-            assert set(key) <= scoped, (c.pattern.id, key, scoped)
+        req = patterns[c.pattern.id].requires
+        if req:
+            assert res.failure_keys[c.pattern.id] == sorted(req)[:1]
+    for p in patterns.values():
+        if not p.requires:
+            continue
+        a = failure_context(set(p.requires) | {"has_external_call"}, p.requires)
+        b = failure_context(set(p.requires) | {"no_external_call", "solc_lt_0_8_0"},
+                            p.requires)
+        assert a == b, f"{p.id}: the requirement key varied with the function"
+
+
+def test_an_unknown_scheme_is_refused_rather_than_silently_defaulted(scheme):
+    scheme("per_pattern_magic")
+    with pytest.raises(ValueError, match="SOLSMITH_FAILURE_KEY"):
+        _retrieve()
 
 
 def test_the_contract_scoped_path_records_keys_too():

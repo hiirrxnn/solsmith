@@ -93,6 +93,13 @@ def steps() -> list[Step]:
     fb_det, fb_det_out = ablation("rq4-feedback", ["full", "no_feedback"], "--corpus",
                                   REENTRANCY, "--graph", "--passes", "2", "--blacklist-n",
                                   "3")
+    # The same sweep under the requirement-scoped key, so the two keying schemes are
+    # compared on one pipeline rather than across revisions. Deterministic only: the
+    # rule library prices a key's exclusions cheaply, and the LLM sweep above uses the
+    # default key so it stays comparable with the previously measured LLM result.
+    fb_req, fb_req_out = ablation("rq4-feedback-requires", ["full", "no_feedback"],
+                                  "--corpus", REENTRANCY, "--graph", "--passes", "2",
+                                  "--blacklist-n", "3", "--failure-key", "requires")
     rq4, rq4_out = ablation("rq4", RQ4_ARMS, "--corpus", REENTRANCY)
     unchecked, unchecked_out = ablation("rq4-unchecked", ["full", "no_outer_loop"],
                                         "--corpus",
@@ -132,6 +139,7 @@ def steps() -> list[Step]:
         Step("rq4", rq4, rq4_out),
         Step("rq4-unchecked", unchecked, unchecked_out),
         Step("rq4-feedback", fb_det, fb_det_out, graph=True),
+        Step("rq4-feedback-requires", fb_req, fb_req_out, graph=True),
         # ---- seed sensitivity: the fixed fuzz seed makes every result reproducible and
         # also makes it one sample; these measure how much a different sample moves it.
         *[Step(f"seed-{seed}", corpus("--corpus", REENTRANCY, "--patcher", "deterministic",

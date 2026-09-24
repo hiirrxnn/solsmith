@@ -114,7 +114,9 @@ def test_every_fuzz_campaign_is_seeded():
     from solsmith.config import CONFIG
     from solsmith.verify.forge import fuzz_seed_args
 
-    assert fuzz_seed_args() == ["--fuzz-seed", CONFIG.verify.fuzz_seed]
+    # The seed and a single thread, together: forge's parallel fuzzing races, and under
+    # the same seed an unthreaded probe failed at run 1,056 and then run 2,238.
+    assert fuzz_seed_args() == ["--fuzz-seed", CONFIG.verify.fuzz_seed, "--threads", "1"]
     # Every forge `test` or `snapshot` invocation, in either calling style.
     # To the end of the argv list: an argument like `str(harness_path)` has its own `)`.
     invocation = re.compile(r'(?:tools\.forge,\s*|_run\(\[)"(?:test|snapshot)"[^\]]*\]',

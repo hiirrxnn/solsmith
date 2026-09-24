@@ -195,6 +195,7 @@ not its third significant figure.
 | undecided (actor could not exploit the original) | 77 | 144 |
 | refuted -- patch left the exploit open | 48 | 51 |
 | refuted -- behaviour changed on honest input | 10 | 88 |
+| rejected -- broke the project's tests | 0 | 0 |
 <!-- END GENERATED: rejections -->
 
 **The model's breadth is real.** No-ops fall from 412 to 128: a rule library cannot
@@ -408,6 +409,21 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 
 * `no_feedback`: **+6 verified** against the full system, over 2 passes with a graph attached.
 <!-- END GENERATED: rq4_feedback -->
+
+**The same sweep under the requirement-scoped context key.** Keying a failure on the
+precondition the pattern `REQUIRES` was proposed as the fix for the key above, which
+describes the function rather than the pattern. It is not one: stage S1 admits a pattern
+only when every precondition it requires is active, so the requirement key is the same on
+every function the pattern applies to -- one breaker per pattern, a global blacklist by
+construction (`kg/store.py:failure_context`). Measured on the same pipeline:
+
+<!-- BEGIN GENERATED: rq4_feedback_requires -->
+*Not yet run.* This section is generated from `rq4-feedback-requires/rq4-table.md`, which does not exist in this checkout. Produce it with:
+
+```bash
+scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy --arms full,no_feedback --graph --passes 2 --blacklist-n 3 --failure-key requires --timeout 900 --out-dir rq4-feedback-requires
+```
+<!-- END GENERATED: rq4_feedback_requires -->
 
 ## RQ5 — the gas/security frontier
 

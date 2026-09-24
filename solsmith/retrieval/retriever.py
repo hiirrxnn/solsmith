@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 
 from ..config import CONFIG
 from ..kg.schema import Pattern, PatternFamily, PatternScope, Precondition, Severity
-from ..kg.store import GraphStore, failure_context
+from ..kg.store import FAILURE_KEYS, GraphStore, failure_context
 from .constraints import FunctionFacts, active_preconditions
 
 SEVERITY_WEIGHT = {
@@ -218,8 +218,12 @@ class ConstrainedRetriever:
         eligible: list[Pattern] = []
         withheld: list[tuple[int, int, Pattern]] = []
 
+        scheme = CONFIG.loop.failure_key
+        if scheme not in FAILURE_KEYS:
+            raise ValueError(f"SOLSMITH_FAILURE_KEY={scheme!r}; expected one of "
+                             f"{', '.join(FAILURE_KEYS)}")
         for p in patterns:
-            key = failure_context(ctx, p.requires)
+            key = failure_context(ctx, p.requires if scheme == "requires" else ())
             res.failure_keys[p.id] = key
             n = self.store.failure_count(p.id, key) if self.store is not None else 0
             failures[p.id] = n
