@@ -677,10 +677,21 @@ def _record_failure(store, ab, pattern_ids, retrieval, reason: str) -> None:
     """
     if store is None or not ab.feedback or not pattern_ids:
         return
-    ctx = failure_context(retrieval.active_preconditions)
     for pid in pattern_ids:
-        for cid in ctx:
+        for cid in _failure_key(retrieval, pid):
             store.record_failure(pid, cid, reason[:120])
+
+
+def _failure_key(retrieval, pattern_id: str) -> list[str]:
+    """The key the retriever read this pattern's feedback on -- so write it there.
+
+    Every candidate on both retrieval paths passes through `_apply_blacklist`, which
+    records its key, so the lookup is the ordinary case. The fallback is the unscoped key
+    and exists only so a pattern planned by some future path that skips retrieval still
+    records *something*; `tests/test_failure_key.py` asserts no current path takes it.
+    """
+    key = getattr(retrieval, "failure_keys", {}).get(pattern_id)
+    return key if key is not None else failure_context(retrieval.active_preconditions)
 
 
 def _record_success(store, ab, pattern_ids, retrieval) -> None:
@@ -700,7 +711,7 @@ def _record_success(store, ab, pattern_ids, retrieval) -> None:
     if store is None or not ab.feedback or not pattern_ids:
         return
     for pid in pattern_ids:
-        for cid in failure_context(retrieval.active_preconditions):
+        for cid in _failure_key(retrieval, pid):
             store.record_success(pid, cid)
 
 

@@ -12,29 +12,37 @@ from .schema import (
 )
 
 
-def failure_context(active_precondition_ids: Iterable[str]) -> list[str]:
-    """The context key a `FAILED_IN` edge is attached to.
+def failure_context(active_precondition_ids: Iterable[str],
+                    requires: Iterable[str] = ()) -> list[str]:
+    """The context key a `FAILED_IN` edge is attached to, for one pattern.
 
-    One definition, used by both writers -- the LangGraph dual loop and `optimise` --
-    because `failure_penalty` sums over every edge whose precondition is currently
-    active, so two writers disagreeing about how many edges a failure earns would make
-    the penalty depend on which loop produced the evidence rather than on the evidence.
+    One definition, used by every writer and every reader. `ConstrainedRetriever`
+    computes it once per candidate and records it on `RetrievalResult.failure_keys`, and
+    both writers -- `optimise` and the LangGraph dual loop -- read it from there, so the
+    edge a failure writes is by construction the edge the next retrieval reads.
 
-    A single precondition, so one failed round costs one edge. Which one is admittedly
-    arbitrary: it is the alphabetically first active precondition, not the one that best
-    explains the failure, and a better key would be the subset the pattern actually
-    `REQUIRES`. That change is deferred rather than smuggled in, because the convergence
-    figures already recorded in docs/BUILD_ORDER.md were measured under this key.
+    A single precondition, so one failed round costs one edge: the **alphabetically first
+    precondition the pattern `REQUIRES` that is active here**. Only when the pattern
+    requires nothing active -- no requirements, or a requirement the `no_constraints`
+    ablation let through unmet -- does it fall back to the first active precondition.
 
-    The contextual blacklist raises the stakes on that choice, and deliberately not far
-    enough to force it now. An arbitrary key means two unrelated failures can share one,
-    so an exclusion earned in one situation can apply to another -- a precision problem
-    rather than a soundness one, since the key is always *some* structural fact that held
-    when the patch failed. It is also self-limiting: the exclusion reads the consecutive
-    streak, so the first success in the borrowed context clears it. A permanent exclusion
-    on an arbitrary key would not be defensible; a recoverable one is.
+    The previous key was that fallback, for every pattern. It described *the function*
+    rather than *why the pattern applied*, and on the reentrancy class it took two values
+    -- `has_external_call` and `no_external_call` -- so every pattern on every function
+    landed in one of two buckets and "contextual" degenerated to "global"
+    (docs/BUILD_ORDER.md section 7, points 4 and 7). Measured over the same 85 functions,
+    the scoped key takes seven values and still costs exactly one edge per failure,
+    because the intersection is a single precondition on every function measured:
+    `storage_to_memory_cache` -> `repeated_state_read`, `access_control_modifier` ->
+    `unprotected_state_mutation`, `cei_reorder` -> `write_after_external_call`.
+
+    Three patterns go from two keys to one under this scheme. That reads like a loss of
+    resolution and is the opposite: their failures stop being split across two buckets
+    that meant nothing and are attributed to the one condition that made them applicable.
     """
-    return sorted(active_precondition_ids)[:1]
+    active = set(active_precondition_ids)
+    scoped = sorted(active.intersection(requires))
+    return scoped[:1] if scoped else sorted(active)[:1]
 
 
 def _quiet_notifications() -> None:
@@ -317,12 +325,18 @@ class GraphStore:
     def failure_penalty(self, pattern_id: str, active_precondition_ids: Iterable[str]) -> float:
         """Multiplicative penalty in [0,1] from prior contextual failures.
 
-        Deliberately left as `1/(1+n)`. Measurement put the point at which this flips a
-        plan at a penalty of 0.0244 -- forty failures of one pattern in one context, where
-        two passes over 31 contracts accumulate at most eighteen. Steepening the curve
-        would have moved that threshold and, with it, every convergence figure in
-        docs/BUILD_ORDER.md measured under the old one. The exclusion stage gives the
-        mechanism its range instead, and leaves the discount's meaning intact.
+        Deliberately left as `1/(1+n)`. The point at which this flips a plan is set by
+        the competing pattern's normalised gas score, not by this curve: it was 0.0244
+        (forty failures of one pattern in one context) until the 2026-09-20 priors sync
+        raised that score to 0.0405, which moved the flip to twenty-one -- against the
+        eighteen two passes over 31 contracts accumulate. Steepening the curve would move
+        the threshold again and with it every convergence figure in docs/BUILD_ORDER.md.
+        The exclusion stage gives the mechanism its range instead.
+
+        `n` is read on the REQUIRES-scoped key (see `failure_context`), so since that key
+        landed a pattern's discount counts only failures recorded where the same
+        requirement made it applicable, not every failure on any function sharing an
+        arbitrary first precondition.
         """
         return 1.0 / (1.0 + float(self.failure_count(pattern_id, active_precondition_ids)))
 

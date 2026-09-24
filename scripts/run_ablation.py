@@ -105,6 +105,63 @@ def wipe_learned() -> tuple[int, int]:
         store.close()
 
 
+def snapshot_learned() -> dict:
+    """Everything `wipe_learned` deletes, so the sweep can put it back when it ends.
+
+    `wipe_learned` is right *between* arms and was wrong *after* the last one: it left
+    the production graph holding whatever the final arm happened to write. The graph is
+    not scratch space. Its `Instance` evidence is what `graph_tour.py` shows as "evidence
+    the graph has learned from its own runs", what `sync_priors.py` mirrors into
+    `.ess-priors.json`, and what every `--graph` run's ESS reads. One feedback sweep
+    would have replaced 21 accumulated measurements with one arm's residue, and the next
+    demo would have shown that residue as the system's learning -- with no record that
+    anything had happened.
+    """
+    from solsmith.kg.store import GraphStore
+
+    store = GraphStore()
+    try:
+        with store.session() as s:
+            instances = [dict(r) for r in s.run(
+                """MATCH (i:Instance)-[e:EVIDENCE_FOR]->(p:Pattern)
+                   RETURN properties(i) AS i, properties(e) AS e, p.id AS p""")]
+            failed = [dict(r) for r in s.run(
+                """MATCH (p:Pattern)-[f:FAILED_IN]->(c:Precondition)
+                   RETURN p.id AS p, c.id AS c, properties(f) AS f""")]
+        return {"instances": instances, "failed_in": failed}
+    finally:
+        store.close()
+
+
+def restore_learned(snap: dict) -> tuple[int, int]:
+    """Put back exactly what `snapshot_learned` saw, replacing whatever the arms left."""
+    from solsmith.kg.store import GraphStore
+
+    wipe_learned()
+    store = GraphStore()
+    try:
+        with store.session() as s:
+            for row in snap["instances"]:
+                s.run("""MATCH (p:Pattern {id:$p})
+                         CREATE (i:Instance) SET i = $i
+                         CREATE (i)-[e:EVIDENCE_FOR]->(p) SET e = $e""",
+                      p=row["p"], i=row["i"], e=row["e"])
+            for row in snap["failed_in"]:
+                s.run("""MATCH (p:Pattern {id:$p})
+                         MERGE (c:Precondition {id:$c})
+                         CREATE (p)-[f:FAILED_IN]->(c) SET f = $f""",
+                      p=row["p"], c=row["c"], f=row["f"])
+            got = s.run("MATCH (i:Instance) RETURN count(i) AS n").single()["n"]
+    finally:
+        store.close()
+    if got != len(snap["instances"]):
+        # Loud: a restore that silently lost evidence is the defect this exists to fix.
+        raise RuntimeError(f"restored {got} Instance node(s), expected "
+                           f"{len(snap['instances'])}; the snapshot is intact in memory "
+                           f"only -- re-run build_kg.py and sync_priors.py")
+    return len(snap["instances"]), len(snap["failed_in"])
+
+
 def run_arm(files: list[Path], arm: str, patcher: str, jobs: int,
             timeout: float, graph: bool = False) -> dict:
     """One arm over one corpus.
@@ -612,6 +669,23 @@ def main() -> int:
 
     results: dict[str, dict] = {}
     t0 = time.time()
+    snap = snapshot_learned() if args.graph else None
+    try:
+        _run_arms(args, arms, files, results)
+    finally:
+        if snap is not None:
+            n_inst, n_fail = restore_learned(snap)
+            print(f"  restored the graph's learned state: {n_inst} Instance(s), "
+                  f"{n_fail} FAILED_IN edge(s)")
+    text = report(results, args.patcher)
+    print(text)
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    (args.out_dir / "rq4-table.md").write_text(text)
+    print(f"{time.time() - t0:.0f}s wall clock, wrote {args.out_dir}/rq4-table.md")
+    return 0
+
+
+def _run_arms(args, arms: list[str], files: list[Path], results: dict[str, dict]) -> None:
     for arm in arms:
         if args.reuse:
             cached = load_arm(args.out_dir, arm)
@@ -652,13 +726,6 @@ def main() -> int:
                            timeout=args.timeout, graph=args.graph, passes=args.passes)
         path.write_text(json.dumps(res, indent=2, default=str))
         print(f"  -> {path}\n")
-
-    text = report(results, args.patcher)
-    print(text)
-    args.out_dir.mkdir(parents=True, exist_ok=True)
-    (args.out_dir / "rq4-table.md").write_text(text)
-    print(f"{time.time() - t0:.0f}s wall clock, wrote {args.out_dir}/rq4-table.md")
-    return 0
 
 
 if __name__ == "__main__":

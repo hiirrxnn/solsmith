@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 
 from ..config import CONFIG
 from ..kg.schema import Pattern, PatternFamily, PatternScope, Precondition, Severity
-from ..kg.store import GraphStore
+from ..kg.store import GraphStore, failure_context
 from .constraints import FunctionFacts, active_preconditions
 
 SEVERITY_WEIGHT = {
@@ -88,6 +88,14 @@ class RetrievalResult:
     # this repository has four counters coupled to sentences already.
     trial_kind: dict[str, str] = field(default_factory=dict)
     active_preconditions: set[str] = field(default_factory=set)
+    # pattern_id -> the one precondition its `FAILED_IN` edges are keyed on here. Set by
+    # `_apply_blacklist` for every pattern it sees, which is every candidate on both
+    # retrieval paths, and read back by the writers in `optimise` and the dual loop.
+    # Carried on the result rather than recomputed by each writer so that the edge a
+    # failure writes cannot drift from the edge the next retrieval reads: two copies of
+    # "which precondition is this keyed on" is how the previous key stayed coarse for as
+    # long as it did without anything disagreeing out loud.
+    failure_keys: dict[str, list[str]] = field(default_factory=dict)
 
 
 class ConstrainedRetriever:
@@ -200,30 +208,37 @@ class ConstrainedRetriever:
         """
         blacklist_n = CONFIG.loop.failure_blacklist_n
         trial_every = max(1, CONFIG.loop.failure_trial_every)
-        ctx_s = ", ".join(sorted(ctx)) or "no active precondition"
+
+        def where(key: list[str]) -> str:
+            # The key the streak was read on, not the whole active set: naming every
+            # active precondition described a context the count was never scoped to.
+            return ", ".join(key) or "no active precondition"
 
         failures: dict[str, int] = {}
         eligible: list[Pattern] = []
         withheld: list[tuple[int, int, Pattern]] = []
 
         for p in patterns:
-            n = self.store.failure_count(p.id, ctx) if self.store is not None else 0
+            key = failure_context(ctx, p.requires)
+            res.failure_keys[p.id] = key
+            n = self.store.failure_count(p.id, key) if self.store is not None else 0
             failures[p.id] = n
-            streak = (self.store.failure_streak(p.id, ctx)
+            streak = (self.store.failure_streak(p.id, key)
                       if self.store is not None and blacklist_n else 0)
             if not blacklist_n or streak < blacklist_n:
                 eligible.append(p)
                 continue
-            suppressed = self.store.record_suppression(p.id, ctx)
+            suppressed = self.store.record_suppression(p.id, key)
             if suppressed % trial_every == 0:
                 res.admitted[p.id] = (
                     f"on trial after {suppressed} suppressed proposals "
-                    f"({streak} consecutive failures where {ctx_s})")
+                    f"({streak} consecutive failures where {where(key)})")
                 res.trial_kind[p.id] = "periodic"
                 eligible.append(p)
                 continue
             res.excluded[p.id] = (
-                f"contextually blacklisted: {streak} consecutive failures where {ctx_s}")
+                f"contextually blacklisted: {streak} consecutive failures where "
+                f"{where(key)}")
             withheld.append((streak, n, p))
 
         if not eligible and withheld:
@@ -232,7 +247,8 @@ class ConstrainedRetriever:
             del res.excluded[best.id]
             res.admitted[best.id] = (
                 f"on trial: every candidate was blacklisted here, and this one has the "
-                f"shortest failure streak ({streak}) where {ctx_s}")
+                f"shortest failure streak ({streak}) where "
+                f"{where(res.failure_keys[best.id])}")
             res.trial_kind[best.id] = "floor"
             eligible.append(best)
 

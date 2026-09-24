@@ -247,9 +247,14 @@ def make_nodes(retriever, planner, patcher, forge, verifier, store,
             # The store is optional throughout -- analysis and the deterministic loop
             # both run without a database -- so a missing one means "do not record",
             # not "crash the round".
-            ctx = failure_context(s["retrieval"].active_preconditions)
+            retrieval = s["retrieval"]
             for pid in s["plan"].pattern_ids:
-                for cid in ctx:
+                # The key the retriever read this pattern's feedback on; see
+                # `RetrievalResult.failure_keys`. Recomputing it here is how the two
+                # writers and the reader would drift apart.
+                key = retrieval.failure_keys.get(pid) or failure_context(
+                    retrieval.active_preconditions)
+                for cid in key:
                     store.record_failure(pid, cid, s["reject"].value)
         s["stop_reason"] = should_stop(s)
         return s
