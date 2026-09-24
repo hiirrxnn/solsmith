@@ -421,7 +421,7 @@ construction (`kg/store.py:failure_context`). Measured on the same pipeline:
 *Not yet run.* This section is generated from `rq4-feedback-requires/rq4-table.md`, which does not exist in this checkout. Produce it with:
 
 ```bash
-scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy --arms full,no_feedback --graph --passes 2 --blacklist-n 3 --failure-key requires --timeout 900 --out-dir rq4-feedback-requires
+scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy --arms full,no_feedback --graph --passes 2 --blacklist-n 3 --failure-key requires --timeout 1800 --out-dir rq4-feedback-requires
 ```
 <!-- END GENERATED: rq4_feedback_requires -->
 

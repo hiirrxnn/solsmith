@@ -14,7 +14,7 @@ clock, because the LLM steps need roughly 1,500 requests against a free tier tha
 Three decisions shape it, each because the obvious alternative corrupts a result:
 
 * **One step at a time.** On this 8-core, 8 GB machine two sweeps at once push contracts
-  across the 900s per-contract limit, and `verified` is only stable away from that limit
+  across the per-contract limit, and `verified` is only stable away from that limit
   -- concurrency would change verdicts, not just durations.
 * **LLM work first whenever quota is live.** Quota resets at Pacific midnight whether or
   not it was used, so an idle window is lost for good; deterministic steps have no clock
@@ -70,11 +70,11 @@ class Step:
 
 
 def corpus(*args: str) -> list[str]:
-    return [PY, "-u", "scripts/run_corpus.py", "--jobs", "4", "--timeout", "900", *args]
+    return [PY, "-u", "scripts/run_corpus.py", "--jobs", "4", "--timeout", "1800", *args]
 
 
 def ablation(out_dir: str, arms: list[str], *args: str) -> tuple[list[str], list[str]]:
-    argv = [PY, "-u", "scripts/run_ablation.py", "--timeout", "900", "--reuse",
+    argv = [PY, "-u", "scripts/run_ablation.py", "--timeout", "1800", "--reuse",
             "--arms", ",".join(arms), "--out-dir", out_dir, *args]
     return argv, [f"{out_dir}/rq4-{a}.json" for a in arms]
 

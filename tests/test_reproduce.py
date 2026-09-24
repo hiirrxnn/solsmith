@@ -41,8 +41,8 @@ def test_steps_use_the_settings_the_registry_documents():
     assert "--blacklist-n 3" in by["rq4-feedback"] and "--blacklist-n 3" in by[
         "rq4-feedback-llm"]
     assert "--patcher deterministic" in by["rq5"]
-    assert all("--timeout 900" in cmd for name, cmd in by.items()
-               if "run_corpus" in cmd or "run_ablation" in cmd), "a step not at 900s"
+    assert all("--timeout 1800" in cmd for name, cmd in by.items()
+               if "run_corpus" in cmd or "run_ablation" in cmd), "a step not at 1800s"
 
 
 def _write(path: Path, run: dict, summary: dict | None = None, **top) -> Path:
