@@ -301,7 +301,19 @@ def main() -> int:
         if store:
             store.close()
 
-    args.out.write_text(json.dumps(all_rows, indent=2))
+    # Stamped like every other artefact. This was the one writer that emitted a bare
+    # list, so `rq5-pareto.json` carried no pipeline digest and the staleness check
+    # could not say whether the RQ5 table described the code in the tree -- it was
+    # simply not asked.
+    from solsmith.eval.provenance import stamp
+
+    payload = {"run": stamp("run_pipeline.py", bench=str(args.bench or args.project),
+                            pareto=args.pareto, patcher=args.patcher,
+                            attribution=args.attribution, neo4j=args.neo4j,
+                            alpha=None if args.pareto else args.alpha,
+                            beta=None if args.pareto else args.beta),
+               "rows": all_rows}
+    args.out.write_text(json.dumps(payload, indent=2))
     print(f"wrote {args.out}")
     return 0
 

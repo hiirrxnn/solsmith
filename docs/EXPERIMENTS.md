@@ -73,9 +73,11 @@ new rule being written. "The patcher cannot do this" is the most comfortable exp
 available for a zero, and it was reached here without checking which contract the patcher
 had been pointed at.)*
 
-Artefacts: `rq1-smartbugs-deterministic.json`, `rq1-smartbugs-llm-partial.json`
-(the latter named for what it is), and the single-class pair
-`rq1-reentrancy-{deterministic,llm}.json`, which completed without hitting quota.
+Artefacts: `rq1-smartbugs-deterministic.json`, `rq1-smartbugs-llm.json`, and the
+single-class pair `rq1-reentrancy-{deterministic,llm}.json`, which completed without
+hitting quota. The LLM arm was once committed as `rq1-smartbugs-llm-partial.json`, named
+for what it was; it finished over two quota days with `--resume` and the partial file was
+removed once it became a byte-identical copy of the complete one.
 
 **Operational note for reruns.** `gemini-3-flash-preview` allows **20 requests/day** on
 the free tier and `gemini-flash-lite-latest` allows 500; a full-corpus LLM arm needs

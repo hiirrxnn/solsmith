@@ -39,7 +39,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 def load(path: Path) -> list[dict]:
-    rows = json.loads(path.read_text())
+    from solsmith.eval.provenance import rows_of
+
+    # Either shape: the stamped `{"run", "rows"}` form, or the bare list written
+    # before `run_pipeline.py` stamped its output.
+    rows = rows_of(json.loads(path.read_text()))
     if not isinstance(rows, list) or not rows:
         raise SystemExit(f"{path}: expected a non-empty list of sweep rows")
     return sorted(rows, key=lambda r: r["alpha"])

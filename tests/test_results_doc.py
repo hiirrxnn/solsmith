@@ -428,3 +428,42 @@ def test_the_reentrancy_class_claim_is_not_mistaken_for_the_corpus_one():
     for pattern, key in rt.PROSE_CLAIMS:
         if key == "llm_benign":
             assert not re.search(pattern, class_scoped), pattern
+
+
+def test_every_committed_artefact_is_accounted_for():
+    """A committed JSON artefact the staleness check does not know about is exempt from
+    it without anyone deciding so. The registry named three files while thirteen more fed
+    the RQ2, RQ4 and RQ5 tables unstamped, and `--check` printed "all committed artefacts
+    match the current pipeline" over all of them."""
+    rt = _results_table()
+    tracked = subprocess.run(["git", "ls-files", "*.json"], cwd=ROOT, capture_output=True,
+                             text=True, check=True).stdout.split()
+    unaccounted = [name for name in tracked
+                   if name not in rt.NOT_ARTEFACTS
+                   and name not in rt.HISTORICAL_ARTEFACTS
+                   and not name.startswith(("tests/", "fixtures/", "bench/", "patterns/",
+                                            "solsmith/", "tools/", "docs/", ".claude/"))
+                   and rt.registered(name) is None]
+    assert not unaccounted, (
+        f"committed artefacts with no regeneration command and no stated exemption: "
+        f"{unaccounted}. Add each to ARTEFACTS or HISTORICAL_ARTEFACTS in "
+        f"scripts/results_table.py.")
+
+
+def test_an_unstamped_artefact_is_reported_not_passed():
+    """No provenance block is not the same as current. It used to be skipped, because the
+    registry never looked at those files; now it must surface as `unstamped`."""
+    import json
+    import os
+    import tempfile
+
+    rt = _results_table()
+    with tempfile.TemporaryDirectory() as tmp:
+        cwd = os.getcwd()
+        os.chdir(tmp)
+        try:
+            Path("rq2.json").write_text(json.dumps([{"arm": "joint"}]))
+            stale = rt.stale_artefacts()
+        finally:
+            os.chdir(cwd)
+    assert ("rq2.json", "unstamped") in [(n, d) for n, d, _ in stale]

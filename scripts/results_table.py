@@ -631,14 +631,73 @@ DOCS: dict[Path, tuple[str, ...]] = {
 
 
 # Every committed artefact a table is drawn from, and the command that regenerates it.
-ARTEFACTS: dict[str, str] = {
-    "rq1-smartbugs-deterministic.json":
-        "scripts/run_corpus.py --corpus corpus/smartbugs --patcher deterministic",
-    "rq1-smartbugs-llm.json":
-        "scripts/run_corpus.py --corpus corpus/smartbugs --patcher llm",
-    "attackers.json":
-        "scripts/validate_attackers.py --jobs 4 --out attackers.json",
+# Every committed artefact, as a glob, with the command that regenerates it.
+#
+# This used to name three files. The staleness check therefore printed "all committed
+# artefacts match the current pipeline" while the sources behind the RQ2, RQ4 and RQ5
+# tables were not stamped at all -- thirteen files the check was never asked about, the
+# oldest predating provenance stamping entirely. `test_every_committed_artefact_is_
+# accounted_for` now fails if a JSON artefact is committed that matches no entry here and
+# is not listed in `HISTORICAL_ARTEFACTS`: an artefact the guard does not know about is
+# one it is silently exempting, which the doc-marker tests already call worse than none.
+#
+# Timeouts are 900s throughout. `verified` is only stable away from the per-contract
+# limit, and a table whose arms ran under different limits compares the limits.
+ARTEFACTS: tuple[tuple[str, str], ...] = (
+    ("rq1-smartbugs-deterministic.json",
+     "scripts/run_corpus.py --corpus corpus/smartbugs --patcher deterministic "
+     "--timeout 900 --out rq1-smartbugs-deterministic.json"),
+    ("rq1-smartbugs-llm.json",
+     "scripts/run_corpus.py --corpus corpus/smartbugs --patcher llm "
+     "--timeout 900 --resume --out rq1-smartbugs-llm.json"),
+    ("attackers.json",
+     "scripts/validate_attackers.py --jobs 4 --out attackers.json"),
+    ("rq2.json",
+     "scripts/run_baseline.py --project bench/staking --contract Staking --out rq2.json"),
+    ("rq2-vault.json",
+     "scripts/run_baseline.py --project bench/vault --contract Vault --out rq2-vault.json"),
+    ("rq4/rq4-*.json",
+     "scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy --timeout 900 "
+     "--out-dir rq4"),
+    ("rq4-unchecked/rq4-*.json",
+     "scripts/run_ablation.py --corpus corpus/smartbugs/unchecked_low_level_calls "
+     "--arms full,no_outer_loop --timeout 900 --out-dir rq4-unchecked"),
+    ("rq4-feedback/rq4-*.json",
+     "scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy "
+     "--arms full,no_feedback --graph --passes 2 --timeout 900 --out-dir rq4-feedback"),
+    ("rq4-feedback-llm/rq4-*.json",
+     "scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy --patcher llm "
+     "--arms full,no_feedback --graph --passes 2 --timeout 900 "
+     "--out-dir rq4-feedback-llm"),
+    # Named as `scripts/rq4a_table.py` reads them: rq4a/{llm,raw_llm,self_refine}.json.
+    ("rq4a/*.json",
+     "scripts/run_corpus.py --corpus corpus/smartbugs/reentrancy --patcher ARM "
+     "--timeout 900 --resume --out rq4a/ARM.json   # ARM in llm, raw_llm, self_refine"),
+    ("rq5-pareto.json",
+     "scripts/run_pipeline.py --bench ./bench --pareto --patcher deterministic "
+     "--out rq5-pareto.json"),
+)
+
+# Committed on purpose and exempt on purpose, each with its reason. Kept as a record of
+# a measurement the documents quote *as history*; regenerating them would overwrite the
+# thing being quoted. Named here rather than skipped so the exemption is a decision
+# somebody can read, not an omission nobody noticed.
+HISTORICAL_ARTEFACTS: dict[str, str] = {
+    "rq1-reentrancy.json":
+        "single-class LLM pair quoted in EXPERIMENTS.md as the first quota-free run",
+    "rq1-reentrancy-deterministic.json":
+        "single-class deterministic pair quoted alongside it",
 }
+
+# Configuration and caches that happen to be JSON, not measurements.
+NOT_ARTEFACTS = {".ess-priors.json", ".model-prices.json", "results.json"}
+
+
+def registered(name: str) -> str | None:
+    """The regeneration command for a committed artefact, if it is registered."""
+    from fnmatch import fnmatch
+
+    return next((how for pattern, how in ARTEFACTS if fnmatch(name, pattern)), None)
 
 
 def stale_artefacts() -> list[tuple[str, str, str]]:
@@ -650,26 +709,31 @@ def stale_artefacts() -> list[tuple[str, str, str]]:
     targeting fixes, feeding a reach table that read as current, and nothing anywhere
     said so.
 
+    An artefact with no provenance block at all is reported as `unstamped`: it may be
+    current, but nothing can show it, and a reproducibility claim that rests on "may be"
+    is not one.
+
     Reported rather than asserted. A test that failed whenever an artefact predated the
     working tree would fail on the first line of any pipeline change and be switched off
     within a day; what is wanted is for the state to be *visible* when the tables are
     regenerated, which is the moment somebody is looking.
     """
+    from glob import glob
+
     from solsmith.eval.provenance import pipeline_digest
 
     current = pipeline_digest()
     out: list[tuple[str, str, str]] = []
-    for name, how in ARTEFACTS.items():
-        path = Path(name)
-        if not path.exists():
-            continue
-        try:
-            run = (json.loads(path.read_text()).get("run") or {})
-        except (json.JSONDecodeError, AttributeError):         # pragma: no cover
-            run = {}
-        digest = run.get("pipeline_digest", "")
-        if digest != current:
-            out.append((name, digest or "unstamped", how))
+    for pattern, how in ARTEFACTS:
+        for name in sorted(glob(pattern)):
+            try:
+                payload = json.loads(Path(name).read_text())
+            except json.JSONDecodeError:                      # pragma: no cover
+                payload = None
+            run = payload.get("run") if isinstance(payload, dict) else None
+            digest = (run or {}).get("pipeline_digest", "")
+            if digest != current:
+                out.append((name, digest or "unstamped", how))
     return out
 
 
