@@ -160,6 +160,9 @@ def main() -> int:
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--out", type=Path, default=Path("attackers.json"))
     args = ap.parse_args()
+    # Pin the provenance to the code as it is now; `stamp` runs at the end.
+    from solsmith.eval.provenance import freeze_pipeline_digest
+    freeze_pipeline_digest()
 
     requested = [c.strip() for c in args.classes.split(",") if c.strip()]
     unknown = [c for c in requested if c not in CLASS_TO_DETECTOR]

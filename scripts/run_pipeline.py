@@ -271,6 +271,9 @@ def main() -> int:
     ap.add_argument("-v", "--verbose", action="store_true")
     ap.add_argument("--out", type=Path, default=Path("results.json"))
     args = ap.parse_args()
+    # Pin the provenance to the code as it is now; `stamp` runs at the end.
+    from solsmith.eval.provenance import freeze_pipeline_digest
+    freeze_pipeline_digest()
 
     if not args.project and not args.bench:
         ap.error("one of --project or --bench is required")

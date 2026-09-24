@@ -172,6 +172,9 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=Path("rq2.json"))
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args()
+    # Pin the provenance to the code as it is now; `stamp` runs at the end.
+    from solsmith.eval.provenance import freeze_pipeline_digest
+    freeze_pipeline_digest()
 
     patcher = DeterministicPatcher() if args.patcher == "deterministic" else PatcherAgent()
     priors = PriorSet.load(args.priors)

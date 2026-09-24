@@ -720,7 +720,7 @@ def stale_artefacts() -> list[tuple[str, str, str]]:
     """
     from glob import glob
 
-    from solsmith.eval.provenance import pipeline_digest
+    from solsmith.eval.provenance import driver_digest, pipeline_digest
 
     current = pipeline_digest()
     out: list[tuple[str, str, str]] = []
@@ -730,10 +730,16 @@ def stale_artefacts() -> list[tuple[str, str, str]]:
                 payload = json.loads(Path(name).read_text())
             except json.JSONDecodeError:                      # pragma: no cover
                 payload = None
-            run = payload.get("run") if isinstance(payload, dict) else None
-            digest = (run or {}).get("pipeline_digest", "")
+            run = (payload.get("run") if isinstance(payload, dict) else None) or {}
+            digest = run.get("pipeline_digest", "")
+            script = run.get("script", "")
             if digest != current:
                 out.append((name, digest or "unstamped", how))
+            elif script and run.get("driver_digest") != driver_digest(script):
+                # The pipeline matches and the script that drove it does not -- or the
+                # artefact predates driver stamping and so cannot show that it matches.
+                out.append((name, f"{script} changed" if run.get("driver_digest")
+                            else f"{script} unstamped", how))
     return out
 
 

@@ -54,3 +54,57 @@ def test_every_long_runner_freezes_before_it_starts(runner):
     assert body and "freeze_pipeline_digest()" in body.group(1), (
         f"{runner} imports the freeze but does not call it at the top of main(), so the "
         f"digest is still whatever the tree says when the arm finishes")
+
+
+def test_a_changed_driver_flags_its_own_artefacts_and_nothing_else(tmp_path, monkeypatch):
+    """`pipeline_digest` leaves the driving scripts out, so a result-changing edit to
+    `run_ablation.py` -- which wipes the graph between arms and sets the warm-up passes --
+    moved no digest at all. Each artefact now records its driver's hash too, and only the
+    artefacts that script produced go stale when it changes."""
+    import json
+    import sys
+    from pathlib import Path
+
+    from solsmith.eval import provenance
+
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root / "scripts"))
+    import results_table as rt
+
+    monkeypatch.setattr(provenance, "_FROZEN", None)
+    monkeypatch.setattr(provenance, "_FROZEN_DRIVERS", None)
+    current = provenance.pipeline_digest()
+
+    def artefact(script: str, driver: str | None) -> dict:
+        run = {"script": script, "pipeline_digest": current}
+        if driver is not None:
+            run["driver_digest"] = driver
+        return {"run": run, "rows": []}
+
+    monkeypatch.chdir(tmp_path)
+    Path("rq4").mkdir()
+    ablation_ok = provenance.driver_digest("run_ablation.py")
+    Path("rq4/rq4-full.json").write_text(json.dumps(artefact("run_ablation.py", ablation_ok)))
+    Path("rq4/rq4-no_planner.json").write_text(
+        json.dumps(artefact("run_ablation.py", "an-older-run_ablation")))
+    Path("rq2.json").write_text(json.dumps(artefact("run_baseline.py", None)))
+    Path("rq1-smartbugs-deterministic.json").write_text(json.dumps(
+        artefact("run_corpus.py", provenance.driver_digest("run_corpus.py"))))
+
+    stale = {name: why for name, why, _ in rt.stale_artefacts()}
+    assert "rq4/rq4-full.json" not in stale
+    assert stale["rq4/rq4-no_planner.json"] == "run_ablation.py changed"
+    assert stale["rq2.json"] == "run_baseline.py unstamped"
+    assert "rq1-smartbugs-deterministic.json" not in stale, "a driver edit leaked into RQ1"
+
+
+def test_freezing_pins_the_driver_digests_too(monkeypatch):
+    from solsmith.eval import provenance
+
+    monkeypatch.setattr(provenance, "_FROZEN", None)
+    monkeypatch.setattr(provenance, "_FROZEN_DRIVERS", None)
+    provenance.freeze_pipeline_digest()
+    before = provenance.driver_digest("run_ablation.py")
+    monkeypatch.setattr(provenance, "_hash_file", lambda _p: "edited-after-freeze")
+    assert provenance.driver_digest("run_ablation.py") == before
+    assert provenance.stamp("run_ablation.py")["driver_digest"] == before

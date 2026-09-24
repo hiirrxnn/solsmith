@@ -30,6 +30,7 @@ def git_commit() -> str:
 
 
 _FROZEN: str | None = None
+_FROZEN_DRIVERS: dict[str, str] | None = None
 
 
 def freeze_pipeline_digest() -> str:
@@ -46,8 +47,9 @@ def freeze_pipeline_digest() -> str:
     "do not touch the tree while it runs" is a convention that will be broken. Calling
     this once at the top of a runner turns it into a mechanism.
     """
-    global _FROZEN
+    global _FROZEN, _FROZEN_DRIVERS
     _FROZEN = _compute_pipeline_digest()
+    _FROZEN_DRIVERS = {f.name: _hash_file(f) for f in (_ROOT / "scripts").glob("*.py")}
     return _FROZEN
 
 
@@ -83,6 +85,33 @@ def _compute_pipeline_digest() -> str:
     return h.hexdigest()
 
 
+def _hash_file(path: Path) -> str:
+    h = hashlib.blake2b(digest_size=8)
+    h.update(path.read_bytes())
+    return h.hexdigest()
+
+
+def driver_digest(script: str) -> str:
+    """A hash of the script that produced an artefact, as distinct from the pipeline.
+
+    `pipeline_digest` leaves the driving scripts out on purpose, and for a good reason:
+    it is what decides whether two *arms* may be compared, and a formatting edit to
+    `run_ablation.py`'s report must not make every RQ1 arm look incomparable. But four
+    scripts decide results of their own -- `run_ablation` wipes the graph between arms and
+    sets the warm-up passes, `run_baseline` sequences RQ2's arms, `run_pipeline` sweeps
+    RQ5, `validate_attackers` measures reach -- and an edit to any of them changed an
+    artefact without changing anything the staleness check compared.
+
+    So each artefact also records the hash of its own driver, and is stale when *that*
+    script has moved. An edit to `run_ablation.py` now flags the ablation artefacts and
+    nothing else. Frozen at the same moment as the pipeline digest, for the same reason.
+    """
+    if _FROZEN_DRIVERS is not None and script in _FROZEN_DRIVERS:
+        return _FROZEN_DRIVERS[script]
+    path = _ROOT / "scripts" / script
+    return _hash_file(path) if path.exists() else ""
+
+
 def stamp(script: str, **params) -> dict:
     """The provenance block: what ran, against what, when, at which revision.
 
@@ -93,6 +122,7 @@ def stamp(script: str, **params) -> dict:
             "finished_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "git_commit": git_commit(),
             "pipeline_digest": pipeline_digest(),
+            "driver_digest": driver_digest(script),
             **params}
 
 
