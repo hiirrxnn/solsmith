@@ -469,3 +469,27 @@ def test_an_unstamped_artefact_is_reported_not_passed():
         finally:
             os.chdir(cwd)
     assert ("rq2.json", "unstamped") in [(n, d) for n, d, _ in stale]
+
+
+def test_seed_sensitivity_reads_the_recorded_seed_and_reports_the_range(tmp_path, monkeypatch):
+    """The seed shown must be the one the run recorded, not the one its filename claims:
+    a file renamed or produced under the wrong environment would otherwise be tabulated
+    as a sample of a seed it never used."""
+    import json
+
+    rt = _results_table()
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "seed-sensitivity").mkdir()
+
+    def arm(seed: str, verified: int, vacuous: int) -> dict:
+        reasons = ["equivalence: exploit not closed"] * vacuous
+        return {"run": {"config": {"verify": {"fuzz_seed": seed}}},
+                "rows": [{"accepted": verified, "reject_reasons": reasons}]}
+
+    (tmp_path / "seed-sensitivity" / "seed-0x1.json").write_text(json.dumps(arm("0x1", 22, 12)))
+    # Named for one seed, recorded under another: the table must show the recorded one.
+    (tmp_path / "seed-sensitivity" / "seed-0x2.json").write_text(json.dumps(arm("0x9", 21, 14)))
+    block = rt.seed_sensitivity_block()
+    assert "| `0x1` | 22 | 12 |" in block
+    assert "`0x9`" in block and "`0x2`" not in block
+    assert "ranges **21–22**" in block and "refutations **12–14**" in block

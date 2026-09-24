@@ -468,6 +468,7 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
     """The doc's generated blocks, keyed by marker name."""
     det = arms.get("deterministic")
     out: dict[str, str] = {name: imported_block(name) for name in IMPORTED}
+    out["seeds"] = seed_sensitivity_block()
     warning = provenance_warning(arms)
 
     def prefixed(body: str) -> str:
@@ -597,6 +598,48 @@ IMPORTED = {
 }
 
 
+SEED_DIR = Path("seed-sensitivity")
+
+
+def seed_sensitivity_block() -> str:
+    """The reentrancy class under five fuzz seeds, one row per seed.
+
+    Every artefact uses one fixed seed (`VerifyConfig.fuzz_seed`, 0x2a), which is what
+    made the refutation split reproducible: two seeded runs matched on every field of all
+    31 rows, where unseeded runs of identical code disagreed. The price is that each
+    result is one sample of the fuzzer, and "is 0x2a a lucky seed?" is the first question
+    that invites. This answers it by measurement. The seed shown is read from each
+    artefact's recorded config, not from its filename.
+    """
+    files = sorted(SEED_DIR.glob("seed-*.json"))
+    if not files:
+        return ("*Not yet run.* Produce it with:\n\n```bash\n"
+                "scripts/reproduce.py --only " + ",".join(
+                    f"seed-{s}" for s in ("0x2a", "0x1", "0x2", "0x3", "0x4"))
+                + "\n```")
+    header = ("| fuzz seed | verified | refuted: exploit left open | "
+              "refuted: honest behaviour changed | undecided |")
+    rows = [header, "|---|---:|---:|---:|---:|"]
+    verified, refuted = [], []
+    for f in files:
+        d = load(f)
+        if not d:
+            continue
+        seed = ((d.get("run") or {}).get("config") or {}).get("verify", {}).get(
+            "fuzz_seed", "?")
+        b = blindness(d)
+        verified.append(b["verified"])
+        refuted.append(b["refuted"])
+        rows.append(f"| `{seed}` | {b['verified']} | {b['vacuous']} | "
+                    f"{b['benign divergence']} | {b['undecided']} |")
+    if len(verified) > 1:
+        rows.append("")
+        rows.append(f"Across {len(verified)} seeds `verified` ranges "
+                    f"**{min(verified)}–{max(verified)}** and refutations "
+                    f"**{min(refuted)}–{max(refuted)}**.")
+    return "\n".join(rows)
+
+
 def imported_block(name: str) -> str:
     """The other script's table, or a line saying it has not been run.
 
@@ -617,7 +660,8 @@ def imported_block(name: str) -> str:
 
 DOCS: dict[Path, tuple[str, ...]] = {
     Path("docs/RESULTS.md"): ("funnel", "per_class", "arms", "rejections", "blindness",
-                              "cost", "overlap", "rq4a", "rq4", "rq4_feedback", "rq5"),
+                              "cost", "overlap", "rq4a", "rq4", "rq4_feedback", "rq5",
+                              "seeds"),
     # EXPERIMENTS.md is a lab notebook and most of its tables are history that should
     # stay as it was recorded. Only the section that calls itself the *current* result is
     # generated; its headline said 41 verified against an artefact reading 48.
@@ -681,6 +725,9 @@ ARTEFACTS: tuple[tuple[str, str], ...] = (
     ("rq4a/*.json",
      ("scripts/run_corpus.py --corpus corpus/smartbugs/reentrancy --patcher ARM "
       "--timeout 900 --resume --out rq4a/ARM.json   # ARM in llm, raw_llm, self_refine")),
+    ("seed-sensitivity/seed-*.json",
+     ("scripts/run_corpus.py --corpus corpus/smartbugs/reentrancy --patcher deterministic "
+      "--timeout 900 --out seed-sensitivity/seed-SEED.json   # with SOLSMITH_FUZZ_SEED=SEED")),
     ("rq5-pareto.json",
      ("scripts/run_pipeline.py --bench ./bench --pareto --patcher deterministic "
       "--out rq5-pareto.json")),

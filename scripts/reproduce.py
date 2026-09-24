@@ -62,6 +62,7 @@ class Step:
     graph: bool = False
     whole_window: bool = False
     after: list[list[str]] = field(default_factory=list)   # commands run on success
+    env: dict[str, str] = field(default_factory=dict)      # set for this step only
 
     def expected(self) -> list[Path]:
         """Every output path this step must leave behind (globs expanded by arm)."""
@@ -81,6 +82,8 @@ def ablation(out_dir: str, arms: list[str], *args: str) -> tuple[list[str], list
 RQ4_ARMS = ["full", "no_code_rag", "no_constraints", "no_outer_loop", "no_planner",
             "no_safety_edges", "no_symbolic"]
 REENTRANCY = "corpus/smartbugs/reentrancy"
+# 0x2a is the seed every other artefact uses; the other four are arbitrary and fixed.
+SENSITIVITY_SEEDS = ["0x2a", "0x1", "0x2", "0x3", "0x4"]
 
 
 def steps() -> list[Step]:
@@ -129,6 +132,12 @@ def steps() -> list[Step]:
         Step("rq4", rq4, rq4_out),
         Step("rq4-unchecked", unchecked, unchecked_out),
         Step("rq4-feedback", fb_det, fb_det_out, graph=True),
+        # ---- seed sensitivity: the fixed fuzz seed makes every result reproducible and
+        # also makes it one sample; these measure how much a different sample moves it.
+        *[Step(f"seed-{seed}", corpus("--corpus", REENTRANCY, "--patcher", "deterministic",
+                                      "--out", f"seed-sensitivity/seed-{seed}.json"),
+               [f"seed-sensitivity/seed-{seed}.json"], env={"SOLSMITH_FUZZ_SEED": seed})
+          for seed in SENSITIVITY_SEEDS],
     ]
 
 
@@ -239,7 +248,7 @@ def run(step: Step, log) -> bool:
         fh.write(f"\n===== {datetime.now().astimezone().isoformat(timespec='seconds')} =====\n")
         fh.flush()
         rc = subprocess.run(step.argv, cwd=ROOT, stdout=fh, stderr=subprocess.STDOUT,
-                            check=False).returncode
+                            env={**os.environ, **step.env}, check=False).returncode
         for cmd in step.after if rc == 0 else []:
             rc = subprocess.run(cmd, cwd=ROOT, stdout=fh, stderr=subprocess.STDOUT,
                                 check=False).returncode

@@ -522,9 +522,18 @@ became 63 — came from actor synthesis, with **no change to patch generation at
 point**.
 <!-- prose-check: historical -->
 
-**Single-run totals carry roughly ±1 verified.** The fuzz campaign is stochastic and
-several contracts sit near the boundary. Claims worth making are the ones that move a
-class by a third or more.
+**Every result is one sample of the fuzzer.** Until the final re-measurement the fuzz
+seed was drawn fresh on every run, so re-runs of identical code disagreed -- only
+`verified` reproduced, and the refutation split did not. Every artefact now uses one
+fixed seed (`SOLSMITH_FUZZ_SEED`, recorded in each artefact's `run.config`), and two
+seeded runs of the reentrancy class matched on every field of all 31 rows. That makes the
+results reproducible and also makes each one a single sample, so how much a different
+sample moves them is measured rather than assumed:
+
+<!-- BEGIN GENERATED: seeds -->
+<!-- END GENERATED: seeds -->
+
+Claims worth making are the ones that survive that range.
 
 **An LLM is not deterministic even at temperature 0.** An earlier single-class pair
 verified 6 and then 5.
