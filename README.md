@@ -187,16 +187,13 @@ Vault.ratio(uint256)   external
 Note the two different oracles: the repair round is checked under CONDITIONAL
 equivalence, the optimization round under STRICT.
 
-The full loop additionally needs Neo4j and an LLM:
+The full loop additionally needs Neo4j and an LLM. Copy `.env.example` to `.env` and set
+the key; the template carries the settings the experiments used. Neo4j is best run
+natively (below). `docker compose up -d neo4j` also works, but Docker Desktop's VM cost
+about three cores at idle on the machine these results were measured on, which is enough
+to push contracts across the per-round time limit.
 
-```bash
-cp .env.example .env
-docker compose up -d neo4j
-python scripts/build_kg.py --init
-python scripts/run_pipeline.py --project ./bench/vault --contract Vault
-```
-
-**Without Docker.** Neo4j runs natively, which is worth knowing because the graph-gated
+**Running Neo4j natively.** This is worth doing because the graph-gated
 half of this system — contextual negative feedback, `function_context` traversal, the
 `Instance` evidence layer — is silently inert when no store is attached, and "the daemon
 is not running" is an easy reason to leave it that way for months. On macOS, from the
@@ -208,6 +205,7 @@ install an x86_64 JDK that works but runs the server translated):
 /opt/homebrew/opt/neo4j/bin/neo4j-admin dbms set-initial-password solsmith-dev
 /opt/homebrew/opt/neo4j/bin/neo4j start          # bolt on 7687, ~40 s to accept
 python scripts/build_kg.py                       # 16 patterns, 21 preconditions, 6 properties
+python scripts/run_pipeline.py --project ./bench/vault --contract Vault   # the full loop
 ```
 
 The password has to match `Neo4jConfig`'s default or your `.env`, and
@@ -271,9 +269,11 @@ taken has to be explicit.
 
 ## Status
 
-**Working end to end on real Solidity** (205 tests):
+**Working end to end on real Solidity**, gated by ruff, mypy and the test suite
+(`bash scripts/check.sh`; `.github/workflows/ci.yml` runs the same three):
 
-- solc-js shim so Slither runs without network access to the official binaries
+- solc through solc-select, with a solc-js shim in `tools/` for machines that cannot
+  reach the official binaries
 - `FunctionFacts` extraction from the Slither IR — hybrid: detector-backed where Slither
   already has a detector, custom IR walks where it does not
 - four hand-labelled fixtures covering the precondition surface
@@ -291,6 +291,12 @@ taken has to be explicit.
   `Instance` evidence
 
 - the LLM patcher, end to end against a real model, over the full SmartBugs corpus
+
+- reproducibility as a mechanism rather than a convention: every artefact records its
+  pipeline digest, its driver's digest, the full configuration (model, temperature, fuzz
+  seed, blacklist threshold) and toolchain versions; fuzz campaigns are seeded, so two
+  runs of the reentrancy class match on every field; `scripts/reproduce.py` regenerates
+  every artefact; `solsmith doctor` says what a machine can and cannot run
 
 **RQ1, at corpus scale.** Over all 143 SmartBugs contracts the pipeline verifies
 **63 repairs with the exploit demonstrably closed**, every one at `T2_FUZZ`:
@@ -321,7 +327,8 @@ discovered 143 -> parsed 140 -> compiled 139 -> planned 128 -> patched 63 -> ver
 <!-- END GENERATED: per_class -->
 
 That is with the *deterministic* patcher — a rule-based test double that is explicitly
-not a contribution — so `patcher no-op` is still the dominant rejection at 291. The
+not a contribution — so `patcher no-op` is still the dominant rejection (RQ4a in
+docs/RESULTS.md has the count). The
 number rose from 10 to 63 without touching patch generation at all: the binding
 constraint was the verifier's ability to *pose* the adversarial question and to pose it
 against the right contract, not the patcher's ability to answer it.
