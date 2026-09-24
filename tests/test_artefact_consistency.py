@@ -179,21 +179,22 @@ def test_staleness_is_reported_against_the_current_pipeline():
     from pathlib import Path
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-    from results_table import ARTEFACTS, stale_artefacts
+    from glob import glob
+
+    from results_table import ARTEFACTS, registered, stale_artefacts
 
     from solsmith.eval.provenance import pipeline_digest
 
     stale = {name for name, _, _ in stale_artefacts()}
-    assert stale <= set(ARTEFACTS), "reported an artefact that is not registered"
+    assert all(registered(n) for n in stale), "reported an artefact that is not registered"
 
     # Whatever is *not* stale must genuinely carry this tree's digest.
     import json
 
-    for name in set(ARTEFACTS) - stale:
-        path = Path(name)
-        if not path.exists():
-            continue
-        run = json.loads(path.read_text()).get("run") or {}
+    present = {n for pattern, _ in ARTEFACTS for n in glob(pattern)}
+    for name in present - stale:
+        payload = json.loads(Path(name).read_text())
+        run = (payload.get("run") if isinstance(payload, dict) else None) or {}
         assert run.get("pipeline_digest") == pipeline_digest(), name
 
 
@@ -205,7 +206,7 @@ def test_every_registered_artefact_names_how_to_rebuild_it():
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
     from results_table import ARTEFACTS
 
-    for name, how in ARTEFACTS.items():
+    for name, how in ARTEFACTS:
         assert how.startswith("scripts/"), f"{name}: {how!r} is not a runnable command"
         script = Path(__file__).resolve().parents[1] / how.split()[0]
         assert script.exists(), f"{name} points at {script}, which is not in the repository"
@@ -217,7 +218,7 @@ def test_the_arms_the_tables_read_are_registered():
     from pathlib import Path
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-    from results_table import ARMS, ARTEFACTS
+    from results_table import ARMS, registered
 
     for path in ARMS.values():
-        assert str(path) in ARTEFACTS, f"{path} feeds a table but is not registered"
+        assert registered(str(path)), f"{path} feeds a table but is not registered"
