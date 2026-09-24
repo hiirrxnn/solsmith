@@ -93,3 +93,9 @@ def test_an_aborted_ablation_arm_is_deleted_so_reuse_cannot_load_it(tmp_path, mo
     step = reproduce.Step("s", ["scripts/run_ablation.py"], ["arm.json"])
     reproduce.prepare(step, lambda _m: None)
     assert not (tmp_path / "arm.json").exists()
+
+
+def test_the_headline_llm_arm_is_scheduled_first():
+    llm = [s.name for s in reproduce.steps() if s.llm]
+    assert llm[0] == "rq1-llm"
+    assert [s.name for s in reproduce.steps() if s.whole_window] == ["rq4-feedback-llm"]

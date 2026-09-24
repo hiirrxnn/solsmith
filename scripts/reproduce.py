@@ -95,10 +95,12 @@ def steps() -> list[Step]:
                                         "--corpus",
                                         "corpus/smartbugs/unchecked_low_level_calls")
     return [
-        # ---- LLM: ordered by how much a partial result is worth keeping
+        # ---- LLM, in priority order: the headline comparison first
         Step("rq1-llm", corpus("--corpus", "corpus/smartbugs", "--patcher", "llm",
                                "--resume", "--out", "rq1-smartbugs-llm.json"),
              ["rq1-smartbugs-llm.json"], llm=True),
+        Step("rq4-feedback-llm", fb_llm, fb_llm_out, llm=True, graph=True,
+             whole_window=True),
         Step("rq4a-llm", corpus("--corpus", REENTRANCY, "--patcher", "llm", "--resume",
                                 "--out", "rq4a/llm.json"), ["rq4a/llm.json"], llm=True),
         Step("rq4a-raw_llm", corpus("--corpus", REENTRANCY, "--patcher", "raw_llm",
@@ -107,8 +109,6 @@ def steps() -> list[Step]:
         Step("rq4a-self_refine", corpus("--corpus", REENTRANCY, "--patcher", "self_refine",
                                         "--resume", "--out", "rq4a/self_refine.json"),
              ["rq4a/self_refine.json"], llm=True),
-        Step("rq4-feedback-llm", fb_llm, fb_llm_out, llm=True, graph=True,
-             whole_window=True),
         # ---- deterministic
         Step("rq1-deterministic", corpus("--corpus", "corpus/smartbugs", "--patcher",
                                          "deterministic", "--out",
@@ -292,9 +292,7 @@ def main() -> int:
         pick: Step | None = None
         if llm_todo and llm_blocked_until is None:
             fresh = state.get("llm_day") != pacific_day()
-            whole = [s for s in llm_todo if s.whole_window]
-            partial = [s for s in llm_todo if not s.whole_window]
-            candidates = (whole + partial) if fresh else partial
+            candidates = [s for s in llm_todo if fresh or not s.whole_window]
             if candidates and quota_live():
                 pick = candidates[0]
             else:
@@ -318,6 +316,13 @@ def main() -> int:
             state["llm_day"] = pacific_day()
             save_state(state)
         ok = run(pick, log)
+        if pick.llm:
+            # Again at the end: a step that started before the Pacific reset and ran past
+            # it has spent part of the *new* day's budget, so that day is no longer fresh
+            # -- otherwise the ~500-request feedback sweep would start on what is left and
+            # be cut off mid-arm.
+            state["llm_day"] = pacific_day()
+            save_state(state)
         after = {status(p) for p in pick.expected()}
         if pick.llm and (after & {"aborted", "resumable"}):
             llm_blocked_until = next_reset()
