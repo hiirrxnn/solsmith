@@ -94,6 +94,10 @@ class RoundOutcome:
     # inferred. RQ2 shows one such pair ships a broken contract; this counts how often a
     # planner-free system would select one at corpus scale.
     conflict_ignored: bool = False
+    # The LLM returned one function rather than the file, and it was spliced into place
+    # (see `patcher._splice_fragment`). Counted so a corpus arm reports how many rounds
+    # the splice recovered instead of leaving it to be inferred.
+    spliced: bool = False
     # Patterns the contextual blacklist removed before this round was planned.
     #
     # Recorded because the alternative is an ablation nobody can read. `no_feedback`
@@ -514,6 +518,7 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
             report.prompt_tokens += result.prompt_tokens
             report.completion_tokens += result.completion_tokens
             report.tokens += result.prompt_tokens + result.completion_tokens
+            outcome.spliced = result.spliced
 
             if result.source.strip() == before_source.strip():
                 outcome.reason = "patcher returned the source unchanged"
@@ -542,7 +547,7 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
 
             src.write_text(result.source)
             try:
-                after = forge.measure(contract)
+                after = forge.measure(contract, stop_on_failure=True)
                 if not after.compiled:
                     outcome.reason = f"patched contract does not compile: {after.compile_errors[:1]}"
                     raise _Reject

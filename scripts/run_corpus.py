@@ -109,6 +109,8 @@ class ContractRow:
     usd_cost: float | None = None
     # Rounds whose plan contained a CONFLICTS_WITH pair. Zero unless the planner is off.
     conflicts_ignored: int = 0
+    # Rounds whose LLM reply was one function, spliced into place rather than discarded.
+    spliced: int = 0
     # Pattern-rounds the contextual blacklist removed. Distinguishes an ablation that
     # changed nothing from one whose mechanism never fired -- see RoundOutcome.blacklisted.
     blacklisted: int = 0
@@ -210,6 +212,7 @@ def run_one(path_str: str, patcher: str, timeout: float,
         row.usd_cost = report.usd_cost
         row.unchecked = len(report.unchecked_rounds)
         row.conflicts_ignored = sum(r.conflict_ignored for r in report.rounds)
+        row.spliced = sum(r.spliced for r in report.rounds)
         # From the report, not the rounds: a contract whose every candidate was
         # blacklisted produces no rounds, and summing over rounds reported zero for
         # exactly the contracts the mechanism shut out.
@@ -429,6 +432,7 @@ def summarise(rows: list[dict]) -> dict:
         "unsound_accepted": sum(r.get("unsound", 0) for r in rows),
         "unchecked_accepted": sum(r.get("unchecked", 0) for r in rows),
         "conflicts_ignored": sum(r.get("conflicts_ignored", 0) for r in rows),
+        "spliced": sum(r.get("spliced", 0) for r in rows),
         "blacklisted": sum(r.get("blacklisted", 0) for r in rows),
         "on_trial": sum(r.get("on_trial", 0) for r in rows),
         "on_trial_floor": sum(r.get("on_trial_floor", 0) for r in rows),

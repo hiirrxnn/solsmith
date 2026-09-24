@@ -1178,3 +1178,42 @@ def test_waiting_advances_the_block_number_as_well_as_the_clock():
     tick = src[src.index("function _tick()"):]
     assert 'warp(uint256)' in tick[:600]
     assert 'roll(uint256)' in tick[:600]
+
+
+def test_a_patch_that_breaks_the_tests_is_not_measured_and_misfiled():
+    """`forge snapshot` raises when a test fails, and it ran before the caller could see
+    `failures` -- so a patch that broke the author's tests was filed as "measurement
+    failed" (the toolchain's fault) instead of "tests regressed" (the patch's)."""
+    from solsmith.verify.forge import ForgeFeedback, ForgeRunner
+
+    class Runner(ForgeRunner):
+        def __init__(self):
+            self.snapshots = 0
+
+        def test(self):
+            fb = ForgeFeedback(compiled=True)
+            fb.failures.append({"test": "setUp()", "reason": "deploy failed"})
+            return fb
+
+        def snapshot(self):
+            self.snapshots += 1
+            raise RuntimeError("forge snapshot wrote no file")
+
+        def deploy_gas(self, contract):
+            return 1
+
+    r = Runner()
+    fb = r.measure("C", stop_on_failure=True)
+    assert fb.failures and r.snapshots == 0, "measured a patch whose tests had failed"
+    # The baseline keeps its old behaviour: an original whose tests fail still stops.
+    import pytest
+    with pytest.raises(RuntimeError):
+        r.measure("C")
+
+
+def test_patched_rounds_ask_to_stop_on_a_failing_suite():
+    from pathlib import Path
+
+    src = (Path(__file__).resolve().parents[1] / "solsmith" / "optimise.py").read_text()
+    assert "forge.measure(contract, stop_on_failure=True)" in src
+    assert src.count("forge.measure(contract)") == 1, "the baseline call changed too"

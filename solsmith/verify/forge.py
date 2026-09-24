@@ -204,9 +204,24 @@ class ForgeRunner:
             return None                          # unbounded, and that is a real answer
         return int(val)
 
-    def measure(self, contract: str | None = None) -> ForgeFeedback:
+    def measure(self, contract: str | None = None,
+                stop_on_failure: bool = False) -> ForgeFeedback:
+        """Run the tests, then measure gas -- unless `stop_on_failure` and a test failed.
+
+        `forge snapshot` re-runs the suite and raises when any test fails, so measuring a
+        patch that broke the author's tests raised *here*, before the caller's "tests
+        regressed" check could see `fb.failures`. The round was filed as "measurement
+        failed", which the corpus runner documents as the toolchain declining to measure
+        -- "neither a fault in the patch nor a verdict about it" -- when the patch had in
+        fact broken the tests: its constructor reverting in `setUp` is the usual case.
+        The LLM arm carried 49 such rejections against the rule library's 10.
+
+        Patched rounds pass `stop_on_failure=True` so a failing suite is reported as what
+        it is. The baseline does not, and behaves exactly as before: an original whose
+        tests fail still stops the contract, with the same funnel stage.
+        """
         fb = self.test()
-        if fb.compiled:
+        if fb.compiled and not (stop_on_failure and fb.failures):
             fb.gas_per_function = self.snapshot()
             if contract:
                 fb.deploy_gas = self.deploy_gas(contract)

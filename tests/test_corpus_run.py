@@ -240,3 +240,12 @@ def test_paths_outside_the_temp_root_are_left_alone():
 
     msg = "cannot locate corpus/smartbugs/reentrancy/simple_dao.sol"
     assert scrub_scratch(msg) == msg
+
+
+def test_spliced_rounds_reach_the_row_and_the_summary():
+    """A mechanism that fires must be countable from the artefact, or its effect can only
+    be inferred from a verified count that many other things also move."""
+    rows = [_row(path="a.sol", spliced=2), _row(path="b.sol", spliced=1), _row(path="c.sol")]
+    assert summarise(rows)["spliced"] == 3
+    src = (Path(__file__).resolve().parents[1] / "scripts" / "run_corpus.py").read_text()
+    assert "row.spliced = sum(r.spliced for r in report.rounds)" in src

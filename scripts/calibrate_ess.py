@@ -130,7 +130,7 @@ def calibrate_project(project: Path, contract: str, patcher, patterns, preconds,
 
                 src.write_text(result.source)
                 try:
-                    after = forge.measure(contract)
+                    after = forge.measure(contract, stop_on_failure=True)
                     if not after.compiled or after.failures:
                         if verbose:
                             print(f"    {key} :: {pattern.id}: REJECTED "

@@ -172,7 +172,7 @@ def make_nodes(retriever, planner, patcher, forge, verifier, store,
 
     def n_inner(s: SolSmithState) -> SolSmithState:
         """Inner loop: does it build, and does it still pass the author's tests."""
-        fb = forge.measure(s["contract"])
+        fb = forge.measure(s["contract"], stop_on_failure=True)
         s["forge_after"] = fb
         # `""`, not None. The refine call reads this with `.get("reject_detail", "")`,
         # and `.get` returns a stored None rather than the default -- so a rejection

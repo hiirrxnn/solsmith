@@ -702,3 +702,94 @@ def test_an_unusable_reply_is_recorded_with_how_it_began():
     r = agent.apply(_plan(), _facts(), "contract C { uint x; }", "C", set())
     assert r.unusable.startswith("no complete Solidity source")
     assert "I would rather not" in r.unusable, "the reply's opening was not kept"
+
+
+# ───────────────────────────────────────────── one-function replies
+
+VICTIM = """pragma solidity ^0.4.24;
+contract Base {
+  // pays the caller
+  function withdraw() public {
+    msg.sender.call.value(1)();
+  }
+}
+contract Victim is Base {
+  uint total;
+  function deposit() public payable { total += msg.value; }
+}
+contract Attacker {
+  function withdraw() public { }
+}
+"""
+FIXED = "function withdraw() public {\n    require(false);\n  }"
+
+
+def _splice(reply, fn="withdraw", contract="Victim", source=VICTIM):
+    from solsmith.agents.patcher import _splice_fragment
+    return _splice_fragment(reply, source, fn, contract)
+
+
+def test_a_one_function_reply_replaces_that_function_and_nothing_else():
+    """All 23 replies discarded in the first 40 contracts of the re-measured LLM arm were
+    one function, not the file -- on a 406-line contract the model returns what it
+    changed. The rule library it is compared with edits one function in place."""
+    out = _splice(f"```solidity\n// pays the caller\n{FIXED}\n```\nOnly withdraw changed.")
+    assert out is not None
+    assert "require(false);" in out
+    assert out.count("// pays the caller") == 1, "the reply's leading comment was duplicated"
+    assert out.count("function withdraw() public { }") == 1, "Attacker.withdraw was touched"
+    assert "function deposit() public payable" in out
+
+
+def test_the_target_is_found_through_inheritance_and_not_in_an_unrelated_contract():
+    out = _splice(f"```solidity\n{FIXED}\n```")
+    base = out[out.index("contract Base"):out.index("contract Victim")]
+    assert "require(false);" in base
+    attacker = out[out.index("contract Attacker"):]
+    assert "require(false)" not in attacker
+
+
+@pytest.mark.parametrize("reply, why", [
+    (f"```solidity\n{FIXED.replace('withdraw', 'drain')}\n```", "a different function"),
+    (f"```solidity\n{FIXED}\nfunction helper() internal {{ }}\n```", "two definitions"),
+    ("```solidity\nfunction withdraw() public {\n  require(false);\n```", "unbalanced braces"),
+    ("I would leave withdraw as it is.", "prose"),
+])
+def test_an_ambiguous_reply_is_not_spliced(reply, why):
+    assert _splice(reply) is None, f"spliced {why}"
+
+
+def test_an_overloaded_target_is_not_spliced():
+    """With two `withdraw`s, the reply's body could land on the wrong one."""
+    overloaded = VICTIM.replace("  function deposit()",
+                                "  function withdraw(uint a) public { }\n  function deposit()")
+    assert _splice(f"```solidity\n{FIXED}\n```", source=overloaded) is None
+
+
+def test_every_llm_patcher_splices_so_rq4a_compares_like_with_like():
+    """RQ4a compares the system with a bare model and a self-refining one on the premise
+    that everything after the reply is identical. Splicing for one arm only would hand
+    it an advantage that has nothing to do with the knowledge graph."""
+    from solsmith.agents.patcher import RawLLMPatcher, SelfRefinePatcher
+
+    reply = f"```solidity\n{FIXED}\n```"
+    for cls in (PatcherAgent, RawLLMPatcher):
+        r = cls(client=FakeClient(reply=reply)).apply(
+            _plan(), _facts_for("Victim.withdraw()"), VICTIM, "Victim", set())
+        assert r.spliced and "require(false);" in r.source, cls.__name__
+    r = SelfRefinePatcher(client=FakeClient(reply=reply), rounds=0).apply(
+        _plan(), _facts_for("Victim.withdraw()"), VICTIM, "Victim", set())
+    assert r.spliced, "self_refine rebuilt its result and dropped the flag"
+
+
+def test_a_full_contract_reply_still_wins_over_splicing():
+    full = VICTIM.replace("msg.sender.call.value(1)();", "revert();")
+    r = PatcherAgent(client=FakeClient(reply=f"```solidity\n{full}\n```")).apply(
+        _plan(), _facts_for("Victim.withdraw()"), VICTIM, "Victim", set())
+    assert not r.spliced and "revert();" in r.source
+
+
+def _facts_for(signature):
+    f = _facts()
+    f.signature = signature
+    return f

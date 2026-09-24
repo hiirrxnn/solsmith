@@ -33,6 +33,10 @@ class PatchResult:
     # could not parse what the model said" are different findings, and one of them is
     # ours.
     unusable: str = ""
+    # True when the reply was one function, not a file, and was spliced in place of the
+    # target function. Recorded so a corpus arm can say how many rounds this recovered
+    # rather than leaving the mechanism's effect to be inferred from the verified count.
+    spliced: bool = False
 
 
 def _retry_delay_hint(message: str) -> float | None:
@@ -123,8 +127,62 @@ def _extract_solidity(text: str) -> str:
     return tail if _looks_like_source(tail) else ""
 
 
+def _fn_name(facts) -> str:
+    """`C.f(uint256)` -> `f`, the name the source declares."""
+    return facts.signature.split("(")[0].split(".")[-1]
+
+
+def _splice_fragment(raw: str, source: str, fn_name: str, contract: str) -> str | None:
+    """The source with the target function replaced by a one-function reply, or None.
+
+    Asked for the complete contract, a model given a large file often returns only the
+    function it changed. In the first 40 contracts of the re-measured LLM arm all 23
+    discarded replies were exactly that -- 406-line Parity multisig, reply beginning
+    "```solidity function initMultiowned(...)". The pipeline threw each one away and
+    counted it against the model, while the rule library it is compared with edits one
+    function in place: the comparison was partly measuring an output-format demand.
+
+    Spliced only when unambiguous, because a wrong splice is a wrong patch:
+    * the reply's code is **one** function definition, braces balanced, nothing after it;
+    * it is the **target** function, by name;
+    * the target has exactly **one** definition in the contract and its bases, so an
+      overload cannot receive the wrong body.
+    Anything else stays unusable. What a splice produces then goes through the same
+    compile, tests, Slither delta and equivalence oracle as any other patch, so it can
+    fail verification but cannot bypass it.
+    """
+    blocks = re.findall(_FENCE_OPEN + r"(.*?)```", raw, re.DOTALL) or [raw]
+    fn_re = re.compile(rf"\bfunction\s+{re.escape(fn_name)}\s*\(")
+    for block in blocks:
+        start = fn_re.search(block)
+        if start is None:
+            continue
+        if len(re.findall(r"\b(?:function|modifier|contract|library|interface)\s+\w+",
+                          block)) != 1:
+            return None                       # more than one definition: ambiguous
+        brace = block.find("{", start.end())
+        if brace < 0:
+            return None
+        end = DeterministicPatcher._span(block, brace + 1)
+        if end is None or block[end:].strip():
+            return None                       # unbalanced, or code after the function
+        fragment = block[start.start():end]   # from `function`: no duplicated comment
+        spans = [sp for sp in (DeterministicPatcher._find_contract_span(source, name)
+                               for name in DeterministicPatcher._search_order(source,
+                                                                              contract))
+                 if sp is not None] or [(0, len(source))]
+        if sum(len(fn_re.findall(source[lo:hi])) for lo, hi in spans) != 1:
+            return None                       # absent, or overloaded
+        body = DeterministicPatcher._body(source, fn_name, contract)
+        if body is None:
+            return None
+        return source[:body.start] + fragment + source[body.end:]
+    return None
+
+
 def _result(raw: str, applied: list[str], fallback: str,
-            pt: int, ct: int, finish: str) -> PatchResult:
+            pt: int, ct: int, finish: str,
+            target: tuple[str, str] | None = None) -> PatchResult:
     """Build a PatchResult, refusing to pass off an unusable response as a patch.
 
     Returning the original source makes the round a no-op, which the loop already
@@ -133,6 +191,11 @@ def _result(raw: str, applied: list[str], fallback: str,
     patch, which sends you looking in the wrong place.
     """
     patched = _extract_solidity(raw)
+    if not patched and target is not None and finish != "length":
+        spliced = _splice_fragment(raw, fallback, *target)
+        if spliced is not None:
+            return PatchResult(source=spliced, applied=applied, notes=raw, raw=raw,
+                               prompt_tokens=pt, completion_tokens=ct, spliced=True)
     if finish == "length" and not patched:
         note = ("response truncated (finish_reason=length): the model ran out of "
                 "output budget. On a thinking model, reasoning counts against "
@@ -261,7 +324,8 @@ class PatcherAgent:
             source=source,
         )
         raw, pt, ct, finish = self._chat(prompts.PATCHER_SYSTEM, user)
-        return _result(raw, plan.pattern_ids, source, pt, ct, finish)
+        return _result(raw, plan.pattern_ids, source, pt, ct, finish,
+                       target=(_fn_name(facts), contract))
 
     def refine(self, category: str, detail: str, previous: str, source: str,
                counterexample: dict | None = None) -> PatchResult:
@@ -309,7 +373,8 @@ class RawLLMPatcher(PatcherAgent):
             contract=contract, signature=facts.signature,
             solc=facts.solc_version or "0.4.26", source=source)
         raw, pt, ct, finish = self._chat(prompts.RAW_SYSTEM, user)
-        return _result(raw, [], source, pt, ct, finish)
+        return _result(raw, [], source, pt, ct, finish,
+                       target=(_fn_name(facts), contract))
 
 
 class SelfRefinePatcher(PatcherAgent):
@@ -340,7 +405,8 @@ class SelfRefinePatcher(PatcherAgent):
             contract=contract, signature=facts.signature,
             solc=facts.solc_version or "0.4.26", source=source)
         raw, pt, ct, finish = self._chat(prompts.RAW_SYSTEM, user)
-        result = _result(raw, [], source, pt, ct, finish)
+        target = (_fn_name(facts), contract)
+        result = _result(raw, [], source, pt, ct, finish, target=target)
         notes = [f"self_refine: initial pass ({finish or 'ok'})"]
 
         for i in range(self.rounds):
@@ -358,7 +424,8 @@ class SelfRefinePatcher(PatcherAgent):
                 prompts.RAW_SYSTEM,
                 prompts.REVISE_USER.format(critique=crit.strip(), patched=result.source))
             pt, ct = pt + rpt, ct + rct
-            revised = _result(rev, [], result.source, pt, ct, rfinish)
+            revised = _result(rev, [], result.source, pt, ct, rfinish,
+                              target=target)
             notes.append(f"round {i + 1}: {_terse_note(crit)}")
             # A revision that comes back unusable keeps the previous patch rather than
             # discarding it: the arm is "iterate without validation", not "iterate until
@@ -372,7 +439,7 @@ class SelfRefinePatcher(PatcherAgent):
         # -- which is how `usd_cost` came to read $0.00 for every contract.
         return PatchResult(source=result.source, applied=[], notes=" | ".join(notes),
                            raw=result.raw, prompt_tokens=pt, completion_tokens=ct,
-                           unusable=result.unusable)
+                           unusable=result.unusable, spliced=result.spliced)
 
 
 def _terse_note(text: str, limit: int = 80) -> str:
