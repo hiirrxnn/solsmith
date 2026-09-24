@@ -123,7 +123,63 @@ def stamp(script: str, **params) -> dict:
             "git_commit": git_commit(),
             "pipeline_digest": pipeline_digest(),
             "driver_digest": driver_digest(script),
+            "config": effective_config(),
+            "toolchain": toolchain_versions(),
             **params}
+
+
+# Never written to an artefact. Matched by field name so a new credential added to the
+# config is excluded by the same rule rather than by someone remembering to.
+_SECRET_FIELDS = {"api_key", "password"}
+
+
+def effective_config() -> dict:
+    """Every experiment knob in force for this run, as the pipeline actually read it.
+
+    None of these reached an artefact. The LLM arm behind the thesis's central comparison
+    did not record which model produced it; the feedback arms were run with
+    `SOLSMITH_FAILURE_BLACKLIST_N=3` from the environment, so their registered
+    regeneration command -- which sets nothing -- runs at threshold 0 and produces a
+    different table with no exclusions in it. A result that depends on a setting it
+    does not record cannot be reproduced from the artefact, only from memory.
+
+    Taken from `CONFIG` generically rather than from a list, so a knob added later is
+    recorded without anyone remembering to add it here. Secrets are dropped by name.
+    """
+    from dataclasses import asdict
+
+    from ..config import CONFIG
+
+    def scrub(d: dict) -> dict:
+        return {k: (scrub(v) if isinstance(v, dict) else v)
+                for k, v in d.items() if k not in _SECRET_FIELDS}
+
+    cfg = scrub(asdict(CONFIG))
+    # Resolved binary paths say where a tool was, not what it was; versions are below.
+    cfg.pop("tools", None)
+    return cfg
+
+
+def toolchain_versions() -> dict:
+    """The versions that decide a measured number: gas depends on solc and forge, and
+    what the tier-1 delta can see depends on Slither's detector set."""
+    from importlib.metadata import PackageNotFoundError, version
+
+    from ..config import CONFIG
+
+    out: dict[str, str] = {}
+    for dist in ("slither-analyzer", "crytic-compile", "halmos", "solc-select"):
+        try:
+            out[dist] = version(dist)
+        except PackageNotFoundError:
+            out[dist] = ""
+    try:
+        proc = subprocess.run([CONFIG.tools.forge, "--version"], capture_output=True,
+                              text=True, timeout=20, check=False)
+        out["forge"] = (proc.stdout.strip().splitlines() or [""])[0]
+    except (OSError, subprocess.TimeoutExpired):
+        out["forge"] = ""
+    return out
 
 
 def rows_of(payload) -> list[dict]:

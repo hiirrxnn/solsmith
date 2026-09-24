@@ -582,10 +582,14 @@ IMPORTED = {
     # two cannot be confused for arms of one run.
     "rq4_feedback": (Path("rq4-feedback/rq4-table.md"),
                      ("scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy "
-                      "--arms full,no_feedback --graph --passes 2 "
-                      "--out-dir rq4-feedback")),
+                      "--arms full,no_feedback --graph --passes 2 --blacklist-n 3 "
+                      "--timeout 900 --out-dir rq4-feedback")),
+    # `--patcher deterministic` is not optional: `run_pipeline.py` defaults to the LLM,
+    # and RQ5 was measured with the rule library -- rq5-table.md says so -- so this hint
+    # without it regenerated the table under a different patcher.
     "rq5": (Path("rq5-table.md"),
-            ("scripts/run_pipeline.py --bench ./bench --pareto && "
+            ("scripts/run_pipeline.py --bench ./bench --pareto --patcher deterministic "
+             "--out rq5-pareto.json && "
              "scripts/pareto_table.py --out rq5-table.md")),
 }
 
@@ -664,10 +668,11 @@ ARTEFACTS: tuple[tuple[str, str], ...] = (
       "--arms full,no_outer_loop --timeout 900 --out-dir rq4-unchecked")),
     ("rq4-feedback/rq4-*.json",
      ("scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy "
-      "--arms full,no_feedback --graph --passes 2 --timeout 900 --out-dir rq4-feedback")),
+      "--arms full,no_feedback --graph --passes 2 --blacklist-n 3 --timeout 900 "
+      "--out-dir rq4-feedback")),
     ("rq4-feedback-llm/rq4-*.json",
      ("scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy --patcher llm "
-      "--arms full,no_feedback --graph --passes 2 --timeout 900 "
+      "--arms full,no_feedback --graph --passes 2 --blacklist-n 3 --timeout 900 "
       "--out-dir rq4-feedback-llm")),
     # Named as `scripts/rq4a_table.py` reads them: rq4a/{llm,raw_llm,self_refine}.json.
     ("rq4a/*.json",

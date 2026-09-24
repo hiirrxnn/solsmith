@@ -108,3 +108,45 @@ def test_freezing_pins_the_driver_digests_too(monkeypatch):
     monkeypatch.setattr(provenance, "_hash_file", lambda _p: "edited-after-freeze")
     assert provenance.driver_digest("run_ablation.py") == before
     assert provenance.stamp("run_ablation.py")["driver_digest"] == before
+
+
+def test_the_stamp_records_the_settings_a_result_depends_on():
+    """The LLM arm did not record which model produced it, and the feedback arms did not
+    record the blacklist threshold they ran at -- so their registered command reproduced
+    a different table. Both now travel with the artefact; credentials never do."""
+    import json
+
+    from solsmith.config import CONFIG
+    from solsmith.eval.provenance import stamp
+
+    st = stamp("run_corpus.py")
+    assert st["config"]["llm"]["model"] == CONFIG.llm.model
+    assert st["config"]["llm"]["temperature"] == CONFIG.llm.temperature
+    assert st["config"]["loop"]["failure_blacklist_n"] == CONFIG.loop.failure_blacklist_n
+    assert "slither-analyzer" in st["toolchain"]
+    flat = json.dumps(st)
+    assert "api_key" not in flat and "password" not in flat
+    if CONFIG.llm.api_key:
+        assert CONFIG.llm.api_key not in flat, "the API key reached an artefact"
+
+
+def test_the_ablation_threshold_reaches_the_workers_and_the_stamp(monkeypatch):
+    import os
+    import sys
+    from pathlib import Path
+
+    from solsmith.config import CONFIG
+    from solsmith.eval.provenance import stamp
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import run_ablation
+
+    original = CONFIG.loop.failure_blacklist_n
+    monkeypatch.delenv("SOLSMITH_FAILURE_BLACKLIST_N", raising=False)
+    try:
+        run_ablation.set_blacklist_threshold(3)
+        # Spawned workers read the environment; the parent's stamp reads CONFIG.
+        assert os.environ["SOLSMITH_FAILURE_BLACKLIST_N"] == "3"
+        assert stamp("run_ablation.py")["config"]["loop"]["failure_blacklist_n"] == 3
+    finally:
+        object.__setattr__(CONFIG.loop, "failure_blacklist_n", original)

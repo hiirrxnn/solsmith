@@ -105,6 +105,24 @@ def wipe_learned() -> tuple[int, int]:
         store.close()
 
 
+def set_blacklist_threshold(n: int) -> None:
+    """Set the contextual blacklist threshold for this sweep and every worker it spawns.
+
+    A flag rather than the environment variable the feedback arms were first run under:
+    that setting reached no artefact, so the registered command for those arms -- which
+    set nothing -- ran at threshold 0 and produced a table with no exclusions in it.
+    Exported as well as set, because workers are spawned processes that build their own
+    `CONFIG` from the environment; setting only this process's copy would stamp a
+    threshold the measurement never used.
+    """
+    import os
+
+    from solsmith.config import CONFIG
+
+    os.environ["SOLSMITH_FAILURE_BLACKLIST_N"] = str(n)
+    object.__setattr__(CONFIG.loop, "failure_blacklist_n", n)
+
+
 def snapshot_learned() -> dict:
     """Everything `wipe_learned` deletes, so the sweep can put it back when it ends.
 
@@ -627,6 +645,10 @@ def main() -> int:
     ap.add_argument("--patcher", choices=["llm", "deterministic", "raw_llm", "self_refine"],
                     default="deterministic")
     ap.add_argument("--timeout", type=float, default=300.0)
+    ap.add_argument("--blacklist-n", type=int, default=None,
+                    help="consecutive failures before the contextual blacklist excludes a "
+                         "pattern (0 = off, the default). The feedback arms in docs/ were "
+                         "measured at 3")
     ap.add_argument("--passes", type=int, default=1,
                     help="passes over the corpus per arm; the last one is measured and "
                          "the earlier ones warm the graph. Only meaningful with --graph")
@@ -635,6 +657,8 @@ def main() -> int:
                          "--jobs 1 because the mechanism is order-dependent")
     ap.add_argument("--out-dir", type=Path, default=Path("rq4"))
     args = ap.parse_args()
+    if args.blacklist_n is not None:
+        set_blacklist_threshold(args.blacklist_n)
 
     arms = [a.strip() for a in args.arms.split(",") if a.strip()]
     for a in arms:
