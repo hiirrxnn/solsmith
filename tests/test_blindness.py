@@ -123,6 +123,17 @@ def test_the_committed_figures_are_what_the_chapter_quotes():
     shipped 176 -> 198 -- and `verified` stayed at 63. The limit had been discarding real
     work, none of which produced a repair. It also showed `verified` is stable only *away
     from* the timeout boundary: at 300s, `rubixi.sol` (253s) flipped one re-run to 62.
+
+    Sixth, 2026-09-24/25: the whole artefact set re-measured on one pipeline, with fuzzing
+    seeded *and single-threaded* -- forge's parallel fuzzing races, so a seed alone did
+    not reproduce a run -- and the per-contract limit at 1800s, because single-threading
+    lengthened the heaviest contracts past 900s. The verified set is the same 63
+    contracts. shipped 198 -> 199 and undecided 77 -> 78, one round moving from no-op to
+    undecided; refuted, vacuous and benign divergence unchanged. The ten rejections
+    formerly filed as "measurement failed" are now "tests": each was a patch that broke
+    the project's tests, misfiled because `forge snapshot` raised before the failures were
+    checked. Fourth's caveat no longer holds -- at a fixed seed on one thread the arm is
+    bit-reproducible at the rejection-reason level, which is what makes these pins exact.
     """
     import json
 
@@ -131,7 +142,7 @@ def test_the_committed_figures_are_what_the_chapter_quotes():
     assert b["refuted"] == 58
     assert b["vacuous"] == 48
     assert b["benign divergence"] == 10
-    assert b["shipped"] == 198
+    assert b["shipped"] == 199
     # The invariant behind the split, which is what actually needs guarding: every
     # refutation is one or the other, and nothing is counted twice.
     assert b["refuted"] == b["vacuous"] + b["benign divergence"]

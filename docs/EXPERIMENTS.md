@@ -95,7 +95,7 @@ Full SmartBugs, 143 contracts, deterministic patcher:
 discovered 143 -> parsed 140 -> compiled 139 -> planned 128 -> patched 63 -> verified 63
 ```
 
-1 of the 11 contracts that compiled but never reached a plan were stopped by the 900s per-contract wall-clock limit rather than by anything the pipeline decided.
+1 of the 11 contracts that compiled but never reached a plan were stopped by the 1800s per-contract wall-clock limit rather than by anything the pipeline decided.
 <!-- END GENERATED: funnel -->
 
 63 exploits demonstrably closed, 67 findings resolved, all at T2_FUZZ.
@@ -179,26 +179,29 @@ ran every contract with no quota failures, at temperature 0.
 <!-- BEGIN GENERATED: arms -->
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 208 | 412 | **63** | **30.3%** | 63 |
+| deterministic | 209 | 411 | **63** | **30.1%** | 63 |
 | LLM | 393 | 128 | 44 | 11.2% | 44 |
 <!-- END GENERATED: arms -->
 
 <!-- BEGIN GENERATED: rejections -->
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
-| no rule / no change | 412 | 128 |
-| undecided (actor could not exploit the original) | 77 | 144 |
+| no rule / no change | 411 | 128 |
+| undecided (actor could not exploit the original) | 78 | 144 |
 | refuted -- patch left the exploit open | 48 | 51 |
 | refuted -- behaviour changed on honest input | 10 | 88 |
-| rejected -- broke the project's tests | 0 | 0 |
+| rejected -- broke the project's tests | 10 | 0 |
 <!-- END GENERATED: rejections -->
 
 <!-- BEGIN GENERATED: overlap -->
+> **These arms were measured on different revisions** — `deterministic` at 534c399 (pipeline 0ae0f36cc57c9d75), `llm` at 862efb7 (pipeline ba9b26991bf9d571).
+> **These arms were measured with different settings** — `timeout` deterministic=1800.0, llm=900.0. Rows that put two arms side by side are comparisons, and a comparison needs the same code and the same settings on both sides; treat the cross-arm figures as provisional until every arm is re-run to match. This banner disappears on its own when they do.
+
 Verified sets: **40 in common**, 23 only the rule library, 4 only the model (`0x3a0e9acd`, `0x627fa62c`, `0x7541b76c`, `simple_suicide`).
 <!-- END GENERATED: overlap -->
 
-**The model's breadth is real.** No-ops fall from 412 to 128: a rule library cannot
-anticipate the shapes real code takes, and five hand-written rules leave 412 of 620 rounds
+**The model's breadth is real.** No-ops fall from 411 to 128: a rule library cannot
+anticipate the shapes real code takes, and five hand-written rules leave 411 of 620 rounds
 with nothing to apply. Its four exclusive wins say what that reach is worth -- `0x3a0e9acd`,
 `0x627fa62c`, `0x7541b76c` (U_BANK) and `simple_suicide` are contracts where the rule-based
 patcher had nothing to offer, and U_BANK in particular is one the deterministic CEI rule *declines* because its
@@ -211,7 +214,7 @@ is exact; a model that rewrites freely more often changes something it should no
 the same fact this table reports as 88 benign divergences seen from the other end.
 
 **Its faithfulness is not.** 88 of 393 attempts -- **22.4%** -- changed observable
-behaviour on honest input, against the rule-based patcher's 10 of 208, which is 4.8%. Those
+behaviour on honest input, against the rule-based patcher's 10 of 209, which is 4.8%. Those
 patches compile and they silence the detector. A system that verifies with a static
 analyser ships all eighty-eight.
 
@@ -225,8 +228,8 @@ function could not. Pointed at the contract that actually ships, the rule librar
 re-measurements (39, 35, 45, 44); almost all of the change in the comparison is the rule
 library gaining.
 
-**Survival rate is the number to report: 30.3% against 11.2%.** More attempts is not more
-repairs; the model attempts 1.89x as often and verifies 30% *fewer*. A stronger model
+**Survival rate is the number to report: 30.1% against 11.2%.** More attempts is not more
+repairs; the model attempts 1.88x as often and verifies 30% *fewer*. A stronger model
 raises the denominator, and only a more faithful one raises the ratio. Report repair
 counts and this is invisible.
 

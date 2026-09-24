@@ -1,116 +1,169 @@
-[
-  {
-    "arm": "joint",
-    "applied": [
-      "vuln.cei_reorder",
-      "gas.storage_to_memory_cache"
-    ],
-    "compiled": true,
-    "tests_passed": 7,
-    "tests_total": 7,
-    "tests_green": true,
-    "failures": [],
-    "runtime_delta": -88,
-    "deploy_delta": 800,
-    "high_med_before": 1,
-    "high_med_after": 0,
-    "resolved": [
-      "reentrancy-eth"
-    ],
-    "introduced": [],
-    "wall_clock_s": 18.9
+{
+  "run": {
+    "script": "run_baseline.py",
+    "finished_utc": "2026-09-24T16:57:07+00:00",
+    "git_commit": "534c399",
+    "pipeline_digest": "0ae0f36cc57c9d75",
+    "driver_digest": "48f7f5d860515e70",
+    "config": {
+      "llm": {
+        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+        "model": "gemini-flash-lite-latest",
+        "temperature": 0.0,
+        "max_tokens": 8192,
+        "reasoning_effort": "low",
+        "max_retries": 5
+      },
+      "neo4j": {
+        "uri": "bolt://localhost:7687",
+        "user": "neo4j"
+      },
+      "loop": {
+        "max_rounds": 6,
+        "stagnation_n": 2,
+        "oscillation_tau": 0.92,
+        "failure_blacklist_n": 0,
+        "failure_trial_every": 4,
+        "failure_key": "first_active",
+        "alpha_gas": 0.5,
+        "beta_security": 0.5
+      },
+      "verify": {
+        "fuzz_seed": "0x2a"
+      }
+    },
+    "toolchain": {
+      "slither-analyzer": "0.11.6",
+      "crytic-compile": "0.4.2",
+      "halmos": "0.3.3",
+      "solc-select": "1.2.0",
+      "forge": "forge Version: 1.7.1-Homebrew"
+    },
+    "project": "bench/staking",
+    "contract": "Staking",
+    "patcher": "deterministic",
+    "arms": [
+      "joint",
+      "gas_first",
+      "vuln_first",
+      "gas_first_guarded",
+      "vuln_first_guarded"
+    ]
   },
-  {
-    "arm": "gas_first",
-    "applied": [
-      "gas.storage_to_memory_cache",
-      "gas.storage_to_memory_cache",
-      "vuln.cei_reorder"
-    ],
-    "compiled": true,
-    "tests_passed": 6,
-    "tests_total": 7,
-    "tests_green": false,
-    "failures": [
-      "test_claimed_event_reports_post_decrement_total()"
-    ],
-    "runtime_delta": 0,
-    "deploy_delta": 1000,
-    "high_med_before": 1,
-    "high_med_after": 0,
-    "resolved": [
-      "reentrancy-eth"
-    ],
-    "introduced": [],
-    "wall_clock_s": 21.9
-  },
-  {
-    "arm": "vuln_first",
-    "applied": [
-      "vuln.cei_reorder",
-      "gas.storage_to_memory_cache",
-      "gas.storage_to_memory_cache"
-    ],
-    "compiled": true,
-    "tests_passed": 6,
-    "tests_total": 7,
-    "tests_green": false,
-    "failures": [
-      "test_claimed_event_reports_post_decrement_total()"
-    ],
-    "runtime_delta": 0,
-    "deploy_delta": 1000,
-    "high_med_before": 1,
-    "high_med_after": 0,
-    "resolved": [
-      "reentrancy-eth"
-    ],
-    "introduced": [],
-    "wall_clock_s": 19.7
-  },
-  {
-    "arm": "gas_first_guarded",
-    "applied": [
-      "gas.storage_to_memory_cache",
-      "gas.storage_to_memory_cache",
-      "vuln.cei_reorder"
-    ],
-    "compiled": true,
-    "tests_passed": 6,
-    "tests_total": 7,
-    "tests_green": false,
-    "failures": [
-      "test_claimed_event_reports_post_decrement_total()"
-    ],
-    "runtime_delta": 0,
-    "deploy_delta": 1000,
-    "high_med_before": 1,
-    "high_med_after": 0,
-    "resolved": [
-      "reentrancy-eth"
-    ],
-    "introduced": [],
-    "wall_clock_s": 19.2
-  },
-  {
-    "arm": "vuln_first_guarded",
-    "applied": [
-      "vuln.cei_reorder",
-      "gas.storage_to_memory_cache"
-    ],
-    "compiled": true,
-    "tests_passed": 7,
-    "tests_total": 7,
-    "tests_green": true,
-    "failures": [],
-    "runtime_delta": -88,
-    "deploy_delta": 800,
-    "high_med_before": 1,
-    "high_med_after": 0,
-    "resolved": [
-      "reentrancy-eth"
-    ],
-    "introduced": [],
-    "wall_clock_s": 18.2
-  }
-]
+  "rows": [
+    {
+      "arm": "joint",
+      "applied": [
+        "vuln.cei_reorder",
+        "gas.storage_to_memory_cache"
+      ],
+      "compiled": true,
+      "tests_passed": 7,
+      "tests_total": 7,
+      "tests_green": true,
+      "failures": [],
+      "runtime_delta": -88,
+      "deploy_delta": 800,
+      "high_med_before": 1,
+      "high_med_after": 0,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "introduced": [],
+      "wall_clock_s": 8.6
+    },
+    {
+      "arm": "gas_first",
+      "applied": [
+        "gas.storage_to_memory_cache",
+        "gas.storage_to_memory_cache",
+        "vuln.cei_reorder"
+      ],
+      "compiled": true,
+      "tests_passed": 6,
+      "tests_total": 7,
+      "tests_green": false,
+      "failures": [
+        "test_claimed_event_reports_post_decrement_total()"
+      ],
+      "runtime_delta": 0,
+      "deploy_delta": 1000,
+      "high_med_before": 1,
+      "high_med_after": 0,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "introduced": [],
+      "wall_clock_s": 9.2
+    },
+    {
+      "arm": "vuln_first",
+      "applied": [
+        "vuln.cei_reorder",
+        "gas.storage_to_memory_cache",
+        "gas.storage_to_memory_cache"
+      ],
+      "compiled": true,
+      "tests_passed": 6,
+      "tests_total": 7,
+      "tests_green": false,
+      "failures": [
+        "test_claimed_event_reports_post_decrement_total()"
+      ],
+      "runtime_delta": 0,
+      "deploy_delta": 1000,
+      "high_med_before": 1,
+      "high_med_after": 0,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "introduced": [],
+      "wall_clock_s": 9.2
+    },
+    {
+      "arm": "gas_first_guarded",
+      "applied": [
+        "gas.storage_to_memory_cache",
+        "gas.storage_to_memory_cache",
+        "vuln.cei_reorder"
+      ],
+      "compiled": true,
+      "tests_passed": 6,
+      "tests_total": 7,
+      "tests_green": false,
+      "failures": [
+        "test_claimed_event_reports_post_decrement_total()"
+      ],
+      "runtime_delta": 0,
+      "deploy_delta": 1000,
+      "high_med_before": 1,
+      "high_med_after": 0,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "introduced": [],
+      "wall_clock_s": 9.3
+    },
+    {
+      "arm": "vuln_first_guarded",
+      "applied": [
+        "vuln.cei_reorder",
+        "gas.storage_to_memory_cache"
+      ],
+      "compiled": true,
+      "tests_passed": 7,
+      "tests_total": 7,
+      "tests_green": true,
+      "failures": [],
+      "runtime_delta": -88,
+      "deploy_delta": 800,
+      "high_med_before": 1,
+      "high_med_after": 0,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "introduced": [],
+      "wall_clock_s": 9.2
+    }
+  ]
+}

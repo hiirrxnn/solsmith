@@ -56,7 +56,7 @@ figure here is a rate over a population it was not measured on.
 discovered 143 -> parsed 140 -> compiled 139 -> planned 128 -> patched 63 -> verified 63
 ```
 
-1 of the 11 contracts that compiled but never reached a plan were stopped by the 900s per-contract wall-clock limit rather than by anything the pipeline decided.
+1 of the 11 contracts that compiled but never reached a plan were stopped by the 1800s per-contract wall-clock limit rather than by anything the pipeline decided.
 <!-- END GENERATED: funnel -->
 
 **63 repairs, every one with its exploit demonstrated against the original and then
@@ -124,9 +124,12 @@ delta, so a round rejected on equivalence grounds had already passed everything 
 work checks. It is a patch such a system ships.
 
 <!-- BEGIN GENERATED: blindness -->
+> **These arms were measured on different revisions** — `deterministic` at 534c399 (pipeline 0ae0f36cc57c9d75), `llm` at 862efb7 (pipeline ba9b26991bf9d571).
+> **These arms were measured with different settings** — `timeout` deterministic=1800.0, llm=900.0. Rows that put two arms side by side are comparisons, and a comparison needs the same code and the same settings on both sides; treat the cross-arm figures as provisional until every arm is re-run to match. This banner disappears on its own when they do.
+
 | arm | patches a detector-only verifier ships | of those, refuted | vacuous | benign divergence |
 |---|---:|---:|---:|---:|
-| deterministic | 198 | **58** (29%) | 48 | 10 |
+| deterministic | 199 | **58** (29%) | 48 | 10 |
 | LLM | 328 | **139** (42%) | 51 | 88 |
 <!-- END GENERATED: blindness -->
 
@@ -173,11 +176,14 @@ with no quota failures.
 <!-- BEGIN GENERATED: arms -->
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 208 | 412 | **63** | **30.3%** | 63 |
+| deterministic | 209 | 411 | **63** | **30.1%** | 63 |
 | LLM | 393 | 128 | 44 | 11.2% | 44 |
 <!-- END GENERATED: arms -->
 
 <!-- BEGIN GENERATED: overlap -->
+> **These arms were measured on different revisions** — `deterministic` at 534c399 (pipeline 0ae0f36cc57c9d75), `llm` at 862efb7 (pipeline ba9b26991bf9d571).
+> **These arms were measured with different settings** — `timeout` deterministic=1800.0, llm=900.0. Rows that put two arms side by side are comparisons, and a comparison needs the same code and the same settings on both sides; treat the cross-arm figures as provisional until every arm is re-run to match. This banner disappears on its own when they do.
+
 Verified sets: **40 in common**, 23 only the rule library, 4 only the model (`0x3a0e9acd`, `0x627fa62c`, `0x7541b76c`, `simple_suicide`).
 <!-- END GENERATED: overlap -->
 
@@ -191,24 +197,24 @@ not its third significant figure.
 <!-- BEGIN GENERATED: rejections -->
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
-| no rule / no change | 412 | 128 |
-| undecided (actor could not exploit the original) | 77 | 144 |
+| no rule / no change | 411 | 128 |
+| undecided (actor could not exploit the original) | 78 | 144 |
 | refuted -- patch left the exploit open | 48 | 51 |
 | refuted -- behaviour changed on honest input | 10 | 88 |
-| rejected -- broke the project's tests | 0 | 0 |
+| rejected -- broke the project's tests | 10 | 0 |
 <!-- END GENERATED: rejections -->
 
-**The model's breadth is real.** No-ops fall from 412 to 128: a rule library cannot
-anticipate the shapes real code takes, and five hand-written rules leave 412 of 620 rounds
+**The model's breadth is real.** No-ops fall from 411 to 128: a rule library cannot
+anticipate the shapes real code takes, and five hand-written rules leave 411 of 620 rounds
 with nothing to apply.
 
 **Its faithfulness is not.** 88 of 393 attempts — **22.4%** — changed observable behaviour
-on honest input, against the rule library's 10 of 208, which is 4.8%. Those patches compile
+on honest input, against the rule library's 10 of 209, which is 4.8%. Those patches compile
 and they silence the detector. A system that verifies with a static analyser ships all
 eighty-eight.
 
 **Survival rate is the metric that follows.** More attempts is not more repairs: the model
-attempts 1.89x as often and verifies **30% fewer** — 44 against 63. A stronger model
+attempts 1.88x as often and verifies **30% fewer** — 44 against 63. A stronger model
 raises the denominator; only a more faithful one raises the ratio. Reporting repair counts
 hides this entirely.
 
@@ -219,7 +225,7 @@ rule library's. It is not, and the reversal is not the model getting worse: befo
 first in the file, and a model that rewrites the whole file sometimes repaired the right
 one by accident. Pointed at the contract that actually ships, on 0.4.x code, its patches
 are refuted more often than the rule library's narrow, conservative rewrites. What the
-model still buys is reach — no-ops fall from 412 to 128 — and what it costs is a
+model still buys is reach — no-ops fall from 411 to 128 — and what it costs is a
 benign-divergence rate nearly five times higher.
 
 The four contracts only the model repairs are worth naming, because they show what the
@@ -308,22 +314,22 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 
 | arm | planned | attempts | verified | vs full | unsound | undecided | conflicts | disabled |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| `full` | 29 | 52 | 22 | -- | -- | -- | -- | (nothing) |
-| `no_code_rag` | 29 | 52 | 22 | -- | -- | -- | -- | code_rag |
-| `no_constraints` | 29 | 53 | 22 | -- | -- | -- | -- | constraints |
-| `no_safety_edges` | 29 | 52 | 22 | -- | -- | -- | -- | safety_edges |
-| `no_planner` | 29 | 52 | 22 | -- | -- | -- | 22 | planner |
-| `no_outer_loop` | 29 | 52 | 27 | n/c | 13 | 17 | -- | outer_loop |
-| `no_symbolic` | 29 | 52 | 22 | n/c | -- | -- | -- | symbolic |
+| `full` | 28 | 55 | 22 | -- | -- | -- | -- | (nothing) |
+| `no_code_rag` | 28 | 55 | 22 | ±0 | -- | -- | -- | code_rag |
+| `no_constraints` | 28 | 56 | 22 | ±0 | -- | -- | -- | constraints |
+| `no_outer_loop` | 28 | 55 | 28 | n/c | 14 | 19 | -- | outer_loop |
+| `no_planner` | 28 | 55 | 22 | ±0 | -- | -- | 23 | planner |
+| `no_safety_edges` | 28 | 55 | 22 | ±0 | -- | -- | -- | safety_edges |
+| `no_symbolic` | 28 | 55 | 22 | n/c | -- | -- | -- | symbolic |
 
 `vs full` is the change in verified repairs against the complete system. `n/c` means **not comparable**: that arm checks less, so its `verified` column counts a weaker claim and the honest number is `unsound` instead -- patches it accepted that the full oracle **refutes**. `undecided` is held apart from that and never folded into it: those are patches the oracle could not judge, usually because no actor could exploit the original, and calling them refutations would let infrastructure failure inflate the finding.
 
 * `no_code_rag`: **cannot differ under this patcher.** `DeterministicPatcher` ignores the `references` argument entirely -- it is a rule library, not a reader -- so removing the code layer removes an input nothing consumed. This arm needs `--patcher llm` to measure anything.
-* `no_constraints`: same verified count, different work -- +1 attempted rounds; equivalence: exploit not closed +16; equivalence: actor blind (undecided) -16.
-* `no_planner`: selected **22 antagonistic plans** -- pattern pairs the graph joins with CONFLICTS_WITH. RQ2 shows one such pair ships a broken contract that every detector calls repaired. **None of them changed an outcome here**, contract for contract: the mechanism fires and does not bite, because the patcher applied only one half of each pair. That is a fact about the rule library, not about the edges -- a patcher that can act on both halves is what makes this arm cost something, and RQ2 is where one does.
-* `no_outer_loop`: shipped **13 patches the oracle refutes**. Every one compiles, passes the author's tests and satisfies Slither. A further 17 it accepted are undecided rather than wrong.
-  * **10 are vacuous repairs** -- behaviour-preserving, detector silent, adversary still winning. Only the existential half of CONDITIONAL equivalence refuses these, and no prior repair system asserts it.
-  * 3 changed observable behaviour on honest input, which the universal half catches.
+* `no_constraints`: same verified count, different work -- +1 attempted rounds; equivalence: exploit not closed +17; equivalence: actor blind (undecided) -17; patcher no-op +14.
+* `no_outer_loop`: shipped **14 patches the oracle refutes**. Every one compiles, passes the author's tests and satisfies Slither. A further 19 it accepted are undecided rather than wrong.
+  * (the two arms diverged beyond the acceptance gate, so the refutations cannot be split from these artefacts)
+* `no_planner`: selected **23 antagonistic plans** -- pattern pairs the graph joins with CONFLICTS_WITH. RQ2 shows one such pair ships a broken contract that every detector calls repaired.
+* `no_planner`: same verified count, different work -- patcher no-op -13.
 * `no_symbolic`: **cannot differ on this corpus.** The full system reached tier 3 on 0 accepted rounds, because `symbolic_eligible` admits only functions with no loop and no external call -- and the external call is the vulnerability for reentrancy and unchecked-call, which is most of this corpus. The arm is sound and the corpus cannot exercise it.
 <!-- END GENERATED: rq4 -->
 
@@ -394,12 +400,24 @@ Single run, and the LLM arm's run-to-run variance is wide (RQ4a): read the ±0 a
 large effect in either direction", not as a measured zero.
 
 <!-- BEGIN GENERATED: rq4_feedback -->
-Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**. Each arm disables one mechanism and nothing else.
+Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**. Each arm disables one mechanism and nothing else. Contextual blacklist at threshold 3, context key `first_active`.
 
 | arm | planned | attempts | verified | vs full | unsound | undecided | conflicts | blacklisted | on trial | disabled |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| `full` | 28 | 37 | 16 | -- | -- | -- | -- | 156 | 79 | (nothing) |
-| `no_feedback` | 28 | 55 | 22 | +6 | -- | -- | -- | -- | -- | feedback |
+| `full` | 28 | 48 | 22 | -- | -- | -- | -- | 117 | 72 | (nothing) |
+| `no_feedback` | 28 | 55 | 22 | ±0 | -- | -- | -- | -- | -- | feedback |
+
+**What `full` excluded**, most often first:
+
+* `vuln.access_control_modifier` — excluded 33x, handed back 17x
+* `vuln.explicit_overflow_check` — excluded 29x, handed back 12x
+* `vuln.nonreentrant_guard` — excluded 24x, handed back 8x
+* `gas.short_circuit_ordering` — excluded 23x, handed back 14x
+* `vuln.cei_reorder` — excluded 6x, handed back 2x
+* `vuln.unguarded_initializer` — excluded 2x, handed back 6x
+
+Of 72 trial admissions, **26 were the floor** — every candidate blacklisted, the least-discredited one let through — and 46 were the periodic trial. A high floor share means the cascade is still happening and is being caught rather than prevented.
+
 `on trial` counts the other half of the same mechanism: pattern-rounds an open breaker withheld and then handed back, either on its periodic trial or because excluding it would have left the candidate set empty. The two columns only mean something together. The floor exists because the exclusion cascaded to nothing -- 22 verified repairs to 0 -- and that same floor is what could make the exclusion decorative, so an arm with `blacklisted` high and `on trial` equally high has not excluded anything; it has taken a round to arrive where it started.
 
 `blacklisted` counts pattern-rounds the contextual blacklist excluded outright, as opposed to merely discounting. It is there so a null can be read: this arm returned a result identical to the full system twice, and neither artefact could say whether the mechanism had fired and changed nothing or had never fired at all. `--` on `no_feedback` is the mechanism correctly switched off; `--` on `full` means no pattern reached the threshold, which is a finding about the threshold rather than about feedback.
@@ -407,7 +425,8 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 
 `vs full` is the change in verified repairs against the complete system. `n/c` means **not comparable**: that arm checks less, so its `verified` column counts a weaker claim and the honest number is `unsound` instead -- patches it accepted that the full oracle **refutes**. `undecided` is held apart from that and never folded into it: those are patches the oracle could not judge, usually because no actor could exploit the original, and calling them refutations would let infrastructure failure inflate the finding.
 
-* `no_feedback`: **+6 verified** against the full system, over 2 passes with a graph attached.
+* `no_feedback`: **same verified count, different work.** The two arms agree on every contract's stage, round count and accepted count, so the mechanism costs nothing -- but they are not the same run: relative to `no_feedback`, the full system's rounds shift by equivalence: actor blind (undecided) +4; equivalence: benign divergence -2; equivalence: exploit not closed -9; patcher no-op +7. 2 passes per arm with a graph attached, `FAILED_IN` and `Instance` wiped between arms.
+  * **The exclusion fired and cost nothing.** 117 pattern-rounds excluded outright and 72 handed back (26 by the floor, 46 on the periodic trial), for no change in verified repairs. Under a patcher that can attempt any pattern, that is the mechanism's honest price: it neither pays nor costs.
 <!-- END GENERATED: rq4_feedback -->
 
 **The same sweep under the requirement-scoped context key.** Keying a failure on the
@@ -458,9 +477,12 @@ The second is a statement about the *patcher*, not about the contracts, and it i
 ## RQ6 — what a repair costs
 
 <!-- BEGIN GENERATED: cost -->
+> **These arms were measured on different revisions** — `deterministic` at 534c399 (pipeline 0ae0f36cc57c9d75), `llm` at 862efb7 (pipeline ba9b26991bf9d571).
+> **These arms were measured with different settings** — `timeout` deterministic=1800.0, llm=900.0. Rows that put two arms side by side are comparisons, and a comparison needs the same code and the same settings on both sides; treat the cross-arm figures as provisional until every arm is re-run to match. This banner disappears on its own when they do.
+
 | arm | rounds (median) | s/contract median | mean | elapsed | s per repair | tokens | tokens per repair | USD | USD per repair |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| deterministic | 3 | 47 | 77 | 3.1 h | **175** | 0 | 0 | $0.0000 | **$0.0000** |
+| deterministic | 3 | 55 | 98 | 3.9 h | **222** | 0 | 0 | $0.0000 | **$0.0000** |
 | LLM | 3 | 74 | 118 | 4.7 h | **385** | 1,730,051 | 39,319 | $0.2587 | **$0.0059** |
 <!-- END GENERATED: cost -->
 
