@@ -46,7 +46,9 @@ chk "demo server"             "curl -sf -o /dev/null http://127.0.0.1:8000/"
 # GET, not HEAD: FastAPI does not put custom headers on a HEAD response, so `curl -I`
 # reports this as missing when it is present. That false failure cost a real diagnosis.
 chk "front end is uncacheable" "curl -s -D- -o /dev/null http://127.0.0.1:8000/ | grep -qi no-store"
-chk "LLM quota alive"         "$PY -c \"import openai;from solsmith.config import CONFIG;openai.OpenAI(api_key=CONFIG.llm.api_key,base_url=CONFIG.llm.base_url).chat.completions.create(model=CONFIG.llm.model,max_tokens=5,messages=[{'role':'user','content':'ok'}])\""
+# Three probes, not one: the daily cap is enforced loosely and a single request can slip
+# through after it trips, so one probe passed and the next minute's demo failed.
+chk "LLM quota alive"         "$PY scripts/llm_quota_check.py"
 chk "graph backup on disk"    "ls .neo4j/backup/neo4j-*.dump"
 
 echo "── act 0 commands ──"
