@@ -324,7 +324,10 @@ def main() -> int:
             state["llm_day"] = pacific_day()
             save_state(state)
         after = {status(p) for p in pick.expected()}
-        if pick.llm and (after & {"aborted", "resumable"}):
+        # Only an artefact that *says* the quota ran out is a quota stop. A checkpoint
+        # left unfinished means the step was killed or crashed; treating that as quota
+        # would idle every LLM step until the next Pacific midnight for no reason.
+        if pick.llm and "aborted" in after:
             llm_blocked_until = next_reset()
             log(f"  quota spent; {pick.name} resumes after "
                 f"{llm_blocked_until.strftime('%m-%d %H:%M %Z')}")

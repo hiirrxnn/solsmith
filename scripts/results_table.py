@@ -929,8 +929,13 @@ def main() -> int:
         return 1
 
     partial = aborted(arms)
-    if partial and args.write:
-        print("refusing to write: an arm did not finish.\n", file=sys.stderr)
+    # `--check` too, not only `--write`. Checking prose against a checkpoint compared the
+    # documents with three contracts of a 143-contract run and reported "prose says 128,
+    # the artefact says 3" -- a real failure described as the wrong one. Mid-run the tree
+    # is not publishable, and the honest check result says that.
+    if partial and (args.write or args.check):
+        verb = "write" if args.write else "check the documents"
+        print(f"refusing to {verb}: an arm did not finish.\n", file=sys.stderr)
         for name, path, missing in partial:
             why = ("is still running or was interrupted mid-run"
                    if (arms[name] or {}).get("run", {}).get("in_progress")

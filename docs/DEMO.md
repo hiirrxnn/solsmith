@@ -324,7 +324,8 @@ couple of minutes.
 | "no knowledge graph reachable" in the panel | native Neo4j is not running | `/opt/homebrew/opt/neo4j/bin/neo4j start`, wait ~35s |
 | the graph is gone entirely | data directory lost | `cp .neo4j/backup/neo4j-*.dump /tmp/loadsrc/neo4j.dump`, then `neo4j-admin database load neo4j --from-path=/tmp/loadsrc`. Takes about six seconds |
 | the page is blank | the tab loaded before uvicorn was listening | reload it; `curl -s -o /dev/null -w '%{http_code}' 127.0.0.1:8000` should say 200 |
-| Optimise takes far longer than ~100s | something else is using the CPU — a corpus run in another terminal | `pkill -f run_corpus` and re-run; a background arm makes the live demo two to three times slower |
+| Optimise takes far longer than ~100s | something else is using the CPU — usually a corpus run | if it is `scripts/reproduce.py` (see `workdir/reproduce/campaign.log`), **leave it**: Act 1 takes about two minutes instead of one, which is fine to talk over, and killing an LLM step wastes that day's quota. A stray `run_corpus` from a terminal can be `pkill`ed |
+| the panel says a feedback experiment "is measuring the graph" | `run_ablation --graph` is running a feedback sweep | intended: the demo runs on the local index so it cannot contaminate that measurement. The rest of Act 1 is unchanged; say so and move on |
 | LLM patcher errors | free-tier quota spent, and it resets at **Pacific** midnight, not local | leave the dropdown on `deterministic`; it needs no key and produces the same verified result on `Staking` and `Vault` |
 | `ServiceUnavailable` from a `--neo4j` CLI command | no graph running — the three acts never need one | see the graph footnote above |
 | `graph_report.py` says `code-layer nodes 0` | you are on the native instance, which has only the pattern layer | stop it, start the container; rebuilding natively takes hours |

@@ -30,8 +30,10 @@ def test_results_chapter_matches_the_committed_artefacts():
     proc = subprocess.run([sys.executable, str(SCRIPT), "--check"],
                           cwd=ROOT, capture_output=True, text=True, check=False)
     assert proc.returncode == 0, (
-        "a document disagrees with the corpus artefacts. "
-        "Run `python scripts/results_table.py --write`.\n\n" + proc.stdout
+        "a document disagrees with the corpus artefacts, or an artefact is a checkpoint "
+        "that a running `scripts/reproduce.py` is still writing. Run "
+        "`python scripts/results_table.py --write` once it finishes.\n\n"
+        + proc.stdout + proc.stderr
     )
 
 
