@@ -303,7 +303,7 @@ def creation_bytecode(source: str, contract: str, solc_binary) -> str:
         path.write_text(source)
         proc = subprocess.run(
             [str(solc_binary), "--combined-json", "bin", str(path)],
-            capture_output=True, text=True, timeout=300,
+            capture_output=True, check=False, text=True, timeout=300,
         )
         if proc.returncode != 0:
             raise RuntimeError(f"solc failed for {contract}: {proc.stderr[-400:]}")

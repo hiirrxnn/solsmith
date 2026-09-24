@@ -142,7 +142,9 @@ def batch_functions(graph, max_batch: int = 12) -> list[list[str]]:
 
     try:
         communities = nx.community.louvain_communities(graph, weight="weight", seed=7)
-    except Exception:
+    except Exception:                                            # noqa: BLE001
+        # Louvain needs a non-empty weighted graph and moved modules across networkx
+        # releases; connected components is the coarser partition that always exists.
         communities = [set(c) for c in nx.connected_components(graph)]
 
     batches: list[list[str]] = []

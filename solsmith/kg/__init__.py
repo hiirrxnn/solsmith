@@ -7,3 +7,13 @@ from .schema import (
     Precondition,
     SecurityProperty,
 )
+
+__all__ = [
+    "SCHEMA_DDL",
+    "EquivalenceMode",
+    "Instance",
+    "Pattern",
+    "PatternFamily",
+    "Precondition",
+    "SecurityProperty",
+]

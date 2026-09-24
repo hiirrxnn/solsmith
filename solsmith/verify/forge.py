@@ -60,7 +60,7 @@ class ForgeRunner:
 
     def _run(self, args: list[str], timeout: int = 600) -> subprocess.CompletedProcess:
         return subprocess.run(
-            [self.bin, *args], cwd=self.root, capture_output=True,
+            [self.bin, *args], cwd=self.root, capture_output=True, check=False,
             text=True, timeout=timeout,
         )
 
@@ -93,7 +93,7 @@ class ForgeRunner:
             fb.failures.append({"test": "<parse>", "reason": combined[-2000:]})
             return fb
 
-        for _suite, payload in results.items():
+        for payload in results.values():
             for name, r in payload.get("test_results", {}).items():
                 fb.tests_total += 1
                 if r.get("status") == "Success":

@@ -8,7 +8,12 @@ from typing import Any
 
 from ..config import CONFIG
 from .schema import (
-    RELATIONSHIPS, SCHEMA_DDL, Instance, Pattern, Precondition, SecurityProperty,
+    RELATIONSHIPS,
+    SCHEMA_DDL,
+    Instance,
+    Pattern,
+    Precondition,
+    SecurityProperty,
 )
 
 

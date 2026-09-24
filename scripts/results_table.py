@@ -645,11 +645,11 @@ DOCS: dict[Path, tuple[str, ...]] = {
 # limit, and a table whose arms ran under different limits compares the limits.
 ARTEFACTS: tuple[tuple[str, str], ...] = (
     ("rq1-smartbugs-deterministic.json",
-     "scripts/run_corpus.py --corpus corpus/smartbugs --patcher deterministic "
-     "--timeout 900 --out rq1-smartbugs-deterministic.json"),
+     ("scripts/run_corpus.py --corpus corpus/smartbugs --patcher deterministic "
+      "--timeout 900 --out rq1-smartbugs-deterministic.json")),
     ("rq1-smartbugs-llm.json",
-     "scripts/run_corpus.py --corpus corpus/smartbugs --patcher llm "
-     "--timeout 900 --resume --out rq1-smartbugs-llm.json"),
+     ("scripts/run_corpus.py --corpus corpus/smartbugs --patcher llm "
+      "--timeout 900 --resume --out rq1-smartbugs-llm.json")),
     ("attackers.json",
      "scripts/validate_attackers.py --jobs 4 --out attackers.json"),
     ("rq2.json",
@@ -657,25 +657,25 @@ ARTEFACTS: tuple[tuple[str, str], ...] = (
     ("rq2-vault.json",
      "scripts/run_baseline.py --project bench/vault --contract Vault --out rq2-vault.json"),
     ("rq4/rq4-*.json",
-     "scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy --timeout 900 "
-     "--out-dir rq4"),
+     ("scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy --timeout 900 "
+      "--out-dir rq4")),
     ("rq4-unchecked/rq4-*.json",
-     "scripts/run_ablation.py --corpus corpus/smartbugs/unchecked_low_level_calls "
-     "--arms full,no_outer_loop --timeout 900 --out-dir rq4-unchecked"),
+     ("scripts/run_ablation.py --corpus corpus/smartbugs/unchecked_low_level_calls "
+      "--arms full,no_outer_loop --timeout 900 --out-dir rq4-unchecked")),
     ("rq4-feedback/rq4-*.json",
-     "scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy "
-     "--arms full,no_feedback --graph --passes 2 --timeout 900 --out-dir rq4-feedback"),
+     ("scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy "
+      "--arms full,no_feedback --graph --passes 2 --timeout 900 --out-dir rq4-feedback")),
     ("rq4-feedback-llm/rq4-*.json",
-     "scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy --patcher llm "
-     "--arms full,no_feedback --graph --passes 2 --timeout 900 "
-     "--out-dir rq4-feedback-llm"),
+     ("scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy --patcher llm "
+      "--arms full,no_feedback --graph --passes 2 --timeout 900 "
+      "--out-dir rq4-feedback-llm")),
     # Named as `scripts/rq4a_table.py` reads them: rq4a/{llm,raw_llm,self_refine}.json.
     ("rq4a/*.json",
-     "scripts/run_corpus.py --corpus corpus/smartbugs/reentrancy --patcher ARM "
-     "--timeout 900 --resume --out rq4a/ARM.json   # ARM in llm, raw_llm, self_refine"),
+     ("scripts/run_corpus.py --corpus corpus/smartbugs/reentrancy --patcher ARM "
+      "--timeout 900 --resume --out rq4a/ARM.json   # ARM in llm, raw_llm, self_refine")),
     ("rq5-pareto.json",
-     "scripts/run_pipeline.py --bench ./bench --pareto --patcher deterministic "
-     "--out rq5-pareto.json"),
+     ("scripts/run_pipeline.py --bench ./bench --pareto --patcher deterministic "
+      "--out rq5-pareto.json")),
 )
 
 # Committed on purpose and exempt on purpose, each with its reason. Kept as a record of

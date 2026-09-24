@@ -298,7 +298,7 @@ class EquivalenceVerifier:
         proc = subprocess.run(
             [CONFIG.tools.forge, "test", "--match-path", str(harness_path),
              "--fuzz-runs", str(self.fuzz_runs), "--json"],
-            cwd=self.root, capture_output=True, text=True, timeout=1800,
+            cwd=self.root, capture_output=True, check=False, text=True, timeout=1800,
         )
         elapsed = time.time() - t0
         try:
@@ -309,7 +309,7 @@ class EquivalenceVerifier:
 
         benign_ok, adv_seen, ce = True, False, None
         adv_blind = adv_reached = False
-        for _suite, payload in results.items():
+        for payload in results.values():
             for name, r in payload.get("test_results", {}).items():
                 ok = r.get("status") == "Success"
                 if name.startswith("testDiff") and not ok:
@@ -379,7 +379,7 @@ class EquivalenceVerifier:
                 [CONFIG.tools.halmos,
                  "--match-contract", harness_path.name.split(".")[0],
                  "--solver-timeout-assertion", str(self.symbolic_timeout_s * 1000)],
-                cwd=self.root, capture_output=True, text=True,
+                cwd=self.root, capture_output=True, check=False, text=True,
                 timeout=self.symbolic_timeout_s * 4,
             )
         except (subprocess.TimeoutExpired, FileNotFoundError) as exc:
@@ -423,7 +423,7 @@ class EquivalenceVerifier:
                 [CONFIG.tools.hevm, "equivalence",
                  "--code-a", code_a, "--code-b", code_b,
                  "--solver", "z3"],
-                capture_output=True, text=True, timeout=self.symbolic_timeout_s,
+                capture_output=True, check=False, text=True, timeout=self.symbolic_timeout_s,
             )
         except (subprocess.TimeoutExpired, FileNotFoundError) as exc:
             return TierResult(Tier.T3_SYMBOLIC, Outcome.INCONCLUSIVE,

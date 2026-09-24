@@ -86,7 +86,7 @@ def run_slither(target: Path, solc: str | None = None) -> list[dict]:
     args = [slither_bin(), str(target), "--json", "-"]
     if solc:
         args += ["--solc-solcs-select", solc]
-    p = subprocess.run(args, capture_output=True, text=True, timeout=900)
+    p = subprocess.run(args, capture_output=True, check=False, text=True, timeout=900)
     try:
         payload = json.loads(p.stdout)
     except json.JSONDecodeError as exc:

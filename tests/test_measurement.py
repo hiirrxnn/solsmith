@@ -501,7 +501,7 @@ def test_slither_findings_select_the_matching_actor():
     scripts/validate_attackers.py builds the `detector` shape by hand, so it measured
     per-class reach for actors the pipeline could not actually select.
     """
-    from solsmith.verify.harness_gen import ATTACKER_BY_DETECTOR, select_attacker
+    from solsmith.verify.harness_gen import select_attacker
 
     marker = "Every state-mutating entrypoint is probed"      # access-control actor only
     hand_built = select_attacker([{"detector": "arbitrary-send-eth"}])
@@ -672,8 +672,9 @@ def test_the_legacy_path_names_adversarial_tests_after_their_function():
     """The bytecode branch kept its own copy of the adversarial rendering, reading the
     un-normalised keys -- so on legacy contracts, which is most of a vulnerability
     corpus, every test was still `case{i}` and documented as "? on ?"."""
-    from solsmith.verify.harness_gen import synthesise
     import tempfile
+
+    from solsmith.verify.harness_gen import synthesise
 
     legacy = ("// SPDX-License-Identifier: MIT\npragma solidity ^0.4.24;\n"
               "contract L { uint public b; function add(uint v) public { b += v; } }\n")
@@ -1073,7 +1074,7 @@ def test_a_contract_with_no_funding_path_is_seeded_directly():
         def __init__(self, t): self.type = t
 
     class _C:
-        storage_variables_ordered = [_V("mapping(address => uint256)")]
+        storage_variables_ordered = (_V("mapping(address => uint256)"),)
 
     out = render_balance_seeds(_C(), 1)
     assert "vm.store(address(a)" in out and "vm.store(address(b)" in out
@@ -1088,8 +1089,8 @@ def test_only_address_to_uint_mappings_are_seeded():
         def __init__(self, t): self.type = t
 
     class _C:
-        storage_variables_ordered = [_V("address"), _V("mapping(address => uint256)"),
-                                     _V("mapping(address => bool)")]
+        storage_variables_ordered = (_V("address"), _V("mapping(address => uint256)"),
+                                     _V("mapping(address => bool)"))
 
     assert balance_mapping_slots(_C()) == [1]
     assert balance_mapping_slots(None) == []
@@ -1120,7 +1121,7 @@ def test_a_contract_that_can_be_paid_into_is_not_seeded():
         def __init__(self, t): self.type = t
 
     class _C:
-        storage_variables_ordered = [_V("mapping(address => uint256)")]
+        storage_variables_ordered = (_V("mapping(address => uint256)"),)
 
     payable_eps = [Entrypoint(name="deposit", sig="deposit()", is_payable=True)]
     inert_eps = [Entrypoint(name="withdraw", sig="withdraw()")]

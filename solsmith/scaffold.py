@@ -61,7 +61,7 @@ def ensure_cache(force: bool = False) -> Path:
 
     proc = subprocess.run(
         [CONFIG.tools.forge, "init", "--no-git", "--force", str(CACHE)],
-        capture_output=True, text=True, timeout=600,
+        capture_output=True, check=False, text=True, timeout=600,
     )
     if not (CACHE / "lib" / "forge-std" / "src" / "Test.sol").exists():
         raise RuntimeError(f"could not provision forge-std: {(proc.stderr or proc.stdout)[-400:]}")

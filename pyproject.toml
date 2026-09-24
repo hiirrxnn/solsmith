@@ -29,7 +29,12 @@ codebert = ["torch>=2.2", "transformers>=4.40"]
 # `solsmith serve` only; the CLI needs none of this.
 web = ["fastapi>=0.110", "uvicorn[standard]>=0.29", "pydantic>=2.7"]
 symbolic = ["halmos>=0.3"]
-dev = ["pytest>=8.0", "ruff>=0.5", "mypy>=1.10"]
+# ruff is pinned exactly, not bounded below. Its *default rule set* changes between
+# releases -- 0.16 enables 788 rules across 38 families, 0.5 enabled four families -- so
+# `ruff>=0.5` meant "lint clean" had no fixed meaning: the same tree passed or failed
+# depending on which release a machine happened to resolve. Upgrading is a deliberate
+# edit to this line, reviewed with whatever the new release starts reporting.
+dev = ["pytest>=8.0", "ruff==0.16.2", "mypy>=1.10", "httpx>=0.27"]
 
 [project.scripts]
 solsmith = "solsmith.cli:app"
@@ -47,3 +52,14 @@ line-length = 100
 # CLI then failed to import with a SyntaxError naming neither the version nor the
 # feature. `tests/test_packaging.py` asserts the two stay in step.
 target-version = "py310"
+
+[tool.ruff.lint]
+# The rule set is ruff 0.16.2's default (see the pin in `dev`), minus two style rules
+# whose rewrite reads worse than what this codebase does on purpose:
+#
+# C408   `dict(pragma=..., orig=..., patched=...)` builds template keyword arguments,
+#        and the keyword form is how those are read everywhere they are consumed.
+# SIM103 Guard chains -- `if below min: return False / if above max: return False /
+#        return True` -- state a precondition one clause per line. Folding them into a
+#        single negated boolean hides which clause a reader is checking.
+ignore = ["C408", "SIM103"]

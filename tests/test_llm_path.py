@@ -8,10 +8,10 @@ Solidity extraction, token accounting, refinement -- is exercised for real.
 """
 from __future__ import annotations
 
-import pytest
-
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -288,7 +288,7 @@ def test_a_truncated_response_is_not_written_out_as_a_patch():
 
 
 def test_finish_reason_length_with_nothing_usable_leaves_the_source_alone():
-    from tests.test_llm_path import FakeClient  # noqa: F401  (self-import for clarity)
+    from tests.test_llm_path import FakeClient
 
     client = FakeClient(reply="I was cut off mid-thought", finish_reason="length")
     agent = PatcherAgent(client=client)
@@ -433,8 +433,9 @@ def test_a_rate_limit_is_retried_rather_than_reported_as_a_failed_patch(monkeypa
 
 def test_retries_are_bounded(monkeypatch):
     """Otherwise an exhausted daily quota becomes an unbounded hang."""
-    import solsmith.config as cfg
     from openai import RateLimitError
+
+    import solsmith.config as cfg
 
     monkeypatch.setattr("time.sleep", lambda *_: None)
     llm = cfg.CONFIG.llm

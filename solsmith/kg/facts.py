@@ -23,6 +23,7 @@ currently has it.
 """
 from __future__ import annotations
 
+import logging
 import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable
@@ -309,12 +310,17 @@ class FactExtractor:
             if isinstance(cls, type) and hasattr(cls, "ARGUMENT"):
                 try:
                     sl.register_detector(cls)
-                except Exception:                                  # noqa: BLE001
-                    continue
+                except Exception as exc:                           # noqa: BLE001
+                    # Skipped, but not silently. All 102 register on the pinned Slither,
+                    # so this does not fire today -- and if an upgrade broke one, every
+                    # finding count, every `holds_properties` set and the tier-1 delta
+                    # would shrink by that detector's share with nothing saying why.
+                    logging.getLogger(__name__).warning(
+                        "slither detector %s did not register and will report nothing: "
+                        "%s: %s", name, type(exc).__name__, exc)
         out: list[dict] = []
         for group in sl.run_detectors():
-            for finding in group or []:
-                out.append(finding)
+            out.extend(group or [])
         return out
 
     def _detect_version(self, sl) -> str:
@@ -327,10 +333,12 @@ class FactExtractor:
         """
         if self.solc_version:
             return self.solc_version
+        # Each `pass` below falls through to the next strategy on purpose, ending in an
+        # explicit "unknown" rather than a guess -- see the comment at the bottom.
         try:
-            unit = list(sl.crytic_compile.compilation_units.values())[0]
+            unit = next(iter(sl.crytic_compile.compilation_units.values()))
             return str(unit.compiler_version.version).split("+")[0]
-        except Exception:                                          # noqa: BLE001
+        except Exception:                                          # noqa: BLE001, S110
             pass
         try:
             for cu in sl.compilation_units:
@@ -338,7 +346,7 @@ class FactExtractor:
                     m = re.search(r"(\d+\.\d+\.\d+)", str(directive))
                     if m:
                         return m.group(1)
-        except Exception:                                          # noqa: BLE001
+        except Exception:                                          # noqa: BLE001, S110
             pass
         # Unknown, said plainly. This used to return "0.8.0", which is the worst
         # available guess on a corpus that is 142/143 Solidity 0.4.x: it makes
@@ -378,9 +386,9 @@ class FactExtractor:
         by_key: Counter = Counter()
         for var in contract.state_variables:
             t = var.type
-            if MappingType is not None and isinstance(t, MappingType):
-                if str(t.type_to) == "bool":
-                    by_key[str(t.type_from)] += 1
+            if (MappingType is not None and isinstance(t, MappingType)
+                    and str(t.type_to) == "bool"):
+                by_key[str(t.type_from)] += 1
         return max(by_key.values()) if by_key else 0
 
     @staticmethod
