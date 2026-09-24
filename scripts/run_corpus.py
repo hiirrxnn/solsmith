@@ -622,6 +622,18 @@ def main() -> int:
                 "spans_pipeline_states": spans_states}
                if resumed_from else {}))
     total = len(rows) + len(files)
+    # The toolchain, checked once before any worker starts. Without this a missing
+    # `forge` is discovered by every worker separately and the artefact records 143
+    # identical error rows that read as a corpus property rather than a machine one.
+    # After the argument and resume refusals on purpose: those need no toolchain, and
+    # checking them first keeps them reachable -- and testable -- on a machine without
+    # Foundry.
+    from solsmith.doctor import require_toolchain
+    try:
+        require_toolchain()
+    except RuntimeError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     print(f"running {len(files)} contracts, {args.jobs} jobs, "
           f"patcher={args.patcher}, ablation={args.ablation}\n")
     aborted = False

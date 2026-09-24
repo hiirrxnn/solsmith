@@ -187,7 +187,7 @@ def test_the_abort_banner_reads_as_whole_sentences():
         "the resume advice must follow the warning, not interrupt it")
 
 
-def test_the_override_records_that_the_artefact_spans_two_pipelines():
+def test_the_override_records_that_the_artefact_spans_two_pipelines(toolchain):
     """An arm needing more than one day of quota cannot avoid a digest change forever.
 
     Any edit to the package or the runner -- down to the order of two print statements,
@@ -298,7 +298,7 @@ def test_spanning_two_pipelines_is_sticky_across_a_later_resume():
         "a later resume erased the record that earlier rows came from another pipeline")
 
 
-def test_an_interrupted_run_leaves_a_resumable_checkpoint():
+def test_an_interrupted_run_leaves_a_resumable_checkpoint(toolchain):
     """The defect that cost 123 contracts of LLM quota on 2026-09-18.
 
     The artefact was written exactly once, at the end, so a run killed twenty contracts
@@ -320,7 +320,10 @@ def test_an_interrupted_run_leaves_a_resumable_checkpoint():
     corpus = root / "corpus" / "smartbugs" / "reentrancy"
     if not corpus.exists():                                      # pragma: no cover
         pytest.skip("SmartBugs corpus not present")
-
+    # It measures real contracts, so it needs the real toolchain. It used to pass without
+    # one -- every contract failed at once on `FileNotFoundError: 'forge'`, which wrote a
+    # checkpoint full of error rows -- and so proved nothing on exactly the machines that
+    # could not run it.
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "arm.json"
         proc = subprocess.Popen(
@@ -329,7 +332,10 @@ def test_an_interrupted_run_leaves_a_resumable_checkpoint():
              "--patcher", "deterministic", "--out", str(out)],
             cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         deadline = time.time() + 300
-        while time.time() < deadline and not out.exists():
+        # Stops as soon as the runner exits, rather than waiting out the deadline for a
+        # file a dead process will never write -- which is how a refusal at startup
+        # turned into a five-minute test.
+        while time.time() < deadline and not out.exists() and proc.poll() is None:
             time.sleep(2)
         wrote_early = out.exists()
         os.kill(proc.pid, signal.SIGKILL)

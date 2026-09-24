@@ -81,3 +81,22 @@ def _config_singleton_stays_shared():
             "one the package imported -- almost always an importlib.reload without a "
             "matching restore. Use the `reloaded_config` fixture, which puts it back."
         )
+
+
+@pytest.fixture
+def toolchain():
+    """Skip a test that runs the real pipeline when forge, solc or Slither is missing.
+
+    Two tests here drive `run_corpus.py` end to end and used to *pass* without Foundry:
+    every contract failed at once on `FileNotFoundError: 'forge'`, which still produced a
+    checkpoint and still produced a "measured" row -- so each proved nothing on exactly
+    the machines that could not run it. A skip that names the missing tool is the honest
+    result there.
+    """
+    from solsmith.doctor import require_toolchain
+
+    try:
+        require_toolchain()
+    except RuntimeError as exc:
+        pytest.skip(str(exc))
+

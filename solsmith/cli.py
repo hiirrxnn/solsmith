@@ -458,6 +458,30 @@ def cmd_optimise(args) -> int:
 
 # ─────────────────────────────────────────────────────────────── serve
 
+def cmd_doctor(args) -> int:
+    """Check the toolchain and data, and say what to do about anything missing."""
+    from solsmith.doctor import FAIL, OK, WARN, checks
+
+    print()
+    rule("solsmith doctor")
+    mark = {OK: GREEN("  ok  "), WARN: YELLOW(" warn "), FAIL: RED(" FAIL ")}
+    results = checks()
+    for c in results:
+        print(f" {mark[c.status]} {BOLD(f'{c.name:<11}')} {c.detail}")
+        if c.status != OK and c.fix:
+            print(f"         {'':<11} {DIM('-> ' + c.fix)}")
+    failed = sum(c.status == FAIL for c in results)
+    warned = sum(c.status == WARN for c in results)
+    print()
+    if failed:
+        print(f"  {RED(f'{failed} required check(s) failed')}: no contract can be optimised "
+              f"until they pass.\n")
+        return 1
+    print(f"  {GREEN('ready')}" + (f" -- {warned} optional capability(ies) off, named above"
+                                   if warned else "") + "\n")
+    return 0
+
+
 def cmd_serve(args) -> int:
     from solsmith.web.server import serve
 
@@ -553,6 +577,9 @@ def build_parser() -> argparse.ArgumentParser:
     o.add_argument("--keep-workdir", type=Path, default=None,
                    help="preserve the scaffolded project for inspection")
     o.set_defaults(func=cmd_optimise)
+
+    d = sub.add_parser("doctor", help="check the toolchain and data, and how to fix gaps")
+    d.set_defaults(func=cmd_doctor)
 
     sv = sub.add_parser("serve", help="browser interface for `optimise`")
     sv.add_argument("--port", type=int, default=8000)

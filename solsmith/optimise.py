@@ -335,6 +335,10 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
         # Before any Slither or Foundry work, so a typo costs nothing.
         raise ValueError(f"unknown patcher {patcher_kind!r}; expected one of "
                          f"{', '.join(sorted(PATCHERS))}")
+    # One readable error naming the missing tool, instead of `FileNotFoundError: 'forge'`
+    # from inside `subprocess` several frames below anything that says "Foundry".
+    from .doctor import require_toolchain
+    require_toolchain()
     ab = get_ablation(ablation) if isinstance(ablation, str) else ablation
     def emit(**payload):
         if on_event is not None:
