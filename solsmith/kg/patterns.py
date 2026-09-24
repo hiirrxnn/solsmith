@@ -119,11 +119,11 @@ def validate(patterns: list[Pattern], preconds: list[Precondition],
         # everything that reads the *graph*: `MATCH (a)-[:CONFLICTS_WITH]->(b)` is
         # directed, so a query starting from the gas pattern finds nothing, and a figure
         # drawn from the graph shows a one-way arrow for a symmetric relation.
-        for c in p.conflicts_with:
-            other = next((o for o in patterns if o.id == c), None)
+        for conflict_id in p.conflicts_with:
+            other = next((o for o in patterns if o.id == conflict_id), None)
             if other is not None and p.id not in other.conflicts_with:
                 errs.append(
-                    f"{p.id}: conflicts_with {c}, which does not name it back -- mutual "
+                    f"{p.id}: conflicts_with {conflict_id}, which does not name it back -- mutual "
                     f"exclusion is symmetric, so declare it on both")
         if p.family is PatternFamily.GAS and p.equivalence_mode is not EquivalenceMode.STRICT:
             errs.append(f"{p.id}: gas patterns must require STRICT equivalence")

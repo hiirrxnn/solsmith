@@ -61,7 +61,7 @@ def _is_daily_quota(message: str) -> bool:
 
 def _looks_like_source(text: str) -> bool:
     """Whether this is a whole Solidity file rather than a fragment of one."""
-    return "pragma solidity" in text or re.search(r"\b(contract|library)\s+\w+", text)
+    return "pragma solidity" in text or bool(re.search(r"\b(contract|library)\s+\w+", text))
 
 
 def _extract_solidity(text: str) -> str:
@@ -647,7 +647,9 @@ class DeterministicPatcher:
         guard = f"require(msg.sender == {owner});"
         if guard in inner:
             return source
-        indent = re.match(r"\n?(\s*)", inner.lstrip("\n")).group(1) or "        "
+        # `\s*` matches the empty string, so this always matches; the guard is for mypy.
+        m = re.match(r"\n?(\s*)", inner.lstrip("\n"))
+        indent = (m.group(1) if m else "") or "        "
         return body.splice(source, f"\n{indent}{guard}" + inner)
 
     @staticmethod
@@ -705,7 +707,8 @@ class DeterministicPatcher:
                 continue
             rewritten = rule(out, fn_name, contract)
             if rewritten != out:
-                out, _ = rewritten, applied.append(pid)
+                out = rewritten
+                applied.append(pid)
         note = (f"deterministic: applied {applied}" if applied
                 else f"deterministic: no rule matched {plan.pattern_ids}")
         return PatchResult(source=out, applied=applied, notes=note, raw=note)

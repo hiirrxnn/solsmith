@@ -162,7 +162,8 @@ def aggregate(results: list[ContractResult]) -> Metrics:
     # One unpriced contract makes the mean unknowable, and averaging over the rest would
     # quietly report the cost of a subset as the cost of the run.
     costs = [r.usd_cost for r in results]
-    m.mean_usd = None if any(c is None for c in costs) else statistics.mean(costs)
+    m.mean_usd = (None if any(c is None for c in costs)
+                  else statistics.mean(c for c in costs if c is not None))
     return m
 
 

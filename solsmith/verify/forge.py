@@ -6,6 +6,7 @@ import re
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import cast
 
 from ..config import CONFIG
 
@@ -169,7 +170,7 @@ class ForgeRunner:
         if val is _MISSING:
             self._run(["build", "--force"])
             val = self._inspect_creation_cost(ident)
-        return None if val is _MISSING else val
+        return None if val is _MISSING else cast("int | None", val)
 
     def _inspect_creation_cost(self, contract: str) -> int | None | object:
         """Creation cost, `None` if genuinely unbounded, `_MISSING` if absent."""

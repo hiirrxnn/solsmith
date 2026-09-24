@@ -39,9 +39,9 @@ try:
     from slither.core.declarations import Function, SolidityVariableComposed
     from slither.core.solidity_types import ArrayType, ElementaryType, MappingType, UserDefinedType
 except ImportError:  # keep the module importable without the toolchain
-    Slither = None  # type: ignore
-    NodeType = Function = SolidityVariableComposed = None  # type: ignore
-    ArrayType = ElementaryType = MappingType = UserDefinedType = None  # type: ignore
+    Slither = None
+    NodeType = Function = SolidityVariableComposed = None
+    ArrayType = ElementaryType = MappingType = UserDefinedType = None
 
 
 # ──────────────────────────────────────────────────────────── detector → fact map
@@ -369,7 +369,7 @@ class FactExtractor:
         """Structs whose slot count would drop under reordering/narrowing."""
         out = []
         for st in getattr(contract, "structures", []):
-            widths = []
+            widths: list[int] = []
             for elem in st.elems_ordered:
                 w = type_width_bits(elem.type)
                 if w is None:

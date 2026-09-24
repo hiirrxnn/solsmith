@@ -177,10 +177,10 @@ class CodeIndex:
             if cpath.exists() else []
         enc = get_encoder(meta["encoder"])
         idf_path = path / "idf.npy"
-        if idf_path.exists():
+        if idf_path.exists() and isinstance(enc, HashingTfidfEncoder):
             enc._idf = np.load(idf_path)
         return cls(docs, vectors, enc,
-                   tuple(meta["guf_thresholds"]),  # type: ignore[arg-type]
+                   tuple(meta["guf_thresholds"]),
                    contracts=contracts)
 
     # ------------------------------------------------------------------ retrieval

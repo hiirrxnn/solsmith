@@ -52,8 +52,9 @@ from .kg.schema import EquivalenceMode
 from .kg.store import failure_context
 from .measure.gas import feed_evidence, measure_delta
 from .paths import ESS_PRIORS
+from .retrieval.constraints import FunctionFacts
 from .retrieval.planner import PatchPlanner
-from .retrieval.retriever import ConstrainedRetriever
+from .retrieval.retriever import ConstrainedRetriever, RetrievalResult
 from .scaffold import make_project
 from .verify import harness_gen
 from .verify.equivalence import (
@@ -448,7 +449,7 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
         # function would be proposed as many times as the contract has functions, which is
         # the reason the two entry points exist.
         fn_facts = extraction.for_contract(contract)
-        rounds: list[tuple[str, object, object]] = [
+        rounds: list[tuple[str, FunctionFacts, RetrievalResult]] = [
             (key, facts, retriever.retrieve(facts)) for key, facts in fn_facts.items()
         ]
         if fn_facts:
@@ -674,7 +675,7 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
             report.notes.append(f"final security analysis failed: {exc}")
         else:
             report.findings_after = len(final_findings)
-            report.resolved = [f.get("check") for f in
+            report.resolved = [f.get("check", "") for f in
                                security_delta(baseline_findings, final_findings).resolved]
         report.deploy_after = latest.deploy_gas
         if keep_workdir:

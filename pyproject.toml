@@ -63,3 +63,17 @@ target-version = "py310"
 #        return True` -- state a precondition one clause per line. Folding them into a
 #        single negated boolean hides which clause a reader is checking.
 ignore = ["C408", "SIM103"]
+
+[tool.mypy]
+# No `python_version`: numpy's own stubs use 3.12 `type` statements, so pinning mypy to
+# 3.10 fails on a dependency before reaching this code. Keeping the source 3.10-clean is
+# ruff's job (`target-version` above), which checks syntax without parsing stubs.
+# Slither, crytic-compile, halmos and neo4j ship no type information.
+ignore_missing_imports = true
+# The default skips the *bodies* of unannotated functions, which is most of the
+# pipeline's glue. With this on it found one more error than without -- `open_graph`
+# annotated as returning `object`, then `.close()`d.
+check_untyped_defs = true
+warn_unused_ignores = true
+files = ["solsmith"]
+

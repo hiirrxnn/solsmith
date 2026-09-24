@@ -151,8 +151,9 @@ def make_nodes(retriever, planner, patcher, forge, verifier, store,
         return s
 
     def n_patch(s: SolSmithState) -> SolSmithState:
-        if s.get("reject"):
-            r = patcher.refine(s["reject"].value, s.get("reject_detail", ""),
+        reject = s.get("reject")
+        if reject:
+            r = patcher.refine(reject.value, s.get("reject_detail", ""),
                                s.get("candidate_source", s["source"]), s["source"],
                                s.get("counterexample"))
         else:
@@ -173,7 +174,11 @@ def make_nodes(retriever, planner, patcher, forge, verifier, store,
         """Inner loop: does it build, and does it still pass the author's tests."""
         fb = forge.measure(s["contract"])
         s["forge_after"] = fb
-        s["reject"] = s["reject_detail"] = None
+        # `""`, not None. The refine call reads this with `.get("reject_detail", "")`,
+        # and `.get` returns a stored None rather than the default -- so a rejection
+        # that set no detail put the literal string "None" into the model's prompt.
+        s["reject"] = None
+        s["reject_detail"] = ""
         if not fb.compiled:
             s["reject"] = Reject.COMPILE
             s["reject_detail"] = "\n".join(fb.compile_errors[:5])
@@ -241,7 +246,8 @@ def make_nodes(retriever, planner, patcher, forge, verifier, store,
         if not s.get("reject") and rec.objective >= s.get("best_objective", float("-inf")):
             s["best_source"] = s["candidate_source"]
             s["best_objective"] = rec.objective
-        elif s.get("reject") and s.get("plan") and store is not None:
+        elif (reject_value := getattr(s.get("reject"), "value", None)) and s.get("plan") \
+                and store is not None:
             # Contextual negative feedback: attribute the failure to the plan's patterns
             # under the preconditions that were active. See GraphStore.record_failure.
             # The store is optional throughout -- analysis and the deterministic loop
@@ -255,7 +261,7 @@ def make_nodes(retriever, planner, patcher, forge, verifier, store,
                 key = retrieval.failure_keys.get(pid) or failure_context(
                     retrieval.active_preconditions)
                 for cid in key:
-                    store.record_failure(pid, cid, s["reject"].value)
+                    store.record_failure(pid, cid, reject_value)
         s["stop_reason"] = should_stop(s)
         return s
 

@@ -21,7 +21,7 @@ import tempfile
 import threading
 from dataclasses import asdict
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
@@ -29,6 +29,9 @@ from pydantic import BaseModel, Field
 
 from .. import paths
 from ..optimise import optimise
+
+if TYPE_CHECKING:
+    from ..kg.store import GraphStore
 
 STATIC = Path(__file__).parent / "static"
 # Anchored to the repo, not the working directory. `Path("fixtures")` resolves against
@@ -93,7 +96,7 @@ def examples() -> dict:
     return {"examples": out}
 
 
-def open_graph(emit) -> object | None:
+def open_graph(emit) -> GraphStore | None:
     """The knowledge graph, when one is reachable, and `None` when it is not.
 
     The demo ran without this for its whole life: `optimise` was called with no `store`,

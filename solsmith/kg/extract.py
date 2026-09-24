@@ -17,8 +17,8 @@ try:
     from slither import Slither
     from slither.core.declarations import Contract, Function
 except ImportError:  # keeps the module importable without the toolchain installed
-    Slither = None  # type: ignore
-    Contract = Function = Any  # type: ignore
+    Slither = None
+    Contract = Function = Any
 
 from .corpus import compiler_version, count_external_calls
 from .schema import RELATIONSHIPS  # noqa: F401  (vocabulary reference)

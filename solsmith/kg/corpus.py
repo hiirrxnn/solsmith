@@ -36,7 +36,7 @@ from pathlib import Path
 try:
     from slither import Slither
 except ImportError:      # keeps the module importable without the toolchain
-    Slither = None       # type: ignore
+    Slither = None
 
 
 # --------------------------------------------------------------------------------------
@@ -226,7 +226,7 @@ def installed_solc() -> dict[tuple[int, int, int], Path]:
         except ValueError:
             continue
         if len(parts) == 3:
-            out[parts] = binary                       # type: ignore[index]
+            out[parts] = binary
     return out
 
 
@@ -583,13 +583,13 @@ def graph_elements(funcs: list[FunctionDoc],
     seen_mod: set[str] = set()
     for f in funcs:
         for name in f.reads:
-            vid = var_id.get((f.contract_id, name))
-            if vid:
-                edges.append({"rel": "READS", "src": f.id, "dst": vid})
+            target = var_id.get((f.contract_id, name))
+            if target:
+                edges.append({"rel": "READS", "src": f.id, "dst": target})
         for name in f.writes:
-            vid = var_id.get((f.contract_id, name))
-            if vid:
-                edges.append({"rel": "WRITES", "src": f.id, "dst": vid})
+            target = var_id.get((f.contract_id, name))
+            if target:
+                edges.append({"rel": "WRITES", "src": f.id, "dst": target})
         for callee in f.calls:
             for owner in (f.contract_id, *bases.get(f.contract_id, ())):
                 target = by_sig.get((owner, callee))

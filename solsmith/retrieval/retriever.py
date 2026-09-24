@@ -228,6 +228,8 @@ class ConstrainedRetriever:
             if not blacklist_n or streak < blacklist_n:
                 eligible.append(p)
                 continue
+            # Reachable only with a store: without one `streak` is 0, below any threshold.
+            assert self.store is not None
             suppressed = self.store.record_suppression(p.id, key)
             if suppressed % trial_every == 0:
                 res.admitted[p.id] = (
