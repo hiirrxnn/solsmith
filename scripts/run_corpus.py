@@ -24,7 +24,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 import sys
+import tempfile
 import time
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -42,6 +45,31 @@ from solsmith.eval.provenance import (
     stamp,
 )
 from solsmith.kg.corpus import label_for
+
+
+def scrub_scratch(message: str) -> str:
+    """Replace per-run temporary directories in a message with `<scratch>`.
+
+    Every error the pipeline raises from inside a Foundry project names its absolute
+    path, and that path is a fresh `mkdtemp` per contract:
+
+        forge snapshot wrote no file at /private/var/folders/p_/.../T/solsmith-opt-z112sf8p/...
+
+    Two consequences, and the second was the worse one. The same failure recorded on two
+    runs compared unequal, so a field-by-field diff meant to show that a pipeline edit
+    moved no row reported a difference that was only a random suffix. And errors are
+    truncated to 300 characters, of which the path consumed about a hundred -- so the
+    artefact kept the directory name and cut off the compiler's actual reason.
+
+    Scrubbed before truncation, for that reason. Both spellings of the temp root are
+    matched because macOS reports `/var/folders/...` and resolves it to
+    `/private/var/folders/...`, and errors carry either depending on who formatted them.
+    """
+    roots = {tempfile.gettempdir().rstrip("/"),
+             os.path.realpath(tempfile.gettempdir()).rstrip("/")}
+    for root in sorted(roots, key=len, reverse=True):
+        message = re.sub(re.escape(root) + r"/[^/\s:'\"]+", "<scratch>", message)
+    return message
 
 
 @dataclass
@@ -172,7 +200,7 @@ def run_one(path_str: str, patcher: str, timeout: float,
         # Things that went wrong without failing the contract -- an analyser that could
         # not answer, most often. They belong in the artefact: a run whose findings
         # column is "not determined" must not read as "no findings".
-        row.notes = list(report.notes)
+        row.notes = [scrub_scratch(n) for n in report.notes]
         row.prompt_tokens = report.prompt_tokens
         row.completion_tokens = report.completion_tokens
         # `None` where the model is unpriced, `0.0` where no tokens were spent. The
@@ -193,12 +221,12 @@ def run_one(path_str: str, patcher: str, timeout: float,
         if row.accepted:
             row.stage = "verified"
     except _Timeout as exc:
-        row.error = f"timeout: {exc}"
+        row.error = scrub_scratch(f"timeout: {exc}")
         row.stage = "compiled"
     except Exception as exc:                                  # noqa: BLE001
         import traceback
 
-        row.error = f"{type(exc).__name__}: {exc}"[:300]
+        row.error = scrub_scratch(f"{type(exc).__name__}: {exc}")[:300]
         frames = traceback.format_exc()
         # Distinguishing these matters: "does not compile" is a corpus property, a fault
         # raised inside Slither is a third-party parser limit, and neither is a failure

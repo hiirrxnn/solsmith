@@ -206,3 +206,37 @@ def test_a_timeout_is_recorded_as_its_own_outcome():
     assert "_Timeout" in src
     # and it must be cancelled, or the alarm leaks into the next contract on the worker
     assert "ITIMER_REAL, 0" in src
+
+
+# ───────────────────────────────────────────── comparable errors
+
+def test_scratch_directories_are_scrubbed_before_the_error_is_truncated():
+    """Found by diffing a 12-contract slice against banked rows to prove an edit moved
+    nothing: 11 matched, and the 12th "differed" only in a `mkdtemp` suffix. Worse, the
+    path consumed a third of the 300-character budget and the compiler's reason was the
+    part truncated away."""
+    import os
+    import tempfile
+
+    from scripts.run_corpus import scrub_scratch
+
+    root = tempfile.gettempdir()
+    reason = "Error: Source file requires different compiler version"
+    a = f"RuntimeError: solc failed for X: {root}/tmpab12cd34/X.sol:7:1: {reason}"
+    b = f"RuntimeError: solc failed for X: {root}/tmpzz99yy88/X.sol:7:1: {reason}"
+    assert scrub_scratch(a) == scrub_scratch(b), "two runs of one failure must compare equal"
+    assert "<scratch>/X.sol" in scrub_scratch(a)
+    assert reason in scrub_scratch(a)[:300]
+
+    # macOS resolves the temp root through /private; errors carry either spelling.
+    real = os.path.realpath(root)
+    c = f"forge snapshot wrote no file at {real}/solsmith-opt-q1w2e3r4/project/.gas-snapshot"
+    assert scrub_scratch(c) == "forge snapshot wrote no file at <scratch>/project/.gas-snapshot"
+
+
+def test_paths_outside_the_temp_root_are_left_alone():
+    """The corpus path is the one path in an error worth keeping."""
+    from scripts.run_corpus import scrub_scratch
+
+    msg = "cannot locate corpus/smartbugs/reentrancy/simple_dao.sol"
+    assert scrub_scratch(msg) == msg
