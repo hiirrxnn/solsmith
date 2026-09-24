@@ -140,3 +140,29 @@ def test_the_lock_and_the_scratch_directory_are_released_when_a_run_fails(
     assert server._RUNNING.acquire(blocking=False), "the lock was left held"
     server._RUNNING.release()
     assert made and not made[0].exists(), "the scratch directory was left behind"
+
+
+def test_the_demo_stays_off_the_graph_while_a_feedback_sweep_holds_it(monkeypatch):
+    """A demo run writes FAILED_IN edges; during a feedback ablation those edges would
+    become part of the measurement."""
+    import os
+
+    from solsmith import paths
+    from solsmith.web import server
+
+    lock = paths.GRAPH_EXPERIMENT_LOCK
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    had = lock.read_text() if lock.exists() else None
+    events: list[dict] = []
+    try:
+        lock.write_text(f"{os.getpid()} run_ablation --out-dir rq4-feedback")
+        assert server.open_graph(events.append) is None
+        assert events[-1]["connected"] is False and "measuring the graph" in events[-1]["detail"]
+
+        lock.write_text("999999 a sweep that crashed")          # dead pid: ignored
+        assert paths.graph_experiment_running() is None
+    finally:
+        if had is None:
+            lock.unlink(missing_ok=True)
+        else:
+            lock.write_text(had)

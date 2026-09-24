@@ -694,6 +694,15 @@ def main() -> int:
     results: dict[str, dict] = {}
     t0 = time.time()
     snap = snapshot_learned() if args.graph else None
+    lock = None
+    if args.graph:
+        # Keeps the demo server off the graph while this sweep is measuring it.
+        import os
+
+        from solsmith.paths import GRAPH_EXPERIMENT_LOCK
+        lock = GRAPH_EXPERIMENT_LOCK
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        lock.write_text(f"{os.getpid()} run_ablation --out-dir {args.out_dir}")
     try:
         _run_arms(args, arms, files, results)
     finally:
@@ -701,6 +710,8 @@ def main() -> int:
             n_inst, n_fail = restore_learned(snap)
             print(f"  restored the graph's learned state: {n_inst} Instance(s), "
                   f"{n_fail} FAILED_IN edge(s)")
+        if lock is not None:
+            lock.unlink(missing_ok=True)
     text = report(results, args.patcher)
     print(text)
     args.out_dir.mkdir(parents=True, exist_ok=True)

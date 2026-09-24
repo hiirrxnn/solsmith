@@ -111,6 +111,12 @@ def open_graph(emit) -> GraphStore | None:
     difference between "retrieved from the knowledge graph" and "retrieved from a local
     index" is the difference between two different claims about the system.
     """
+    busy = paths.graph_experiment_running()
+    if busy:
+        emit({"stage": "graph", "connected": False,
+              "detail": f"{busy} is measuring the graph; this run uses the local index "
+                        f"so that it cannot become part of that measurement"})
+        return None
     try:
         from ..kg.store import GraphStore
 

@@ -26,3 +26,29 @@ KG_INDEX = REPO / ".kgindex"
 ESS_PRIORS = REPO / ".ess-priors.json"
 MODEL_PRICES = REPO / ".model-prices.json"
 FIXTURES = REPO / "fixtures"
+
+# Held by `run_ablation.py --graph` for the duration of a feedback sweep; see
+# `graph_experiment_running`.
+GRAPH_EXPERIMENT_LOCK = REPO / "workdir" / "graph-experiment.lock"
+
+
+def graph_experiment_running() -> str | None:
+    """The sweep holding the graph, or None if nobody is.
+
+    A feedback ablation reads and writes `FAILED_IN` edges in the live graph for hours,
+    and the demo server writes the same edges on every run it serves. One demo in the
+    middle of a sweep would become part of the measurement with nothing to show it. The
+    sweep holds this lock; the server declines the graph while it is held.
+
+    A lock whose process has died is ignored rather than honoured forever -- a crashed
+    sweep must not leave the demo permanently on the local index.
+    """
+    import os
+
+    try:
+        pid_text, _, what = GRAPH_EXPERIMENT_LOCK.read_text().partition(" ")
+        os.kill(int(pid_text), 0)
+    except (OSError, ValueError):
+        return None
+    return what.strip() or "a graph experiment"
+
