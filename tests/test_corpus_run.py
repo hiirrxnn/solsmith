@@ -12,6 +12,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from dataclasses import fields as dataclass_fields
+
 from scripts.run_corpus import ContractRow, _bucket, summarise
 
 
@@ -249,3 +251,11 @@ def test_spliced_rounds_reach_the_row_and_the_summary():
     assert summarise(rows)["spliced"] == 3
     src = (Path(__file__).resolve().parents[1] / "scripts" / "run_corpus.py").read_text()
     assert "row.spliced = sum(r.spliced for r in report.rounds)" in src
+
+
+def test_rejections_keep_their_text_not_only_their_bucket():
+    """The bucket said "tests" for four correct repairs; the text would have said
+    `tests regressed: <parse>` and answered the question without a re-run."""
+    assert "reject_details" in {f.name for f in dataclass_fields(ContractRow)}
+    src = (Path(__file__).resolve().parents[1] / "scripts" / "run_corpus.py").read_text()
+    assert 'row.reject_details = [scrub_scratch(f"{r.function}: {r.reason}")[:160]' in src

@@ -98,8 +98,8 @@ class ForgeRunner:
         if not fb.compiled:
             return fb
 
-        p = self._run(["test", "--json", "--no-match-path", self.HARNESS_GLOB,
-                       *fuzz_seed_args()])
+        argv = ["test", "--json", "--no-match-path", self.HARNESS_GLOB, *fuzz_seed_args()]
+        p = self._run(argv)
         combined = p.stdout + p.stderr
         if "No tests found" in combined:
             # A contract supplied without a suite is the normal case for `solsmith
@@ -112,8 +112,21 @@ class ForgeRunner:
         try:
             results = json.loads(p.stdout)
         except json.JSONDecodeError:
-            fb.failures.append({"test": "<parse>", "reason": combined[-2000:]})
-            return fb
+            # Output that is not JSON is forge failing to report, not a test failing. It
+            # used to be recorded as a failed pseudo-test `<parse>`, which the caller files
+            # as "tests regressed" -- the patch blamed for an infrastructure fault. With
+            # four corpus workers on an 8 GB machine a forge process occasionally dies
+            # mid-run, and on 2026-09-25 that rejected four correct repairs in one seed's
+            # run of the reentrancy class; re-run, all four verified. Retried once, then
+            # raised, so the caller files it as a measurement failure.
+            p = self._run(argv)
+            combined = p.stdout + p.stderr
+            try:
+                results = json.loads(p.stdout)
+            except json.JSONDecodeError:
+                raise RuntimeError(
+                    f"forge test produced no parseable output twice (exit {p.returncode}): "
+                    f"{' '.join(combined.split())[-300:]}") from None
 
         for payload in results.values():
             for name, r in payload.get("test_results", {}).items():

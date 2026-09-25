@@ -365,3 +365,46 @@ def test_a_checkpoint_is_refused_for_publication():
     flagged = rt.aborted({"deterministic": done, "llm": mid})
     assert [n for n, _, _ in flagged] == ["llm"]
     assert flagged[0][2] == 6
+
+
+def test_settings_drift_is_named_and_the_operational_ones_ignored():
+    """The digest covers code. An LLM arm resumed after the model in .env changed would
+    otherwise splice two models into one artefact."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    from run_corpus import config_drift
+
+    base = {"llm": {"model": "m1", "temperature": 0.0, "max_retries": 5},
+            "loop": {"failure_key": "first_active"}, "verify": {"fuzz_seed": "0x2a"},
+            "neo4j": {"uri": "bolt://a"}}
+    same_run = {**base, "llm": {**base["llm"], "max_retries": 9},
+                "neo4j": {"uri": "bolt://b"}}
+    assert config_drift(base, same_run) == {}, "retries and the graph address decide nothing"
+    moved = {**base, "llm": {**base["llm"], "model": "m2"}, "verify": {"fuzz_seed": "0x4"}}
+    assert config_drift(base, moved) == {"llm.model": ("m1", "m2"),
+                                         "verify.fuzz_seed": ("0x2a", "0x4")}
+    assert config_drift(None, moved) == {}, "an artefact that predates settings is not flagged"
+
+
+def test_main_refuses_to_resume_across_changed_settings():
+    import subprocess
+    import tempfile
+
+    from solsmith.eval.provenance import effective_config, pipeline_digest
+
+    root = Path(__file__).resolve().parents[1]
+    with tempfile.TemporaryDirectory() as d:
+        corpus = Path(d) / "corpus"
+        corpus.mkdir()
+        (corpus / "b.sol").write_text("pragma solidity ^0.4.24;\ncontract B {}\n")
+        cfg = effective_config()
+        cfg["llm"] = {**cfg["llm"], "model": "a-model-this-tree-is-not-using"}
+        out = _artefact(Path(d), [_row("a.sol")], digest=pipeline_digest())
+        payload = json.loads(out.read_text())
+        payload["run"]["config"] = cfg
+        out.write_text(json.dumps(payload))
+        proc = subprocess.run(
+            [sys.executable, str(root / "scripts" / "run_corpus.py"),
+             "--corpus", str(corpus), "--resume", "--out", str(out)],
+            capture_output=True, text=True, cwd=root, check=False)
+    assert proc.returncode == 2, (proc.stdout[-300:], proc.stderr[-300:])
+    assert "different settings" in proc.stderr and "llm.model" in proc.stderr

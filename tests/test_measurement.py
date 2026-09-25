@@ -1217,3 +1217,37 @@ def test_patched_rounds_ask_to_stop_on_a_failing_suite():
     src = (Path(__file__).resolve().parents[1] / "solsmith" / "optimise.py").read_text()
     assert "forge.measure(contract, stop_on_failure=True)" in src
     assert src.count("forge.measure(contract)") == 1, "the baseline call changed too"
+
+
+def test_unparseable_forge_output_is_retried_then_filed_as_infrastructure():
+    """A forge that dies mid-run leaves no JSON. That used to become a failed pseudo-test
+    `<parse>`, filed as "tests regressed" -- four correct repairs rejected in one seed's
+    run of the reentrancy class, all four verified on a re-run."""
+    import pytest
+
+    from solsmith.verify.forge import ForgeRunner
+
+    class _P:
+        def __init__(self, out, rc=0):
+            self.stdout, self.stderr, self.returncode = out, "", rc
+
+    class Runner(ForgeRunner):
+        def __init__(self, outputs):
+            self.outputs = list(outputs)
+            self.calls = 0
+
+        def build(self):
+            return True, []
+
+        def _run(self, argv, timeout=None):
+            self.calls += 1
+            return self.outputs.pop(0)
+
+    ok = '{"t.sol:T": {"test_results": {"test_x()": {"status": "Success"}}}}'
+    flaky = Runner([_P("", rc=-9), _P(ok)])
+    fb = flaky.test()
+    assert flaky.calls == 2 and not fb.failures, "one lost report should be retried"
+
+    dead = Runner([_P("", rc=-9), _P("", rc=-9)])
+    with pytest.raises(RuntimeError, match="no parseable output"):
+        dead.test()

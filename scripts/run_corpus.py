@@ -39,6 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from solsmith.eval.ablation import get as get_ablation
 from solsmith.eval.provenance import (
+    effective_config,
     freeze_pipeline_digest,
     pipeline_digest,
     rows_of,
@@ -47,6 +48,28 @@ from solsmith.eval.provenance import (
 from solsmith.kg.corpus import label_for
 from solsmith.paths import ESS_PRIORS, KG_INDEX
 from solsmith.workers import worker_pool
+
+# Settings that decide a result, compared on resume. Not the Neo4j address or the retry
+# budget: those change how a run is carried out, not what it measures.
+DECIDING = {"llm": ("base_url", "model", "temperature", "max_tokens", "reasoning_effort"),
+            "loop": None, "verify": None}
+
+
+def config_drift(prior: dict | None, current: dict) -> dict[str, tuple]:
+    """`section.key -> (was, now)` for every deciding setting that differs.
+
+    An artefact written before settings were recorded has no `config`; nothing can be
+    compared, so nothing is reported -- the digest check still applies to it.
+    """
+    if not prior:
+        return {}
+    out: dict[str, tuple] = {}
+    for section, keys in DECIDING.items():
+        was, now = prior.get(section) or {}, current.get(section) or {}
+        for key in (keys or sorted(set(was) | set(now))):
+            if was.get(key) != now.get(key):
+                out[f"{section}.{key}"] = (was.get(key), now.get(key))
+    return out
 
 
 def scrub_scratch(message: str) -> str:
@@ -91,6 +114,11 @@ class ContractRow:
     tiers: list[str] = field(default_factory=list)
     exploits_closed: int = 0
     reject_reasons: list[str] = field(default_factory=list)
+    # The same rejections, unbucketed: `function: reason`, scrubbed and cut to 160
+    # characters. The bucket alone said "tests" for four correct repairs one seed's run
+    # rejected; the text would have said `tests regressed: <parse>` -- forge had failed to
+    # report, not the patch -- and answered the question without re-running anything.
+    reject_details: list[str] = field(default_factory=list)
     seconds: float = 0.0
     ablation: str = "full"
     # Rounds this arm accepted that the full oracle refutes. Zero on the full system by
@@ -200,6 +228,8 @@ def run_one(path_str: str, patcher: str, timeout: float,
         row.exploits_closed = sum(bool(r.adversarial_divergent)
                                   for r in report.accepted_rounds)
         row.reject_reasons = [_bucket(r.reason) for r in report.rounds if not r.accepted]
+        row.reject_details = [scrub_scratch(f"{r.function}: {r.reason}")[:160]
+                              for r in report.rounds if not r.accepted]
         row.unsound = len(report.unsound_rounds)
         # Things that went wrong without failing the contract -- an analyser that could
         # not answer, most often. They belong in the artefact: a run whose findings
@@ -585,6 +615,23 @@ def main() -> int:
             print(f"  resuming ACROSS pipeline states: "
                   f"{prior.get('pipeline_digest')} -> {pipeline_digest()}; "
                   f"recorded in the artefact.", file=sys.stderr)
+        # The same refusal for settings. The digest covers code, and an LLM arm resumed
+        # after the model in .env was changed -- or the temperature, or the fuzz seed --
+        # would splice two configurations into one column with nothing to show it: the
+        # artefact records one `config`, written at the end.
+        changed = config_drift((prior or {}).get("config"), effective_config())
+        if changed and not args.resume_across_pipelines:
+            print(f"refusing to resume {args.out}: it was measured with different "
+                  f"settings\n" + "\n".join(f"  {k}: {a!r} -> {b!r}"
+                                            for k, (a, b) in changed.items())
+                  + "\n\nRestore them, or re-run the arm. --resume-across-pipelines "
+                  "overrides this too, and records that the artefact spans states.",
+                  file=sys.stderr)
+            return 2
+        if changed:
+            spans_states = True
+            print(f"  resuming ACROSS settings: {sorted(changed)}; recorded in the "
+                  f"artefact.", file=sys.stderr)
         resumed_from = prior
         if not files:
             print(f"{args.out} already covers every contract; nothing to resume")
