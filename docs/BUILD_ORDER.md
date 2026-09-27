@@ -336,6 +336,15 @@ as method: write the measurement, not the mechanism-shaped story.
    across the functions it applies to -- `active - requires` -- which the requirement key
    discards by construction.
 
+10. **Both keys on the final pipeline** (2026-09-27, digest `a45f3c9d`, fuzzer seeded and
+   single-threaded). The original key costs **nothing**: `full` and `no_feedback` both
+   verify 22, with 117 pattern-rounds excluded, 72 handed back, and 11 rounds the oracle
+   would have refuted turned into no-ops and undecided rounds. The six of point 5 do not
+   reproduce; that run predates the fuzz seed and its configuration was not recorded, so
+   the change responsible is not isolated. The requirement key still costs **ten** (12
+   against 22). The contrast is now the clean one: contextual costs nothing, global costs
+   ten.
+
 Still open: a key built from `active - requires`, and at what threshold (if any) the
 exclusion starts to pay rather than merely not cost. `failure_blacklist_n` stays 0.
 

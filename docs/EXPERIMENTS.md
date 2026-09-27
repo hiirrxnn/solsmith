@@ -382,7 +382,9 @@ fixed.
 
 ### Single-class detail: reentrancy
 
-The 31-contract reentrancy class run on its own, without the quota truncation that
+Superseded, kept for the temperature finding. On the final pipeline the reentrancy class
+verifies 22 under the rule library and 23 under the LLM (docs/RESULTS.md). The 31-contract
+reentrancy class run on its own, without the quota truncation that
 affects the full-corpus LLM arm. Deterministic 26 attempts / 6 verified; LLM 69
 attempts / 5 verified, 26 benign divergences, 38 vacuous. A second LLM run of the
 same class at temperature 0.2 verified 6 rather than 5, which is why the temperature
@@ -808,17 +810,17 @@ reproduced into docs/RESULTS.md):
 |---|---:|---:|---:|---|
 | `full` | 22 | -- | -- | baseline |
 | `no_code_rag` | 22 | -- | -- | nothing: the rule library never reads references |
-| `no_constraints` | 22 | -- | -- | 16 undecided rounds become refuted ones |
+| `no_constraints` | 22 | -- | -- | 17 undecided rounds become refuted ones |
 | `no_safety_edges` | 22 | -- | -- | no effect on this class |
-| `no_planner` | 22 | -- | 22 | mechanism fires, no outcome changes |
-| `no_outer_loop` | n/c | **13** | -- | **13 refuted patches shipped** |
+| `no_planner` | 22 | -- | 23 | mechanism fires, no outcome changes |
+| `no_outer_loop` | n/c | **14** | -- | **14 refuted patches shipped** |
 | `no_symbolic` | n/c | -- | -- | nothing: T3 never fires on legacy code |
 
 Three of the six are null and two of those nulls are *structural* rather than empirical --
 the arm removes something this patcher or this corpus never exercised. Saying so beats a
 zero, which would read as "the component contributes nothing".
 
-`no_planner` is the interesting null. It selects 22 plans containing a `CONFLICTS_WITH`
+`no_planner` is the interesting null. It selects 23 plans containing a `CONFLICTS_WITH`
 pair and changes no outcome at all, contract for contract, because
 `gas.storage_to_memory_cache` rewrites only 2 of the class's 156 functions -- so the
 pattern the planner should have dropped was never applied. RQ2 is the counterpart, on a
@@ -827,8 +829,8 @@ that every detector calls repaired. Together: the mechanism is necessary and thi
 cannot demonstrate it.
 
 `no_outer_loop` is the one that pays. It accepts on exactly what prior work accepts on
-and ships **13 patches the full oracle refutes**, each of which compiles, passes the
-author's tests and satisfies Slither -- with a further 17 acceptances the oracle could
+and ships **14 patches the full oracle refutes**, each of which compiles, passes the
+author's tests and satisfies Slither -- with a further 19 acceptances the oracle could
 not judge, held apart rather than folded in.
 
 Each arm disables exactly one mechanism, holding corpus, pattern library, patcher and
@@ -871,20 +873,20 @@ this file was produced by a system whose contextual blacklist could not fire, an
 `no_feedback` arm would have ablated a component that was already off. `optimise` now
 records failures too.
 
-**Measured 2026-09-14, and the arm's verdict is that it cannot deliver one.** At
-threshold 3 the full system verifies 16 against `no_feedback`'s 22 — a net cost of six,
-down from a total collapse to 0 before the breaker was given a half-open state and a
-floor. The six are diagnosable and they are not about the threshold: `DeterministicPatcher`
-implements 5 of the pattern library's 16 patterns, so excluding `vuln.cei_reorder` — one
-of the five that does anything — promotes `vuln.nonreentrant_guard`, one of the eleven
-that cannot, and the round is spent writing nothing. On all six lost contracts, no round
-ever produced a patch the oracle could judge.
+**Re-measured on the final pipeline, the blacklist costs nothing.** At threshold 3 the
+full system and `no_feedback` both verify 22 on the reentrancy class, with every
+contract's stage, round count and accepted count identical; the mechanism excludes 117
+pattern-rounds, hands 72 back, and trades 11 rounds the oracle would have refuted for
+no-ops and undecided rounds. The requirement-scoped key -- one breaker per pattern, i.e. a
+global blacklist -- takes the same arm to 12. Contextual costs nothing where global costs
+ten, which is the design claim, measured.
 
-So this arm measures the blacklist and the rule library's coverage together, and the
-coverage term is the larger one. **A null or a negative here is not attributable to the
-mechanism under this patcher**, which is a threat to the validity of the arm rather than a
-result from it, and is why it is being re-run with `--patcher llm`. See docs/RESULTS.md
-RQ5 and docs/BUILD_ORDER.md §7.5 for the full sequence.
+*Superseded:* the first measurement after the breaker gained a half-open state and a
+floor (2026-09-14, before the fuzzer was seeded) put `full` at 16 against 22 and traced
+all six lost contracts to rule-library coverage -- `DeterministicPatcher` implements 5 of
+16 patterns, so excluding `vuln.cei_reorder` promotes `vuln.nonreentrant_guard`, which it
+cannot apply. The coverage mechanism is real, but on the final pipeline it costs no
+contract. docs/RESULTS.md has the tables and the LLM arms.
 
 ## RQ5 — The gas/security frontier
 Sweep α ∈ [0,1] in `PatchPlanner.pareto_frontier`. Plot gas saved against high/medium
@@ -947,13 +949,14 @@ same silent-rot failure in slower motion.
    same proxy SCPatcher relies on. Manual review of a sample is the mitigation.
 6. **The rule library's coverage confounds every arm that changes *which* pattern is
    selected.** `DeterministicPatcher` implements 5 of the pattern library's 16 patterns,
-   so a round that selects one of the other eleven can only no-op. An arm that reorders
-   or removes candidates therefore has two ways to lose a repair -- the mechanism was
-   wrong, or the mechanism promoted a pattern nothing can apply -- and the deterministic
-   arm cannot separate them. Measured on `no_feedback`: all six repairs it costs are the
-   second kind. `no_planner` and `no_constraints` are exposed to the same confound and
-   returned nulls, which is the direction that hides it, since a null looks the same
-   either way. The mitigation is to re-run any arm whose conclusion depends on candidate
-   *selection* with `--patcher llm`, which can attempt any pattern; arms that only change
-   what is *accepted* -- `no_outer_loop`, `no_symbolic` -- are unaffected, and RQ4b's
-   load-bearing row is one of those.
+   so a round that selects one of the other eleven can only no-op. An arm that reorders or
+   removes candidates therefore has two ways to lose a repair -- the mechanism was wrong,
+   or the mechanism promoted a pattern nothing can apply -- and the deterministic arm
+   cannot separate them. Measured on `no_feedback` before the fuzzer was seeded: all six
+   repairs it cost then were the second kind (on the final pipeline it costs none).
+   `no_planner` and `no_constraints` are exposed to the same confound and returned nulls,
+   which is the direction that hides it, since a null looks the same either way. The
+   mitigation is to re-run any arm whose conclusion depends on candidate *selection* with
+   `--patcher llm`, which can attempt any pattern; arms that only change what is
+   *accepted* -- `no_outer_loop`, `no_symbolic` -- are unaffected, and RQ4b's load-bearing
+   row is one of those.

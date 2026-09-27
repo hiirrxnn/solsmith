@@ -13,44 +13,37 @@ working, so the others still stand without it.
 
 ## Before she arrives
 
-**The demo needs no database, no Docker and no API key.** Verified end to end on
-2026-09-18 with nothing but the repo and a Python venv: the browser demo calls
-`optimise()` without a graph store, so the "Retrieved from the knowledge graph" panel is
-served from the on-disk index `.kgindex/`, not from Neo4j. The patcher dropdown already
-defaults to `deterministic (no API key)`.
-
-Earlier versions of this script opened with a Docker dance — stop the native Neo4j, start
-the container, check the code layer is not zero — on the belief that Act 1's retrieval
-panel needed it. It does not, and that instruction was the single most fragile thing in
-the demo. See the footnote if you want the graph up for questions.
-
-**First line in every terminal you open, including the second one.** Slither shells out
-to `solc` *by name*, and `solc` lives in the venv — so `.venv/bin/python -m solsmith.cli
-frontier ...` dies with `No such file or directory: 'solc'` in a fresh shell, despite
-naming the interpreter explicitly. `demo_preflight.sh` exports this itself, which is why
-it can pass while the very commands it checked fail when you type them.
+**One command, from a cold machine or a warm one:**
 
 ```bash
-export PATH="$PWD/.venv/bin:$PATH"
+bash scripts/demo_up.sh
 ```
 
-```bash
-.venv/bin/python -m solsmith.cli serve    # http://127.0.0.1:8000
-```
+It starts Neo4j if it is not running, starts the web server in the background if nothing
+is serving, then runs the pre-flight. On a machine that is already up it only runs the
+pre-flight, so it is safe to run twice. Neo4j is **not** a login service: a reboot stops
+it and the server both, and one did, the night before the first demo, an hour after
+everything had passed. Then open <http://127.0.0.1:8000>.
 
-**Then check everything in one command:**
+The pre-flight is fourteen checks — the graph and its code layer, the Neo4j browser, the
+server, the front end being uncacheable, LLM quota (three probes, because the free tier's
+cap is enforced loosely), the backup dump, every Act 0 and Act 3 command, and the
+machine's load. It prints the failing command's own output, so a red line tells you what
+to do rather than only that something is wrong. On its own: `bash scripts/demo_preflight.sh`.
 
-```bash
-bash scripts/demo_preflight.sh
-```
+**The demo runs on the real graph and the real model.** The panel's first line names the
+graph it connected to, and the patcher dropdown has to be switched to **LLM** — it defaults
+to `deterministic (no API key)`. Both degrade rather than fail: with Neo4j down, Act 1
+retrieves from the on-disk index `.kgindex/` and says so in that first line; with the key
+dead, the deterministic patcher needs nothing (see *If something breaks*).
 
-Thirteen checks — the graph and its code layer, the Neo4j browser, the server, the
-front end being uncacheable, LLM quota, the backup dump, every Act 0 and Act 3 command, and
-the machine's load. It prints the failing command's own output, so a red line tells you
-what to do rather than only that something is wrong.
+New terminals need no setup. The package puts `.venv/bin` on `PATH` itself, which is what
+Slither needs to find `solc`, so `.venv/bin/python -m solsmith.cli ...` works in a fresh
+shell.
 
-**One pre-flight, and it is worth doing the night before, not the morning of.** Set the
-patcher to **LLM**, load **Vault**, press **Optimise** once. It warms the Foundry build
+**One warm-up run, well before she arrives** — done the night before the first demo, and
+worth repeating once the morning of if the machine restarted. Set the patcher to **LLM**,
+load **Vault**, press **Optimise** once. It warms the Foundry build
 cache so the live run is the same length rather than a cold one, and it confirms the key
 has quota. You are looking for two things:
 
@@ -61,15 +54,16 @@ done — 2/4 rounds accepted, ... findings 5->3                       <- last li
 ```
 
 If both appear, every part of the demo works. If the first line says *no knowledge graph
-reachable*, the container is down — see the footnote. If the page is blank, the tab loaded
+reachable*, Neo4j is down — `bash scripts/demo_up.sh`. If the page is blank, the tab loaded
 before the server was ready; reload it. If the browser shows an old layout, hard-reload —
 it caches `index.html` and that is how the graph line came to be missing once.
 
 Have a second terminal open at the repo root. Have `docs/EXPERIMENTS.md` open in an editor
 for the follow-up questions.
 
-> **Footnote — the graph.** It runs natively now and starts with the machine:
-> `/opt/homebrew/opt/neo4j/bin/neo4j start` (~35s to accept connections), browser at
+> **Footnote — the graph.** It runs natively, and does **not** start with the machine:
+> `scripts/demo_up.sh` starts it, or by hand `/opt/homebrew/opt/neo4j/bin/neo4j start`
+> (~35s to accept connections), browser at
 > <http://localhost:7474>, user `neo4j`, password from `.env`. It holds the full
 > 211,893-node code layer.
 >
@@ -224,6 +218,7 @@ Point at, in order:
 the same reason — `benign_equiv=False`, five runs out of five — and lands on
 `1/3 accepted, findings 4->4`. Two different contracts, same refusal, is a stronger claim
 than one. Do not lead with it: on its own it looks like a tool that repaired nothing.
+Re-verified 2026-09-27 on the final pipeline: 56s, same verdicts.
 
 ## Act 2 — "Why should I believe the fix is real?"  (5 min)
 
@@ -271,7 +266,8 @@ say:
   and the actors' own reach to 78% across the five classes that have one — measured by
   comparing each contract against itself, where exactly one of two contradictory
   assertions must fail and which one is the measurement.
-- The LLM arm needs a paid key to iterate; the free tier is ~one corpus run per day.
+- The LLM arm needs a paid key to iterate: the free tier's 500 requests a day cover about
+  half of one corpus arm, so each LLM measurement takes two days.
 
 ### The one number to show if there is time for exactly one
 
@@ -329,22 +325,25 @@ couple of minutes.
 
 | symptom | cause | fix |
 |---|---|---|
+| nothing loads at all after the laptop restarted | Neo4j and the server do not start at login | `bash scripts/demo_up.sh` — about a minute, ending in the pre-flight |
 | Act 1 takes minutes instead of ~59s | machine load, almost always | `uptime`; Spotlight is the usual culprit. Do not start Docker — it costs ~3 cores at idle |
 | "no knowledge graph reachable" in the panel | native Neo4j is not running | `/opt/homebrew/opt/neo4j/bin/neo4j start`, wait ~35s |
 | the graph is gone entirely | data directory lost | `cp .neo4j/backup/neo4j-*.dump /tmp/loadsrc/neo4j.dump`, then `neo4j-admin database load neo4j --from-path=/tmp/loadsrc`. Takes about six seconds |
 | the page is blank | the tab loaded before uvicorn was listening | reload it; `curl -s -o /dev/null -w '%{http_code}' 127.0.0.1:8000` should say 200 |
 | Optimise takes far longer than ~100s | something else is using the CPU — usually a corpus run | if it is `scripts/reproduce.py` (see `workdir/reproduce/campaign.log`), **leave it**: Act 1 takes about two minutes instead of one, which is fine to talk over, and killing an LLM step wastes that day's quota. A stray `run_corpus` from a terminal can be `pkill`ed |
 | the panel says a feedback experiment "is measuring the graph" | `run_ablation --graph` is running a feedback sweep | intended: the demo runs on the local index so it cannot contaminate that measurement. The rest of Act 1 is unchanged; say so and move on |
-| LLM patcher errors | free-tier quota spent, and it resets at **Pacific** midnight, not local | leave the dropdown on `deterministic`; it needs no key and produces the same verified result on `Staking` and `Vault` |
-| `ServiceUnavailable` from a `--neo4j` CLI command | no graph running — the three acts never need one | see the graph footnote above |
-| `graph_report.py` says `code-layer nodes 0` | you are on the native instance, which has only the pattern layer | stop it, start the container; rebuilding natively takes hours |
+| LLM patcher errors | free-tier quota spent, and it resets at **Pacific** midnight (12:30 IST), not local | switch the dropdown to `deterministic`; it needs no key. Same summary line on Vault, a *different story* — read the paragraph below the table first |
+| `ServiceUnavailable` from a `--neo4j` CLI command | Neo4j is not running; Act 0 needs it, Act 1 falls back to the local index and says so | `bash scripts/demo_up.sh` |
+| `graph_report.py` says `code-layer nodes 0` | the database was emptied or replaced | restore the backup (the row above). Do not start Docker |
 | a shell script dies on an arm64 wheel | Intel Homebrew bash under Rosetta | scripts re-exec themselves; see `scripts/e2e.sh` |
 
 **Fall back to `deterministic` only if the key dies mid-demo.** It needs no API key and
 no network. Be aware it tells a *different* story on the same contracts: the rule library
 writes a correct CEI reorder, so `Staking.claim()` is accepted with the exploit closed and
-the summary reads `2/3 accepted, findings 4->3`. That is a better funnel and a weaker
-argument — nothing gets refused, so the oracle never visibly does its job. Use it to keep
+the summary reads `2/3 accepted, findings 4->3`. On Vault the summary is the same as the
+LLM's, `2/4 accepted, findings 5->3`, but the contract-scope round is a no-op instead of a
+refusal. That is a better funnel and a weaker argument — nothing gets refused, so the
+oracle never visibly does its job. Both re-verified 2026-09-27 on the final pipeline. Use it to keep
 the demo alive, not as the version you would rather show.
 
 ## One-liner if she asks for the thesis in a sentence

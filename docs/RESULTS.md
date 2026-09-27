@@ -132,30 +132,32 @@ work checks. It is a patch such a system ships.
 
 **The two patchers fail in opposite directions, and only one direction is catchable by
 anything short of the existential obligation.** The rule library's refutable patches are
-overwhelmingly *vacuous* — 29 of 34 — because a line-moving rule writes something
+overwhelmingly *vacuous* — 49 of 59 — because a line-moving rule writes something
 syntactically correct that fails to close the hole. The model's are overwhelmingly
-*benign divergences* — 56 of 80 — because a model rewrites boldly and changes what
+*benign divergences* — 84 of 139 — because a model rewrites boldly and changes what
 honest users see. A prior system could in principle catch the second class with a
 differential test suite over benign inputs; nothing but running the attack catches the
 first.
 
 So the case for the outer loop is not the same case for both patchers. Against a rule
 library it is almost entirely the existential half. Against a model it is mostly the
-universal half, with a further 24 vacuous repairs that only the existential half reaches.
+universal half, with a further 55 vacuous repairs that only the existential half reaches.
 
-**What this table counts, precisely.** Of the rounds this pipeline actually ran, 34 and
-80 respectively were patches a detector-based verifier would have accepted and
+**What this table counts, precisely.** Of the rounds this pipeline actually ran, 59 and
+139 respectively were patches a detector-based verifier would have accepted and
 differential execution refutes. That is sound per round: each of them had passed the
 compile, the tests and the Slither delta at the moment it was judged.
 
 It is *not* the claim that a real `no_outer_loop` run ships exactly that many, and the
 difference is worth stating because measuring it exposed the gap. On the 31-contract
-reentrancy class the two agree exactly — 13 rejected on equivalence, 13 accepted and
-refuted. On the 52-contract `unchecked_low_level_calls` class they differ by three, and
-one contract accounts for all of it: `no_outer_loop` accepted an early round, which
-*changed the source*, and the rule library then had nothing left to do on the already
-patched code, so twelve later rounds no-opped where the full system had five reaching the
-verifier. Shipping a patch changes what the next round sees.
+reentrancy class the full system rejected 15 rounds on equivalence and `no_outer_loop`
+shipped 14 refuted patches; on the 51 comparable contracts of `unchecked_low_level_calls`,
+33 against 29. The shortfall sits on three contracts (`etherbank.sol`, `DrainMe`,
+`daoPOLSKAtokens`), and the mechanism is the same on all three: both arms run the same
+rounds, and `no_outer_loop` accepts every round the full system refuted -- but once it has
+shipped a patch, its later rounds are judged against code that patch already changed, and
+some of those verdicts come back *undecided* rather than refuted. Shipping a patch changes
+what the next round sees.
 
 So the counterfactual is not a simple relabelling of the full arm's rejections, and
 `run_ablation.py` refuses to split the refutations when the totals disagree rather than
@@ -258,29 +260,30 @@ run-to-run variance is wider than most of the differences here.
 
 **Confirmed on a second, larger class.** The same two arms over the 52-contract
 `unchecked_low_level_calls` class (51 comparable; one dropped for a wall-clock timeout):
-`no_outer_loop` ships **14 patches the oracle refutes** against the full system's 26
+`no_outer_loop` ships **29 patches the oracle refutes** against the full system's 28
 verified. The finding is not a property of the reentrancy class.
 
 **One arm carries the result.** `no_outer_loop` accepts on what prior work accepts on —
-a clean compile, the author's tests, no new Slither finding — and **13 of its
-acceptances are refuted by the full oracle**. Every one of those thirteen compiles,
+a clean compile, the author's tests, no new Slither finding — and **14 of its
+acceptances are refuted by the full oracle**. Every one of those fourteen compiles,
 passes the tests, and satisfies the detector. That is the correctness guarantee a
 detector-based verifier offers, priced on 31 contracts nobody chose, and it is RQ3's
 question answered against this system's own output.
 
-**Ten of the thirteen are vacuous repairs**, and that is the number this thesis exists
-to produce. They are behaviour-preserving, the detector is silent, and the adversary
-still drains the contract — so every check short of running the attack passes them. Only
-the existential half of the obligation, `∃x ∈ Adversarial. C(x) ≠ C'(x)`, refuses them,
-and no prior repair system asserts it. The remaining three changed observable behaviour
-on honest input, which the universal half catches and which a sufficiently careful prior
-system could also have caught.
+**Most of them are vacuous repairs**, and that is the number this thesis exists to
+produce. Of the 15 rounds the full oracle refuted on this class, 12 were
+behaviour-preserving with the detector silent and the adversary still draining the
+contract — so every check short of running the attack passes them. Only the existential
+half of the obligation, `∃x ∈ Adversarial. C(x) ≠ C'(x)`, refuses them, and no prior
+repair system asserts it. The remaining three changed observable behaviour on honest
+input, which the universal half catches and which a sufficiently careful prior system
+could also have caught.
 
-The split is reconstructed rather than transcribed: the two arms differ in exactly one
-thing, whether the equivalence verdict gates acceptance, so a round the full system
-rejected on equivalence grounds *is* a round this arm accepted and the oracle refutes.
-`run_ablation.py` checks that identity holds before reporting the split, and says it
-cannot be trusted if the totals disagree.
+Those are the full system's own refutations, not a split of `no_outer_loop`'s fourteen.
+The split used to be reconstructed from the identity that a round the full system rejects
+on equivalence *is* a round this arm ships, and `run_ablation.py` checks that identity
+before reporting it. On the final pipeline it fails by one round (see RQ3), so the
+generated table below declines to split, and says so.
 
 **Two arms cannot say anything under this patcher, and the table says so rather than
 scoring them zero.** `no_code_rag` removes an input the rule library never reads;
@@ -289,7 +292,7 @@ excludes any function with an external call and the external call *is* the vulne
 here. Both need a different patcher or a different corpus, not a different number.
 
 **One arm fires without biting, which is worth more than a null.** `no_planner` selects
-22 plans containing a `CONFLICTS_WITH` pair and changes no outcome at all, contract for
+23 plans containing a `CONFLICTS_WITH` pair and changes no outcome at all, contract for
 contract. The reason is the patcher, not the edges: `gas.storage_to_memory_cache` — the
 gas half of the pair — rewrites only 2 of the class's 156 functions, so the pattern the
 planner should have dropped was never applied anyway. RQ2 is where a patcher *can* act on
@@ -298,7 +301,7 @@ calls repaired. Read together, the two say the mechanism is necessary and that t
 corpus and this patcher cannot demonstrate it.
 
 **And one arm shifts the failure mode without shifting the outcome.** `no_constraints`
-verifies the same 22 while converting 16 undecided rounds into refuted ones: patterns
+verifies the same 22 while converting 17 undecided rounds into refuted ones: patterns
 proposed on functions that cannot host them produce patches an actor demonstrably
 defeats. The `REQUIRES` filter does not decide what is repairable here; it decides how
 many rounds are burned finding out.
@@ -337,8 +340,8 @@ measures nothing. Both arms take both passes: `feed_evidence` writes `Instance` 
 *every* arm, so pass one moves the ESS evidence pass two plans against, and a one-pass
 `no_feedback` against a two-pass `full` would differ in evidence as well as in feedback.
 
-**The mechanism is live, it is no longer catastrophic, and it still costs six repairs.**
-Measured three times at threshold 3 on this class. The first run put `full` at **0
+**The mechanism is live, it is no longer catastrophic, and on the final pipeline it costs
+nothing.** Measured at threshold 3 on this class. The first run put `full` at **0
 verified**, with 29 of 31 contracts producing no round at all: the exclusion cascaded --
 the top repair tripped, the next was proposed in its place, failed, tripped too, until
 retrieval returned nothing -- and it could not recover, because an excluded pattern is
@@ -347,24 +350,38 @@ breaker with no half-open state.
 
 Both are fixed. The breaker now counts what it withholds and admits one trial every
 `failure_trial_every` suppressions, and it refuses to empty the candidate set: when every
-survivor is blacklisted, the least-discredited one goes through on trial. `full` returns
-**16 verified** against `no_feedback`'s 22, and 3 contracts with no rounds rather than 29.
+survivor is blacklisted, the least-discredited one goes through on trial.
 
-**What the remaining six cost is patcher coverage, not the threshold.** Six contracts
-verify under `no_feedback` and not under `full`; none goes the other way. On every one of
-them, no round ever reached a judgeable patch -- three rejected every round as `patcher
-no-op`, the other three mixed no-ops with undecided rounds. The reason is in the Setup
-section: the rule library implements 5 of 16 patterns, so excluding `vuln.cei_reorder` --
-one of the five that does anything -- promotes `vuln.nonreentrant_guard`, one of the
-eleven that cannot, and the round is spent writing nothing.
+**Re-measured on the final pipeline, `full` and `no_feedback` both verify 22** (the
+generated table below): 117 pattern-rounds excluded, 72 handed back, and every contract's
+stage, round count and accepted count identical between the two arms. What moves is the
+work. Relative to `no_feedback` the full system has 9 fewer rounds refuted for leaving the
+exploit open and 2 fewer for benign divergence, paid for with 7 more no-ops and 4 more
+undecided rounds -- it stops proposing patches the oracle would refute, and buys no repairs
+by doing so.
 
-So this arm measures the blacklist *and* the rule library's coverage together, and the
-coverage term is the larger one. **It cannot price the mechanism on the deterministic
-patcher.** Both arms below ran on pipeline digest `ff9574452cfb4b47`.
+**An earlier figure of six repairs lost does not reproduce.** The same sweep, run before
+the fuzzer was seeded and pinned to one thread, put `full` at 16 against 22, and six
+contracts were traced to rule-library coverage: the library implements 5 of 16 patterns,
+so excluding `vuln.cei_reorder` promotes `vuln.nonreentrant_guard`, which has no rule, and
+the round writes nothing. That run records its pipeline digest (`ff9574452cfb4b47`) but
+predates recording the configuration, and several pipeline changes separate it from the
+final one, so the difference cannot be pinned on any single change. The coverage
+mechanism is real and still visible below -- `vuln.cei_reorder` is excluded 6x --
+but on the final pipeline it costs no contract. Read the six as superseded, not as a
+second measurement.
+
+**What does cost repairs is making the blacklist global.** The requirement-scoped key
+below is one breaker per pattern by construction, and at the same threshold it takes the
+full system from 22 verified to 12. That is the contrast the mechanism's design rests on:
+GasAgent's blacklist is global, and the global version of this one is the version that
+destroys repairs.
 
 **Re-run with a patcher that has no coverage gap, and the price is zero.** The same two
 arms under `--patcher llm`, which will attempt any pattern the planner selects
-(`rq4-feedback-llm/`):
+(`rq4-feedback-llm/`). These two ran on an earlier pipeline, digest
+`39caf1ccb9e5e5ce`; with RQ4a's baseline comparison they are the two experiments not yet
+re-measured on the final one:
 
 | arm | planned | attempts | verified | blacklisted | on trial |
 |---|---:|---:|---:|---:|---:|
@@ -372,9 +389,9 @@ arms under `--patcher llm`, which will attempt any pattern the planner selects
 | `no_feedback` | 28 | 88 | **23** | -- | -- |
 
 The exclusion fires hard -- 125 pattern-rounds removed, 69 handed back, of which 21 were
-the floor catching a cascade and 48 were the periodic trial -- and costs nothing. The six
-repairs it destroyed under the rule library were the coverage confound, exactly as the
-diagnosis predicted, and they do not reappear here.
+the floor catching a cascade and 48 were the periodic trial -- and costs nothing. The
+coverage confound the earlier rule-library run blamed for its lost repairs has nothing to
+act on here, and nothing is lost.
 
 **It is not a null, though, and the artefact now says why.** The two arms agree on every
 contract's stage, round count and accepted count, so a `verified` comparison reads ±0 --

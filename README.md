@@ -384,14 +384,14 @@ first.
 
 **RQ4b, component ablations.** `scripts/run_ablation.py` runs the corpus once per arm,
 each disabling one mechanism and nothing else. On the 31-contract reentrancy class the
-result is one row: `no_outer_loop` ships **13 patches the oracle refutes, 10 of them
-vacuous**. Three arms are null and two of those nulls are structural — `no_code_rag`
-removes an input the rule library never reads, `no_symbolic` a proof tier that cannot
-fire on legacy code with external calls — which the table says rather than scoring them
-zero. And `no_planner` selects 22 antagonistic plans while changing no outcome at all,
-because the patcher never applies the pattern the planner should have dropped: a
-mechanism that fires without biting, which is a different finding from one that does
-neither.
+result is one row: `no_outer_loop` ships **14 patches the oracle refutes**, each of which
+compiles, passes the author's tests and satisfies Slither. Three arms are null and two of
+those nulls are structural — `no_code_rag` removes an input the rule library never reads,
+`no_symbolic` a proof tier that cannot fire on legacy code with external calls — which the
+table says rather than scoring them zero. And `no_planner` selects 23 antagonistic plans
+while changing no outcome at all, because the patcher never applies the pattern the
+planner should have dropped: a mechanism that fires without biting, which is a different
+finding from one that does neither.
 
 The metric that follows is **survival rate, not repair count**. A stronger model raises
 the denominator; only a more faithful one raises the ratio. See `docs/EXPERIMENTS.md`
@@ -690,8 +690,8 @@ Caveat worth keeping in the thesis: one contract, one antagonistic pair, a rule-
 patcher. This establishes that the loss is real and reproducible, not how often it
 happens.
 
-Frequency now has a first answer, from a real model over a real corpus: of 69 LLM patches
-on the reentrancy class, **26 changed observable behaviour while still silencing the
+Frequency now has a first answer, from a real model over a real corpus: of 86 LLM patches
+on the reentrancy class, **37 changed observable behaviour while still silencing the
 detector**. The interaction above is not a curiosity constructed to make a point — it is
 the common case, and the only reason it is visible here is that something checks
 behaviour rather than detector output.

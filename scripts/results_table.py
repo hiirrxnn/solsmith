@@ -221,10 +221,12 @@ UNDECIDED = ("equivalence: actor blind (undecided)", "equivalence: inconclusive"
 def blindness(d: dict) -> dict:
     """What a detector-only verifier would have shipped from this arm's rounds.
 
-    The identity is structural, and it was checked where both arms exist: on the
-    31-contract reentrancy class the full system rejected 13 rounds on equivalence
-    grounds and the `no_outer_loop` arm accepted and had refuted exactly 13
-    (`rq4/rq4-table.md`). One caveat, stated because it is not zero: for a *pure
+    Sound per round: each such round had passed everything a detector-based verifier
+    checks at the moment it was judged. It is not an exact count of what a real
+    `no_outer_loop` run ships, because once that arm ships a patch its later rounds judge
+    different code: on the final pipeline the full system refuted 15 rounds on the
+    reentrancy class against the arm's 14 shipped (`rq4/rq4-table.md`, and RQ3 in
+    docs/RESULTS.md). One caveat, stated because it is not zero: for a *pure
     optimization* round the gas gate runs after equivalence, so such a round might have
     been rejected for no gas improvement instead of shipped. That makes this an upper
     bound on STRICT rounds and exact on CONDITIONAL ones, and this corpus is almost
@@ -903,6 +905,20 @@ PROSE_CLAIMS: tuple[tuple[str, str], ...] = (
     (r"(\d+) contracts are common", "overlap_common"),
     (r"(\d+) are the rule library's alone", "overlap_only_rules"),
     (r"and (\d+) are the model's", "overlap_only_model"),
+    # RQ3's split, which drifted on 2026-09-27: RESULTS said 29 of 34 and 56 of 80 beside
+    # a regenerated table reading 49 of 59 and 84 of 139, because no phrasing here named
+    # the vacuous/benign halves. README states the same split in different words.
+    (r"overwhelmingly \*vacuous\* — (\d+) of \d+", "det_vacuous"),
+    (r"overwhelmingly \*vacuous\* — \d+ of (\d+)", "det_refuted"),
+    (r"\*benign divergences\* — (\d+) of \d+", "llm_benign"),
+    (r"\*benign divergences\* — \d+ of (\d+)", "llm_refuted"),
+    (r"a further (\d+) vacuous repairs that only the existential", "llm_vacuous"),
+    (r"actually ran, (\d+) and\s+\d+\s+respectively", "det_refuted"),
+    (r"actually ran, \d+ and\s+(\d+)\s+respectively", "llm_refuted"),
+    (r"fails \*vacuously\* — (\d+) of its \d+", "det_vacuous"),
+    (r"fails \*vacuously\* — \d+ of its (\d+)", "det_refuted"),
+    (r"honest behaviour\* — (\d+) of its \d+", "llm_benign"),
+    (r"honest behaviour\* — \d+ of its (\d+)", "llm_refuted"),
 )
 HISTORICAL = "<!-- prose-check: historical -->"
 
@@ -917,6 +933,7 @@ def headline_figures(d: dict, llm: dict | None = None) -> dict[str, int]:
     out["det_rounds"] = det_stats["rounds"]
     out["det_shipped"] = det_blind["shipped"]
     out["det_refuted"] = det_blind["refuted"]
+    out["det_vacuous"] = det_blind["vacuous"]
     if llm:
         st = arm_stats(llm)
         bl = blindness(llm)
@@ -926,6 +943,7 @@ def headline_figures(d: dict, llm: dict | None = None) -> dict[str, int]:
         out["llm_noop"] = st["no_op"]
         out["llm_shipped"] = bl["shipped"]
         out["llm_refuted"] = bl["refuted"]
+        out["llm_vacuous"] = bl["vacuous"]
         v = verified_sets({"deterministic": d, "llm": llm})
         out["overlap_common"] = v["common"]
         out["overlap_only_rules"] = v["only_rules"]
