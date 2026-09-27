@@ -55,7 +55,8 @@ cache so the live run is the same length rather than a cold one, and it confirms
 has quota. You are looking for two things:
 
 ```
-knowledge graph connected — 211,893 code-layer nodes of 211,941     <- first line
+knowledge graph connected — 211,893 code-layer nodes of 211,960     <- first line
+  (the code layer is fixed; the total grows by a few nodes as runs add evidence)
 done — 2/4 rounds accepted, ... findings 5->3                       <- last line
 ```
 
@@ -198,9 +199,10 @@ not* — say the shape out loud, never a specific saving:
 | `Vault <contract scope>` | rejected — `benign_equiv=False`, the model changed honest behaviour |
 | summary | `2/4 rounds accepted, findings 5->3` |
 
-Runtime gas came back −5731 on three of four runs and −188 on the fourth, because the
-model picks a different caching strategy each time. Three in four is not stability worth
-quoting — the fourth run is the honest one. Quote "it found a real saving", not a figure.
+Runtime gas came back −5731 on four of five runs and −188 on the other, because the
+model picks a different caching strategy each time. Four in five is not stability worth
+quoting — the fifth run is the honest one. Quote "it found a real saving", not a figure.
+Last verified 2026-09-27 on the final pipeline: 64s, all four verdicts as above.
 
 Point at, in order:
 
@@ -279,13 +281,20 @@ grep -A2 'shipped' rq4/rq4-table.md
 
 `no_outer_loop` is the ablation that accepts on precisely what prior work accepts on: a
 clean compile, the author's tests, no new Slither finding. On the 31-contract reentrancy
-class it ships **13 patches the full oracle refutes** -- and **10 of those are vacuous**:
-behaviour-preserving, detector silent, adversary still draining the contract.
+class it ships **14 patches the full oracle refutes** -- every one compiles, passes the
+tests and satisfies Slither.
 
-That is the thesis in one row. Everything except running the attack passes those ten, so
-only the existential half of the obligation refuses them, and no prior repair system
-asserts it. The other three changed what honest users see, which the universal half
-catches.
+For *which way* they fail, go to the whole corpus rather than this table (once the arm
+accepts a bad patch its later rounds start from different code, so they cannot be matched
+round for round with the full system's):
+
+> Across all 143 contracts a detector-only verifier would ship 200 of the rule library's
+> patches. **59 are refutable, and 49 of those are vacuous** -- behaviour-preserving,
+> detector silent, the attacker still draining the contract.
+
+That is the thesis in one number. Everything except running the attack passes those 49,
+so only the existential half of the obligation refuses them, and no prior repair system
+asserts it. The other ten changed what honest users see, which the universal half catches.
 
 If she pushes on the other six arms, the honest answer is that three are null and two of
 those nulls are *structural* -- `no_code_rag` removes an input the rule library never
