@@ -35,7 +35,7 @@
       "patcher no-op": 185,
       "equivalence: exploit not closed": 28,
       "equivalence: actor blind (undecided)": 24,
-      "tests": 7
+      "measurement failed": 7
     },
     "errors": {
       "RuntimeError": 3,
@@ -43,7 +43,7 @@
       "TimeoutExpired": 1,
       "timeout": 1
     },
-    "wall_clock_s": 5868.767560005188,
+    "wall_clock_s": 5306.379287719727,
     "notes": [],
     "prompt_tokens": 0,
     "completion_tokens": 0,
@@ -56,7 +56,7 @@
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x07f7ecb66d788ab01dc93b9b71a88401de7d0f2e.sol",
       "label": "unchecked_low_level_calls",
       "stage": "compiled",
-      "error": "RuntimeError: forge snapshot wrote no file at <scratch>/project/.gas-snapshot: s\n[FAIL: deploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 4.25ms (0.00ns CPU time)\n\nRan 1 test suite in 38.21ms (4.25ms CPU time): 0 tests passed, 1 failed, 0 skipped (1 tot",
+      "error": "RuntimeError: forge snapshot wrote no file at <scratch>/project/.gas-snapshot: s\n[FAIL: deploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 5.24ms (0.00ns CPU time)\n\nRan 1 test suite in 39.71ms (5.24ms CPU time): 0 tests passed, 1 failed, 0 skipped (1 tot",
       "contract": "",
       "rounds": 0,
       "accepted": 0,
@@ -68,7 +68,8 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 14.058341979980469,
+      "reject_details": [],
+      "seconds": 11.969005823135376,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -102,7 +103,10 @@
       "reject_reasons": [
         "equivalence: benign divergence"
       ],
-      "seconds": 37.06282377243042,
+      "reject_details": [
+        "Caller.callAddress(address): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
+      ],
+      "seconds": 31.803004264831543,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -131,8 +135,8 @@
       "findings_before": 10,
       "findings_after": 7,
       "resolved": [
-        "missing-zero-check",
         "unchecked-lowlevel",
+        "missing-zero-check",
         "missing-zero-check"
       ],
       "tiers": [
@@ -140,7 +144,8 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 46.01292085647583,
+      "reject_details": [],
+      "seconds": 39.334230184555054,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -169,8 +174,8 @@
       "findings_before": 9,
       "findings_after": 7,
       "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -180,7 +185,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 34.34521007537842,
+      "reject_details": [
+        "MultiplicatorX4.withdraw(): patcher returned the source unchanged",
+        "MultiplicatorX4.multiplicate(address): patcher returned the source unchanged"
+      ],
+      "seconds": 29.9308340549469,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -209,8 +218,8 @@
       "findings_before": 9,
       "findings_after": 7,
       "resolved": [
-        "unchecked-lowlevel",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -220,7 +229,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 34.25243401527405,
+      "reject_details": [
+        "WhaleGiveaway2.redeem(): patcher returned the source unchanged",
+        "WhaleGiveaway2.withdraw(): patcher returned the source unchanged"
+      ],
+      "seconds": 29.78727078437805,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -260,7 +273,16 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 113.61517405509949,
+      "reject_details": [
+        "TokenBank.initTokenBank(): patcher returned the source unchanged",
+        "TokenBank.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "TokenBank.WitdrawTokenToHolder(address,address,uint256): patcher returned the source unchanged",
+        "TokenBank.WithdrawToHolder(address,uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversaria",
+        "Token.WithdrawToken(address,uint256,address): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "Ownable.changeOwner(address): patcher returned the source unchanged",
+        "Ownable.confirmOwner(): patcher returned the source unchanged"
+      ],
+      "seconds": 98.7402880191803,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -301,7 +323,17 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 115.36034607887268,
+      "reject_details": [
+        "TokenBank.initTokenBank(): patcher returned the source unchanged",
+        "TokenBank.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "TokenBank.WitdrawTokenToHolder(address,address,uint256): patcher returned the source unchanged",
+        "TokenBank.WithdrawToHolder(address,uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversaria",
+        "TokenBank.Bal(): patcher returned the source unchanged",
+        "Token.WithdrawToken(address,uint256,address): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "Ownable.changeOwner(address): patcher returned the source unchanged",
+        "Ownable.confirmOwner(): patcher returned the source unchanged"
+      ],
+      "seconds": 100.06321406364441,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -330,8 +362,8 @@
       "findings_before": 10,
       "findings_after": 7,
       "resolved": [
-        "missing-zero-check",
         "unchecked-lowlevel",
+        "missing-zero-check",
         "missing-zero-check"
       ],
       "tiers": [
@@ -339,7 +371,8 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 43.820998191833496,
+      "reject_details": [],
+      "seconds": 36.83197069168091,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -374,7 +407,11 @@
         "equivalence: exploit not closed",
         "patcher no-op"
       ],
-      "seconds": 46.93724513053894,
+      "reject_details": [
+        "EBU.transfer(address[],uint256[]): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "EBU <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 38.74348306655884,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -408,7 +445,10 @@
       "reject_reasons": [
         "equivalence: exploit not closed"
       ],
-      "seconds": 38.452911138534546,
+      "reject_details": [
+        "Centra4.transfer(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      ],
+      "seconds": 30.954782962799072,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -446,7 +486,8 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 45.81326413154602,
+      "reject_details": [],
+      "seconds": 36.78797793388367,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -475,8 +516,8 @@
       "findings_before": 9,
       "findings_after": 7,
       "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -486,7 +527,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 37.32620596885681,
+      "reject_details": [
+        "MultiplicatorX3.withdraw(): patcher returned the source unchanged",
+        "MultiplicatorX3.multiplicate(address): patcher returned the source unchanged"
+      ],
+      "seconds": 29.57415199279785,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -526,7 +571,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 35.98314690589905,
+      "reject_details": [
+        "SimpleWallet.withdrawAll(): patcher returned the source unchanged",
+        "SimpleWallet.withdraw(uint256): patcher returned the source unchanged"
+      ],
+      "seconds": 28.434403896331787,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -566,7 +615,7 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "tests",
+        "measurement failed",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
@@ -575,17 +624,45 @@
         "equivalence: actor blind (undecided)",
         "patcher no-op",
         "equivalence: benign divergence",
-        "tests",
+        "measurement failed",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "tests",
+        "measurement failed",
         "equivalence: actor blind (undecided)",
         "equivalence: benign divergence",
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 267.00462794303894,
+      "reject_details": [
+        "daoPOLSKAtokens.setSupply(uint256): patcher returned the source unchanged",
+        "daoPOLSKAtokens.setotherchainstotalsupply(uint256): patcher returned the source unchanged",
+        "daoPOLSKAtokens.approveAndCall(address,uint256,bytes): patcher returned the source unchanged",
+        "daoPOLSKAtokens.burn(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None",
+        "daoPOLSKAtokens.burnFrom(address,uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None",
+        "daoPOLSKAtokens.transfer(address,uint256): patcher returned the source unchanged",
+        "daoPOLSKAtokens.transferFrom(address,address,uint256): patcher returned the source unchanged",
+        "daoPOLSKAtokens.balanceOf(address): patcher returned the source unchanged",
+        "daoPOLSKAtokens.approve(address,uint256): measurement failed on the patch: forge test produced no parseable output twice (exit 1): adows a builtin symbol. funct",
+        "daoPOLSKAtokens.allowance(address,address): patcher returned the source unchanged",
+        "daoPOLSKAtokens.setTokenInformation(string,string): patcher returned the source unchanged",
+        "daoPOLSKAtokens.setChainsAddresses(address,int256): patcher returned the source unchanged",
+        "daoPOLSKAtokens.DAOPolskaTokenICOregulations(): patcher returned the source unchanged",
+        "daoPOLSKAtokens.sendTokenAw(address,address,uint256): patcher returned the source unchanged",
+        "daoPOLSKAtokens.createDaoPOLSKAtokens(address): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversa",
+        "daoPOLSKAtokens.setBonusCreationRate(uint256): patcher returned the source unchanged",
+        "daoPOLSKAtokens.FundsTransfer(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None",
+        "daoPOLSKAtokens.PartialFundsTransfer(uint256): measurement failed on the patch: forge test produced no parseable output twice (exit 1): -----^ Error: Member \"se",
+        "daoPOLSKAtokens.turnrefund(): patcher returned the source unchanged",
+        "daoPOLSKAtokens.fundingState(): patcher returned the source unchanged",
+        "daoPOLSKAtokens.turnmigrate(): patcher returned the source unchanged",
+        "daoPOLSKAtokens.finalize(): measurement failed on the patch: forge test produced no parseable output twice (exit 1): onAgent, _value); ^------------------------",
+        "daoPOLSKAtokens.migrate(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=Tru",
+        "daoPOLSKAtokens.refundTRA(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None",
+        "daoPOLSKAtokens.preICOregulations(): patcher returned the source unchanged",
+        "daoPOLSKAtokens <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 223.90674591064453,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -625,7 +702,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 38.19549512863159,
+      "reject_details": [
+        "HomeyJar.GetHoneyFromJar(): patcher returned the source unchanged",
+        "HomeyJar.withdraw(): patcher returned the source unchanged"
+      ],
+      "seconds": 27.625452995300293,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -654,8 +735,8 @@
       "findings_before": 9,
       "findings_after": 7,
       "resolved": [
-        "unchecked-lowlevel",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -665,7 +746,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 44.5129280090332,
+      "reject_details": [
+        "WhaleGiveaway1.redeem(): patcher returned the source unchanged",
+        "WhaleGiveaway1.withdraw(): patcher returned the source unchanged"
+      ],
+      "seconds": 27.906881093978882,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -705,7 +790,16 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 120.89388585090637,
+      "reject_details": [
+        "TokenBank.initTokenBank(): patcher returned the source unchanged",
+        "TokenBank.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "TokenBank.WitdrawTokenToHolder(address,address,uint256): patcher returned the source unchanged",
+        "TokenBank.WithdrawToHolder(address,uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversaria",
+        "Token.WithdrawToken(address,uint256,address): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "Ownable.changeOwner(address): patcher returned the source unchanged",
+        "Ownable.confirmOwner(): patcher returned the source unchanged"
+      ],
+      "seconds": 84.44474697113037,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -725,7 +819,7 @@
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x7d09edb07d23acb532a82be3da5c17d9d85806b4.sol",
       "label": "unchecked_low_level_calls",
       "stage": "compiled",
-      "error": "RuntimeError: forge snapshot wrote no file at <scratch>/project/.gas-snapshot: s\n[FAIL: deploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 4.21ms (0.00ns CPU time)\n\nRan 1 test suite in 44.49ms (4.21ms CPU time): 0 tests passed, 1 failed, 0 skipped (1 tot",
+      "error": "RuntimeError: forge snapshot wrote no file at <scratch>/project/.gas-snapshot: s\n[FAIL: deploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 2.55ms (0.00ns CPU time)\n\nRan 1 test suite in 32.54ms (2.55ms CPU time): 0 tests passed, 1 failed, 0 skipped (1 tot",
       "contract": "",
       "rounds": 0,
       "accepted": 0,
@@ -737,7 +831,8 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 16.074533939361572,
+      "reject_details": [],
+      "seconds": 11.305377006530762,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -777,7 +872,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 39.94719696044922,
+      "reject_details": [
+        "WhaleGiveaway1.GetFreebie(): patcher returned the source unchanged",
+        "WhaleGiveaway1.withdraw(): patcher returned the source unchanged"
+      ],
+      "seconds": 28.579566955566406,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -806,8 +905,8 @@
       "findings_before": 10,
       "findings_after": 8,
       "resolved": [
-        "unchecked-lowlevel",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -817,7 +916,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 37.688154220581055,
+      "reject_details": [
+        "Pie.GetPie(): patcher returned the source unchanged",
+        "Pie.withdraw(): patcher returned the source unchanged"
+      ],
+      "seconds": 28.35408902168274,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -849,7 +952,8 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 6.673735857009888,
+      "reject_details": [],
+      "seconds": 5.391958951950073,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -878,8 +982,8 @@
       "findings_before": 23,
       "findings_after": 21,
       "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -887,10 +991,15 @@
       "exploits_closed": 1,
       "reject_reasons": [
         "patcher no-op",
-        "tests",
+        "measurement failed",
         "patcher no-op"
       ],
-      "seconds": 46.35268807411194,
+      "reject_details": [
+        "Owned.changeOwner(address): patcher returned the source unchanged",
+        "Owned.acceptOwnership(): measurement failed on the patch: forge test produced no parseable output twice (exit 1): events without \"emit\" prefix is deprecated. sr",
+        "Owned <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 39.54946184158325,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -919,8 +1028,8 @@
       "findings_before": 22,
       "findings_after": 20,
       "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -934,9 +1043,19 @@
         "patcher no-op",
         "equivalence: actor blind (undecided)",
         "patcher no-op",
-        "tests"
+        "measurement failed"
       ],
-      "seconds": 79.38939905166626,
+      "reject_details": [
+        "Marriage.numberOfMajorEvents(): patcher returned the source unchanged",
+        "Marriage.numberOfMessages(): patcher returned the source unchanged",
+        "Marriage.createMarriage(string,string,string,string): patcher returned the source unchanged",
+        "Marriage.setStatus(string,string): patcher returned the source unchanged",
+        "Marriage.setMajorEvent(string,string,string): patcher returned the source unchanged",
+        "Marriage.sendMessage(string,string,string): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial",
+        "Owned.changeOwner(address): patcher returned the source unchanged",
+        "Owned.acceptOwnership(): measurement failed on the patch: forge test produced no parseable output twice (exit 1): ner.transfer(this.balance); ^----------^ Warni"
+      ],
+      "seconds": 67.70935392379761,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -977,7 +1096,54 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 114.85494303703308,
+      "reject_details": [
+        "TokenBank.initTokenBank(): patcher returned the source unchanged",
+        "TokenBank.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "TokenBank.WitdrawTokenToHolder(address,address,uint256): patcher returned the source unchanged",
+        "TokenBank.WithdrawToHolder(address,uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversaria",
+        "TokenBank.Bal(): patcher returned the source unchanged",
+        "Token.WithdrawToken(address,uint256,address): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "Ownable.changeOwner(address): patcher returned the source unchanged",
+        "Ownable.confirmOwner(): patcher returned the source unchanged"
+      ],
+      "seconds": 95.59634304046631,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0xa1fceeff3acc57d257b917e30c4df661401d6431.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "AirDropContract",
+      "rounds": 1,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 2000,
+      "findings_before": 7,
+      "findings_after": 6,
+      "resolved": [
+        "unchecked-lowlevel"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [],
+      "reject_details": [],
+      "seconds": 33.59040880203247,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1030,7 +1196,7 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "tests",
+        "measurement failed",
         "equivalence: actor blind (undecided)",
         "patcher no-op",
         "patcher no-op",
@@ -1070,43 +1236,69 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 333.7200028896332,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0xa1fceeff3acc57d257b917e30c4df661401d6431.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "AirDropContract",
-      "rounds": 1,
-      "accepted": 1,
-      "runtime_delta": 0,
-      "deploy_delta": 2000,
-      "findings_before": 7,
-      "findings_after": 6,
-      "resolved": [
-        "unchecked-lowlevel"
+      "reject_details": [
+        "PandaCore.init(): patcher returned the source unchanged",
+        "PandaCore.setNewAddress(address): patcher returned the source unchanged",
+        "PandaCore.getPanda(uint256): patcher returned the source unchanged",
+        "PandaCore.unpause(): patcher returned the source unchanged",
+        "PandaCore.withdrawBalance(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "PandaMinting.createWizzPanda(uint256[2],uint256,address): patcher returned the source unchanged",
+        "PandaMinting.createPanda(uint256[2],uint256,uint256): patcher returned the source unchanged",
+        "PandaMinting.createGen0Auction(uint256): patcher returned the source unchanged",
+        "PandaMinting._computeNextGen0Price(): patcher returned the source unchanged",
+        "PandaAuction.setSaleAuctionAddress(address): patcher returned the source unchanged",
+        "PandaAuction.setSaleAuctionERC20Address(address): patcher returned the source unchanged",
+        "PandaAuction.setSiringAuctionAddress(address): patcher returned the source unchanged",
+        "PandaAuction.createSaleAuction(uint256,uint256,uint256,uint256): patcher returned the source unchanged",
+        "PandaAuction.createSaleAuctionERC20(uint256,address,uint256,uint256,uint256): patcher returned the source unchanged",
+        "PandaAuction.switchSaleAuctionERC20For(address,uint256): patcher returned the source unchanged",
+        "PandaAuction.createSiringAuction(uint256,uint256,uint256,uint256): patcher returned the source unchanged",
+        "PandaAuction.bidOnSiringAuction(uint256,uint256): patcher returned the source unchanged",
+        "PandaAuction.withdrawAuctionBalances(): patcher returned the source unchanged",
+        "PandaAuction.withdrawERC20Balance(address,address): patcher returned the source unchanged",
+        "PandaBreeding.setGeneScienceAddress(address): patcher returned the source unchanged",
+        "PandaBreeding._isReadyToBreed(PandaBase.Panda): patcher returned the source unchanged",
+        "PandaBreeding._isSiringPermitted(uint256,uint256): measurement failed on the patch: forge test produced no parseable output twice (exit 1): tead. function Panda",
+        "PandaBreeding._triggerCooldown(PandaBase.Panda): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False advers",
+        "PandaBreeding.approveSiring(address,uint256): patcher returned the source unchanged",
+        "PandaBreeding.setAutoBirthFee(uint256): patcher returned the source unchanged",
+        "PandaBreeding._isReadyToGiveBirth(PandaBase.Panda): patcher returned the source unchanged",
+        "PandaBreeding.isReadyToBreed(uint256): patcher returned the source unchanged",
+        "PandaBreeding.isPregnant(uint256): patcher returned the source unchanged",
+        "PandaBreeding._isValidMatingPair(PandaBase.Panda,uint256,PandaBase.Panda,uint256): patcher returned the source unchanged",
+        "PandaBreeding._canBreedWithViaAuction(uint256,uint256): patcher returned the source unchanged",
+        "PandaBreeding.canBreedWith(uint256,uint256): patcher returned the source unchanged",
+        "PandaBreeding._exchangeMatronSireId(uint256,uint256): patcher returned the source unchanged",
+        "PandaBreeding._breedWith(uint256,uint256,address): patcher returned the source unchanged",
+        "PandaBreeding.breedWithAuto(uint256,uint256): patcher returned the source unchanged",
+        "PandaBreeding.giveBirth(uint256,uint256[2],uint256[2]): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "PandaOwnership.supportsInterface(bytes4): patcher returned the source unchanged",
+        "PandaOwnership._owns(address,uint256): patcher returned the source unchanged",
+        "PandaOwnership._approvedFor(address,uint256): patcher returned the source unchanged",
+        "PandaOwnership._approve(uint256,address): patcher returned the source unchanged",
+        "PandaOwnership.balanceOf(address): patcher returned the source unchanged",
+        "PandaOwnership.transfer(address,uint256): patcher returned the source unchanged",
+        "PandaOwnership.approve(address,uint256): patcher returned the source unchanged",
+        "PandaOwnership.transferFrom(address,address,uint256): patcher returned the source unchanged",
+        "PandaOwnership.totalSupply(): patcher returned the source unchanged",
+        "PandaOwnership.ownerOf(uint256): patcher returned the source unchanged",
+        "PandaOwnership.tokensOfOwner(address): patcher returned the source unchanged",
+        "PandaOwnership._memcpy(uint256,uint256,uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False advers",
+        "PandaOwnership._toString(bytes32[4],uint256): patcher returned the source unchanged",
+        "PandaBase.getWizzPandaQuotaOf(uint256): patcher returned the source unchanged",
+        "PandaBase.getWizzPandaCountOf(uint256): patcher returned the source unchanged",
+        "PandaBase.setTotalWizzPandaOf(uint256,uint256): patcher returned the source unchanged",
+        "PandaBase.getWizzTypeOf(uint256): patcher returned the source unchanged",
+        "PandaBase._transfer(address,address,uint256): patcher returned the source unchanged",
+        "PandaBase._createPanda(uint256,uint256,uint256,uint256[2],address): patcher returned the source unchanged",
+        "PandaBase.setSecondsPerBlock(uint256): patcher returned the source unchanged",
+        "PandaAccessControl.setCEO(address): patcher returned the source unchanged",
+        "PandaAccessControl.setCFO(address): patcher returned the source unchanged",
+        "PandaAccessControl.setCOO(address): patcher returned the source unchanged",
+        "PandaAccessControl.pause(): patcher returned the source unchanged",
+        "PandaCore <contract scope>: patcher returned the source unchanged"
       ],
-      "tiers": [
-        "T2_FUZZ"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [],
-      "seconds": 38.322015047073364,
+      "seconds": 259.80842328071594,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1144,7 +1336,14 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 62.35982298851013,
+      "reject_details": [
+        "Delta.tokens_buy(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "Delta.withdraw(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "Delta.change_token_price(uint256): patcher returned the source unchanged",
+        "Delta.change_active(uint256): patcher returned the source unchanged",
+        "Delta <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 54.690916776657104,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1173,97 +1372,17 @@
       "findings_before": 9,
       "findings_after": 6,
       "resolved": [
+        "unchecked-lowlevel",
         "missing-zero-check",
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ"
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 43.722963094711304,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0xb11b2fed6c9354f7aa2f658d3b4d7b31d8a13b77.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "DepositProxy",
-      "rounds": 5,
-      "accepted": 1,
-      "runtime_delta": 0,
-      "deploy_delta": 2006,
-      "findings_before": 15,
-      "findings_after": 13,
-      "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
-      ],
-      "tiers": [
-        "T2_FUZZ"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "patcher no-op",
-        "equivalence: exploit not closed",
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "seconds": 63.28725814819336,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0xb0510d68f210b7db66e8c7c814f22680f2b8d1d6.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "planned",
-      "error": "",
-      "contract": "Splitter",
-      "rounds": 6,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 22,
-      "findings_after": 22,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "tests",
-        "patcher no-op",
-        "patcher no-op",
-        "equivalence: actor blind (undecided)",
-        "equivalence: exploit not closed",
-        "patcher no-op"
-      ],
-      "seconds": 74.18372416496277,
+      "reject_details": [],
+      "seconds": 36.32929491996765,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1303,7 +1422,106 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 31.379269123077393,
+      "reject_details": [
+        "SimpleWallet.withdrawAll(): patcher returned the source unchanged",
+        "SimpleWallet.withdraw(uint256): patcher returned the source unchanged"
+      ],
+      "seconds": 27.510684967041016,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0xb0510d68f210b7db66e8c7c814f22680f2b8d1d6.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "planned",
+      "error": "",
+      "contract": "Splitter",
+      "rounds": 6,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 22,
+      "findings_after": 22,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "measurement failed",
+        "patcher no-op",
+        "patcher no-op",
+        "equivalence: actor blind (undecided)",
+        "equivalence: exploit not closed",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "Splitter.withdraw(): measurement failed on the patch: forge test produced no parseable output twice (exit 1): ----^ Error: Member \"transfer\" not found or not vi",
+        "Splitter.getPuppetCount(): patcher returned the source unchanged",
+        "Splitter.newPuppet(): patcher returned the source unchanged",
+        "Splitter.setExtra(uint256,address): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=T",
+        "Splitter.fundPuppets(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "Splitter <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 67.08699989318848,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0xb11b2fed6c9354f7aa2f658d3b4d7b31d8a13b77.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "DepositProxy",
+      "rounds": 5,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 2006,
+      "findings_before": 15,
+      "findings_after": 13,
+      "resolved": [
+        "unchecked-lowlevel",
+        "missing-zero-check"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence: exploit not closed",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "DepositProxy.Vault(): patcher returned the source unchanged",
+        "DepositProxy.deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "DepositProxy.withdraw(uint256): patcher returned the source unchanged",
+        "Proxy.transferOwner(address): patcher returned the source unchanged"
+      ],
+      "seconds": 54.674248933792114,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1332,15 +1550,16 @@
       "findings_before": 6,
       "findings_after": 4,
       "resolved": [
-        "reentrancy-eth",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "reentrancy-eth"
       ],
       "tiers": [
         "T2_FUZZ"
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 29.42094326019287,
+      "reject_details": [],
+      "seconds": 25.900896072387695,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1369,8 +1588,8 @@
       "findings_before": 15,
       "findings_after": 13,
       "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -1382,7 +1601,13 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 63.07393836975098,
+      "reject_details": [
+        "VaultProxy.Vault(): patcher returned the source unchanged",
+        "VaultProxy.deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "VaultProxy.withdraw(uint256): patcher returned the source unchanged",
+        "Proxy.transferOwner(address): patcher returned the source unchanged"
+      ],
+      "seconds": 54.740654706954956,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1411,8 +1636,8 @@
       "findings_before": 15,
       "findings_after": 13,
       "resolved": [
-        "unchecked-lowlevel",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -1424,7 +1649,13 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 64.53054594993591,
+      "reject_details": [
+        "VaultProxy.Vault(): patcher returned the source unchanged",
+        "VaultProxy.deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "VaultProxy.withdraw(uint256): patcher returned the source unchanged",
+        "Proxy.transferOwner(address): patcher returned the source unchanged"
+      ],
+      "seconds": 56.54694604873657,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1453,8 +1684,8 @@
       "findings_before": 10,
       "findings_after": 8,
       "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -1464,47 +1695,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 32.486408948898315,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0xdb1c55f6926e7d847ddf8678905ad871a68199d2.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "FreeEth",
-      "rounds": 3,
-      "accepted": 1,
-      "runtime_delta": 0,
-      "deploy_delta": 2000,
-      "findings_before": 10,
-      "findings_after": 8,
-      "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
+      "reject_details": [
+        "Pie.Get(): patcher returned the source unchanged",
+        "Pie.withdraw(): patcher returned the source unchanged"
       ],
-      "tiers": [
-        "T2_FUZZ"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "seconds": 34.13924980163574,
+      "seconds": 29.07544231414795,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1554,7 +1749,70 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 134.6002230644226,
+      "reject_details": [
+        "DrainMe.DranMe(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "DrainMe.getLength(): patcher returned the source unchanged",
+        "DrainMe.setSecret(uint256): patcher returned the source unchanged",
+        "DrainMe.getPlayerCount(): patcher returned the source unchanged",
+        "DrainMe.getPrize(): patcher returned the source unchanged",
+        "DrainMe.becomePlayer(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "DrainMe.manipulateSecret(): patcher returned the source unchanged",
+        "DrainMe.unlockSecret(): patcher returned the source unchanged",
+        "DrainMe.callFirstTarget(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "DrainMe.callSecondTarget(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "DrainMe.setSeed(uint256,uint256): patcher returned the source unchanged",
+        "DrainMe.addSeed(uint256): patcher returned the source unchanged",
+        "DrainMe.guessSeed(uint256): patcher returned the source unchanged",
+        "DrainMe.checkSecret(): patcher returned the source unchanged",
+        "DrainMe.winPrize(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "DrainMe.claimPrize(): patcher returned the source unchanged",
+        "DrainMe <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 117.78960990905762,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0xdb1c55f6926e7d847ddf8678905ad871a68199d2.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "FreeEth",
+      "rounds": 3,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 2000,
+      "findings_before": 10,
+      "findings_after": 8,
+      "resolved": [
+        "unchecked-lowlevel",
+        "missing-zero-check"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "FreeEth.GetFreebie(): patcher returned the source unchanged",
+        "FreeEth.withdraw(): patcher returned the source unchanged"
+      ],
+      "seconds": 29.764217853546143,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1584,15 +1842,16 @@
       "findings_after": 7,
       "resolved": [
         "missing-zero-check",
-        "unchecked-lowlevel",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ"
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 42.81552219390869,
+      "reject_details": [],
+      "seconds": 37.83632302284241,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1600,38 +1859,6 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0x52d2e0f9b01101a59b38a3d05c80b7618aeed984.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "compiled",
-      "error": "TimeoutExpired: Command '['/usr/local/bin/forge', 'test', '--json', '--no-match-path', 'test/solsmith/*', '--fuzz-seed', '0x2a', '--threads', '1']' timed out after 600 seconds",
-      "contract": "",
-      "rounds": 0,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 0,
-      "findings_after": 0,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [],
-      "seconds": 611.9702336788177,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": null,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -1664,7 +1891,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 36.386646032333374,
+      "reject_details": [
+        "Honey.GetFreebie(): patcher returned the source unchanged",
+        "Honey.withdraw(): patcher returned the source unchanged"
+      ],
+      "seconds": 28.824721097946167,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1704,7 +1935,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 35.70125126838684,
+      "reject_details": [
+        "Freebie.GetFreebie(): patcher returned the source unchanged",
+        "Freebie.withdraw(): patcher returned the source unchanged"
+      ],
+      "seconds": 28.449875116348267,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1733,8 +1968,8 @@
       "findings_before": 11,
       "findings_after": 8,
       "resolved": [
-        "unchecked-lowlevel",
         "missing-zero-check",
+        "unchecked-lowlevel",
         "missing-zero-check"
       ],
       "tiers": [
@@ -1742,81 +1977,8 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 44.86599898338318,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0xf29ebe930a539a60279ace72c707cba851a57707.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "planned",
-      "error": "",
-      "contract": "B",
-      "rounds": 1,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 4,
-      "findings_after": 4,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "equivalence: exploit not closed"
-      ],
-      "seconds": 37.35082268714905,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0xf70d589d76eebdd7c12cc5eec99f8f6fa4233b9e.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "WhaleGiveaway2",
-      "rounds": 3,
-      "accepted": 1,
-      "runtime_delta": 0,
-      "deploy_delta": 2000,
-      "findings_before": 10,
-      "findings_after": 8,
-      "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
-      ],
-      "tiers": [
-        "T2_FUZZ"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "seconds": 39.28656196594238,
+      "reject_details": [],
+      "seconds": 37.333099126815796,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1857,7 +2019,131 @@
         "equivalence: exploit not closed",
         "patcher no-op"
       ],
-      "seconds": 106.53586101531982,
+      "reject_details": [
+        "TokenSender.fill(uint256[]): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "TokenSender.run(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "TokenSender.hasTerminated(): patcher returned the source unchanged",
+        "TokenSender.nTransfers(): patcher returned the source unchanged",
+        "TokenSender.gas(): patcher returned the source unchanged",
+        "Owned.changeOwner(address): patcher returned the source unchanged",
+        "Owned.execute(address,uint256,bytes): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "TokenSender <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 82.26227712631226,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0x52d2e0f9b01101a59b38a3d05c80b7618aeed984.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "compiled",
+      "error": "TimeoutExpired: Command '['/usr/local/bin/forge', 'test', '--json', '--no-match-path', 'test/solsmith/*', '--fuzz-seed', '0x2a', '--threads', '1']' timed out after 600 seconds",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "reject_details": [],
+      "seconds": 609.1299540996552,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": null,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0xf29ebe930a539a60279ace72c707cba851a57707.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "planned",
+      "error": "",
+      "contract": "B",
+      "rounds": 1,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 4,
+      "findings_after": 4,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: exploit not closed"
+      ],
+      "reject_details": [
+        "B.go(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      ],
+      "seconds": 31.00771713256836,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0xf70d589d76eebdd7c12cc5eec99f8f6fa4233b9e.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "WhaleGiveaway2",
+      "rounds": 3,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 2000,
+      "findings_before": 10,
+      "findings_after": 8,
+      "resolved": [
+        "unchecked-lowlevel",
+        "missing-zero-check"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "WhaleGiveaway2.GetFreebie(): patcher returned the source unchanged",
+        "WhaleGiveaway2.withdraw(): patcher returned the source unchanged"
+      ],
+      "seconds": 29.188791036605835,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1894,7 +2180,13 @@
         "equivalence: exploit not closed",
         "patcher no-op"
       ],
-      "seconds": 87.76785492897034,
+      "reject_details": [
+        "KingOfTheEtherThrone.numberOfMonarchs(): patcher returned the source unchanged",
+        "KingOfTheEtherThrone.claimThrone(string): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "KingOfTheEtherThrone.sweepCommission(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "KingOfTheEtherThrone.transferOwnership(address): patcher returned the source unchanged"
+      ],
+      "seconds": 76.89383292198181,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1940,7 +2232,22 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 98.64792704582214,
+      "reject_details": [
+        "Lotto.getBlocksPerRound(): patcher returned the source unchanged",
+        "Lotto.getTicketPrice(): patcher returned the source unchanged",
+        "Lotto.getRoundIndex(): patcher returned the source unchanged",
+        "Lotto.getIsCashed(uint256,uint256): patcher returned the source unchanged",
+        "Lotto.calculateWinner(uint256,uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_bli",
+        "Lotto.getDecisionBlockNumber(uint256,uint256): patcher returned the source unchanged",
+        "Lotto.getSubpotsCount(uint256): patcher returned the source unchanged",
+        "Lotto.getSubpot(uint256): patcher returned the source unchanged",
+        "Lotto.cash(uint256,uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "Lotto.getHashOfBlock(uint256): patcher returned the source unchanged",
+        "Lotto.getBuyers(uint256,address): patcher returned the source unchanged",
+        "Lotto.getTicketsCountByBuyer(uint256,address): patcher returned the source unchanged",
+        "Lotto.getPot(uint256): patcher returned the source unchanged"
+      ],
+      "seconds": 85.1636860370636,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1976,7 +2283,8 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 38.85245990753174,
+      "reject_details": [],
+      "seconds": 36.40986108779907,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2008,7 +2316,8 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 7.375787973403931,
+      "reject_details": [],
+      "seconds": 6.176548957824707,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2044,7 +2353,12 @@
         "equivalence: exploit not closed",
         "patcher no-op"
       ],
-      "seconds": 62.59407591819763,
+      "reject_details": [
+        "Lotto.sendToWinner(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "Lotto.withdrawLeftOver(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "Lotto <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 60.59656095504761,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2098,7 +2412,30 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 357.6897132396698,
+      "reject_details": [
+        "FiftyFlip.setBotAddress(address): patcher returned the source unchanged",
+        "FiftyFlip.setSecretSigner(address): patcher returned the source unchanged",
+        "FiftyFlip.wager(bool,uint256,uint256,uint8,bytes32,bytes32): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=",
+        "FiftyFlip.play(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "FiftyFlip.donateForContractHealth(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "FiftyFlip.withdrawDonation(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=",
+        "FiftyFlip.refund(uint256): patcher returned the source unchanged",
+        "FiftyFlip.withdrawDevFee(address,uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_",
+        "FiftyFlip.withdrawBotFee(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=Tr",
+        "FiftyFlip.getBetInfo(uint256): patcher returned the source unchanged",
+        "FiftyFlip.getContractBalance(): patcher returned the source unchanged",
+        "FiftyFlip.getCollateralBalance(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=Tru",
+        "FiftyFlip.kill(): patcher returned the source unchanged",
+        "FiftyFlip.payout(address,uint256,uint256,bool,uint256): patcher returned the source unchanged",
+        "FiftyFlip.sendRefund(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "FiftyFlip.sendFunds(address,uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind",
+        "FiftyFlip.loseWager(address,uint256,uint256,bool,uint256): patcher returned the source unchanged",
+        "FiftyFlip.clearStorage(uint256[]): patcher returned the source unchanged",
+        "FiftyFlip.clearProcessedBet(uint256): patcher returned the source unchanged",
+        "FiftyFlip.transferAnyERC20Token(address,address,uint256): patcher returned the source unchanged",
+        "FiftyFlip <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 326.07779908180237,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2130,7 +2467,8 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 1801.07186794281,
+      "reject_details": [],
+      "seconds": 1800.1949009895325,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -2150,9 +2488,9 @@
   "aborted_quota": false,
   "run": {
     "script": "run_ablation.py",
-    "finished_utc": "2026-09-24T19:03:53+00:00",
-    "git_commit": "534c399",
-    "pipeline_digest": "0ae0f36cc57c9d75",
+    "finished_utc": "2026-09-25T05:42:08+00:00",
+    "git_commit": "1b95d88",
+    "pipeline_digest": "a45f3c9dceee279e",
     "driver_digest": "6ae8c9c5c2908373",
     "config": {
       "llm": {

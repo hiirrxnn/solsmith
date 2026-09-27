@@ -124,13 +124,10 @@ delta, so a round rejected on equivalence grounds had already passed everything 
 work checks. It is a patch such a system ships.
 
 <!-- BEGIN GENERATED: blindness -->
-> **These arms were measured on different revisions** — `deterministic` at 534c399 (pipeline 0ae0f36cc57c9d75), `llm` at 862efb7 (pipeline ba9b26991bf9d571).
-> **These arms were measured with different settings** — `timeout` deterministic=1800.0, llm=900.0. Rows that put two arms side by side are comparisons, and a comparison needs the same code and the same settings on both sides; treat the cross-arm figures as provisional until every arm is re-run to match. This banner disappears on its own when they do.
-
 | arm | patches a detector-only verifier ships | of those, refuted | vacuous | benign divergence |
 |---|---:|---:|---:|---:|
-| deterministic | 199 | **58** (29%) | 48 | 10 |
-| LLM | 328 | **139** (42%) | 51 | 88 |
+| deterministic | 200 | **59** (30%) | 49 | 10 |
+| LLM | 344 | **139** (40%) | 55 | 84 |
 <!-- END GENERATED: blindness -->
 
 **The two patchers fail in opposite directions, and only one direction is catchable by
@@ -176,15 +173,12 @@ with no quota failures.
 <!-- BEGIN GENERATED: arms -->
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 209 | 411 | **63** | **30.1%** | 63 |
-| LLM | 393 | 128 | 44 | 11.2% | 44 |
+| deterministic | 210 | 410 | **63** | **30.0%** | 63 |
+| LLM | 451 | 130 | 42 | 9.3% | 42 |
 <!-- END GENERATED: arms -->
 
 <!-- BEGIN GENERATED: overlap -->
-> **These arms were measured on different revisions** — `deterministic` at 534c399 (pipeline 0ae0f36cc57c9d75), `llm` at 862efb7 (pipeline ba9b26991bf9d571).
-> **These arms were measured with different settings** — `timeout` deterministic=1800.0, llm=900.0. Rows that put two arms side by side are comparisons, and a comparison needs the same code and the same settings on both sides; treat the cross-arm figures as provisional until every arm is re-run to match. This banner disappears on its own when they do.
-
-Verified sets: **40 in common**, 23 only the rule library, 4 only the model (`0x3a0e9acd`, `0x627fa62c`, `0x7541b76c`, `simple_suicide`).
+Verified sets: **40 in common**, 23 only the rule library, 2 only the model (`0x7541b76c`, `simple_suicide`).
 <!-- END GENERATED: overlap -->
 
 **Read the LLM column as approximate.** Two runs of one class on identical code at
@@ -197,24 +191,24 @@ not its third significant figure.
 <!-- BEGIN GENERATED: rejections -->
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
-| no rule / no change | 411 | 128 |
-| undecided (actor could not exploit the original) | 78 | 144 |
-| refuted -- patch left the exploit open | 48 | 51 |
-| refuted -- behaviour changed on honest input | 10 | 88 |
-| rejected -- broke the project's tests | 10 | 0 |
+| no rule / no change | 410 | 130 |
+| undecided (actor could not exploit the original) | 78 | 162 |
+| refuted -- patch left the exploit open | 49 | 55 |
+| refuted -- behaviour changed on honest input | 10 | 84 |
+| rejected -- the patched contract does not compile | 10 | 102 |
 <!-- END GENERATED: rejections -->
 
-**The model's breadth is real.** No-ops fall from 411 to 128: a rule library cannot
-anticipate the shapes real code takes, and five hand-written rules leave 411 of 620 rounds
+**The model's breadth is real.** No-ops fall from 410 to 130: a rule library cannot
+anticipate the shapes real code takes, and five hand-written rules leave 410 of 620 rounds
 with nothing to apply.
 
-**Its faithfulness is not.** 88 of 393 attempts — **22.4%** — changed observable behaviour
-on honest input, against the rule library's 10 of 209, which is 4.8%. Those patches compile
+**Its faithfulness is not.** 84 of 451 attempts — **18.6%** — changed observable behaviour
+on honest input, against the rule library's 10 of 210, which is 4.8%. Those patches compile
 and they silence the detector. A system that verifies with a static analyser ships all
-eighty-eight.
+eighty-four.
 
 **Survival rate is the metric that follows.** More attempts is not more repairs: the model
-attempts 1.88x as often and verifies **30% fewer** — 44 against 63. A stronger model
+attempts 2.15x as often and verifies **33% fewer** — 42 against 63. A stronger model
 raises the denominator; only a more faithful one raises the ratio. Reporting repair counts
 hides this entirely.
 
@@ -225,10 +219,10 @@ rule library's. It is not, and the reversal is not the model getting worse: befo
 first in the file, and a model that rewrites the whole file sometimes repaired the right
 one by accident. Pointed at the contract that actually ships, on 0.4.x code, its patches
 are refuted more often than the rule library's narrow, conservative rewrites. What the
-model still buys is reach — no-ops fall from 411 to 128 — and what it costs is a
-benign-divergence rate nearly five times higher.
+model still buys is reach — no-ops fall from 410 to 130 — and what it costs is a
+benign-divergence rate nearly four times higher.
 
-The four contracts only the model repairs are worth naming, because they show what the
+The two contracts only the model repairs are worth naming, because they show what the
 breadth buys. `0x7541b76c` (U_BANK) is a contract the deterministic CEI rule *declines*
 outright — its state write sits inside the call's success branch, so hoisting it would
 debit on a failed transfer — and the model wrote a repair for a shape a line-moving rule
@@ -437,11 +431,32 @@ every function the pattern applies to -- one breaker per pattern, a global black
 construction (`kg/store.py:failure_context`). Measured on the same pipeline:
 
 <!-- BEGIN GENERATED: rq4_feedback_requires -->
-*Not yet run.* This section is generated from `rq4-feedback-requires/rq4-table.md`, which does not exist in this checkout. Produce it with:
+Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**. Each arm disables one mechanism and nothing else. Contextual blacklist at threshold 3, context key `requires`.
 
-```bash
-scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy --arms full,no_feedback --graph --passes 2 --blacklist-n 3 --failure-key requires --timeout 1800 --out-dir rq4-feedback-requires
-```
+| arm | planned | attempts | verified | vs full | unsound | undecided | conflicts | blacklisted | on trial | disabled |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `full` | 28 | 33 | 12 | -- | -- | -- | -- | 200 | 93 | (nothing) |
+| `no_feedback` | 28 | 55 | 22 | +10 | -- | -- | -- | -- | -- | feedback |
+
+**What `full` excluded**, most often first:
+
+* `gas.short_circuit_ordering` — excluded 61x, handed back 24x
+* `vuln.nonreentrant_guard` — excluded 36x, handed back 12x
+* `vuln.access_control_modifier` — excluded 35x, handed back 12x
+* `vuln.explicit_overflow_check` — excluded 33x, handed back 15x
+* `gas.storage_to_memory_cache` — excluded 18x, handed back 6x
+* `vuln.cei_reorder` — excluded 9x, handed back 3x
+
+Of 93 trial admissions, **20 were the floor** — every candidate blacklisted, the least-discredited one let through — and 73 were the periodic trial. A high floor share means the cascade is still happening and is being caught rather than prevented.
+
+`on trial` counts the other half of the same mechanism: pattern-rounds an open breaker withheld and then handed back, either on its periodic trial or because excluding it would have left the candidate set empty. The two columns only mean something together. The floor exists because the exclusion cascaded to nothing -- 22 verified repairs to 0 -- and that same floor is what could make the exclusion decorative, so an arm with `blacklisted` high and `on trial` equally high has not excluded anything; it has taken a round to arrive where it started.
+
+`blacklisted` counts pattern-rounds the contextual blacklist excluded outright, as opposed to merely discounting. It is there so a null can be read: this arm returned a result identical to the full system twice, and neither artefact could say whether the mechanism had fired and changed nothing or had never fired at all. `--` on `no_feedback` is the mechanism correctly switched off; `--` on `full` means no pattern reached the threshold, which is a finding about the threshold rather than about feedback.
+
+
+`vs full` is the change in verified repairs against the complete system. `n/c` means **not comparable**: that arm checks less, so its `verified` column counts a weaker claim and the honest number is `unsound` instead -- patches it accepted that the full oracle **refutes**. `undecided` is held apart from that and never folded into it: those are patches the oracle could not judge, usually because no actor could exploit the original, and calling them refutations would let infrastructure failure inflate the finding.
+
+* `no_feedback`: **+10 verified** against the full system, over 2 passes with a graph attached.
 <!-- END GENERATED: rq4_feedback_requires -->
 
 ## RQ5 — the gas/security frontier
@@ -477,13 +492,10 @@ The second is a statement about the *patcher*, not about the contracts, and it i
 ## RQ6 — what a repair costs
 
 <!-- BEGIN GENERATED: cost -->
-> **These arms were measured on different revisions** — `deterministic` at 534c399 (pipeline 0ae0f36cc57c9d75), `llm` at 862efb7 (pipeline ba9b26991bf9d571).
-> **These arms were measured with different settings** — `timeout` deterministic=1800.0, llm=900.0. Rows that put two arms side by side are comparisons, and a comparison needs the same code and the same settings on both sides; treat the cross-arm figures as provisional until every arm is re-run to match. This banner disappears on its own when they do.
-
 | arm | rounds (median) | s/contract median | mean | elapsed | s per repair | tokens | tokens per repair | USD | USD per repair |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| deterministic | 3 | 55 | 98 | 3.9 h | **222** | 0 | 0 | $0.0000 | **$0.0000** |
-| LLM | 3 | 74 | 118 | 4.7 h | **385** | 1,730,051 | 39,319 | $0.2587 | **$0.0059** |
+| deterministic | 3 | 49 | 87 | 3.5 h | **198** | 0 | 0 | $0.0000 | **$0.0000** |
+| LLM | 3 | 49 | 425 | 16.9 h | **1447** | 3,741,757 | 89,089 | $0.4993 | **$0.0119** |
 <!-- END GENERATED: cost -->
 
 **The model costs 2.7x more wall clock per verified repair**, and that compounds the
@@ -569,11 +581,15 @@ results reproducible and also makes each one a single sample, so how much a diff
 sample moves them is measured rather than assumed:
 
 <!-- BEGIN GENERATED: seeds -->
-*Not yet run.* Produce it with:
+| fuzz seed | verified | refuted: exploit left open | refuted: honest behaviour changed | undecided |
+|---|---:|---:|---:|---:|
+| `0x1` | 22 | 12 | 3 | 18 |
+| `0x2` | 22 | 12 | 2 | 19 |
+| `0x2a` | 22 | 12 | 3 | 18 |
+| `0x3` | 22 | 12 | 3 | 18 |
+| `0x4` | 22 | 13 | 2 | 18 |
 
-```bash
-scripts/reproduce.py --only seed-0x2a,seed-0x1,seed-0x2,seed-0x3,seed-0x4
-```
+Across 5 seeds `verified` ranges **22–22** and refutations **14–15**.
 <!-- END GENERATED: seeds -->
 
 Claims worth making are the ones that survive that range.

@@ -1,9 +1,9 @@
 {
   "run": {
     "script": "run_baseline.py",
-    "finished_utc": "2026-09-24T16:57:07+00:00",
-    "git_commit": "534c399",
-    "pipeline_digest": "0ae0f36cc57c9d75",
+    "finished_utc": "2026-09-25T03:58:52+00:00",
+    "git_commit": "1b95d88",
+    "pipeline_digest": "a45f3c9dceee279e",
     "driver_digest": "48f7f5d860515e70",
     "config": {
       "llm": {
@@ -70,7 +70,7 @@
         "reentrancy-eth"
       ],
       "introduced": [],
-      "wall_clock_s": 8.6
+      "wall_clock_s": 7.7
     },
     {
       "arm": "gas_first",
@@ -94,7 +94,7 @@
         "reentrancy-eth"
       ],
       "introduced": [],
-      "wall_clock_s": 9.2
+      "wall_clock_s": 8.4
     },
     {
       "arm": "vuln_first",
@@ -118,7 +118,7 @@
         "reentrancy-eth"
       ],
       "introduced": [],
-      "wall_clock_s": 9.2
+      "wall_clock_s": 8.3
     },
     {
       "arm": "gas_first_guarded",
@@ -142,7 +142,7 @@
         "reentrancy-eth"
       ],
       "introduced": [],
-      "wall_clock_s": 9.3
+      "wall_clock_s": 8.4
     },
     {
       "arm": "vuln_first_guarded",
@@ -163,7 +163,7 @@
         "reentrancy-eth"
       ],
       "introduced": [],
-      "wall_clock_s": 9.2
+      "wall_clock_s": 8.5
     }
   ]
 }

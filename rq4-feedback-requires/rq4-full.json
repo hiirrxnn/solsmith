@@ -1,0 +1,1671 @@
+{
+  "summary": {
+    "n": 31,
+    "funnel": {
+      "discovered": 31,
+      "parsed": 29,
+      "compiled": 29,
+      "planned": 28,
+      "patched": 12,
+      "verified": 12
+    },
+    "planned_share": 0.9032258064516129,
+    "verified_share": 0.3870967741935484,
+    "verified_of_planned": 0.42857142857142855,
+    "gas_win_share": 0.0,
+    "security_win_share": 0.16129032258064516,
+    "joint_share": 0.0,
+    "total_runtime_saved": 0,
+    "exploits_closed": 12,
+    "unsound_accepted": 0,
+    "unchecked_accepted": 0,
+    "conflicts_ignored": 0,
+    "spliced": 0,
+    "blacklisted": 200,
+    "on_trial": 93,
+    "on_trial_floor": 20,
+    "blacklisted_patterns": {
+      "gas.short_circuit_ordering": 61,
+      "vuln.access_control_modifier": 35,
+      "vuln.unguarded_initializer": 6,
+      "vuln.nonreentrant_guard": 36,
+      "gas.storage_to_memory_cache": 18,
+      "vuln.explicit_overflow_check": 33,
+      "vuln.cei_reorder": 9,
+      "vuln.replace_weak_randomness": 2
+    },
+    "on_trial_patterns": {
+      "vuln.access_control_modifier": 12,
+      "vuln.nonreentrant_guard": 12,
+      "gas.short_circuit_ordering": 24,
+      "gas.immutable_or_constant": 13,
+      "gas.storage_to_memory_cache": 6,
+      "vuln.unguarded_initializer": 2,
+      "vuln.explicit_overflow_check": 15,
+      "vuln.replace_weak_randomness": 6,
+      "vuln.cei_reorder": 3
+    },
+    "findings_resolved": 5,
+    "tiers": {
+      "T2_FUZZ": 12
+    },
+    "rejections": {
+      "patcher no-op": 65,
+      "equivalence: actor blind (undecided)": 16,
+      "equivalence: exploit not closed": 2,
+      "equivalence: benign divergence": 3
+    },
+    "errors": {
+      "slither could not parse this contract (SlitherUnavailable)": 2,
+      "RuntimeError": 1
+    },
+    "wall_clock_s": 508.7556290626526,
+    "notes": [],
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "usd_cost": null,
+    "ablation": "full",
+    "aborted_quota": false
+  },
+  "rows": [
+    {
+      "path": "corpus/smartbugs/reentrancy/0x01f8c4e3fa3edeb29e514cba738d87ce8c091d3f.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "PERSONAL_BANK",
+      "rounds": 5,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 15412,
+      "findings_before": 23,
+      "findings_after": 23,
+      "resolved": [],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "equivalence: actor blind (undecided)"
+      ],
+      "reject_details": [
+        "PERSONAL_BANK.SetMinSum(uint256): patcher returned the source unchanged",
+        "PERSONAL_BANK.SetLogFile(address): patcher returned the source unchanged",
+        "PERSONAL_BANK.Initialized(): patcher returned the source unchanged",
+        "PERSONAL_BANK.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+      ],
+      "seconds": 24.259483098983765,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 11,
+      "on_trial": 2,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 5,
+        "vuln.access_control_modifier": 3,
+        "vuln.unguarded_initializer": 1,
+        "vuln.nonreentrant_guard": 1,
+        "gas.storage_to_memory_cache": 1
+      },
+      "on_trial_patterns": {
+        "vuln.access_control_modifier": 1,
+        "vuln.nonreentrant_guard": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x23a91059fdc9579a9fbd0edc5f2ea0bfdb70deb4.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "PrivateBank",
+      "rounds": 3,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 15412,
+      "findings_before": 18,
+      "findings_after": 18,
+      "resolved": [],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "PrivateBank.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "PrivateBank <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 21.635009765625,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 5,
+      "on_trial": 2,
+      "on_trial_floor": 1,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 1,
+        "vuln.nonreentrant_guard": 2,
+        "vuln.access_control_modifier": 1,
+        "gas.storage_to_memory_cache": 1
+      },
+      "on_trial_patterns": {
+        "gas.short_circuit_ordering": 1,
+        "gas.immutable_or_constant": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x4320e6f8c05b27ab4707cd1f6d5ce6f3e4b3a5a1.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "ACCURAL_DEPOSIT",
+      "rounds": 5,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 15412,
+      "findings_before": 23,
+      "findings_after": 23,
+      "resolved": [],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "equivalence: actor blind (undecided)"
+      ],
+      "reject_details": [
+        "ACCURAL_DEPOSIT.SetMinSum(uint256): patcher returned the source unchanged",
+        "ACCURAL_DEPOSIT.SetLogFile(address): patcher returned the source unchanged",
+        "ACCURAL_DEPOSIT.Initialized(): patcher returned the source unchanged",
+        "ACCURAL_DEPOSIT.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+      ],
+      "seconds": 24.210180044174194,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 9,
+      "on_trial": 4,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 4,
+        "vuln.access_control_modifier": 3,
+        "vuln.unguarded_initializer": 1,
+        "vuln.nonreentrant_guard": 1
+      },
+      "on_trial_patterns": {
+        "gas.short_circuit_ordering": 1,
+        "vuln.access_control_modifier": 1,
+        "gas.storage_to_memory_cache": 1,
+        "vuln.nonreentrant_guard": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x4e73b32ed6c35f570686b89848e5f39f20ecc106.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "PRIVATE_ETH_CELL",
+      "rounds": 5,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 15412,
+      "findings_before": 23,
+      "findings_after": 23,
+      "resolved": [],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "equivalence: actor blind (undecided)"
+      ],
+      "reject_details": [
+        "PRIVATE_ETH_CELL.SetMinSum(uint256): patcher returned the source unchanged",
+        "PRIVATE_ETH_CELL.SetLogFile(address): patcher returned the source unchanged",
+        "PRIVATE_ETH_CELL.Initialized(): patcher returned the source unchanged",
+        "PRIVATE_ETH_CELL.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+      ],
+      "seconds": 24.281197786331177,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 9,
+      "on_trial": 4,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 3,
+        "vuln.access_control_modifier": 3,
+        "vuln.nonreentrant_guard": 2,
+        "gas.storage_to_memory_cache": 1
+      },
+      "on_trial_patterns": {
+        "vuln.access_control_modifier": 1,
+        "gas.short_circuit_ordering": 2,
+        "vuln.unguarded_initializer": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x561eac93c92360949ab1f1403323e6db345cbf31.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "BANK_SAFE",
+      "rounds": 5,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 15412,
+      "findings_before": 25,
+      "findings_after": 25,
+      "resolved": [],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "equivalence: actor blind (undecided)"
+      ],
+      "reject_details": [
+        "BANK_SAFE.SetMinSum(uint256): patcher returned the source unchanged",
+        "BANK_SAFE.SetLogFile(address): patcher returned the source unchanged",
+        "BANK_SAFE.Initialized(): patcher returned the source unchanged",
+        "BANK_SAFE.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+      ],
+      "seconds": 24.50903010368347,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 10,
+      "on_trial": 3,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 4,
+        "vuln.access_control_modifier": 3,
+        "vuln.unguarded_initializer": 1,
+        "vuln.nonreentrant_guard": 1,
+        "gas.storage_to_memory_cache": 1
+      },
+      "on_trial_patterns": {
+        "vuln.access_control_modifier": 1,
+        "gas.short_circuit_ordering": 1,
+        "vuln.nonreentrant_guard": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x627fa62ccbb1c1b04ffaecd72a53e37fc0e17839.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "TokenBank",
+      "rounds": 7,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 23,
+      "findings_after": 23,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence: actor blind (undecided)",
+        "patcher no-op",
+        "equivalence: actor blind (undecided)",
+        "equivalence: exploit not closed",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "TokenBank.initTokenBank(): patcher returned the source unchanged",
+        "TokenBank.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "TokenBank.WitdrawTokenToHolder(address,address,uint256): patcher returned the source unchanged",
+        "TokenBank.WithdrawToHolder(address,uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversaria",
+        "Token.WithdrawToken(address,uint256,address): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
+        "Ownable.changeOwner(address): patcher returned the source unchanged",
+        "Ownable.confirmOwner(): patcher returned the source unchanged"
+      ],
+      "seconds": 41.333913803100586,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 10,
+      "on_trial": 4,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 5,
+        "vuln.unguarded_initializer": 1,
+        "vuln.access_control_modifier": 1,
+        "gas.storage_to_memory_cache": 1,
+        "vuln.nonreentrant_guard": 2
+      },
+      "on_trial_patterns": {
+        "vuln.access_control_modifier": 1,
+        "gas.short_circuit_ordering": 2,
+        "gas.storage_to_memory_cache": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x7541b76cb60f4c60af330c208b0623b7f54bf615.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "U_BANK",
+      "rounds": 3,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 23,
+      "findings_after": 23,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "U_BANK.Put(uint256): patcher returned the source unchanged",
+        "U_BANK.Collect(uint256): patcher returned the source unchanged",
+        "U_BANK <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 7.529646158218384,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 7,
+      "on_trial": 2,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 2,
+        "vuln.nonreentrant_guard": 1,
+        "vuln.explicit_overflow_check": 2,
+        "vuln.access_control_modifier": 1,
+        "gas.storage_to_memory_cache": 1
+      },
+      "on_trial_patterns": {
+        "vuln.nonreentrant_guard": 1,
+        "gas.immutable_or_constant": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x7a8721a9d64c74da899424c1b52acbf58ddc9782.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "PrivateDeposit",
+      "rounds": 4,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 19,
+      "findings_after": 19,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence: benign divergence",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "PrivateDeposit.setLog(address): patcher returned the source unchanged",
+        "PrivateDeposit.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None",
+        "PrivateDeposit.CashOut(uint256): patcher returned the source unchanged",
+        "PrivateDeposit <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 15.503832817077637,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 7,
+      "on_trial": 4,
+      "on_trial_floor": 2,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 2,
+        "vuln.nonreentrant_guard": 2,
+        "vuln.access_control_modifier": 1,
+        "gas.storage_to_memory_cache": 1,
+        "vuln.explicit_overflow_check": 1
+      },
+      "on_trial_patterns": {
+        "vuln.explicit_overflow_check": 2,
+        "gas.short_circuit_ordering": 1,
+        "gas.immutable_or_constant": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x7b368c4e805c3870b6c49a3f1f49f69af8662cf3.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "W_WALLET",
+      "rounds": 3,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 23,
+      "findings_after": 23,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "W_WALLET.Put(uint256): patcher returned the source unchanged",
+        "W_WALLET.Collect(uint256): patcher returned the source unchanged",
+        "W_WALLET <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 7.4416749477386475,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 7,
+      "on_trial": 3,
+      "on_trial_floor": 1,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 2,
+        "vuln.nonreentrant_guard": 1,
+        "vuln.explicit_overflow_check": 2,
+        "gas.storage_to_memory_cache": 1,
+        "vuln.cei_reorder": 1
+      },
+      "on_trial_patterns": {
+        "vuln.access_control_modifier": 1,
+        "vuln.nonreentrant_guard": 1,
+        "gas.immutable_or_constant": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x8c7777c45481dba411450c228cb692ac3d550344.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "ETH_VAULT",
+      "rounds": 3,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 19,
+      "findings_after": 19,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "ETH_VAULT.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "ETH_VAULT.CashOut(uint256): patcher returned the source unchanged",
+        "ETH_VAULT <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 15.649073123931885,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 6,
+      "on_trial": 4,
+      "on_trial_floor": 1,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 1,
+        "vuln.nonreentrant_guard": 2,
+        "vuln.access_control_modifier": 1,
+        "vuln.cei_reorder": 1,
+        "vuln.explicit_overflow_check": 1
+      },
+      "on_trial_patterns": {
+        "vuln.explicit_overflow_check": 1,
+        "gas.storage_to_memory_cache": 1,
+        "gas.short_circuit_ordering": 1,
+        "gas.immutable_or_constant": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x93c32845fae42c83a70e5f06214c8433665c2ab5.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "X_WALLET",
+      "rounds": 3,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 23,
+      "findings_after": 23,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "X_WALLET.Put(uint256): patcher returned the source unchanged",
+        "X_WALLET.Collect(uint256): patcher returned the source unchanged",
+        "X_WALLET <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 7.78550386428833,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 9,
+      "on_trial": 3,
+      "on_trial_floor": 1,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 2,
+        "vuln.nonreentrant_guard": 1,
+        "vuln.explicit_overflow_check": 2,
+        "vuln.access_control_modifier": 1,
+        "gas.storage_to_memory_cache": 1,
+        "vuln.cei_reorder": 1,
+        "vuln.replace_weak_randomness": 1
+      },
+      "on_trial_patterns": {
+        "vuln.replace_weak_randomness": 1,
+        "vuln.nonreentrant_guard": 1,
+        "gas.immutable_or_constant": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x941d225236464a25eb18076df7da6a91d0f95e9e.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "ETH_FUND",
+      "rounds": 3,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 20,
+      "findings_after": 20,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "ETH_FUND.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "ETH_FUND.CashOut(uint256): patcher returned the source unchanged",
+        "ETH_FUND <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 15.558603763580322,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 7,
+      "on_trial": 4,
+      "on_trial_floor": 1,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 1,
+        "vuln.nonreentrant_guard": 2,
+        "vuln.access_control_modifier": 1,
+        "gas.storage_to_memory_cache": 1,
+        "vuln.cei_reorder": 1,
+        "vuln.explicit_overflow_check": 1
+      },
+      "on_trial_patterns": {
+        "vuln.cei_reorder": 1,
+        "vuln.explicit_overflow_check": 1,
+        "gas.short_circuit_ordering": 1,
+        "gas.immutable_or_constant": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x96edbe868531bd23a6c05e9d0c424ea64fb1b78b.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "PENNY_BY_PENNY",
+      "rounds": 5,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 29,
+      "findings_after": 29,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "PENNY_BY_PENNY.SetMinSum(uint256): patcher returned the source unchanged",
+        "PENNY_BY_PENNY.SetLogFile(address): patcher returned the source unchanged",
+        "PENNY_BY_PENNY.Initialized(): patcher returned the source unchanged",
+        "PENNY_BY_PENNY.Put(uint256): patcher returned the source unchanged",
+        "PENNY_BY_PENNY.Collect(uint256): patcher returned the source unchanged"
+      ],
+      "seconds": 7.968863010406494,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 15,
+      "on_trial": 6,
+      "on_trial_floor": 1,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 4,
+        "vuln.explicit_overflow_check": 4,
+        "vuln.access_control_modifier": 3,
+        "vuln.unguarded_initializer": 1,
+        "vuln.nonreentrant_guard": 1,
+        "gas.storage_to_memory_cache": 1,
+        "vuln.cei_reorder": 1
+      },
+      "on_trial_patterns": {
+        "vuln.access_control_modifier": 1,
+        "gas.short_circuit_ordering": 1,
+        "vuln.explicit_overflow_check": 1,
+        "vuln.replace_weak_randomness": 2,
+        "vuln.nonreentrant_guard": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0xaae1f51cf3339f18b6d3f3bdc75a5facd744b0b8.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "DEP_BANK",
+      "rounds": 5,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 25,
+      "findings_after": 25,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "DEP_BANK.SetMinSum(uint256): patcher returned the source unchanged",
+        "DEP_BANK.SetLogFile(address): patcher returned the source unchanged",
+        "DEP_BANK.Initialized(): patcher returned the source unchanged",
+        "DEP_BANK.Deposit(): patcher returned the source unchanged",
+        "DEP_BANK.Collect(uint256): patcher returned the source unchanged"
+      ],
+      "seconds": 7.774534225463867,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 12,
+      "on_trial": 7,
+      "on_trial_floor": 1,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 2,
+        "vuln.explicit_overflow_check": 4,
+        "vuln.access_control_modifier": 3,
+        "vuln.nonreentrant_guard": 2,
+        "vuln.cei_reorder": 1
+      },
+      "on_trial_patterns": {
+        "vuln.access_control_modifier": 1,
+        "vuln.explicit_overflow_check": 1,
+        "gas.short_circuit_ordering": 3,
+        "vuln.unguarded_initializer": 1,
+        "gas.storage_to_memory_cache": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0xb5e1b1ee15c6fa0e48fce100125569d430f1bd12.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "Private_Bank",
+      "rounds": 3,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 19,
+      "findings_after": 19,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "Private_Bank.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "Private_Bank.CashOut(uint256): patcher returned the source unchanged",
+        "Private_Bank <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 15.79564094543457,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 5,
+      "on_trial": 5,
+      "on_trial_floor": 1,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 2,
+        "vuln.nonreentrant_guard": 1,
+        "gas.storage_to_memory_cache": 1,
+        "vuln.explicit_overflow_check": 1
+      },
+      "on_trial_patterns": {
+        "vuln.explicit_overflow_check": 1,
+        "vuln.access_control_modifier": 1,
+        "vuln.cei_reorder": 1,
+        "vuln.nonreentrant_guard": 1,
+        "gas.immutable_or_constant": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0xb93430ce38ac4a6bb47fb1fc085ea669353fd89e.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "PrivateBank",
+      "rounds": 3,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 18,
+      "findings_after": 18,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "PrivateBank.Deposit(): patcher returned the source unchanged",
+        "PrivateBank.CashOut(uint256): patcher returned the source unchanged",
+        "PrivateBank <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 7.5541441440582275,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 7,
+      "on_trial": 3,
+      "on_trial_floor": 2,
+      "blacklisted_patterns": {
+        "vuln.nonreentrant_guard": 2,
+        "vuln.explicit_overflow_check": 2,
+        "vuln.access_control_modifier": 1,
+        "gas.storage_to_memory_cache": 1,
+        "vuln.cei_reorder": 1
+      },
+      "on_trial_patterns": {
+        "gas.short_circuit_ordering": 2,
+        "gas.immutable_or_constant": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0xbaf51e761510c1a11bf48dd87c0307ac8a8c8a4f.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "ETH_VAULT",
+      "rounds": 3,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 19,
+      "findings_after": 19,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "ETH_VAULT.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "ETH_VAULT.CashOut(uint256): patcher returned the source unchanged",
+        "ETH_VAULT <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 15.60113000869751,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 7,
+      "on_trial": 3,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 2,
+        "vuln.nonreentrant_guard": 1,
+        "vuln.access_control_modifier": 1,
+        "gas.storage_to_memory_cache": 1,
+        "vuln.cei_reorder": 1,
+        "vuln.explicit_overflow_check": 1
+      },
+      "on_trial_patterns": {
+        "vuln.explicit_overflow_check": 1,
+        "vuln.nonreentrant_guard": 1,
+        "gas.immutable_or_constant": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0xbe4041d55db380c5ae9d4a9b9703f1ed4e7e3888.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "MONEY_BOX",
+      "rounds": 5,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 29,
+      "findings_after": 29,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "MONEY_BOX.SetMinSum(uint256): patcher returned the source unchanged",
+        "MONEY_BOX.SetLogFile(address): patcher returned the source unchanged",
+        "MONEY_BOX.Initialized(): patcher returned the source unchanged",
+        "MONEY_BOX.Put(uint256): patcher returned the source unchanged",
+        "MONEY_BOX.Collect(uint256): patcher returned the source unchanged"
+      ],
+      "seconds": 7.89415717124939,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 15,
+      "on_trial": 6,
+      "on_trial_floor": 2,
+      "blacklisted_patterns": {
+        "vuln.explicit_overflow_check": 4,
+        "vuln.access_control_modifier": 3,
+        "gas.short_circuit_ordering": 3,
+        "vuln.unguarded_initializer": 1,
+        "vuln.nonreentrant_guard": 2,
+        "vuln.cei_reorder": 1,
+        "vuln.replace_weak_randomness": 1
+      },
+      "on_trial_patterns": {
+        "gas.short_circuit_ordering": 2,
+        "vuln.access_control_modifier": 1,
+        "vuln.explicit_overflow_check": 1,
+        "vuln.replace_weak_randomness": 1,
+        "gas.storage_to_memory_cache": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0xcead721ef5b11f1a7b530171aab69b16c5e66b6e.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "WALLET",
+      "rounds": 3,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 3800,
+      "findings_before": 22,
+      "findings_after": 22,
+      "resolved": [],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "WALLET.Put(uint256): patcher returned the source unchanged",
+        "WALLET <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 15.125479936599731,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 6,
+      "on_trial": 6,
+      "on_trial_floor": 2,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 2,
+        "vuln.nonreentrant_guard": 1,
+        "vuln.explicit_overflow_check": 1,
+        "vuln.access_control_modifier": 1,
+        "gas.storage_to_memory_cache": 1
+      },
+      "on_trial_patterns": {
+        "vuln.replace_weak_randomness": 2,
+        "vuln.cei_reorder": 1,
+        "vuln.nonreentrant_guard": 1,
+        "vuln.explicit_overflow_check": 1,
+        "gas.immutable_or_constant": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0xf015c35649c82f5467c9c74b7f28ee67665aad68.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "MY_BANK",
+      "rounds": 3,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 3800,
+      "findings_before": 23,
+      "findings_after": 23,
+      "resolved": [],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "MY_BANK.Put(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "MY_BANK <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 23.356059789657593,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 4,
+      "on_trial": 3,
+      "on_trial_floor": 1,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 1,
+        "vuln.nonreentrant_guard": 2,
+        "gas.storage_to_memory_cache": 1
+      },
+      "on_trial_patterns": {
+        "vuln.access_control_modifier": 1,
+        "gas.short_circuit_ordering": 1,
+        "gas.immutable_or_constant": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/etherbank.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "EtherBank",
+      "rounds": 3,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 6,
+      "findings_after": 6,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence: benign divergence",
+        "equivalence: benign divergence"
+      ],
+      "reject_details": [
+        "EtherBank.getBalance(address): patcher returned the source unchanged",
+        "EtherBank.addToBalance(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None",
+        "EtherBank.withdrawBalance(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
+      ],
+      "seconds": 22.514387845993042,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 4,
+      "on_trial": 1,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 2,
+        "vuln.access_control_modifier": 1,
+        "vuln.nonreentrant_guard": 1
+      },
+      "on_trial_patterns": {
+        "gas.short_circuit_ordering": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/etherstore.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "EtherStore",
+      "rounds": 3,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 7,
+      "findings_after": 6,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "EtherStore.depositFunds(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "EtherStore <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 25.755347967147827,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 5,
+      "on_trial": 3,
+      "on_trial_floor": 2,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 2,
+        "vuln.access_control_modifier": 1,
+        "gas.storage_to_memory_cache": 1,
+        "vuln.explicit_overflow_check": 1
+      },
+      "on_trial_patterns": {
+        "vuln.explicit_overflow_check": 1,
+        "vuln.nonreentrant_guard": 1,
+        "gas.immutable_or_constant": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/modifier_reentrancy.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "ModifierEntrancy",
+      "rounds": 1,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 5,
+      "findings_after": 5,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "ModifierEntrancy.airDrop(): patcher returned the source unchanged"
+      ],
+      "seconds": 7.187458038330078,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 3,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 1,
+        "vuln.nonreentrant_guard": 1,
+        "vuln.explicit_overflow_check": 1
+      },
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/reentrance.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "Reentrance",
+      "rounds": 3,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 8,
+      "findings_after": 7,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "Reentrance.donate(address): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "Reentrance.balanceOf(address): patcher returned the source unchanged"
+      ],
+      "seconds": 28.44435977935791,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 5,
+      "on_trial": 4,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 1,
+        "vuln.access_control_modifier": 1,
+        "vuln.explicit_overflow_check": 2,
+        "vuln.nonreentrant_guard": 1
+      },
+      "on_trial_patterns": {
+        "vuln.explicit_overflow_check": 1,
+        "gas.short_circuit_ordering": 2,
+        "gas.storage_to_memory_cache": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/reentrancy_bonus.sol",
+      "label": "reentrancy",
+      "stage": "discovered",
+      "error": "slither could not parse this contract (SlitherUnavailable)",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "reject_details": [],
+      "seconds": 2.49773907661438,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": null,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/reentrancy_cross_function.sol",
+      "label": "reentrancy",
+      "stage": "discovered",
+      "error": "slither could not parse this contract (SlitherUnavailable)",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "reject_details": [],
+      "seconds": 2.3312880992889404,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": null,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/reentrancy_dao.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "ReentrancyDAO",
+      "rounds": 2,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 4,
+      "findings_after": 3,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)"
+      ],
+      "reject_details": [
+        "ReentrancyDAO.deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+      ],
+      "seconds": 24.561392784118652,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 5,
+      "on_trial": 2,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 2,
+        "vuln.nonreentrant_guard": 1,
+        "vuln.explicit_overflow_check": 1,
+        "vuln.access_control_modifier": 1
+      },
+      "on_trial_patterns": {
+        "vuln.access_control_modifier": 1,
+        "vuln.explicit_overflow_check": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/reentrancy_insecure.sol",
+      "label": "reentrancy",
+      "stage": "planned",
+      "error": "",
+      "contract": "Reentrancy_insecure",
+      "rounds": 1,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 5,
+      "findings_after": 5,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "equivalence: exploit not closed"
+      ],
+      "reject_details": [
+        "Reentrancy_insecure.withdrawBalance(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      ],
+      "seconds": 14.587879180908203,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 2,
+      "on_trial": 1,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 1,
+        "vuln.explicit_overflow_check": 1
+      },
+      "on_trial_patterns": {
+        "vuln.nonreentrant_guard": 1
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/reentrancy_simple.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "Reentrance",
+      "rounds": 3,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 5,
+      "findings_after": 4,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "Reentrance.getBalance(address): patcher returned the source unchanged",
+        "Reentrance.addToBalance(): patcher returned the source unchanged"
+      ],
+      "seconds": 14.441252946853638,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 5,
+      "on_trial": 2,
+      "on_trial_floor": 1,
+      "blacklisted_patterns": {
+        "gas.short_circuit_ordering": 3,
+        "vuln.explicit_overflow_check": 1,
+        "vuln.nonreentrant_guard": 1
+      },
+      "on_trial_patterns": {
+        "vuln.explicit_overflow_check": 2
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/simple_dao.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "SimpleDAO",
+      "rounds": 3,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 15418,
+      "findings_before": 4,
+      "findings_after": 3,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "SimpleDAO.donate(address): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "SimpleDAO.queryCredit(address): patcher returned the source unchanged"
+      ],
+      "seconds": 28.495465993881226,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 3,
+      "on_trial": 2,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {
+        "gas.storage_to_memory_cache": 1,
+        "vuln.nonreentrant_guard": 1,
+        "gas.short_circuit_ordering": 1
+      },
+      "on_trial_patterns": {
+        "gas.short_circuit_ordering": 2
+      }
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/spank_chain_payment.sol",
+      "label": "reentrancy",
+      "stage": "compiled",
+      "error": "RuntimeError: forge test produced no parseable output twice (exit 1): h_gas/SolSmithLedgerChannelGas.t.sol:21:36: | 21 | bytes internal constant CODE = hex\"6080604052600080553480156100145 ... 050019150506040518091039020905073__/var/folders/p_/mh8dt9c56b9_2gq0d_d ... | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "reject_details": [],
+      "seconds": 7.17189884185791,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": null,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    }
+  ],
+  "aborted_quota": false,
+  "run": {
+    "script": "run_ablation.py",
+    "finished_utc": "2026-09-25T07:20:59+00:00",
+    "git_commit": "1b95d88",
+    "pipeline_digest": "a45f3c9dceee279e",
+    "driver_digest": "6ae8c9c5c2908373",
+    "config": {
+      "llm": {
+        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+        "model": "gemini-flash-lite-latest",
+        "temperature": 0.0,
+        "max_tokens": 8192,
+        "reasoning_effort": "low",
+        "max_retries": 5
+      },
+      "neo4j": {
+        "uri": "bolt://localhost:7687",
+        "user": "neo4j"
+      },
+      "loop": {
+        "max_rounds": 6,
+        "stagnation_n": 2,
+        "oscillation_tau": 0.92,
+        "failure_blacklist_n": 3,
+        "failure_trial_every": 4,
+        "failure_key": "requires",
+        "alpha_gas": 0.5,
+        "beta_security": 0.5
+      },
+      "verify": {
+        "fuzz_seed": "0x2a"
+      }
+    },
+    "toolchain": {
+      "slither-analyzer": "0.11.6",
+      "crytic-compile": "0.4.2",
+      "halmos": "0.3.3",
+      "solc-select": "1.2.0",
+      "forge": "forge Version: 1.7.1-Homebrew"
+    },
+    "corpus": "corpus/smartbugs/reentrancy",
+    "arm": "full",
+    "patcher": "deterministic",
+    "jobs": 4,
+    "limit": 0,
+    "timeout": 1800.0,
+    "graph": true,
+    "passes": 2
+  }
+}

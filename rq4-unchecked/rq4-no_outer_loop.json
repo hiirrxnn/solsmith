@@ -32,14 +32,15 @@
     },
     "rejections": {
       "patcher no-op": 185,
-      "tests": 7
+      "measurement failed": 7
     },
     "errors": {
       "RuntimeError": 3,
       "slither could not parse this contract (SlitherUnavailable)": 1,
-      "TimeoutExpired": 2
+      "TimeoutExpired": 1,
+      "timeout": 1
     },
-    "wall_clock_s": 6289.866218328476,
+    "wall_clock_s": 4622.407368421555,
     "notes": [],
     "prompt_tokens": 0,
     "completion_tokens": 0,
@@ -52,7 +53,7 @@
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x07f7ecb66d788ab01dc93b9b71a88401de7d0f2e.sol",
       "label": "unchecked_low_level_calls",
       "stage": "compiled",
-      "error": "RuntimeError: forge snapshot wrote no file at <scratch>/project/.gas-snapshot: s\n[FAIL: deploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 4.04ms (0.00ns CPU time)\n\nRan 1 test suite in 51.29ms (4.04ms CPU time): 0 tests passed, 1 failed, 0 skipped (1 tot",
+      "error": "RuntimeError: forge snapshot wrote no file at <scratch>/project/.gas-snapshot: s\n[FAIL: deploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 1.84ms (0.00ns CPU time)\n\nRan 1 test suite in 48.57ms (1.84ms CPU time): 0 tests passed, 1 failed, 0 skipped (1 tot",
       "contract": "",
       "rounds": 0,
       "accepted": 0,
@@ -64,7 +65,8 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 36.62717390060425,
+      "reject_details": [],
+      "seconds": 8.009166240692139,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -93,15 +95,16 @@
       "findings_before": 5,
       "findings_after": 3,
       "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ"
       ],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 67.98339819908142,
+      "reject_details": [],
+      "seconds": 18.090888023376465,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
@@ -130,16 +133,17 @@
       "findings_before": 10,
       "findings_after": 7,
       "resolved": [
-        "unchecked-lowlevel",
         "missing-zero-check",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ"
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 86.72133111953735,
+      "reject_details": [],
+      "seconds": 24.075006008148193,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -168,8 +172,8 @@
       "findings_before": 9,
       "findings_after": 7,
       "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -179,7 +183,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 54.459810972213745,
+      "reject_details": [
+        "MultiplicatorX4.withdraw(): patcher returned the source unchanged",
+        "MultiplicatorX4.multiplicate(address): patcher returned the source unchanged"
+      ],
+      "seconds": 20.218410968780518,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -208,8 +216,8 @@
       "findings_before": 9,
       "findings_after": 7,
       "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -219,7 +227,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 50.49311399459839,
+      "reject_details": [
+        "WhaleGiveaway2.redeem(): patcher returned the source unchanged",
+        "WhaleGiveaway2.withdraw(): patcher returned the source unchanged"
+      ],
+      "seconds": 19.76815700531006,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -248,10 +260,10 @@
       "findings_before": 22,
       "findings_after": 19,
       "resolved": [
+        "unchecked-lowlevel",
         "missing-zero-check",
         "deprecated-standards",
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ",
@@ -265,7 +277,13 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 166.01565217971802,
+      "reject_details": [
+        "TokenBank.initTokenBank(): patcher returned the source unchanged",
+        "TokenBank.WitdrawTokenToHolder(address,address,uint256): patcher returned the source unchanged",
+        "Ownable.changeOwner(address): patcher returned the source unchanged",
+        "Ownable.confirmOwner(): patcher returned the source unchanged"
+      ],
+      "seconds": 60.292211055755615,
       "ablation": "no_outer_loop",
       "unsound": 2,
       "unchecked": 1,
@@ -312,7 +330,14 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 163.93915605545044,
+      "reject_details": [
+        "TokenBank.initTokenBank(): patcher returned the source unchanged",
+        "TokenBank.WitdrawTokenToHolder(address,address,uint256): patcher returned the source unchanged",
+        "TokenBank.Bal(): patcher returned the source unchanged",
+        "Ownable.changeOwner(address): patcher returned the source unchanged",
+        "Ownable.confirmOwner(): patcher returned the source unchanged"
+      ],
+      "seconds": 61.86726689338684,
       "ablation": "no_outer_loop",
       "unsound": 2,
       "unchecked": 1,
@@ -341,16 +366,17 @@
       "findings_before": 10,
       "findings_after": 7,
       "resolved": [
-        "unchecked-lowlevel",
         "missing-zero-check",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ"
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 62.85569477081299,
+      "reject_details": [],
+      "seconds": 25.506383180618286,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -388,7 +414,10 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 61.53806114196777,
+      "reject_details": [
+        "EBU <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 24.406374216079712,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
@@ -426,7 +455,8 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 63.69210696220398,
+      "reject_details": [],
+      "seconds": 25.580571174621582,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -462,7 +492,8 @@
       ],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 48.25507211685181,
+      "reject_details": [],
+      "seconds": 19.90992522239685,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
@@ -502,7 +533,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 51.65200996398926,
+      "reject_details": [
+        "MultiplicatorX3.withdraw(): patcher returned the source unchanged",
+        "MultiplicatorX3.multiplicate(address): patcher returned the source unchanged"
+      ],
+      "seconds": 20.930362939834595,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -531,8 +566,8 @@
       "findings_before": 10,
       "findings_after": 8,
       "resolved": [
-        "unchecked-lowlevel",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -542,7 +577,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 48.85587000846863,
+      "reject_details": [
+        "SimpleWallet.withdrawAll(): patcher returned the source unchanged",
+        "SimpleWallet.withdraw(uint256): patcher returned the source unchanged"
+      ],
+      "seconds": 19.97781205177307,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -591,22 +630,44 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "tests",
+        "measurement failed",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "tests",
+        "measurement failed",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "tests",
+        "measurement failed",
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 421.4237720966339,
+      "reject_details": [
+        "daoPOLSKAtokens.setSupply(uint256): patcher returned the source unchanged",
+        "daoPOLSKAtokens.setotherchainstotalsupply(uint256): patcher returned the source unchanged",
+        "daoPOLSKAtokens.approveAndCall(address,uint256,bytes): patcher returned the source unchanged",
+        "daoPOLSKAtokens.transfer(address,uint256): patcher returned the source unchanged",
+        "daoPOLSKAtokens.transferFrom(address,address,uint256): patcher returned the source unchanged",
+        "daoPOLSKAtokens.balanceOf(address): patcher returned the source unchanged",
+        "daoPOLSKAtokens.approve(address,uint256): measurement failed on the patch: forge test produced no parseable output twice (exit 1): adows a builtin symbol. funct",
+        "daoPOLSKAtokens.allowance(address,address): patcher returned the source unchanged",
+        "daoPOLSKAtokens.setTokenInformation(string,string): patcher returned the source unchanged",
+        "daoPOLSKAtokens.setChainsAddresses(address,int256): patcher returned the source unchanged",
+        "daoPOLSKAtokens.DAOPolskaTokenICOregulations(): patcher returned the source unchanged",
+        "daoPOLSKAtokens.sendTokenAw(address,address,uint256): patcher returned the source unchanged",
+        "daoPOLSKAtokens.setBonusCreationRate(uint256): patcher returned the source unchanged",
+        "daoPOLSKAtokens.PartialFundsTransfer(uint256): measurement failed on the patch: forge test produced no parseable output twice (exit 1): -----^ Error: Member \"se",
+        "daoPOLSKAtokens.turnrefund(): patcher returned the source unchanged",
+        "daoPOLSKAtokens.fundingState(): patcher returned the source unchanged",
+        "daoPOLSKAtokens.turnmigrate(): patcher returned the source unchanged",
+        "daoPOLSKAtokens.finalize(): measurement failed on the patch: forge test produced no parseable output twice (exit 1): onAgent, _value); ^------------------------",
+        "daoPOLSKAtokens.preICOregulations(): patcher returned the source unchanged",
+        "daoPOLSKAtokens <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 156.87723207473755,
       "ablation": "no_outer_loop",
       "unsound": 3,
       "unchecked": 3,
@@ -635,8 +696,8 @@
       "findings_before": 10,
       "findings_after": 8,
       "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -646,7 +707,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 49.773492097854614,
+      "reject_details": [
+        "HomeyJar.GetHoneyFromJar(): patcher returned the source unchanged",
+        "HomeyJar.withdraw(): patcher returned the source unchanged"
+      ],
+      "seconds": 21.10093593597412,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -692,7 +757,13 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 143.2375729084015,
+      "reject_details": [
+        "TokenBank.initTokenBank(): patcher returned the source unchanged",
+        "TokenBank.WitdrawTokenToHolder(address,address,uint256): patcher returned the source unchanged",
+        "Ownable.changeOwner(address): patcher returned the source unchanged",
+        "Ownable.confirmOwner(): patcher returned the source unchanged"
+      ],
+      "seconds": 58.59962010383606,
       "ablation": "no_outer_loop",
       "unsound": 2,
       "unchecked": 1,
@@ -721,8 +792,8 @@
       "findings_before": 9,
       "findings_after": 7,
       "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -732,7 +803,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 71.45739603042603,
+      "reject_details": [
+        "WhaleGiveaway1.redeem(): patcher returned the source unchanged",
+        "WhaleGiveaway1.withdraw(): patcher returned the source unchanged"
+      ],
+      "seconds": 20.40335512161255,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -740,38 +815,6 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0x7d09edb07d23acb532a82be3da5c17d9d85806b4.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "compiled",
-      "error": "RuntimeError: forge snapshot wrote no file at <scratch>/project/.gas-snapshot: s\n[FAIL: deploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 5.05ms (0.00ns CPU time)\n\nRan 1 test suite in 47.48ms (5.05ms CPU time): 0 tests passed, 1 failed, 0 skipped (1 tot",
-      "contract": "",
-      "rounds": 0,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 0,
-      "findings_after": 0,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [],
-      "seconds": 21.063953161239624,
-      "ablation": "no_outer_loop",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": null,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -804,7 +847,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 75.22691917419434,
+      "reject_details": [
+        "WhaleGiveaway1.GetFreebie(): patcher returned the source unchanged",
+        "WhaleGiveaway1.withdraw(): patcher returned the source unchanged"
+      ],
+      "seconds": 20.668133020401,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -812,6 +859,39 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0x7d09edb07d23acb532a82be3da5c17d9d85806b4.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "compiled",
+      "error": "RuntimeError: forge snapshot wrote no file at <scratch>/project/.gas-snapshot: s\n[FAIL: deploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 2.06ms (0.00ns CPU time)\n\nRan 1 test suite in 27.48ms (2.06ms CPU time): 0 tests passed, 1 failed, 0 skipped (1 tot",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "reject_details": [],
+      "seconds": 8.460968017578125,
+      "ablation": "no_outer_loop",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": null,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -844,7 +924,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 60.546801805496216,
+      "reject_details": [
+        "Pie.GetPie(): patcher returned the source unchanged",
+        "Pie.withdraw(): patcher returned the source unchanged"
+      ],
+      "seconds": 21.022873163223267,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -876,7 +960,8 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 9.513368129730225,
+      "reject_details": [],
+      "seconds": 3.883924961090088,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -905,8 +990,8 @@
       "findings_before": 23,
       "findings_after": 21,
       "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -914,10 +999,15 @@
       "exploits_closed": 1,
       "reject_reasons": [
         "patcher no-op",
-        "tests",
+        "measurement failed",
         "patcher no-op"
       ],
-      "seconds": 75.4248468875885,
+      "reject_details": [
+        "Owned.changeOwner(address): patcher returned the source unchanged",
+        "Owned.acceptOwnership(): measurement failed on the patch: forge test produced no parseable output twice (exit 1): events without \"emit\" prefix is deprecated. sr",
+        "Owned <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 29.132964849472046,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -946,9 +1036,9 @@
       "findings_before": 22,
       "findings_after": 19,
       "resolved": [
-        "missing-zero-check",
         "unchecked-lowlevel",
-        "arbitrary-send-eth"
+        "arbitrary-send-eth",
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ",
@@ -962,9 +1052,18 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "tests"
+        "measurement failed"
       ],
-      "seconds": 118.79567623138428,
+      "reject_details": [
+        "Marriage.numberOfMajorEvents(): patcher returned the source unchanged",
+        "Marriage.numberOfMessages(): patcher returned the source unchanged",
+        "Marriage.createMarriage(string,string,string,string): patcher returned the source unchanged",
+        "Marriage.setStatus(string,string): patcher returned the source unchanged",
+        "Marriage.setMajorEvent(string,string,string): patcher returned the source unchanged",
+        "Owned.changeOwner(address): patcher returned the source unchanged",
+        "Owned.acceptOwnership(): measurement failed on the patch: forge test produced no parseable output twice (exit 1): ner.transfer(this.balance); ^----------^ Warni"
+      ],
+      "seconds": 48.74630808830261,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -995,8 +1094,8 @@
       "resolved": [
         "unchecked-lowlevel",
         "missing-zero-check",
-        "deprecated-standards",
-        "missing-zero-check"
+        "missing-zero-check",
+        "deprecated-standards"
       ],
       "tiers": [
         "T2_FUZZ",
@@ -1011,7 +1110,14 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 171.2824890613556,
+      "reject_details": [
+        "TokenBank.initTokenBank(): patcher returned the source unchanged",
+        "TokenBank.WitdrawTokenToHolder(address,address,uint256): patcher returned the source unchanged",
+        "TokenBank.Bal(): patcher returned the source unchanged",
+        "Ownable.changeOwner(address): patcher returned the source unchanged",
+        "Ownable.confirmOwner(): patcher returned the source unchanged"
+      ],
+      "seconds": 66.84291005134583,
       "ablation": "no_outer_loop",
       "unsound": 2,
       "unchecked": 1,
@@ -1071,7 +1177,7 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "tests",
+        "measurement failed",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
@@ -1108,10 +1214,105 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 495.0098979473114,
+      "reject_details": [
+        "PandaCore.init(): patcher returned the source unchanged",
+        "PandaCore.setNewAddress(address): patcher returned the source unchanged",
+        "PandaCore.getPanda(uint256): patcher returned the source unchanged",
+        "PandaCore.unpause(): patcher returned the source unchanged",
+        "PandaMinting.createWizzPanda(uint256[2],uint256,address): patcher returned the source unchanged",
+        "PandaMinting.createPanda(uint256[2],uint256,uint256): patcher returned the source unchanged",
+        "PandaMinting.createGen0Auction(uint256): patcher returned the source unchanged",
+        "PandaMinting._computeNextGen0Price(): patcher returned the source unchanged",
+        "PandaAuction.setSaleAuctionAddress(address): patcher returned the source unchanged",
+        "PandaAuction.setSaleAuctionERC20Address(address): patcher returned the source unchanged",
+        "PandaAuction.setSiringAuctionAddress(address): patcher returned the source unchanged",
+        "PandaAuction.createSaleAuction(uint256,uint256,uint256,uint256): patcher returned the source unchanged",
+        "PandaAuction.createSaleAuctionERC20(uint256,address,uint256,uint256,uint256): patcher returned the source unchanged",
+        "PandaAuction.switchSaleAuctionERC20For(address,uint256): patcher returned the source unchanged",
+        "PandaAuction.createSiringAuction(uint256,uint256,uint256,uint256): patcher returned the source unchanged",
+        "PandaAuction.bidOnSiringAuction(uint256,uint256): patcher returned the source unchanged",
+        "PandaAuction.withdrawAuctionBalances(): patcher returned the source unchanged",
+        "PandaAuction.withdrawERC20Balance(address,address): patcher returned the source unchanged",
+        "PandaBreeding.setGeneScienceAddress(address): patcher returned the source unchanged",
+        "PandaBreeding._isReadyToBreed(PandaBase.Panda): patcher returned the source unchanged",
+        "PandaBreeding._isSiringPermitted(uint256,uint256): measurement failed on the patch: forge test produced no parseable output twice (exit 1): tead. function Panda",
+        "PandaBreeding.approveSiring(address,uint256): patcher returned the source unchanged",
+        "PandaBreeding.setAutoBirthFee(uint256): patcher returned the source unchanged",
+        "PandaBreeding._isReadyToGiveBirth(PandaBase.Panda): patcher returned the source unchanged",
+        "PandaBreeding.isReadyToBreed(uint256): patcher returned the source unchanged",
+        "PandaBreeding.isPregnant(uint256): patcher returned the source unchanged",
+        "PandaBreeding._isValidMatingPair(PandaBase.Panda,uint256,PandaBase.Panda,uint256): patcher returned the source unchanged",
+        "PandaBreeding._canBreedWithViaAuction(uint256,uint256): patcher returned the source unchanged",
+        "PandaBreeding.canBreedWith(uint256,uint256): patcher returned the source unchanged",
+        "PandaBreeding._exchangeMatronSireId(uint256,uint256): patcher returned the source unchanged",
+        "PandaBreeding._breedWith(uint256,uint256,address): patcher returned the source unchanged",
+        "PandaBreeding.breedWithAuto(uint256,uint256): patcher returned the source unchanged",
+        "PandaOwnership.supportsInterface(bytes4): patcher returned the source unchanged",
+        "PandaOwnership._owns(address,uint256): patcher returned the source unchanged",
+        "PandaOwnership._approvedFor(address,uint256): patcher returned the source unchanged",
+        "PandaOwnership._approve(uint256,address): patcher returned the source unchanged",
+        "PandaOwnership.balanceOf(address): patcher returned the source unchanged",
+        "PandaOwnership.transfer(address,uint256): patcher returned the source unchanged",
+        "PandaOwnership.approve(address,uint256): patcher returned the source unchanged",
+        "PandaOwnership.transferFrom(address,address,uint256): patcher returned the source unchanged",
+        "PandaOwnership.totalSupply(): patcher returned the source unchanged",
+        "PandaOwnership.ownerOf(uint256): patcher returned the source unchanged",
+        "PandaOwnership.tokensOfOwner(address): patcher returned the source unchanged",
+        "PandaOwnership._toString(bytes32[4],uint256): patcher returned the source unchanged",
+        "PandaBase.getWizzPandaQuotaOf(uint256): patcher returned the source unchanged",
+        "PandaBase.getWizzPandaCountOf(uint256): patcher returned the source unchanged",
+        "PandaBase.setTotalWizzPandaOf(uint256,uint256): patcher returned the source unchanged",
+        "PandaBase.getWizzTypeOf(uint256): patcher returned the source unchanged",
+        "PandaBase._transfer(address,address,uint256): patcher returned the source unchanged",
+        "PandaBase._createPanda(uint256,uint256,uint256,uint256[2],address): patcher returned the source unchanged",
+        "PandaBase.setSecondsPerBlock(uint256): patcher returned the source unchanged",
+        "PandaAccessControl.setCEO(address): patcher returned the source unchanged",
+        "PandaAccessControl.setCFO(address): patcher returned the source unchanged",
+        "PandaAccessControl.setCOO(address): patcher returned the source unchanged",
+        "PandaAccessControl.pause(): patcher returned the source unchanged",
+        "PandaCore <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 188.2801489830017,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 4,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0xa1fceeff3acc57d257b917e30c4df661401d6431.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "AirDropContract",
+      "rounds": 1,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 2000,
+      "findings_before": 7,
+      "findings_after": 6,
+      "resolved": [
+        "unchecked-lowlevel"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [],
+      "reject_details": [],
+      "seconds": 25.255158185958862,
+      "ablation": "no_outer_loop",
+      "unsound": 0,
+      "unchecked": 0,
       "notes": [],
       "prompt_tokens": 0,
       "completion_tokens": 0,
@@ -1150,7 +1351,12 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 100.03841996192932,
+      "reject_details": [
+        "Delta.change_token_price(uint256): patcher returned the source unchanged",
+        "Delta.change_active(uint256): patcher returned the source unchanged",
+        "Delta <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 39.65529990196228,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 1,
@@ -1158,74 +1364,6 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0xa1fceeff3acc57d257b917e30c4df661401d6431.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "AirDropContract",
-      "rounds": 1,
-      "accepted": 1,
-      "runtime_delta": 0,
-      "deploy_delta": 2000,
-      "findings_before": 7,
-      "findings_after": 6,
-      "resolved": [
-        "unchecked-lowlevel"
-      ],
-      "tiers": [
-        "T2_FUZZ"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [],
-      "seconds": 62.89890384674072,
-      "ablation": "no_outer_loop",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0x52d2e0f9b01101a59b38a3d05c80b7618aeed984.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "compiled",
-      "error": "TimeoutExpired: Command '['/usr/local/bin/forge', 'test', '--json', '--no-match-path', 'test/solsmith/*', '--fuzz-seed', '0x2a', '--threads', '1']' timed out after 600 seconds",
-      "contract": "",
-      "rounds": 0,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 0,
-      "findings_after": 0,
-      "resolved": [],
-      "tiers": [],
-      "exploits_closed": 0,
-      "reject_reasons": [],
-      "seconds": 616.0943350791931,
-      "ablation": "no_outer_loop",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": null,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -1247,18 +1385,66 @@
       "findings_before": 9,
       "findings_after": 6,
       "resolved": [
-        "unchecked-lowlevel",
         "missing-zero-check",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ"
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 68.79672074317932,
+      "reject_details": [],
+      "seconds": 27.88654589653015,
       "ablation": "no_outer_loop",
       "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0xb11b2fed6c9354f7aa2f658d3b4d7b31d8a13b77.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "DepositProxy",
+      "rounds": 5,
+      "accepted": 2,
+      "runtime_delta": 0,
+      "deploy_delta": 49050,
+      "findings_before": 15,
+      "findings_after": 13,
+      "resolved": [
+        "unchecked-lowlevel",
+        "missing-zero-check"
+      ],
+      "tiers": [
+        "T2_FUZZ",
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "DepositProxy.Vault(): patcher returned the source unchanged",
+        "DepositProxy.withdraw(uint256): patcher returned the source unchanged",
+        "Proxy.transferOwner(address): patcher returned the source unchanged"
+      ],
+      "seconds": 40.50853896141052,
+      "ablation": "no_outer_loop",
+      "unsound": 1,
       "unchecked": 0,
       "notes": [],
       "prompt_tokens": 0,
@@ -1296,51 +1482,13 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 51.13210701942444,
+      "reject_details": [
+        "SimpleWallet.withdrawAll(): patcher returned the source unchanged",
+        "SimpleWallet.withdraw(uint256): patcher returned the source unchanged"
+      ],
+      "seconds": 21.032557010650635,
       "ablation": "no_outer_loop",
       "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0xb11b2fed6c9354f7aa2f658d3b4d7b31d8a13b77.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "DepositProxy",
-      "rounds": 5,
-      "accepted": 2,
-      "runtime_delta": 0,
-      "deploy_delta": 49050,
-      "findings_before": 15,
-      "findings_after": 13,
-      "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
-      ],
-      "tiers": [
-        "T2_FUZZ",
-        "T2_FUZZ"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "seconds": 101.44466400146484,
-      "ablation": "no_outer_loop",
-      "unsound": 1,
       "unchecked": 0,
       "notes": [],
       "prompt_tokens": 0,
@@ -1375,12 +1523,18 @@
       ],
       "exploits_closed": 0,
       "reject_reasons": [
-        "tests",
+        "measurement failed",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 110.69966721534729,
+      "reject_details": [
+        "Splitter.withdraw(): measurement failed on the patch: forge test produced no parseable output twice (exit 1): ----^ Error: Member \"transfer\" not found or not vi",
+        "Splitter.getPuppetCount(): patcher returned the source unchanged",
+        "Splitter.newPuppet(): patcher returned the source unchanged",
+        "Splitter <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 46.6986517906189,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 1,
@@ -1409,55 +1563,16 @@
       "findings_before": 6,
       "findings_after": 4,
       "resolved": [
-        "unchecked-lowlevel",
-        "reentrancy-eth"
+        "reentrancy-eth",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ"
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 49.82278513908386,
-      "ablation": "no_outer_loop",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0xd2018bfaa266a9ec0a1a84b061640faa009def76.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "Pie",
-      "rounds": 3,
-      "accepted": 1,
-      "runtime_delta": 0,
-      "deploy_delta": 2000,
-      "findings_before": 10,
-      "findings_after": 8,
-      "resolved": [
-        "unchecked-lowlevel",
-        "missing-zero-check"
-      ],
-      "tiers": [
-        "T2_FUZZ"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "seconds": 50.361223220825195,
+      "reject_details": [],
+      "seconds": 20.96983027458191,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -1499,7 +1614,12 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 100.87364101409912,
+      "reject_details": [
+        "VaultProxy.Vault(): patcher returned the source unchanged",
+        "VaultProxy.withdraw(uint256): patcher returned the source unchanged",
+        "Proxy.transferOwner(address): patcher returned the source unchanged"
+      ],
+      "seconds": 44.40698003768921,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
@@ -1528,8 +1648,8 @@
       "findings_before": 15,
       "findings_after": 13,
       "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ",
@@ -1541,7 +1661,12 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 99.99828696250916,
+      "reject_details": [
+        "VaultProxy.Vault(): patcher returned the source unchanged",
+        "VaultProxy.withdraw(uint256): patcher returned the source unchanged",
+        "Proxy.transferOwner(address): patcher returned the source unchanged"
+      ],
+      "seconds": 46.453490018844604,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
@@ -1558,19 +1683,18 @@
       "on_trial_patterns": {}
     },
     {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0xd5967fed03e85d1cce44cab284695b41bc675b5c.sol",
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0xd2018bfaa266a9ec0a1a84b061640faa009def76.sol",
       "label": "unchecked_low_level_calls",
       "stage": "verified",
       "error": "",
-      "contract": "demo",
-      "rounds": 1,
+      "contract": "Pie",
+      "rounds": 3,
       "accepted": 1,
       "runtime_delta": 0,
       "deploy_delta": 2000,
       "findings_before": 10,
-      "findings_after": 7,
+      "findings_after": 8,
       "resolved": [
-        "missing-zero-check",
         "missing-zero-check",
         "unchecked-lowlevel"
       ],
@@ -1578,8 +1702,15 @@
         "T2_FUZZ"
       ],
       "exploits_closed": 1,
-      "reject_reasons": [],
-      "seconds": 65.55371904373169,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "Pie.Get(): patcher returned the source unchanged",
+        "Pie.withdraw(): patcher returned the source unchanged"
+      ],
+      "seconds": 23.4233238697052,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -1634,7 +1765,21 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 203.0206868648529,
+      "reject_details": [
+        "DrainMe.getLength(): patcher returned the source unchanged",
+        "DrainMe.setSecret(uint256): patcher returned the source unchanged",
+        "DrainMe.getPlayerCount(): patcher returned the source unchanged",
+        "DrainMe.getPrize(): patcher returned the source unchanged",
+        "DrainMe.manipulateSecret(): patcher returned the source unchanged",
+        "DrainMe.unlockSecret(): patcher returned the source unchanged",
+        "DrainMe.setSeed(uint256,uint256): patcher returned the source unchanged",
+        "DrainMe.addSeed(uint256): patcher returned the source unchanged",
+        "DrainMe.guessSeed(uint256): patcher returned the source unchanged",
+        "DrainMe.checkSecret(): patcher returned the source unchanged",
+        "DrainMe.claimPrize(): patcher returned the source unchanged",
+        "DrainMe <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 92.07995533943176,
       "ablation": "no_outer_loop",
       "unsound": 2,
       "unchecked": 3,
@@ -1674,7 +1819,50 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 50.59289503097534,
+      "reject_details": [
+        "FreeEth.GetFreebie(): patcher returned the source unchanged",
+        "FreeEth.withdraw(): patcher returned the source unchanged"
+      ],
+      "seconds": 23.919590950012207,
+      "ablation": "no_outer_loop",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0xd5967fed03e85d1cce44cab284695b41bc675b5c.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "demo",
+      "rounds": 1,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 2000,
+      "findings_before": 10,
+      "findings_after": 7,
+      "resolved": [
+        "missing-zero-check",
+        "missing-zero-check",
+        "unchecked-lowlevel"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [],
+      "reject_details": [],
+      "seconds": 30.549931049346924,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -1703,8 +1891,8 @@
       "findings_before": 10,
       "findings_after": 8,
       "resolved": [
-        "unchecked-lowlevel",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -1714,7 +1902,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 50.883134841918945,
+      "reject_details": [
+        "Honey.GetFreebie(): patcher returned the source unchanged",
+        "Honey.withdraw(): patcher returned the source unchanged"
+      ],
+      "seconds": 24.498913764953613,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -1754,7 +1946,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 49.6247398853302,
+      "reject_details": [
+        "Freebie.GetFreebie(): patcher returned the source unchanged",
+        "Freebie.withdraw(): patcher returned the source unchanged"
+      ],
+      "seconds": 24.17484188079834,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -1784,18 +1980,71 @@
       "findings_after": 8,
       "resolved": [
         "missing-zero-check",
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ"
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 65.30369997024536,
+      "reject_details": [],
+      "seconds": 31.33523392677307,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0xec329ffc97d75fe03428ae155fc7793431487f63.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "TokenSender",
+      "rounds": 8,
+      "accepted": 3,
+      "runtime_delta": 0,
+      "deploy_delta": 5407,
+      "findings_before": 24,
+      "findings_after": 23,
+      "resolved": [
+        "unchecked-lowlevel",
+        "missing-zero-check"
+      ],
+      "tiers": [
+        "T2_FUZZ",
+        "T2_FUZZ",
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "TokenSender.hasTerminated(): patcher returned the source unchanged",
+        "TokenSender.nTransfers(): patcher returned the source unchanged",
+        "TokenSender.gas(): patcher returned the source unchanged",
+        "Owned.changeOwner(address): patcher returned the source unchanged",
+        "TokenSender <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 68.63608479499817,
+      "ablation": "no_outer_loop",
+      "unsound": 1,
+      "unchecked": 2,
       "notes": [],
       "prompt_tokens": 0,
       "completion_tokens": 0,
@@ -1828,7 +2077,8 @@
       ],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 50.01795721054077,
+      "reject_details": [],
+      "seconds": 24.85792374610901,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
@@ -1868,95 +2118,13 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 48.58891010284424,
+      "reject_details": [
+        "WhaleGiveaway2.GetFreebie(): patcher returned the source unchanged",
+        "WhaleGiveaway2.withdraw(): patcher returned the source unchanged"
+      ],
+      "seconds": 26.827411890029907,
       "ablation": "no_outer_loop",
       "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0xec329ffc97d75fe03428ae155fc7793431487f63.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "TokenSender",
-      "rounds": 8,
-      "accepted": 3,
-      "runtime_delta": 0,
-      "deploy_delta": 5407,
-      "findings_before": 24,
-      "findings_after": 23,
-      "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
-      ],
-      "tiers": [
-        "T2_FUZZ",
-        "T2_FUZZ",
-        "T2_FUZZ"
-      ],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "seconds": 141.15978598594666,
-      "ablation": "no_outer_loop",
-      "unsound": 1,
-      "unchecked": 2,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/king_of_the_ether_throne.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "KingOfTheEtherThrone",
-      "rounds": 4,
-      "accepted": 2,
-      "runtime_delta": 0,
-      "deploy_delta": null,
-      "findings_before": 25,
-      "findings_after": 23,
-      "resolved": [
-        "unchecked-send",
-        "unchecked-send"
-      ],
-      "tiers": [
-        "T2_FUZZ",
-        "T2_FUZZ"
-      ],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "seconds": 106.3497838973999,
-      "ablation": "no_outer_loop",
-      "unsound": 2,
       "unchecked": 0,
       "notes": [],
       "prompt_tokens": 0,
@@ -2003,7 +2171,20 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 119.75320386886597,
+      "reject_details": [
+        "Lotto.getBlocksPerRound(): patcher returned the source unchanged",
+        "Lotto.getTicketPrice(): patcher returned the source unchanged",
+        "Lotto.getRoundIndex(): patcher returned the source unchanged",
+        "Lotto.getIsCashed(uint256,uint256): patcher returned the source unchanged",
+        "Lotto.getDecisionBlockNumber(uint256,uint256): patcher returned the source unchanged",
+        "Lotto.getSubpotsCount(uint256): patcher returned the source unchanged",
+        "Lotto.getSubpot(uint256): patcher returned the source unchanged",
+        "Lotto.getHashOfBlock(uint256): patcher returned the source unchanged",
+        "Lotto.getBuyers(uint256,address): patcher returned the source unchanged",
+        "Lotto.getTicketsCountByBuyer(uint256,address): patcher returned the source unchanged",
+        "Lotto.getPot(uint256): patcher returned the source unchanged"
+      ],
+      "seconds": 73.85031914710999,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 1,
@@ -2020,46 +2201,10 @@
       "on_trial_patterns": {}
     },
     {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/mishandled.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "SendBack",
-      "rounds": 1,
-      "accepted": 1,
-      "runtime_delta": 0,
-      "deploy_delta": 3000,
-      "findings_before": 3,
-      "findings_after": 2,
-      "resolved": [
-        "unchecked-send"
-      ],
-      "tiers": [
-        "T2_FUZZ"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [],
-      "seconds": 54.22724914550781,
-      "ablation": "no_outer_loop",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/unchecked_return_value.sol",
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0x52d2e0f9b01101a59b38a3d05c80b7618aeed984.sol",
       "label": "unchecked_low_level_calls",
       "stage": "compiled",
-      "error": "RuntimeError: solc failed for ReturnValue: res different compiler version (current compiler is 0.4.26+commit.4563c3fc.Darwin.appleclang - note that nightly builds are considered to be strictly less than the released version\npragma solidity 0.4.25;\n^---------------------^\n<scratch>/ReturnValue.sol:17",
+      "error": "TimeoutExpired: Command '['/usr/local/bin/forge', 'test', '--json', '--no-match-path', 'test/solsmith/*', '--fuzz-seed', '0x2a', '--threads', '1']' timed out after 600 seconds",
       "contract": "",
       "rounds": 0,
       "accepted": 0,
@@ -2071,7 +2216,8 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 9.074957132339478,
+      "reject_details": [],
+      "seconds": 606.6748631000519,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -2079,6 +2225,51 @@
       "prompt_tokens": 0,
       "completion_tokens": 0,
       "usd_cost": null,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/king_of_the_ether_throne.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "KingOfTheEtherThrone",
+      "rounds": 4,
+      "accepted": 2,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 25,
+      "findings_after": 23,
+      "resolved": [
+        "unchecked-send",
+        "unchecked-send"
+      ],
+      "tiers": [
+        "T2_FUZZ",
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "KingOfTheEtherThrone.numberOfMonarchs(): patcher returned the source unchanged",
+        "KingOfTheEtherThrone.transferOwnership(address): patcher returned the source unchanged"
+      ],
+      "seconds": 67.84615898132324,
+      "ablation": "no_outer_loop",
+      "unsound": 2,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -2111,7 +2302,10 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 86.32707619667053,
+      "reject_details": [
+        "Lotto <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 56.9469838142395,
       "ablation": "no_outer_loop",
       "unsound": 2,
       "unchecked": 0,
@@ -2140,10 +2334,10 @@
       "findings_before": 34,
       "findings_after": 30,
       "resolved": [
+        "arbitrary-send-eth",
         "reentrancy-benign",
         "unchecked-lowlevel",
-        "reentrancy-eth",
-        "arbitrary-send-eth"
+        "reentrancy-eth"
       ],
       "tiers": [
         "T2_FUZZ",
@@ -2171,7 +2365,21 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 483.12079310417175,
+      "reject_details": [
+        "FiftyFlip.setBotAddress(address): patcher returned the source unchanged",
+        "FiftyFlip.setSecretSigner(address): patcher returned the source unchanged",
+        "FiftyFlip.refund(uint256): patcher returned the source unchanged",
+        "FiftyFlip.getBetInfo(uint256): patcher returned the source unchanged",
+        "FiftyFlip.getContractBalance(): patcher returned the source unchanged",
+        "FiftyFlip.kill(): patcher returned the source unchanged",
+        "FiftyFlip.payout(address,uint256,uint256,bool,uint256): patcher returned the source unchanged",
+        "FiftyFlip.loseWager(address,uint256,uint256,bool,uint256): patcher returned the source unchanged",
+        "FiftyFlip.clearStorage(uint256[]): patcher returned the source unchanged",
+        "FiftyFlip.clearProcessedBet(uint256): patcher returned the source unchanged",
+        "FiftyFlip.transferAnyERC20Token(address,address,uint256): patcher returned the source unchanged",
+        "FiftyFlip <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 305.9487359523773,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 8,
@@ -2188,10 +2396,10 @@
       "on_trial_patterns": {}
     },
     {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0xf2570186500a46986f3139f65afedc2afe4f445d.sol",
+      "path": "corpus/smartbugs/unchecked_low_level_calls/unchecked_return_value.sol",
       "label": "unchecked_low_level_calls",
       "stage": "compiled",
-      "error": "TimeoutExpired: Command '['/usr/local/bin/forge', 'test', '--json', '--no-match-path', 'test/solsmith/*', '--fuzz-seed', '0x2a', '--threads', '1']' timed out after 600 seconds",
+      "error": "RuntimeError: solc failed for ReturnValue: res different compiler version (current compiler is 0.4.26+commit.4563c3fc.Darwin.appleclang - note that nightly builds are considered to be strictly less than the released version\npragma solidity 0.4.25;\n^---------------------^\n<scratch>/ReturnValue.sol:17",
       "contract": "",
       "rounds": 0,
       "accepted": 0,
@@ -2203,7 +2411,78 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 618.2622349262238,
+      "reject_details": [],
+      "seconds": 7.100650072097778,
+      "ablation": "no_outer_loop",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": null,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/mishandled.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "SendBack",
+      "rounds": 1,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 3000,
+      "findings_before": 3,
+      "findings_after": 2,
+      "resolved": [
+        "unchecked-send"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [],
+      "reject_details": [],
+      "seconds": 28.0375497341156,
+      "ablation": "no_outer_loop",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0xf2570186500a46986f3139f65afedc2afe4f445d.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "compiled",
+      "error": "timeout: exceeded 1800s",
+      "contract": "",
+      "rounds": 0,
+      "accepted": 0,
+      "runtime_delta": 0,
+      "deploy_delta": null,
+      "findings_before": 0,
+      "findings_after": 0,
+      "resolved": [],
+      "tiers": [],
+      "exploits_closed": 0,
+      "reject_reasons": [],
+      "reject_details": [],
+      "seconds": 1800.179934978485,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -2223,9 +2502,9 @@
   "aborted_quota": false,
   "run": {
     "script": "run_ablation.py",
-    "finished_utc": "2026-09-24T19:33:43+00:00",
-    "git_commit": "9021806",
-    "pipeline_digest": "0ae0f36cc57c9d75",
+    "finished_utc": "2026-09-25T06:20:46+00:00",
+    "git_commit": "1b95d88",
+    "pipeline_digest": "a45f3c9dceee279e",
     "driver_digest": "6ae8c9c5c2908373",
     "config": {
       "llm": {

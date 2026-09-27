@@ -37,7 +37,7 @@
       "slither could not parse this contract (SlitherUnavailable)": 2,
       "RuntimeError": 1
     },
-    "wall_clock_s": 2241.061434030533,
+    "wall_clock_s": 1436.6058359146118,
     "notes": [],
     "prompt_tokens": 0,
     "completion_tokens": 0,
@@ -67,7 +67,10 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 70.91309380531311,
+      "reject_details": [
+        "PrivateBank <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 49.075706243515015,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -106,46 +109,12 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 81.69692921638489,
-      "ablation": "no_outer_loop",
-      "unsound": 1,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/reentrancy/0x4e73b32ed6c35f570686b89848e5f39f20ecc106.sol",
-      "label": "reentrancy",
-      "stage": "verified",
-      "error": "",
-      "contract": "PRIVATE_ETH_CELL",
-      "rounds": 5,
-      "accepted": 2,
-      "runtime_delta": 0,
-      "deploy_delta": 43643,
-      "findings_before": 23,
-      "findings_after": 23,
-      "resolved": [],
-      "tiers": [
-        "T2_FUZZ",
-        "T2_FUZZ"
+      "reject_details": [
+        "PERSONAL_BANK.SetMinSum(uint256): patcher returned the source unchanged",
+        "PERSONAL_BANK.SetLogFile(address): patcher returned the source unchanged",
+        "PERSONAL_BANK.Initialized(): patcher returned the source unchanged"
       ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "seconds": 82.73059797286987,
+      "seconds": 56.24001622200012,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
@@ -184,7 +153,56 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 82.73157811164856,
+      "reject_details": [
+        "ACCURAL_DEPOSIT.SetMinSum(uint256): patcher returned the source unchanged",
+        "ACCURAL_DEPOSIT.SetLogFile(address): patcher returned the source unchanged",
+        "ACCURAL_DEPOSIT.Initialized(): patcher returned the source unchanged"
+      ],
+      "seconds": 56.92587423324585,
+      "ablation": "no_outer_loop",
+      "unsound": 1,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x4e73b32ed6c35f570686b89848e5f39f20ecc106.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "PRIVATE_ETH_CELL",
+      "rounds": 5,
+      "accepted": 2,
+      "runtime_delta": 0,
+      "deploy_delta": 43643,
+      "findings_before": 23,
+      "findings_after": 23,
+      "resolved": [],
+      "tiers": [
+        "T2_FUZZ",
+        "T2_FUZZ"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "PRIVATE_ETH_CELL.SetMinSum(uint256): patcher returned the source unchanged",
+        "PRIVATE_ETH_CELL.SetLogFile(address): patcher returned the source unchanged",
+        "PRIVATE_ETH_CELL.Initialized(): patcher returned the source unchanged"
+      ],
+      "seconds": 56.92591094970703,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
@@ -223,7 +241,12 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 80.21895122528076,
+      "reject_details": [
+        "BANK_SAFE.SetMinSum(uint256): patcher returned the source unchanged",
+        "BANK_SAFE.SetLogFile(address): patcher returned the source unchanged",
+        "BANK_SAFE.Initialized(): patcher returned the source unchanged"
+      ],
+      "seconds": 52.584129095077515,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
@@ -261,7 +284,11 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 69.53773880004883,
+      "reject_details": [
+        "PrivateDeposit.setLog(address): patcher returned the source unchanged",
+        "PrivateDeposit <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 45.49897384643555,
       "ablation": "no_outer_loop",
       "unsound": 2,
       "unchecked": 0,
@@ -298,7 +325,10 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 77.98887395858765,
+      "reject_details": [
+        "U_BANK <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 50.80430316925049,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 1,
@@ -344,7 +374,13 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 136.29668402671814,
+      "reject_details": [
+        "TokenBank.initTokenBank(): patcher returned the source unchanged",
+        "TokenBank.WitdrawTokenToHolder(address,address,uint256): patcher returned the source unchanged",
+        "Ownable.changeOwner(address): patcher returned the source unchanged",
+        "Ownable.confirmOwner(): patcher returned the source unchanged"
+      ],
+      "seconds": 85.34567308425903,
       "ablation": "no_outer_loop",
       "unsound": 2,
       "unchecked": 1,
@@ -381,7 +417,10 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 76.03821325302124,
+      "reject_details": [
+        "ETH_VAULT <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 46.8301317691803,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -418,7 +457,10 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 81.2202980518341,
+      "reject_details": [
+        "W_WALLET <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 49.70423913002014,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -455,7 +497,10 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 80.68350219726562,
+      "reject_details": [
+        "X_WALLET <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 49.10890817642212,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -492,7 +537,10 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 74.70186400413513,
+      "reject_details": [
+        "ETH_FUND <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 46.45553207397461,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -529,7 +577,10 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 73.75513815879822,
+      "reject_details": [
+        "Private_Bank <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 46.19466280937195,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -568,7 +619,12 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 83.44948720932007,
+      "reject_details": [
+        "DEP_BANK.SetMinSum(uint256): patcher returned the source unchanged",
+        "DEP_BANK.SetLogFile(address): patcher returned the source unchanged",
+        "DEP_BANK.Initialized(): patcher returned the source unchanged"
+      ],
+      "seconds": 51.768065214157104,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
@@ -607,7 +663,12 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 89.82240295410156,
+      "reject_details": [
+        "PENNY_BY_PENNY.SetMinSum(uint256): patcher returned the source unchanged",
+        "PENNY_BY_PENNY.SetLogFile(address): patcher returned the source unchanged",
+        "PENNY_BY_PENNY.Initialized(): patcher returned the source unchanged"
+      ],
+      "seconds": 55.01112604141235,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
@@ -644,7 +705,10 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 72.85941910743713,
+      "reject_details": [
+        "PrivateBank <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 45.80567979812622,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -681,7 +745,10 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 75.08195495605469,
+      "reject_details": [
+        "ETH_VAULT <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 46.229151010513306,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -718,7 +785,10 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 79.05621695518494,
+      "reject_details": [
+        "WALLET <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 49.267305850982666,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -757,7 +827,12 @@
         "patcher no-op",
         "patcher no-op"
       ],
-      "seconds": 87.81748509407043,
+      "reject_details": [
+        "MONEY_BOX.SetMinSum(uint256): patcher returned the source unchanged",
+        "MONEY_BOX.SetLogFile(address): patcher returned the source unchanged",
+        "MONEY_BOX.Initialized(): patcher returned the source unchanged"
+      ],
+      "seconds": 54.68871998786926,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
@@ -794,7 +869,10 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 78.53854990005493,
+      "reject_details": [
+        "MY_BANK <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 49.3443398475647,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -828,7 +906,8 @@
       ],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 44.77281427383423,
+      "reject_details": [],
+      "seconds": 28.555552005767822,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -860,7 +939,8 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 7.5446789264678955,
+      "reject_details": [],
+      "seconds": 5.086338996887207,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -899,7 +979,10 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 70.36226606369019,
+      "reject_details": [
+        "EtherBank.getBalance(address): patcher returned the source unchanged"
+      ],
+      "seconds": 45.31058311462402,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 1,
@@ -931,7 +1014,8 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 8.724919080734253,
+      "reject_details": [],
+      "seconds": 5.638737201690674,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -970,7 +1054,10 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 87.73331928253174,
+      "reject_details": [
+        "EtherStore <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 55.944011926651,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -1006,7 +1093,8 @@
       ],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 44.13467979431152,
+      "reject_details": [],
+      "seconds": 28.593046188354492,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
@@ -1045,7 +1133,10 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 95.8121428489685,
+      "reject_details": [
+        "Reentrance.balanceOf(address): patcher returned the source unchanged"
+      ],
+      "seconds": 61.70195198059082,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -1082,7 +1173,8 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [],
-      "seconds": 82.02121901512146,
+      "reject_details": [],
+      "seconds": 52.694984912872314,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -1102,7 +1194,7 @@
       "path": "corpus/smartbugs/reentrancy/spank_chain_payment.sol",
       "label": "reentrancy",
       "stage": "compiled",
-      "error": "RuntimeError: forge snapshot wrote no file at <scratch>/project/.gas-snapshot: Error: Compilation failed\n",
+      "error": "RuntimeError: forge test produced no parseable output twice (exit 1): h_gas/SolSmithLedgerChannelGas.t.sol:21:36: | 21 | bytes internal constant CODE = hex\"6080604052600080553480156100145 ... 050019150506040518091039020905073__/var/folders/p_/mh8dt9c56b9_2gq0d_d ... | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
       "contract": "",
       "rounds": 0,
       "accepted": 0,
@@ -1114,7 +1206,8 @@
       "tiers": [],
       "exploits_closed": 0,
       "reject_reasons": [],
-      "seconds": 19.506799936294556,
+      "reject_details": [],
+      "seconds": 12.786304950714111,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -1153,7 +1246,10 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 78.6925048828125,
+      "reject_details": [
+        "Reentrance.getBalance(address): patcher returned the source unchanged"
+      ],
+      "seconds": 51.38654184341431,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -1192,7 +1288,10 @@
       "reject_reasons": [
         "patcher no-op"
       ],
-      "seconds": 66.61711096763611,
+      "reject_details": [
+        "SimpleDAO.queryCredit(address): patcher returned the source unchanged"
+      ],
+      "seconds": 45.09933423995972,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -1212,9 +1311,9 @@
   "aborted_quota": false,
   "run": {
     "script": "run_ablation.py",
-    "finished_utc": "2026-09-24T17:53:35+00:00",
-    "git_commit": "534c399",
-    "pipeline_digest": "0ae0f36cc57c9d75",
+    "finished_utc": "2026-09-25T04:41:55+00:00",
+    "git_commit": "1b95d88",
+    "pipeline_digest": "a45f3c9dceee279e",
     "driver_digest": "6ae8c9c5c2908373",
     "config": {
       "llm": {

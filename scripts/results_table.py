@@ -44,14 +44,33 @@ BUCKETS = [
      "undecided (actor could not exploit the original)"),
     ("equivalence: exploit not closed", "refuted -- patch left the exploit open"),
     ("equivalence: benign divergence", "refuted -- behaviour changed on honest input"),
-    # Visible since 2026-09-24. These were filed as "measurement failed" -- documented as
-    # the toolchain declining to measure, not a fault in the patch -- because `forge
-    # snapshot` raised on the failing suite before the tests were checked. Re-measured,
-    # 10 of the rule library's 10 and 53 of the model's 54 were patches that broke the
-    # project's tests, usually by no longer deploying. Not part of the blindness count:
-    # a detector-only verifier runs the tests too, so it would not have shipped these.
-    ("tests", "rejected -- broke the project's tests"),
+    # The patch does not compile. Counted from the recorded reason text rather than the
+    # bucket, because the bucket was wrong for this cause through the whole campaign:
+    # `forge build --json` exits 0 on a compile error and reports it inside the JSON, so
+    # `ForgeRunner.build` -- which trusted the exit code -- never caught one, and a
+    # non-compiling patch fell through to `forge test`, whose error text is not JSON. It
+    # was filed as "measurement failed", then as "tests", then as "measurement failed"
+    # again, and each of those was read as meaning something it did not. The reason text
+    # says `Compiler run failed` / `Error: ...` throughout; see `compile_failures`.
+    ("compile", "rejected -- the patched contract does not compile"),
 ]
+
+
+def compile_failures(d: dict) -> int:
+    """Rounds whose patch did not compile, read from `reject_details`.
+
+    The signal is `forge test produced no parseable output twice (exit 1)`: `forge test
+    --json` prints JSON whenever the project compiles, whether its tests pass or fail, so
+    text instead of JSON, twice, with forge's ordinary exit 1, is the compiler refusing
+    the patch. Across the whole campaign every "measurement failed" round carried exactly
+    that -- 10 of 10 for the rule library, 102 of 102 for the model. Matching the compiler's
+    own wording instead caught only half, because each detail keeps the tail of the
+    output and the tail need not include "Compiler run failed".
+
+    Artefacts produced before `reject_details` existed have no text to read and report 0.
+    """
+    return sum(1 for r in d.get("rows", []) for x in r.get("reject_details", [])
+               if "no parseable output" in x or "does not compile" in x)
 # How an arm is named in the write-up, as against the artefact filename it is keyed by.
 DISPLAY = {"deterministic": "deterministic", "llm": "LLM"}
 
@@ -568,7 +587,8 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
                 + " | ".join(DISPLAY.get(n, n) for n in live) + " |",
                 "|---|" + "---:|" * len(live)]
         for key, label in BUCKETS:
-            cells = " | ".join(str(arm_stats(d)["buckets"][key]) for d in live.values())
+            cells = " | ".join(str(compile_failures(d) if key == "compile"
+                                   else arm_stats(d)["buckets"][key]) for d in live.values())
             rows.append(f"| {label} | {cells} |")
         out["rejections"] = "\n".join(rows)
     return out
