@@ -193,11 +193,17 @@ not* — say the shape out loud, never a specific saving:
 | `Vault <contract scope>` | rejected — `benign_equiv=False`, the model changed honest behaviour |
 | summary | `2/4 rounds accepted, findings 5->3` |
 
-Runtime gas came back −5731 on four of five runs and −188 on the other, because the
-model picks a different caching strategy each time. Four in five is not stability worth
-quoting — the fifth run is the honest one. Quote "it found a real saving", not a figure.
+Runtime gas comes back either −5731 or −188, and the reason is not a caching strategy.
+The −5731 runs are the ones where the model also locks `withdraw()` to the deployer (see
+point 5 below): the gas probe calls as an ordinary user and counts a reverted call's gas,
+so a `withdraw()` refused on its first line looks ~5,500 gas "cheaper". The real, proven
+saving is `ratio()`'s **−188** (STRICT, symbolic tier), present in every run. **Never quote
+−5731.** If asked about gas, point at `ratio()`.
+
 Last verified 2026-09-27 on the final pipeline: 64s, all four verdicts as above; again
-2026-09-28, 71s, same four.
+2026-09-28 twice -- 71s with the lock-out (−5731), ~80s with a clean reorder (−188),
+same four verdicts both times. One further run that morning hung for over three minutes
+on a single model call; see the recovery table.
 
 Point at, in order:
 
@@ -212,8 +218,9 @@ Point at, in order:
 5. **`withdraw()` accepted with exploit closed**, and **`ratio()` accepted at the symbolic
    tier**. Those two are the thesis's two objectives, met on one contract in one run.
 
-   **Read the diff before she does.** The model's `withdraw()` patch reorders the call
-   *and* adds `require(msg.sender == factory, ...)` -- only the deployer can withdraw, so
+   **Read the diff before she does.** On some runs the model's `withdraw()` patch reorders
+   the call *and* adds `require(msg.sender == factory, ...)` (on others it is a clean
+   reorder -- check which you got) -- only the deployer can withdraw, so
    ordinary depositors are locked out, and the oracle accepted it. Say it first:
 
    > *"Besides the reorder, the model restricted withdraw to the deployer, and the
@@ -351,6 +358,7 @@ couple of minutes.
 
 | symptom | cause | fix |
 |---|---|---|
+| Optimise stuck on one function for 2+ minutes, CPU idle | a model call hung; the client has no request timeout (SDK default: 10 min), and the server runs one job at a time, so reload + click only gets "already running" | in a terminal: `pkill -f "solsmith.cli serve"; nohup .venv/bin/python -m solsmith.cli serve > workdir/demo-server.log 2>&1 &` — back in ~2s; reload the page and press Optimise again. Not `demo_up.sh`: its pre-flight took 4½ minutes that morning |
 | nothing loads at all after the laptop restarted | Neo4j and the server do not start at login | `bash scripts/demo_up.sh` — about a minute, ending in the pre-flight |
 | Act 1 takes minutes instead of ~59s | machine load, almost always | `uptime`; Spotlight is the usual culprit. Do not start Docker — it costs ~3 cores at idle |
 | "no knowledge graph reachable" in the panel | native Neo4j is not running | `/opt/homebrew/opt/neo4j/bin/neo4j start`, wait ~35s |
