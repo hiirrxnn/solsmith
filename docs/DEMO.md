@@ -134,14 +134,29 @@ external call *after* the state writes; the gas rewrite wants to hoist a repeate
 maximum-weight independent set over exactly these edges. Also visible: `ENABLES`
 (`access_control_modifier` → `bitmap_role_packing`), `ESTABLISHES`, `MAY_VIOLATE`.
 
+*Only the reasoning edges, if the full picture is too busy:*
+
+```cypher
+MATCH p=(:Pattern)-[:CONFLICTS_WITH|ENABLES|MAY_VIOLATE|SUBSUMES]->() RETURN p
+```
+
+Eleven edges; the `cei_reorder` ↔ `storage_to_memory_cache` conflict is easy to find.
+
 *The code layer — then this:*
 
 ```cypher
-MATCH p=(c:Contract {name:'CLRSToken'})-[:DECLARES|OWNS]->() RETURN p LIMIT 40
+MATCH p=(c:Contract {name:'EtherBank'})-[:DECLARES]->(f:Function)-[:READS|WRITES]->(v:StateVar) RETURN p
 ```
 
-A real deployed token, its functions and its storage. Swap the name for anything; there
-are 21,562 of them.
+A real hacked contract from SmartBugs, small enough to read: three functions and the one
+balance they all touch. `withdrawBalance` reads *and* writes `userBalances` and makes an
+external call -- the reentrancy shape, as a picture. The attacker in the demo robs this
+contract.
+
+Not `CLRSToken ... LIMIT 40`, which this script used to suggest: it has 12 functions and
+83 state variables, and the limit is spent on storage before any function appears. And not
+`MATCH (n:Function) RETURN n`: it returns nodes without their relationships, so it draws
+unconnected dots.
 
 *If she asks "how do you know a function is guarded?":*
 
