@@ -196,7 +196,8 @@ not* — say the shape out loud, never a specific saving:
 Runtime gas came back −5731 on four of five runs and −188 on the other, because the
 model picks a different caching strategy each time. Four in five is not stability worth
 quoting — the fifth run is the honest one. Quote "it found a real saving", not a figure.
-Last verified 2026-09-27 on the final pipeline: 64s, all four verdicts as above.
+Last verified 2026-09-27 on the final pipeline: 64s, all four verdicts as above; again
+2026-09-28, 71s, same four.
 
 Point at, in order:
 
@@ -210,6 +211,22 @@ Point at, in order:
    with a trust score from how often that construction appears across the corpus.
 5. **`withdraw()` accepted with exploit closed**, and **`ratio()` accepted at the symbolic
    tier**. Those two are the thesis's two objectives, met on one contract in one run.
+
+   **Read the diff before she does.** The model's `withdraw()` patch reorders the call
+   *and* adds `require(msg.sender == factory, ...)` -- only the deployer can withdraw, so
+   ordinary depositors are locked out, and the oracle accepted it. Say it first:
+
+   > *"Besides the reorder, the model restricted withdraw to the deployer, and the
+   > oracle let it through. That's a real gap. For a conditional repair the honest-user
+   > check allows the patch to refuse inputs the original accepted, because that is what
+   > a guard does, and the only thing stopping a patch refusing everything is a seeded
+   > workload that covers deposits but not withdrawals. The attack half is unaffected.
+   > The fix is to put every state-changing function in that workload -- first on the
+   > list for December."*
+
+   Found 2026-09-28 while rehearsing; code at `verify/harness_gen.py`
+   (`_narrowing_comparisons`, `render_seed_calls`). Not fixed before the demo on purpose: it
+   changes the oracle, so every result would need re-measuring.
 6. **The contract-scope rejection.** This is the one to linger on: the model wrote a patch
    that compiles and satisfies Slither, and the oracle refused it because honest users
    would have seen a difference. A scanner-based tool ships that patch. Act 2 is why.
@@ -229,12 +246,16 @@ The argument, in order:
   findings**, and three of them ship a contract with a broken feature. A scanner
   cannot tell a working fix from a broken one.
 - So we compare **behaviour** instead. Two obligations:
-  - *forall benign inputs*, the two contracts agree — thousands of fuzzed inputs,
-    same outputs, same balances, same events;
+  - *forall benign inputs*, the patch never accepts anything the original would
+    refuse, and wherever both accept they agree — same outputs, same balances, same
+    events, over thousands of fuzzed inputs. It may refuse more, because that is what a
+    guard does; that allowance is the gap the `withdraw()` diff shows;
   - *exists an adversarial input* where they differ — an attacker contract that
     **actually robs the original and actually fails against the patch**.
-- The second half is the contribution. Without it, deleting a function is a "fix":
-  the scanner is happy, nothing is broken, and nothing has been proven.
+- The second half is the contribution. Without it, a patch that silences the scanner
+  and leaves the hole open is a "fix": nothing honest users see changes, every check
+  passes, and the attacker still drains the contract. Across the corpus, 49 of the rule
+  library's 59 refutable patches are exactly that.
 
 Then the number that makes the case:
 
@@ -260,6 +281,11 @@ say:
 
 - `front_running` and `denial_of_service` have **no repair pattern defined**. Declared
   scope, not a silent gap.
+- **The honest-user half is one-directional for repairs.** A conditional repair may
+  refuse inputs the original accepted, and only payable no-argument functions are in
+  the workload that stops a patch refusing everything. Act 1's `withdraw()` is the
+  example. The fix is to seed every state-changing entrypoint and re-measure; how many
+  of the corpus's verified repairs it would reverse is not yet counted.
 - The binding constraint is **getting the attacker to the bug**, not the patcher. When
   the actor cannot rob the original we record *undecided*, never *fixed*. Most recent
   work has been teaching it to get in, which took reentrancy from 19% to 71% verified
