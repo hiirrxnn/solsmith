@@ -233,6 +233,28 @@ def test_a_baseline_that_does_not_compile_stops_the_contract(monkeypatch):
                             compiled=False, compile_errors=["ParserError: in the gas probe"]))
     recorded = []
     monkeypatch.setattr(opt, "_record_failure", lambda *a, **k: recorded.append(a))
-    with pytest.raises(RuntimeError, match="baseline project does not compile"):
+    with pytest.raises(RuntimeError, match="generated gas probe failed to build"):
         opt.optimise("fixtures/Vault.sol", patcher_kind="deterministic")
     assert recorded == [], "no pattern may be blamed for a project that never built"
+
+
+def test_a_parameter_named_like_a_harness_variable_cannot_shadow_it():
+    """`Caller.callAddress(address a)` made the benign test call the fuzzed address in
+    place of deployment `a`; `uint c` made a gas probe unbuildable."""
+    ep = _ep("callAddress", [("address", "a")])
+    assert ep.decl == "address p_a"
+    assert ep.call_args == ", p_a"
+    rendered = hg.render_diff_tests([ep], C)
+    assert "address(a).call(" in rendered and "address p_a" in rendered
+    assert ep.params == [("address", "a")], "actor heuristics still read the real name"
+
+
+def test_a_harness_failure_is_not_filed_as_the_contract_not_compiling():
+    """The corpus runner files any error containing 'does not compile' at stage `parsed`
+    -- the contract's own fault. A broken generated probe is ours, not the corpus's."""
+    import inspect
+
+    from solsmith import optimise as opt
+    src = inspect.getsource(opt.optimise)
+    i = src.index("if not baseline.compiled")
+    assert "does not compile" not in src[i:i + 700].split("raise RuntimeError(", 1)[1][:200]

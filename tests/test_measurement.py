@@ -133,8 +133,8 @@ def test_structs_and_nested_arrays_are_not_fuzzable():
 
 def test_address_payable_encodes_as_address():
     e = Entrypoint(name="f", sig="f(address)", params=[("address payable", "a0")])
-    assert "address payable a0" in e.decl
-    assert e.call_args == ", a0"
+    assert "address payable p_a0" in e.decl      # names are prefixed: see harness_gen._local
+    assert e.call_args == ", p_a0"
 
 
 # ─────────────────────────────────────────────────────── harness rendering

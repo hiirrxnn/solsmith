@@ -438,8 +438,11 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
         # rounds of false blame. Spank_chain's failures pushed `vuln.cei_reorder` over the
         # blacklist threshold and cost the feedback sweep 9 repairs it should not have.
         if not baseline.compiled:
+            # "failed to build", never "does not compile": the corpus runner reads the
+            # latter as the *contract* not compiling -- a corpus property, funnel stage
+            # `parsed` -- and the original already built above. What failed is ours.
             raise RuntimeError(
-                f"baseline project does not compile (generated gas probe or original): "
+                f"baseline measurement failed: the generated gas probe failed to build: "
                 f"{(baseline.compile_errors or ['?'])[0][:300]}")
         report.deploy_before = baseline.deploy_gas
         report.findings_before = len(baseline_findings)

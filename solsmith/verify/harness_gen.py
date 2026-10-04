@@ -89,12 +89,27 @@ class Entrypoint:
         function taking an array, `bytes` or `string` -- 32 of the 40 compile failures in
         the adversarial-reach sweep were this one line.
         """
-        return ", ".join(f"{t}{' memory' if _needs_location(t) else ''} {n}"
+        return ", ".join(f"{t}{' memory' if _needs_location(t) else ''} {_local(n)}"
                          for t, n in self.params)
 
     @property
     def call_args(self) -> str:
-        return "".join(f", {n}" for _, n in self.params)
+        return "".join(f", {_local(n)}" for _, n in self.params)
+
+
+def _local(name: str) -> str:
+    """A contract's parameter name, made safe to declare inside a generated test.
+
+    The harness names its own state `a`, `b` (the two deployments) and `c` (the gas
+    probe's), and a fuzz test declares the function's parameters by their real names, so
+    a parameter called `a`, `b` or `c` shadowed the deployment. Usually that fails to
+    compile -- `arbitrary_location_write_simple`'s `uint c` made the gas probe unbuildable
+    -- but not always: `Caller.callAddress(address a)` compiled, and its benign test called
+    the fuzzed address instead of the original contract, then compared that with the
+    patch. A prefix no generated identifier uses ends both. The real name is kept on
+    `params`, where the actor heuristics read it (a deadline is recognised by its name).
+    """
+    return f"p_{name}"
 
 
 def entrypoints(contract) -> list[Entrypoint]:
