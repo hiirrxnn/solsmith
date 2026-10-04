@@ -44,6 +44,8 @@ BUCKETS = [
      "undecided (actor could not exploit the original)"),
     ("equivalence: exploit not closed", "refuted -- patch left the exploit open"),
     ("equivalence: benign divergence", "refuted -- behaviour changed on honest input"),
+    ("equivalence: honest caller locked out",
+     "refuted -- locked an honest caller out"),
     # The patch does not compile. Counted from the recorded reason text rather than the
     # bucket, because the bucket was wrong for this cause through the whole campaign:
     # `forge build --json` exits 0 on a compile error and reports it inside the JSON, so
@@ -214,7 +216,11 @@ def facts(arms: dict[str, dict | None]) -> dict:
 # which prior work could in principle check, and `exploit not closed` only by the
 # existential half, which none of them asserts.
 REFUTED = {"equivalence: exploit not closed": "vacuous",
-           "equivalence: benign divergence": "benign divergence"}
+           "equivalence: benign divergence": "benign divergence",
+           # Caught by the universal half too, but only since 2026-09-28: before the
+           # lock-out probe, the narrowing relation accepted a patch that refused every
+           # ordinary caller. Its own column so that change stays visible.
+           "equivalence: honest caller locked out": "lock-out"}
 UNDECIDED = ("equivalence: actor blind (undecided)", "equivalence: inconclusive")
 
 
@@ -524,13 +530,13 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
     live = {k: v for k, v in arms.items() if v}
     if live:
         header = ("| arm | patches a detector-only verifier ships | of those, refuted "
-                  "| vacuous | benign divergence |")
-        rows = [header, "|---|---:|---:|---:|---:|"]
+                  "| vacuous | benign divergence | lock-out |")
+        rows = [header, "|---|---:|---:|---:|---:|---:|"]
         for name, d in live.items():
             b = blindness(d)
             rows.append(f"| {DISPLAY.get(name, name)} | {b['shipped']} "
                         f"| **{b['refuted']}** ({b['share']:.0%}) | {b['vacuous']} "
-                        f"| {b['benign divergence']} |")
+                        f"| {b['benign divergence']} | {b['lock-out']} |")
         out["blindness"] = prefixed("\n".join(rows))
 
         header = ("| arm | rounds (median) | s/contract median | mean | elapsed "

@@ -36,7 +36,8 @@ def main() -> int:
     if not CONFIG.llm.api_key:
         print("no SOLSMITH_LLM_API_KEY in .env")
         return 1
-    client = OpenAI(base_url=CONFIG.llm.base_url, api_key=CONFIG.llm.api_key, max_retries=0)
+    client = OpenAI(base_url=CONFIG.llm.base_url, api_key=CONFIG.llm.api_key, max_retries=0,
+                    timeout=30)
     for _ in range(PROBES):
         try:
             client.chat.completions.create(model=CONFIG.llm.model, max_tokens=1,

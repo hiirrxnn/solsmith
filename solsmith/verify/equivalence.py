@@ -97,6 +97,11 @@ class EquivalenceReport:
     # it as a failed repair is how an actor's blind spot becomes a claim about patch
     # quality.
     adversarial_blind: bool = False
+    # True when the benign half failed because the patch refused an ordinary call the
+    # original served (`testDiffLockout_*`). A kind of benign divergence, kept apart
+    # because it is the one the narrowing relation used to let through, so a re-run can
+    # count how many accepted repairs were lock-outs.
+    locked_out: bool = False
 
     @property
     def strongest_conclusive(self) -> Tier | None:
@@ -161,6 +166,8 @@ class EquivalenceReport:
             bits.append(f"adversarial_divergent={self.adversarial_divergent}")
             if self.adversarial_blind:
                 bits.append("adversarial_blind=True")
+            if self.locked_out:
+                bits.append("locked_out=True")
         if tier is None:
             # Nothing concluded. The interesting fact is then *why* -- nearly always a
             # harness that failed to compile or a solver that gave up -- and it lives in
@@ -257,6 +264,7 @@ class EquivalenceVerifier:
         t2 = self._fuzz(harness_path, mode, policy)
         report.tiers.append(t2)
         if t2.outcome is Outcome.VIOLATED:
+            report.locked_out = bool((t2.counterexample or {}).get("locked_out"))
             return report
         report.benign_equivalent = t2.outcome is Outcome.HOLDS
         if mode is EquivalenceMode.CONDITIONAL:
@@ -309,12 +317,15 @@ class EquivalenceVerifier:
                               detail=(proc.stderr or proc.stdout)[-2000:], elapsed_s=elapsed)
 
         benign_ok, adv_seen, ce = True, False, None
-        adv_blind = adv_reached = False
+        adv_blind = adv_reached = locked_out = False
         for payload in results.values():
             for name, r in payload.get("test_results", {}).items():
                 ok = r.get("status") == "Success"
                 if name.startswith("testDiff") and not ok:
                     benign_ok = False
+                    # Any lock-out, not whichever failure happened to be read last:
+                    # the counterexample below is one test, the label is about all.
+                    locked_out = locked_out or name.startswith("testDiffLockout")
                     ce = {"test": name, "reason": r.get("reason"),
                           "counterexample": r.get("counterexample")}
                 if name.startswith("testAdv"):
@@ -337,7 +348,9 @@ class EquivalenceVerifier:
 
         if not benign_ok:
             return TierResult(Tier.T2_FUZZ, Outcome.VIOLATED,
-                              detail="benign-domain divergence", counterexample=ce,
+                              detail=("honest caller locked out" if locked_out
+                                      else "benign-domain divergence"),
+                              counterexample={**(ce or {}), "locked_out": locked_out},
                               elapsed_s=elapsed)
         return TierResult(
             Tier.T2_FUZZ, Outcome.HOLDS,

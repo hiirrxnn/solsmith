@@ -229,7 +229,10 @@ class PatcherAgent:
                 f"or run with --patcher deterministic. Endpoint is {cfg.base_url!r}, "
                 f"model {cfg.model!r}."
             )
-        self.client = client or OpenAI(base_url=cfg.base_url, api_key=cfg.api_key)
+        # `timeout` explicitly: see `LLMConfig.timeout_s`. A timed-out request raises
+        # `APITimeoutError`, an `APIConnectionError`, so `_create_with_retry` retries it.
+        self.client = client or OpenAI(base_url=cfg.base_url, api_key=cfg.api_key,
+                                       timeout=cfg.timeout_s)
         self.model = cfg.model
 
     def _chat(self, system: str, user: str) -> tuple[str, int, int, str]:

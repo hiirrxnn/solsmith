@@ -215,7 +215,7 @@ def quota_live() -> bool:
         if not CONFIG.llm.api_key:
             return False
         OpenAI(base_url=CONFIG.llm.base_url, api_key=CONFIG.llm.api_key,
-               max_retries=0).chat.completions.create(
+               max_retries=0, timeout=30).chat.completions.create(
             model=CONFIG.llm.model, max_tokens=1,
             messages=[{"role": "user", "content": "ok"}])
         return True

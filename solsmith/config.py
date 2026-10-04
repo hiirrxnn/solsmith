@@ -81,6 +81,13 @@ class LLMConfig:
     # reads as "the LLM cannot repair these" rather than "we called too fast".
     max_retries: int = field(
         default_factory=lambda: int(_env("SOLSMITH_LLM_MAX_RETRIES", "5")))
+    # Seconds one request may take before it is abandoned and retried. The client had no
+    # timeout, so the SDK default applied -- ten minutes -- and on 2026-09-28 a demo run
+    # sat on one hung call for over three minutes while the API answered a fresh probe in
+    # two seconds. A one-function rewrite returns in seconds; 90 leaves room for a long
+    # contract-scope reply without letting a dead connection hold the run.
+    timeout_s: float = field(
+        default_factory=lambda: float(_env("SOLSMITH_LLM_TIMEOUT_S", "90")))
 
 
 @dataclass(frozen=True)
@@ -135,15 +142,15 @@ class LoopConfig:
     #
     # 2026-09-14: both design errors are fixed. `record_suppression` gives the breaker a
     # half-open state, and it no longer empties the candidate set. Re-measured on the same
-    # protocol, `full` returns 16 verified against `no_feedback`'s 22 -- no longer
-    # catastrophic, still a net cost of six.
+    # protocol, `full` returned 16 verified against `no_feedback`'s 22, six lost to patcher
+    # coverage (the rule library implements 5 of 16 patterns, so excluding
+    # `vuln.cei_reorder` promotes `vuln.nonreentrant_guard`, which has no rule).
     #
-    # The default stays 0 on that evidence. The remaining six are patcher coverage rather
-    # than threshold: the rule library implements 5 of 16 patterns, so excluding
-    # `vuln.cei_reorder` promotes `vuln.nonreentrant_guard`, which has no rule, and the
-    # round writes nothing. Turning this on wants a patcher that can attempt any pattern,
-    # and a finer context key than one precondition. See docs/RESULTS.md RQ5 and
-    # docs/BUILD_ORDER.md sec 7. The soft discount is unaffected and stays on.
+    # 2026-09-27, on the seeded single-threaded pipeline: the same sweep costs nothing,
+    # 22 against 22, while the requirement-scoped key -- a global blacklist -- costs ten.
+    # The default stays 0 because the exclusion has not yet been shown to *pay*: it buys
+    # no repairs, only fewer wasted rounds. See docs/RESULTS.md and docs/BUILD_ORDER.md
+    # sec 7. The soft discount is unaffected and stays on.
     failure_blacklist_n: int = field(
         default_factory=lambda: int(_env("SOLSMITH_FAILURE_BLACKLIST_N", "0")))
     # How many suppressed proposals an open breaker sits through before it admits one

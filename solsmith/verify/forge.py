@@ -86,8 +86,29 @@ class ForgeRunner:
         )
 
     def build(self) -> tuple[bool, list[str]]:
+        """Compile the project; (compiled, error messages).
+
+        The exit code is not the answer. `forge build --json` exits 0 on a compile error
+        and reports it inside the JSON as `"severity": "error"` (checked against forge
+        1.x on a deliberate syntax error, 2026-10-04). Trusting the exit code meant no
+        non-compiling patch was ever caught here: each reached `forge test`, which could
+        not parse its own output, and was filed as "measurement failed" -- 10 rule-library
+        and 102 LLM rounds on the 2026-09 campaign.
+        """
         p = self._run(["build", "--json"])
-        if p.returncode == 0:
+        try:
+            report = json.loads(p.stdout)
+        except json.JSONDecodeError:
+            report = None
+        if isinstance(report, dict):
+            errors = [e for e in report.get("errors") or []
+                      if isinstance(e, dict) and e.get("severity") == "error"]
+            if errors:
+                return False, [(e.get("formattedMessage") or e.get("message") or "")[:4000]
+                               for e in errors]
+            if p.returncode == 0:
+                return True, []
+        elif p.returncode == 0:
             return True, []
         errs = re.findall(r"Error \(\d+\):[^\n]*(?:\n\s+[^\n]*)*", p.stdout + p.stderr)
         return False, errs or [(p.stderr or p.stdout)[-4000:]]

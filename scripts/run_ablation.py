@@ -313,7 +313,8 @@ def identical_to(res: dict, base: dict, keep: set[str]) -> bool:
 
 
 # The equivalence buckets `_bucket` produces, in the order they are worth reading.
-_REFUTING = ("equivalence: benign divergence", "equivalence: exploit not closed")
+_REFUTING = ("equivalence: benign divergence", "equivalence: exploit not closed",
+             "equivalence: honest caller locked out")
 
 
 def refutation_split(res: dict, base: dict, keep: set[str]) -> tuple[dict[str, int], bool]:
@@ -483,8 +484,8 @@ def report(results: dict[str, dict], patcher: str) -> str:
           f"| {confl} |{extra} {ab.disabled} |")
 
     # Which patterns, and by which rule. A blacklist arm that reports only totals cannot
-    # say what it removed, and the diagnosis of the six repairs this mechanism costs had
-    # to be reconstructed from the patcher's rule registry because of exactly that.
+    # say what it removed, and the diagnosis of the six repairs this mechanism once cost
+    # had to be reconstructed from the patcher's rule registry because of exactly that.
     for arm, e in effort.items():
         if not e["blacklisted_patterns"]:
             continue

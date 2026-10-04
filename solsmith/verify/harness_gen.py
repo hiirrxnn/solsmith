@@ -937,11 +937,124 @@ def render_diff_tests(eps: list[Entrypoint], mode: EquivalenceMode | None = None
     policy = policy or ComparisonPolicy()
     comparisons = (_narrowing_comparisons(policy) if conditional
                    else _strict_comparisons(policy))
-    return "\n".join(
+    tests = "\n".join(
         template.format(fn=e.name, decl=e.decl, sig=e.sig, args=e.call_args,
                         comparisons=comparisons)
         for e in eps
     )
+    # Only CONDITIONAL narrows, so only CONDITIONAL can lock a caller out unseen: STRICT
+    # already demands identical revert status on every fuzzed input.
+    return tests + render_lockout_tests(eps) if conditional else tests
+
+
+# The ether each payable no-argument entrypoint is seeded with by `render_seed_calls`, on
+# BENIGN's behalf. A lock-out probe has to discount it: an honest user withdrawing their
+# own seeded deposit gets money back, and without the discount that reads as "paid the
+# caller more than it put in" and licenses exactly the lock-out the probe exists to catch.
+SEED_AMOUNT_ETHER = 20
+
+_LOCKOUT_TEST = """    /// No honest caller locked out of `{sig}`.
+    ///
+    /// testDiff_{fn}'s narrowing relation lets a repair refuse inputs the original
+    /// accepted, because that is what a guard does -- and taken alone it also lets a
+    /// repair refuse *everyone*. An owner check the model added to a user's own
+    /// withdrawal passed it, and passed the adversarial half too, since a lock-out stops
+    /// the attacker as well (Vault, 2026-09-28). So one ordinary call is made as an
+    /// ordinary user, and if the original serves it, the patch must too -- unless
+    /// serving it was itself the vulnerability (`_privilegedEffect`).
+    function testDiffLockout_{name}() public {{
+        bytes32[8] memory slots = _slotsOf(address(a));
+        uint256 held = address(a).balance;
+        uint256 mine = BENIGN.balance;
+        vm.prank(BENIGN);
+        (bool okA, ) = address(a).call{{value: {value}}}(
+            abi.encodeWithSignature("{sig}"{args}));
+        if (!okA || _privilegedEffect(address(a), slots, held, mine, {value}, {stake})) {{
+            return;
+        }}
+        vm.prank(BENIGN);
+        (bool okB, ) = address(b).call{{value: {value}}}(
+            abi.encodeWithSignature("{sig}"{args}));
+        assertTrue(okB, "repair locked an honest caller out");
+    }}
+"""
+
+_LOCKOUT_HELPER = """
+    /// Whether an ordinary user's call just did something only a privileged caller should.
+    ///
+    /// The four consequences the access-control actor counts as an exploit, judged on the
+    /// honest user instead: the contract destroyed or emptied, the caller paid out more
+    /// than it ever put in, or the caller's address written into one of the first storage
+    /// words -- a role taken. Where an ordinary call does any of these, the function is an
+    /// unprotected privileged one and refusing ordinary callers is the repair, not a
+    /// lock-out. The licence is read off the original's behaviour, never off the plan, so
+    /// an owner check is not excused by having been planned as access control.
+    function _privilegedEffect(address t, bytes32[8] memory slotsBefore, uint256 heldBefore,
+                               uint256 balanceBefore, uint256 sent, uint256 stake)
+        internal view returns (bool)
+    {
+        if (t.code.length == 0) return true;
+        if (heldBefore > 0 && t.balance == 0) return true;
+        if (BENIGN.balance + sent > balanceBefore + stake) return true;
+        bytes32 me = bytes32(uint256(uint160(BENIGN)));
+        for (uint256 i = 0; i < 8; ++i) {
+            if (vm.load(t, bytes32(i)) == me && slotsBefore[i] != me) return true;
+        }
+        return false;
+    }
+
+    function _slotsOf(address t) internal view returns (bytes32[8] memory out) {
+        for (uint256 i = 0; i < 8; ++i) out[i] = vm.load(t, bytes32(i));
+    }
+"""
+
+
+def _ordinary_arg(solidity_type: str) -> str:
+    """An argument an honest user plausibly sends: small, valid, and about themselves.
+
+    Small on purpose. The probe asks whether the patch still *serves* an ordinary call,
+    and a correct overflow or bounds repair refuses only extreme values -- 1 is not one.
+    Addresses are the caller's own, which is also what makes a `changeOwner(address)`
+    call register as the role-taking it is.
+    """
+    t = solidity_type.strip()
+    if t.endswith("[]"):
+        return f"new {t}(0)"
+    if t.startswith("address"):
+        return "BENIGN"
+    if t.startswith(("uint", "int")):
+        return "1"
+    if t == "bool":
+        return "true"
+    if t == "string":
+        return '""'
+    if t == "bytes":
+        return 'hex""'
+    return f"{t}(0)"
+
+
+def render_lockout_tests(eps: list[Entrypoint]) -> str:
+    """One `testDiffLockout_` per entrypoint, plus the helpers they share.
+
+    Named `testDiff*` so the verifier counts a failure against the benign half with no
+    change to how verdicts are read. Names are de-duplicated: overloads share a name, and
+    unlike `testDiff_{fn}(params)` these take no parameters, so two would be the same
+    definition and the harness would not compile.
+    """
+    if not eps:
+        return ""
+    stake = sum(1 for e in eps if e.is_payable and not e.params) * SEED_AMOUNT_ETHER
+    seen: dict[str, int] = {}
+    out = []
+    for e in eps:
+        n = seen.get(e.name, 0)
+        seen[e.name] = n + 1
+        out.append(_LOCKOUT_TEST.format(
+            name=e.name if n == 0 else f"{e.name}_{n}", fn=e.name, sig=e.sig,
+            args="".join(f", {_ordinary_arg(t)}" for t, _ in e.params),
+            value="1 ether" if e.is_payable else "0",
+            stake=f"{stake} ether"))
+    return "\n" + "\n".join(out) + _LOCKOUT_HELPER
 
 
 # Runtime that returns 32 zero bytes and succeeds, whatever it is called with. Enough to
@@ -2047,7 +2160,12 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
             ctor_encoded=ctor_encoded_args(slither_contract),
             orig_code=creation_bytecode(original_source, contract, solc_bin),
             patched_code=creation_bytecode(patched_source, contract, solc_bin),
-            diff_tests=render_diff_tests(eps, mode),
+            # The plan's comparison policy, as the typed path has always passed. Omitted
+            # here, so the legacy path -- most of a vulnerability corpus -- compared
+            # revert data under `gas.custom_errors` and returndata under
+            # `gas.bitmap_role_packing`, which the policy exists to switch off.
+            diff_tests=render_diff_tests(eps, mode,
+                                         ComparisonPolicy.for_plan(pattern_ids or [])),
             seed_calls=(render_etch_calls(original_source)
                         + render_balance_seeds(slither_contract, len(actors),
                                                eps=eps, bytecode=True)

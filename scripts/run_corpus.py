@@ -112,6 +112,10 @@ class ContractRow:
     findings_after: int = 0
     resolved: list[str] = field(default_factory=list)
     tiers: list[str] = field(default_factory=list)
+    # What each accepted round applied, as "function: pattern, pattern". The lock-out
+    # found on 2026-09-28 could not be counted across the corpus because nothing recorded
+    # which repairs used an owner check -- an audit needs the patterns, not the tally.
+    accepted_patterns: list[str] = field(default_factory=list)
     exploits_closed: int = 0
     reject_reasons: list[str] = field(default_factory=list)
     # The same rejections, unbucketed: `function: reason`, scrubbed and cut to 160
@@ -150,8 +154,8 @@ class ContractRow:
     # Which patterns, not how many. Three times now a question about this mechanism could
     # not be answered from its own artefact -- whether it had fired, whether the floor
     # handed back everything it excluded, and which pattern an exclusion actually removed.
-    # A count answers none of them; the diagnosis for the six repairs the blacklist costs
-    # had to be reconstructed from the patcher's rule registry instead.
+    # A count answers none of them; the diagnosis for the six repairs the blacklist once
+    # cost had to be reconstructed from the patcher's rule registry instead.
     blacklisted_patterns: dict = field(default_factory=dict)
     on_trial_patterns: dict = field(default_factory=dict)
 
@@ -225,6 +229,8 @@ def run_one(path_str: str, patcher: str, timeout: float,
         row.findings_after = report.findings_after
         row.resolved = [r for r in report.resolved if r]
         row.tiers = [r.tier for r in report.accepted_rounds if r.tier]
+        row.accepted_patterns = [f"{r.function}: {', '.join(r.patterns)}"
+                                 for r in report.accepted_rounds]
         row.exploits_closed = sum(bool(r.adversarial_divergent)
                                   for r in report.accepted_rounds)
         row.reject_reasons = [_bucket(r.reason) for r in report.rounds if not r.accepted]
@@ -312,6 +318,11 @@ def _bucket(reason: str) -> str:
     if "equivalence not established" in r:
         if "tier=none" in r:
             return "equivalence: inconclusive"
+        # Before benign divergence, which it is a case of: the patch refused an ordinary
+        # call the original served. Counted apart because the narrowing relation let
+        # these through until 2026-09-28, so this bucket is that defect's size.
+        if "locked_out=true" in r:
+            return "equivalence: honest caller locked out"
         if "benign_equiv=false" in r:
             return "equivalence: benign divergence"
         if "adversarial_blind=true" in r:

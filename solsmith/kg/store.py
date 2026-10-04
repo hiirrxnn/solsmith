@@ -343,10 +343,9 @@ class GraphStore:
         the threshold again and with it every convergence figure in docs/BUILD_ORDER.md.
         The exclusion stage gives the mechanism its range instead.
 
-        `n` is read on the REQUIRES-scoped key (see `failure_context`), so since that key
-        landed a pattern's discount counts only failures recorded where the same
-        requirement made it applicable, not every failure on any function sharing an
-        arbitrary first precondition.
+        `n` is read on whichever key `CONFIG.loop.failure_key` selects (see
+        `failure_context`). The default, `first_active`, describes the function; the
+        `requires` key is constant per pattern, so under it the discount is global.
         """
         return 1.0 / (1.0 + float(self.failure_count(pattern_id, active_precondition_ids)))
 
