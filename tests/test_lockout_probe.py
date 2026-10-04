@@ -211,3 +211,28 @@ def test_the_llm_client_is_built_with_an_explicit_timeout(monkeypatch):
     finally:
         object.__setattr__(CONFIG.llm, "api_key", original)
     assert seen.get("timeout") == CONFIG.llm.timeout_s
+
+
+# ------------------------------------------------------------------ baseline must build
+
+def test_a_baseline_that_does_not_compile_stops_the_contract(monkeypatch):
+    """Found 2026-10-05: once `build` read compile errors from the JSON, a gas probe that
+    does not compile no longer stopped the contract at the baseline. Every round's build
+    then failed on *our* file, each was filed "patched contract does not compile", and
+    each recorded a failure against the plan's patterns -- 19 false rounds on two SmartBugs
+    contracts, and 9 repairs lost in the feedback sweep when spank_chain's failures
+    tripped `vuln.cei_reorder`'s blacklist."""
+    import pytest
+
+    from solsmith import optimise as opt
+    from solsmith.verify.forge import ForgeFeedback, ForgeRunner
+
+    monkeypatch.setattr(ForgeRunner, "build", lambda self: (True, []))
+    monkeypatch.setattr(ForgeRunner, "measure",
+                        lambda self, contract=None, stop_on_failure=False: ForgeFeedback(
+                            compiled=False, compile_errors=["ParserError: in the gas probe"]))
+    recorded = []
+    monkeypatch.setattr(opt, "_record_failure", lambda *a, **k: recorded.append(a))
+    with pytest.raises(RuntimeError, match="baseline project does not compile"):
+        opt.optimise("fixtures/Vault.sol", patcher_kind="deterministic")
+    assert recorded == [], "no pattern may be blamed for a project that never built"

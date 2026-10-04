@@ -427,6 +427,20 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
         _write_gas_probe(work, contract, solc, analysis)
 
         baseline = forge.measure(contract)
+        # The unpatched project must build, gas probe included, before any round runs.
+        # Every round's build compiles the probe too, so a probe that does not compile
+        # fails every round -- and each failure is filed as "patched contract does not
+        # compile", blaming patches for our own generated file, and recorded against the
+        # plan's patterns in the graph. That happened on 2026-10-04: once `build` read
+        # compile errors from forge's JSON, the baseline stopped raising, and two
+        # contracts whose probes do not compile (`spank_chain_payment`, linked-library
+        # placeholders; `arbitrary_location_write_simple`, a uint-to-address cast) ran 19
+        # rounds of false blame. Spank_chain's failures pushed `vuln.cei_reorder` over the
+        # blacklist threshold and cost the feedback sweep 9 repairs it should not have.
+        if not baseline.compiled:
+            raise RuntimeError(
+                f"baseline project does not compile (generated gas probe or original): "
+                f"{(baseline.compile_errors or ['?'])[0][:300]}")
         report.deploy_before = baseline.deploy_gas
         report.findings_before = len(baseline_findings)
         emit(stage="baseline", deploy_gas=baseline.deploy_gas,
