@@ -258,4 +258,20 @@ def test_rejections_keep_their_text_not_only_their_bucket():
     `tests regressed: <parse>` and answered the question without a re-run."""
     assert "reject_details" in {f.name for f in dataclass_fields(ContractRow)}
     src = (Path(__file__).resolve().parents[1] / "scripts" / "run_corpus.py").read_text()
-    assert 'row.reject_details = [scrub_scratch(f"{r.function}: {r.reason}")[:160]' in src
+    assert 'row.reject_details = [scrub_scratch(f"{r.function}: {r.reason}")[:DETAIL_CHARS]' in src
+
+
+def test_a_detail_keeps_its_verdict_tags_behind_a_long_signature():
+    """At 160 characters the tags that bucket a refusal were the part cut off."""
+    from scripts.run_corpus import DETAIL_CHARS
+    from solsmith.kg.schema import EquivalenceMode
+    from solsmith.verify.equivalence import EquivalenceReport, Outcome, Tier, TierResult
+
+    eq = EquivalenceReport(mode=EquivalenceMode.CONDITIONAL,
+                           tiers=[TierResult(Tier.T2_FUZZ, Outcome.VIOLATED)],
+                           benign_equivalent=False, adversarial_divergent=None,
+                           adversarial_blind=True, locked_out=True)
+    reason = f"equivalence not established: {eq.summary()}"
+    detail = f"IntegerOverflowMultiTxMultiFuncFeasible.run(uint256,uint256): {reason}"
+    assert _bucket(detail[:DETAIL_CHARS]) == _bucket(reason)
+    assert detail[:DETAIL_CHARS].endswith("locked_out=True")

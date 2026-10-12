@@ -234,7 +234,7 @@ def run_one(path_str: str, patcher: str, timeout: float,
         row.exploits_closed = sum(bool(r.adversarial_divergent)
                                   for r in report.accepted_rounds)
         row.reject_reasons = [_bucket(r.reason) for r in report.rounds if not r.accepted]
-        row.reject_details = [scrub_scratch(f"{r.function}: {r.reason}")[:160]
+        row.reject_details = [scrub_scratch(f"{r.function}: {r.reason}")[:DETAIL_CHARS]
                               for r in report.rounds if not r.accepted]
         row.unsound = len(report.unsound_rounds)
         # Things that went wrong without failing the contract -- an analyser that could
@@ -296,6 +296,12 @@ def run_one(path_str: str, patcher: str, timeout: float,
             signal.setitimer(signal.ITIMER_REAL, 0)
     row.seconds = time.time() - t0
     return row.__dict__
+
+
+# How much of a rejection's text the artefact keeps. 160 cut 40 of 561 details in
+# October's rule-library arm, and what it cut was the verdict tags (`adversarial_blind`,
+# `locked_out`) behind a long signature: the part that says which way the round went.
+DETAIL_CHARS = 400
 
 
 def _bucket(reason: str) -> str:
