@@ -503,6 +503,7 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
     det = arms.get("deterministic")
     out: dict[str, str] = {name: imported_block(name) for name in IMPORTED}
     out["seeds"] = seed_sensitivity_block()
+    out["rq2_corpus"] = rq2_corpus_block()
     warning = provenance_warning(arms)
 
     def prefixed(body: str) -> str:
@@ -680,6 +681,67 @@ def seed_sensitivity_block() -> str:
     return "\n".join(rows)
 
 
+RQ2_CORPUS = Path("rq2-corpus.json")
+
+
+def _rq2_outcome(f: dict) -> str:
+    """One judged function: upheld, a refutation by kind, undecided, or unjudged."""
+    v = f.get("verdict")
+    if v != "refuted":
+        return v or "unjudged"
+    s = f.get("summary", "")
+    if "locked_out=True" in s:
+        return "lock-out"
+    if "benign_equiv=False" in s:
+        return "benign divergence"
+    return "vacuous"
+
+
+def rq2_corpus_block() -> str:
+    """RQ2 on the benchmark: each arm's changed functions as the oracle judged them."""
+    if not RQ2_CORPUS.exists():
+        return ("*Not yet run.* This section is generated from `rq2-corpus.json`, which "
+                "does not exist in this checkout. Produce it with:\n\n```bash\n"
+                ".venv/bin/python scripts/run_rq2_corpus.py --jobs 4 --out rq2-corpus.json"
+                "\n```")
+    d = json.loads(RQ2_CORPUS.read_text())
+    rows = d["rows"]
+    arms = d["run"].get("arms") or ["joint", "gas_first", "vuln_first"]
+    kinds = ["upheld", "vacuous", "benign divergence", "lock-out", "undecided"]
+    lines = [f"{sum(bool(r['opportunity']) for r in rows)} of {len(rows)} contracts have a "
+             f"function where the arms can differ "
+             f"({sum(len(r['opportunity']) for r in rows)} functions); the arms run there.",
+             "",
+             "| arm | contracts changed | functions judged | " + " | ".join(kinds)
+             + " | contracts broken |",
+             "|---|---:|---:|" + "---:|" * len(kinds) + "---:|"]
+    for arm in arms:
+        outs = [_rq2_outcome(f) for r in rows for f in r["arms"].get(arm, {})
+                .get("functions", {}).values()]
+        changed = sum(bool(r["arms"].get(arm, {}).get("applied")) for r in rows)
+        broken = sum(bool(r["arms"].get(arm, {}).get("broken")) for r in rows)
+        lines.append(f"| `{arm}` | {changed} | {len(outs)} | "
+                     + " | ".join(str(outs.count(k)) for k in kinds) + f" | {broken} |")
+    # Where the arms disagree on the same function is the evidence; totals can tie
+    # while the arms fail on different functions.
+    diff = []
+    for r in rows:
+        fns = sorted({k for a in arms for k in r["arms"].get(a, {}).get("functions", {})})
+        for fn in fns:
+            got = {a: _rq2_outcome(r["arms"][a]["functions"][fn])
+                   if fn in r["arms"].get(a, {}).get("functions", {}) else "unchanged"
+                   for a in arms}
+            if len(set(got.values())) > 1:
+                diff.append(f"| `{fn}` | " + " | ".join(got[a] for a in arms) + " |")
+    if diff:
+        lines += ["", "Functions where the arms disagree:", "",
+                  "| function | " + " | ".join(f"`{a}`" for a in arms) + " |",
+                  "|---|" + "---|" * len(arms)] + diff
+    else:
+        lines += ["", "No function where the arms disagree."]
+    return "\n".join(lines)
+
+
 def imported_block(name: str) -> str:
     """The other script's table, or a line saying it has not been run.
 
@@ -699,7 +761,8 @@ def imported_block(name: str) -> str:
 
 
 DOCS: dict[Path, tuple[str, ...]] = {
-    Path("docs/RESULTS.md"): ("funnel", "per_class", "arms", "rejections", "blindness",
+    Path("docs/RESULTS.md"): ("funnel", "per_class", "arms", "rejections", "rq2_corpus",
+                              "blindness",
                               "cost", "overlap", "rq4a", "rq4", "rq4_feedback",
                               "rq4_feedback_requires", "rq5", "seeds"),
     # EXPERIMENTS.md is a lab notebook and most of its tables are history that should

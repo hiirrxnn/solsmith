@@ -117,6 +117,22 @@ contract. A detector-based verifier cannot distinguish the working contract from
 broken one. This is the empirical case for the differential oracle, on a contract small
 enough to check by hand.
 
+### RQ2 at benchmark scale
+
+The case study was built to contain a conflict. On SmartBugs the same three arms run on
+every contract where the sequential plans hold a cross-family CONFLICTS_WITH pair or a gas
+rewrite a safety edge refuses, with one patcher and one library. The oracle judges each
+arm's final contract and is in no arm's loop, so the arms differ only in whether
+cross-family edges are read; every arm is judged by the same actors.
+
+<!-- BEGIN GENERATED: rq2_corpus -->
+*Not yet run.* This section is generated from `rq2-corpus.json`, which does not exist in this checkout. Produce it with:
+
+```bash
+.venv/bin/python scripts/run_rq2_corpus.py --jobs 4 --out rq2-corpus.json
+```
+<!-- END GENERATED: rq2_corpus -->
+
 ## RQ3 — what a detector-based verifier would have shipped
 
 The same question RQ4b's `no_outer_loop` arm answers on one class, asked of the whole
