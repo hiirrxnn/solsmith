@@ -30,6 +30,9 @@ class GasDelta:
     regressions: dict[str, int] = field(default_factory=dict)
     total_delta: int = 0          # summed over every test in the suite
     n_affected: int = 0           # tests whose gas actually moved
+    # Entrypoints an ordinary user is served by on the original and refused by on the
+    # patch. Their probe gas is left out above: a refusal is cheap, not a saving.
+    refused: list[str] = field(default_factory=list)
 
     @property
     def improved(self) -> bool:
@@ -38,9 +41,10 @@ class GasDelta:
     def summary(self) -> str:
         d = f"deploy={self.deploy_delta:+d}" if self.deploy_delta is not None else "deploy=n/a"
         r = f"runtime={self.runtime_delta:+d}" if self.runtime_delta is not None else "runtime=n/a"
+        refused = f" refused={','.join(self.refused)}" if self.refused else ""
         return (f"{d} {r} total={self.total_delta:+d} "
                 f"affected={self.n_affected}/{len(self.per_function)} "
-                f"regressions={len(self.regressions)}")
+                f"regressions={len(self.regressions)}{refused}")
 
 
 def measure_delta(before: ForgeFeedback, after: ForgeFeedback) -> GasDelta:
@@ -63,7 +67,15 @@ def measure_delta(before: ForgeFeedback, after: ForgeFeedback) -> GasDelta:
     if before.deploy_gas is not None and after.deploy_gas is not None:
         gd.deploy_delta = after.deploy_gas - before.deploy_gas
 
+    # A function the original serves and the patch refuses: its probe gas fell because
+    # the call now reverts early. Counting that as a saving is how a lock-out once read
+    # as -5,500 gas. Overloads share a probe-test name, so a refusal of any of them
+    # excludes the name -- conservative, never a saving that is not there.
+    gd.refused = sorted({fn.rsplit("_", 1)[0] if fn.rsplit("_", 1)[-1].isdigit() else fn
+                         for fn, ok in before.served.items()
+                         if ok and after.served.get(fn) is False})
     shared = set(before.gas_per_function) & set(after.gas_per_function)
+    shared = {t for t in shared if _probe_fn(t) not in gd.refused}
     for fn in shared:
         d = after.gas_per_function[fn] - before.gas_per_function[fn]
         gd.per_function[fn] = d
@@ -78,6 +90,14 @@ def measure_delta(before: ForgeFeedback, after: ForgeFeedback) -> GasDelta:
     elif gd.per_function:
         gd.runtime_delta = 0        # measured, and genuinely unchanged
     return gd
+
+
+def _probe_fn(test_name: str) -> str | None:
+    """`Contract:testGas_withdraw(uint256)` -> `withdraw`; None for any other test."""
+    name = test_name.rsplit(":", 1)[-1]
+    if not name.startswith("testGas_"):
+        return None
+    return name[len("testGas_"):].split("(")[0]
 
 
 def instance_id(pattern_id: str, code_before: str, code_after: str) -> str:

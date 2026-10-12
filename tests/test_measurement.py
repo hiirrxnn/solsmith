@@ -1276,3 +1276,49 @@ def test_a_constructor_that_reads_tx_origin_is_deployed_with_a_matching_origin()
     assert origin_prank(plain) == ""
     assert origin_prank(NS(constructor=None)) == ""
     assert origin_prank(None) == ""
+
+
+def test_a_function_the_patch_refuses_is_not_counted_as_a_gas_saving():
+    """A refused call reverts early and is cheap. The demo's lock-out patch to
+    `Vault.withdraw()` read as roughly -5,500 gas for exactly that reason."""
+    from solsmith.measure.gas import measure_delta
+    from solsmith.verify.forge import ForgeFeedback
+
+    before = ForgeFeedback(compiled=True)
+    before.gas_per_function = {"G:testGas_withdraw()": 30000, "G:testGas_ratio(uint256)": 900}
+    before.served = {"withdraw": True, "ratio": True}
+    after = ForgeFeedback(compiled=True)
+    after.gas_per_function = {"G:testGas_withdraw()": 24500, "G:testGas_ratio(uint256)": 712}
+    after.served = {"withdraw": False, "ratio": True}
+
+    d = measure_delta(before, after)
+    assert d.refused == ["withdraw"]
+    assert "G:testGas_withdraw()" not in d.per_function
+    assert d.total_delta == -188            # only the genuine saving on ratio()
+    assert "refused=withdraw" in d.summary()
+
+
+def test_without_serve_information_nothing_is_excluded():
+    from solsmith.measure.gas import measure_delta
+    from solsmith.verify.forge import ForgeFeedback
+
+    before = ForgeFeedback(compiled=True)
+    before.gas_per_function = {"G:testGas_f()": 100}
+    after = ForgeFeedback(compiled=True)
+    after.gas_per_function = {"G:testGas_f()": 90}
+    d = measure_delta(before, after)
+    assert d.refused == [] and d.total_delta == -10
+
+
+def test_the_gas_probe_carries_one_serve_call_per_entrypoint():
+    from solsmith.verify.harness_gen import Entrypoint, render_serve_probes
+
+    out = render_serve_probes([
+        Entrypoint(name="withdraw", sig="withdraw()", params=[]),
+        Entrypoint(name="give", sig="give(address,uint256)", params=[("address", "to"), ("uint256", "v")]),
+        Entrypoint(name="give", sig="give(uint256)", params=[("uint256", "v")]),
+    ])
+    assert "function testServe_withdraw()" in out
+    assert "function testServe_give()" in out and "function testServe_give_1()" in out
+    assert 'abi.encodeWithSignature("give(address,uint256)", USER, 1)' in out
+    assert 'emit log_named_uint("served", ok ? 1 : 0);' in out

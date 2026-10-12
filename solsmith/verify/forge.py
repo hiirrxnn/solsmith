@@ -42,6 +42,9 @@ class ForgeFeedback:
     tests_passed: int = 0
     failures: list[dict] = field(default_factory=list)      # {test, reason, trace}
     gas_per_function: dict[str, int] = field(default_factory=dict)
+    # Per entrypoint: did one ordinary call succeed? Keyed by the probe's name, so an
+    # overload's second entrypoint is `fn_1`. Empty when the probe has no serve calls.
+    served: dict[str, bool] = field(default_factory=dict)
     deploy_gas: int | None = None
 
     @property
@@ -168,6 +171,33 @@ class ForgeRunner:
     _SNAP_FIXED = re.compile(r"^(\S+)\s+\(gas:\s*(\d+)\)")
     _SNAP_FUZZ = re.compile(r"^(\S+)\s+\(runs:\s*\d+,\s*μ:\s*(\d+),\s*~:\s*(\d+)\)")
 
+    def served(self) -> dict[str, bool]:
+        """Whether each entrypoint served one ordinary call, from the gas probe's
+        `testServe_*` tests (see `harness_gen.render_serve_probes`).
+
+        `-vv` is what puts emitted logs into forge's JSON. A run that cannot be read
+        returns {} -- no information, so no function is excluded from the gas delta --
+        rather than guessing in either direction.
+        """
+        p = self._run(["test", "--json", "-vv", "--match-test", "testServe_",
+                       "--no-match-path", self.HARNESS_GLOB, *fuzz_seed_args()])
+        try:
+            results = json.loads(p.stdout)
+        except json.JSONDecodeError:
+            return {}
+        out: dict[str, bool] = {}
+        for payload in results.values():
+            for name, r in payload.get("test_results", {}).items():
+                if not name.startswith("testServe_"):
+                    continue
+                fn = name[len("testServe_"):].split("(")[0]
+                logs = [str(x) for x in (r.get("decoded_logs") or [])]
+                flag = next((x.split(":")[-1].strip() for x in logs
+                             if x.startswith("served")), None)
+                if flag in ("0", "1"):
+                    out[fn] = flag == "1"
+        return out
+
     def snapshot(self) -> dict[str, int]:
         """Per-test gas from `forge snapshot`. The ground truth behind every ESS value.
 
@@ -198,6 +228,11 @@ class ForgeRunner:
 
         gas: dict[str, int] = {}
         for line in out_file.read_text().splitlines():
+            # The serve calls are a yes/no about the contract, not a gas figure; a refused
+            # call is cheap, so letting them into this column would recreate the very
+            # saving-by-refusal they exist to catch.
+            if ":testServe_" in line:
+                continue
             m = self._SNAP_FIXED.match(line)
             if m:
                 gas[m.group(1)] = int(m.group(2))
@@ -270,6 +305,7 @@ class ForgeRunner:
         fb = self.test()
         if fb.compiled and not (stop_on_failure and fb.failures):
             fb.gas_per_function = self.snapshot()
+            fb.served = self.served()
             if contract:
                 fb.deploy_gas = self.deploy_gas(contract)
         return fb

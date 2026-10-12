@@ -2387,6 +2387,38 @@ _GAS_PROBE_FN = """    function testGas_{fn}({decl}) public {{
 """
 
 
+_SERVE_PROBE_FN = """    function testServe_{name}() public {{
+        vm.prank(USER);
+        (bool ok, ) = address(c).call{{value: {value}}}(
+            abi.encodeWithSignature("{sig}"{args}));
+        emit log_named_uint("served", ok ? 1 : 0);
+    }}
+"""
+
+
+def render_serve_probes(eps: list[Entrypoint]) -> str:
+    """One ordinary call per entrypoint, logging whether the contract served it.
+
+    The gas probes keep a reverted call's gas -- they must, or every owner-only function
+    would fail the baseline -- so a patch that makes a function *refuse* the caller reads
+    as cheaper. The demo's lock-out patch to `Vault.withdraw()` showed a saving of about
+    5,500 gas that was nothing but the refusal. These calls say, per function, whether an
+    ordinary user is served at all, so `measure_delta` can leave a function the patch
+    now refuses out of the saving. The arguments are the lock-out probe's: small, valid,
+    and the caller's own address.
+    """
+    seen: dict[str, int] = {}
+    out = []
+    for e in eps:
+        n = seen.get(e.name, 0)
+        seen[e.name] = n + 1
+        args = "".join(f", {_ordinary_arg(ty)}" for ty, _ in e.params).replace("BENIGN", "USER")
+        out.append(_SERVE_PROBE_FN.format(
+            name=e.name if n == 0 else f"{e.name}_{n}", sig=e.sig, args=args,
+            value="1 ether" if e.is_payable else "0"))
+    return "\n".join(out)
+
+
 def gas_probe(contract: str, eps: list[Entrypoint], ctor_args: str = "",
               pragma: str = "^0.8.20", prank: str = "") -> str:
     """Render a synthetic per-entrypoint gas benchmark."""
@@ -2403,7 +2435,8 @@ def gas_probe(contract: str, eps: list[Entrypoint], ctor_args: str = "",
         for e in eps
     )
     return _GAS_PROBE.format(contract=contract, ctor_args=ctor_args, pragma=pragma,
-                             seed=seed, probes=probes, origin_prank=prank)
+                             seed=seed, probes=probes + "\n" + render_serve_probes(eps),
+                             origin_prank=prank)
 
 
 def gas_probe_bytecode(contract: str, eps: list[Entrypoint], code: str,
@@ -2424,7 +2457,7 @@ def gas_probe_bytecode(contract: str, eps: list[Entrypoint], code: str,
     )
     return _GAS_PROBE_BYTECODE.format(
         contract=contract, pragma=pragma, code=code.removeprefix("0x"),
-        ctor_value=ctor_value, seed=seed, probes=probes,
+        ctor_value=ctor_value, seed=seed, probes=probes + "\n" + render_serve_probes(eps),
         deploy_helper=_DEPLOY_HELPER, origin_prank=prank, lib_etches=lib_etches)
 
 

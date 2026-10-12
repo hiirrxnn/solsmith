@@ -304,15 +304,24 @@ class EquivalenceVerifier:
         # generated, which is where a comparison policy can actually take effect; it was
         # previously also serialised into `SOLSMITH_COMPARE_POLICY` for this subprocess,
         # where nothing read it.
-        proc = subprocess.run(
-            [CONFIG.tools.forge, "test", "--match-path", str(harness_path),
-             "--fuzz-runs", str(self.fuzz_runs), *fuzz_seed_args(), "--json"],
-            cwd=self.root, capture_output=True, check=False, text=True, timeout=1800,
-        )
+        argv = [CONFIG.tools.forge, "test", "--match-path", str(harness_path),
+                "--fuzz-runs", str(self.fuzz_runs), *fuzz_seed_args(), "--json"]
+        # Output that is not JSON is forge failing to report, not the patch failing a
+        # test. Under four corpus workers a forge process occasionally dies mid-run; in the
+        # October re-measurement one such round was filed inconclusive and the whole arm
+        # had to be re-run by hand. Retried once, as `ForgeRunner.test` already is, and
+        # only then reported inconclusive.
+        results = None
+        for _attempt in range(2):
+            proc = subprocess.run(argv, cwd=self.root, capture_output=True, check=False,
+                                  text=True, timeout=1800)
+            try:
+                results = json.loads(proc.stdout)
+                break
+            except json.JSONDecodeError:
+                continue
         elapsed = time.time() - t0
-        try:
-            results = json.loads(proc.stdout)
-        except json.JSONDecodeError:
+        if results is None:
             return TierResult(Tier.T2_FUZZ, Outcome.INCONCLUSIVE,
                               detail=(proc.stderr or proc.stdout)[-2000:], elapsed_s=elapsed)
 

@@ -258,3 +258,27 @@ def test_a_harness_failure_is_not_filed_as_the_contract_not_compiling():
     src = inspect.getsource(opt.optimise)
     i = src.index("if not baseline.compiled")
     assert "does not compile" not in src[i:i + 700].split("raise RuntimeError(", 1)[1][:200]
+
+
+def test_unreadable_forge_output_is_retried_before_it_is_called_inconclusive(tmp_path, monkeypatch):
+    """One flaky run under load used to file a correct repair as inconclusive."""
+    good = json.dumps({"H": {"test_results": {"testDiff_f()": {"status": "Success"}}}})
+    outputs = iter(["forge crashed mid-run", good])
+    calls = []
+
+    def fake_run(*a, **k):
+        calls.append(1)
+        return SimpleNamespace(stdout=next(outputs), stderr="", returncode=0)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    r = EquivalenceVerifier(tmp_path)._fuzz(tmp_path / "H.t.sol", C, None)
+    assert len(calls) == 2
+    assert r.outcome is not Outcome.INCONCLUSIVE
+
+
+def test_output_unreadable_twice_is_inconclusive_not_a_verdict(tmp_path, monkeypatch):
+    monkeypatch.setattr(subprocess, "run",
+                        lambda *a, **k: SimpleNamespace(stdout="not json", stderr="boom",
+                                                        returncode=1))
+    r = EquivalenceVerifier(tmp_path)._fuzz(tmp_path / "H.t.sol", C, None)
+    assert r.outcome is Outcome.INCONCLUSIVE
