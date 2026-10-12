@@ -444,6 +444,7 @@ class FactExtractor:
         unprotected = (
             externally_callable and mutates_state
             and not fn.modifiers and not touches_sender
+            and self._privileged_effect(fn)
         )
 
         co_accessed = self._co_accessed_structs(fn, packable)
@@ -562,6 +563,52 @@ class FactExtractor:
                 return True
             # A `return msg.sender == owner;` in a helper also gates, via its caller.
             if n.type == NodeType.RETURN:
+                return True
+        return False
+
+    @staticmethod
+    def _privileged_effect(fn) -> bool:
+        """Whether the function does something only a privileged caller should do.
+
+        `unprotected_mutation` used to be any public state write without a guard, which
+        is every `deposit()` and `withdraw()` -- functions every user is meant to call --
+        and `vuln.access_control_modifier` was proposed on all of them. The ordinary-user
+        probe refuses the resulting lock-outs, but each one cost a full round. The
+        predicate is now the static counterpart of the probe's own licence, which accepts
+        a refusal only where serving the call destroyed the contract, emptied it, paid
+        out more than was put in, or handed the caller a role:
+
+          * it writes an address-typed state variable (a role: `owner`, `admin`, ...)
+            or an `address => bool` registry (`isMinter[a] = true`);
+          * it can `selfdestruct` / `suicide`;
+          * it sends the contract's whole balance;
+          * it sends ether to an address the caller chose (a parameter).
+
+        Detector-backed findings (arbitrary-send-eth, suicidal, unprotected-upgrade) set
+        the flag independently of this, as before.
+        """
+        for v in fn.state_variables_written:
+            t = getattr(v, "type", None)
+            if isinstance(t, ElementaryType) and str(t).startswith("address"):
+                return True
+            # A role registry: `mapping(address => bool) isMinter`. Granting an entry is
+            # granting a role. A balance mapping (`address => uint`) is not one -- every
+            # depositor writes their own entry.
+            if (isinstance(t, MappingType) and str(t.type_from).startswith("address")
+                    and str(t.type_to) == "bool"):
+                return True
+        called = {getattr(c, "name", str(c)) for c in getattr(fn, "solidity_calls", [])}
+        if any(n.startswith(("selfdestruct", "suicide")) for n in called):
+            return True
+        params = {p.name for p in fn.parameters}
+        for n in fn.nodes:
+            expr = str(getattr(n, "expression", "") or "")
+            if not re.search(r"\.(transfer|send)\(|\.call\.value\(|\.call\{value", expr):
+                continue
+            if re.search(r"\bthis\.balance\b|address\(this\)\.balance", expr):
+                return True
+            recipient = re.match(r"\s*([A-Za-z_][A-Za-z0-9_]*)\s*\.", expr)
+            if recipient and recipient.group(1) in params:
                 return True
         return False
 

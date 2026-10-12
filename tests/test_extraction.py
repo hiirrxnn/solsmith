@@ -343,3 +343,35 @@ def test_assigning_msg_sender_is_not_an_authorisation_check(tmp_path):
     guarded = next(v for k, v in facts.items() if "guarded" in k)
     assert unguarded.unprotected_mutation, "assignment was mistaken for a guard"
     assert not guarded.unprotected_mutation, "a require on msg.sender is a real guard"
+
+
+def test_access_control_is_proposed_only_where_the_effect_is_privileged(tmp_path):
+    """A user-facing function is not an access-control bug for want of a guard.
+
+    `unprotected_mutation` was any ungated public state write, so `deposit()` and
+    `withdraw()` qualified and `vuln.access_control_modifier` was proposed on them. The
+    ordinary-user probe refuses the resulting lock-outs, but each one spent a round.
+    Now a function must also take a role, self-destruct, send the whole balance or send
+    to an address the caller chose -- the probe's own licence, stated statically.
+    """
+    from solsmith.kg.facts import extract_facts
+
+    src = tmp_path / "Bank.sol"
+    src.write_text(
+        "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\n"
+        "contract Bank {\n"
+        "    address public owner;\n"
+        "    mapping(address => uint256) public balances;\n"
+        "    mapping(address => bool) public isAdmin;\n"
+        "    function deposit() public payable { balances[msg.sender] += msg.value; }\n"
+        "    function withdraw() public { uint256 a = balances[msg.sender];"
+        " balances[msg.sender] = 0; payable(msg.sender).transfer(a); }\n"
+        "    function setOwner(address o) public { owner = o; }\n"
+        "    function grant(address a) public { isAdmin[a] = true; balances[a] = 0; }\n"
+        "    function sweep(address payable to) public { balances[to] = 0;"
+        " to.transfer(address(this).balance); }\n"
+        "}\n")
+    facts = extract_facts(str(src)).for_contract("Bank")
+    flag = {k.split("(")[0].split(".")[-1]: v.unprotected_mutation for k, v in facts.items()}
+    assert flag["deposit"] is False and flag["withdraw"] is False
+    assert flag["setOwner"] is True and flag["grant"] is True and flag["sweep"] is True
