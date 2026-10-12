@@ -1674,19 +1674,24 @@ contract Attacker {
 
     uint256 internal _called;
 
-    /// Counts nothing: `send` and `transfer` give 2300 gas, which a storage write
-    /// exceeds, so a counting `receive` refused every payment the probe was meant to
-    /// see. An arriving payment is evidenced by the balance instead; `reject` is warm by
-    /// then (the probe has just written it), so reading it fits in the stipend.
+    /// Counts only when it was given real gas. `send` and `transfer` give 2300, which a
+    /// storage write exceeds, so counting unconditionally made the probe refuse every
+    /// payment it was meant to see; those carry value, and the balance evidences them.
+    /// Not counting at all missed the other shape: `Caller.callAddress(a)` does a bare
+    /// `a.call()`, no value and no data, and the only evidence of the attempt is that we
+    /// were called -- 17 verified contracts were lost to that. A `.call` forwards real
+    /// gas, so the count is taken there. `reject` is warm by the time either runs (the
+    /// probe has just written it), so the stipend path fits.
     receive() external payable {
         if (reject) revert("refuse");
+        if (gasleft() > 30000) ++_called;
     }
 
     /// Calls carrying data -- a token transfer to us -- are refused the same way, and
-    /// counted when accepted. They carry the caller's gas, not a stipend.
+    /// counted when accepted.
     fallback() external payable {
         if (reject) revert("refuse");
-        ++_called;
+        if (gasleft() > 30000) ++_called;
     }
 }
 """

@@ -61,6 +61,23 @@ contract TokenDesk {
     }
 }
 
+/// `Caller.callAddress`: a bare call to a caller-chosen address, no value and no data,
+/// its result ignored. The only evidence of the attempt is that the callee was called.
+contract BareCaller {
+    function deposit() public payable {}
+    function callAddress(address a) public {
+        a.call("");
+    }
+}
+
+contract CheckedBareCaller {
+    function deposit() public payable {}
+    function callAddress(address a) public {
+        (bool ok, ) = a.call("");
+        require(ok);
+    }
+}
+
 contract CheckedTokenDesk {
     address public owner = address(0xB0B);
     modifier onlyOwner { if (msg.sender == owner) _; }
@@ -112,6 +129,20 @@ contract ActorTest is Test {
     function testDoesNotFireOnACheckedTokenCall() public {
         assertFalse(_desk(address(new CheckedTokenDesk())));
     }
+
+    function _bare(address t) internal returns (bool) {
+        Attacker2 a = new Attacker2();
+        vm.deal(address(a), 10 ether);
+        return a.attack(t, new uint256[](0));
+    }
+
+    function testFiresOnAnIgnoredBareCall() public {
+        assertTrue(_bare(address(new BareCaller())));
+    }
+
+    function testDoesNotFireOnACheckedBareCall() public {
+        assertFalse(_bare(address(new CheckedBareCaller())));
+    }
 }
 """
 
@@ -131,7 +162,10 @@ def results(tmp_path_factory):
         hg.UNCHECKED_CALL_ATTACKER, 1, fund_sig="deposit()",
         drain_call='abi.encodeWithSignature("withdrawToken(address,uint256,address)", '
                    'address(this), 1 ether, address(this))')
-    (work / "test" / "Actor.sol").write_text(hg.join_actors([payer, desk]))
+    bare = hg._rendered_actor(
+        hg.UNCHECKED_CALL_ATTACKER, 2, fund_sig="deposit()",
+        drain_call='abi.encodeWithSignature("callAddress(address)", address(this))')
+    (work / "test" / "Actor.sol").write_text(hg.join_actors([payer, desk, bare]))
     (work / "test" / "ActorTest.t.sol").write_text(TEST)
     p = subprocess.run(["forge", "test", "--match-contract", "ActorTest", "-vv"],
                        cwd=work, capture_output=True, text=True, timeout=600)
@@ -142,6 +176,8 @@ def results(tmp_path_factory):
                                   "testDoesNotFireOnACheckedPayment",
                                   "testDoesNotFireWhereNothingIsPaid",
                                   "testFiresOnAnIgnoredTokenCallReachedAsTheOwner",
-                                  "testDoesNotFireOnACheckedTokenCall"])
+                                  "testDoesNotFireOnACheckedTokenCall",
+                                  "testFiresOnAnIgnoredBareCall",
+                                  "testDoesNotFireOnACheckedBareCall"])
 def test_actor(results, name):
     assert f"[PASS] {name}()" in results, results[-3000:]
