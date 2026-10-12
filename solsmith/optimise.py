@@ -532,6 +532,7 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
 
             result = patcher.apply(plan, facts, before_source, contract,
                                    facts.holds_properties, references=references)
+            blamed = _attribution(plan.pattern_ids, result.applied)
             report.prompt_tokens += result.prompt_tokens
             report.completion_tokens += result.completion_tokens
             report.tokens += result.prompt_tokens + result.completion_tokens
@@ -554,7 +555,10 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                 if result.unusable:
                     report.notes.append(
                         f"{contract}.{outcome.function}: {result.unusable}")
-                _record_failure(store, ab, plan.pattern_ids, retrieval, outcome.reason)
+                # No failure is recorded: nothing was tried, so nothing was learned about
+                # the pattern. Counting a no-op as a failure taught the graph that the
+                # rule library has no rule for a shape -- a fact about the patcher -- and
+                # read it as the pattern failing in this context.
                 report.rounds.append(outcome)
                 # This branch `continue`s past the emit below, so a vacuous round used
                 # to report a start and never a finish -- a caller tracking progress
@@ -674,11 +678,11 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                 outcome.reason = f"measurement failed on the patch: {exc}"[:300]
                 src.write_text(before_source)
                 forge.build()
-                _record_failure(store, ab, plan.pattern_ids, retrieval, outcome.reason)
+                _record_failure(store, ab, blamed, retrieval, outcome.reason)
             except _Reject:
                 src.write_text(before_source)
                 forge.build()
-                _record_failure(store, ab, plan.pattern_ids, retrieval, outcome.reason)
+                _record_failure(store, ab, blamed, retrieval, outcome.reason)
             report.rounds.append(outcome)
             emit(stage="round_done", **outcome.__dict__)
             if verbose:
@@ -731,6 +735,20 @@ def _record_failure(store, ab, pattern_ids, retrieval, reason: str) -> None:
     for pid in pattern_ids:
         for cid in _failure_key(retrieval, pid):
             store.record_failure(pid, cid, reason[:120])
+
+
+def _attribution(planned: list[str], applied: list[str] | None) -> list[str]:
+    """The patterns a rejected round is charged to.
+
+    Every planned pattern was charged, including ones the patcher never applied: a plan
+    of {cei_reorder, access_control_modifier} on a contract with no owner variable
+    applied only the reorder, and a refutation then also counted against access control.
+    Where the patcher says what it applied -- the rule library does, exactly -- only those
+    are charged. A patcher that cannot say (the LLM rewrites freely) is charged for the
+    whole plan, as before.
+    """
+    chosen = [p for p in planned if p in set(applied or [])]
+    return chosen or list(planned)
 
 
 def _failure_key(retrieval, pattern_id: str) -> list[str]:

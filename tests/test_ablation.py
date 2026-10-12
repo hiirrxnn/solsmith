@@ -193,9 +193,9 @@ def test_rejected_rounds_write_failure_edges():
     r = RetrievalResult(facts=FunctionFacts("f", "f()", "public", "0.8.20"))
     r.active_preconditions = {"pre.z_last", "pre.a_first"}
 
-    _record_failure(store, ABLATIONS["full"], [CEI], r, "patcher returned the source unchanged")
+    _record_failure(store, ABLATIONS["full"], [CEI], r, "equivalence: exploit not closed")
 
-    assert store.calls == [(CEI, "pre.a_first", "patcher returned the source unchanged")]
+    assert store.calls == [(CEI, "pre.a_first", "equivalence: exploit not closed")]
 
 
 def test_no_feedback_writes_nothing():
@@ -334,3 +334,14 @@ def test_a_single_step_frontier_does_not_divide_by_zero():
     plans = PatchPlanner(alpha=0.7).pareto_frontier(_conflicting_candidates(), steps=1)
     assert len(plans) == 1
     assert plans[0][0] == 0.7
+
+
+def test_a_rejection_is_charged_to_the_patterns_the_patcher_applied():
+    """Not to every planned pattern: one the patcher never applied learned nothing."""
+    from solsmith.optimise import _attribution
+
+    plan = ["vuln.cei_reorder", "vuln.access_control_modifier"]
+    assert _attribution(plan, ["vuln.cei_reorder"]) == ["vuln.cei_reorder"]
+    # A patcher that cannot say what it applied is charged for the whole plan.
+    assert _attribution(plan, []) == plan
+    assert _attribution(plan, None) == plan
