@@ -241,3 +241,49 @@ contract B is A {
 }
 """
     assert D._body(cyclic, "pay", "A") is not None
+
+
+# ------------------------------------------------------- storage caching on mappings
+
+_DAO = '''pragma solidity ^0.4.19;
+contract Bank {
+  mapping (address => uint) public balances;
+  uint256 public total;
+  function collect(uint am) {
+    if (balances[msg.sender] >= am && balances[msg.sender] > 0) {
+      require(msg.sender.call.value(am)());
+      balances[msg.sender] -= am;
+    }
+  }
+  function once(uint am) {
+    if (balances[msg.sender] >= am) { balances[msg.sender] -= am; }
+  }
+  function local() {
+    address who = msg.sender;
+    if (balances[who] > 0 && balances[who] < 9) { balances[who] = 0; }
+  }
+}
+'''
+
+
+def test_a_mapping_entry_read_twice_is_hoisted_and_its_write_stays_on_storage():
+    """SmartBugs keeps balances in mappings; the scalar-only rule never fired on it."""
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    out = D._cache_repeated_reads(_DAO, "collect", "Bank")
+    body = out[out.find("function collect"):out.find("function once")]
+    assert "uint _balances_msg_sender = balances[msg.sender];" in body
+    assert "if (_balances_msg_sender >= am && _balances_msg_sender > 0)" in body
+    assert "balances[msg.sender] -= am;" in body
+
+
+def test_one_read_and_one_write_saves_nothing_and_is_left_alone():
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    assert D._cache_repeated_reads(_DAO, "once", "Bank") == _DAO
+
+
+def test_a_key_that_is_a_local_is_not_hoisted_above_its_declaration():
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    assert D._cache_repeated_reads(_DAO, "local", "Bank") == _DAO

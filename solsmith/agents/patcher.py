@@ -654,6 +654,53 @@ class DeterministicPatcher:
                 continue
             decl = f"\n        uint256 {local} = {var};"
             return body.splice(source, decl + cached)
+        return DeterministicPatcher._cache_mapping_reads(source, body)
+
+    # A read to hoist: not the target of `=`, a compound assignment, `++`/`--`, or
+    # `delete` -- each of those must keep reaching storage.
+    _NOT_A_WRITE = r"(?!\s*(?:=(?!=)|[-+*/]=|\+\+|--))"
+
+    @staticmethod
+    def _cache_mapping_reads(source: str, body) -> str:
+        """The same hoist for `m[k]`, where the corpus keeps its balances.
+
+        The scalar case above matches `uint256 public x` -- the case studies' shape --
+        and nothing in SmartBugs, which holds `mapping (address => uint) balances` and
+        reads `balances[msg.sender]` twice in the function the reentrancy is in. So the
+        library's only gas rewrite never fired on the benchmark: every verified
+        rule-library repair reported +0 gas, and RQ2's corpus arms could not differ,
+        because the rewrite that conflicts with `vuln.cei_reorder` never applied.
+
+        Tried only after the scalar case, so a contract where that fired is rewritten
+        exactly as before. The key must be `msg.sender` or a parameter: a local
+        declared further down would not exist at the top of the body. Like the scalar
+        case it hoists reads and leaves writes on storage, and so is unsafe in exactly
+        the way the graph's CONFLICTS_WITH and MAY_VIOLATE edges describe.
+        """
+        inner = body.inner
+        params = set(re.findall(r"\b([A-Za-z_]\w*)\s*(?:,|\))",
+                                body.head[body.head.find("("):]))
+        decls = re.findall(
+            r"mapping\s*\(\s*\w+\s*=>\s*(uint256|uint|int256|int)\s*\)\s*"
+            r"(?:public\s+|internal\s+|private\s+)?([A-Za-z_]\w*)\s*;", source)
+        for vtype, var in decls:
+            keys = Counter(k.strip() for k in
+                           re.findall(rf"\b{var}\s*\[\s*([A-Za-z_][\w\.]*)\s*\]", inner))
+            for key, n in keys.most_common():
+                if n < 2 or not (key == "msg.sender" or key in params):
+                    continue
+                access = rf"(?<!delete )\b{var}\s*\[\s*{re.escape(key)}\s*\]"
+                read = access + DeterministicPatcher._NOT_A_WRITE
+                # Two *reads*, or nothing is saved: `if (m[k] >= x) { ...; m[k] -= x; }`
+                # reads once and read-modify-writes once, the write stays on storage, and
+                # hoisting the one read adds a local and saves no SLOAD. On SmartBugs
+                # that shape is 65 of the 87 places the hoist would otherwise fire.
+                if len(re.findall(read, inner)) < 2:
+                    continue
+                local = f"_{var}_{key.replace('.', '_')}"
+                cached = re.sub(read, local, inner)
+                decl = f"\n        {vtype} {local} = {var}[{key}];"
+                return body.splice(source, decl + cached)
         return source
 
     @staticmethod
