@@ -132,6 +132,9 @@ def steps() -> list[Step]:
         Step("rq2-vault", [PY, "-u", "scripts/run_baseline.py", "--project", "bench/vault",
                            "--contract", "Vault", "--out", "rq2-vault.json"],
              ["rq2-vault.json"]),
+        # RQ2 on the benchmark rather than the two case studies, judged by the oracle.
+        Step("rq2-corpus", [PY, "-u", "scripts/run_rq2_corpus.py", "--jobs", "4",
+                            "--out", "rq2-corpus.json"], ["rq2-corpus.json"]),
         Step("rq5", [PY, "-u", "scripts/run_pipeline.py", "--bench", "./bench", "--pareto",
                      "--patcher", "deterministic", "--out", "rq5-pareto.json"],
              ["rq5-pareto.json"],

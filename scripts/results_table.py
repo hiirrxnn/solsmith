@@ -752,6 +752,8 @@ ARTEFACTS: tuple[tuple[str, str], ...] = (
      "scripts/run_baseline.py --project bench/staking --contract Staking --out rq2.json"),
     ("rq2-vault.json",
      "scripts/run_baseline.py --project bench/vault --contract Vault --out rq2-vault.json"),
+    ("rq2-corpus.json",
+     "scripts/run_rq2_corpus.py --jobs 4 --out rq2-corpus.json"),
     ("rq4/rq4-*.json",
      ("scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy --timeout 1800 "
       "--out-dir rq4")),
