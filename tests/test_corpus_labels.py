@@ -21,7 +21,7 @@ def test_a_caret_pragma_picks_the_newest_patch_in_that_line():
     assert got is not None and "0.4." in got.name
 
 
-def test_a_range_pragma_uses_its_lower_bound():
+def test_a_range_pragma_stays_within_its_range():
     if not any(v[:2] == (0, 4) for v in installed_solc()):
         return
     got = solc_for_pragma("pragma solidity >=0.4.22 <0.6.0;")
@@ -254,3 +254,44 @@ def test_every_emitted_relation_is_in_the_schema_vocabulary():
     _, edges = graph_elements(funcs, [_contract()])
     for e in edges:
         assert e["rel"] in RELATIONSHIPS, e["rel"]
+
+
+# ───────────────────────────────────────────── exact pins and ranges
+
+def test_an_exact_pin_is_honoured_not_treated_as_a_lower_bound():
+    """`pragma solidity 0.4.25;` was handed 0.4.26 and refused to compile.
+
+    The matcher kept only the major/minor line and took the newest patch in it, which is
+    right for `^0.4.24` and wrong for a pin. Three SmartBugs contracts were lost before
+    planning by it in the October re-measurement.
+    """
+    if (0, 4, 25) not in installed_solc() or (0, 4, 26) not in installed_solc():
+        return
+    got = solc_for_pragma("pragma solidity 0.4.25;")
+    assert got is not None and got.name == "solc-0.4.25"
+
+
+def test_pragma_constraints_are_evaluated_as_constraints():
+    from solsmith.kg.corpus import pragma_allows
+
+    assert pragma_allows("0.4.25", (0, 4, 25))
+    assert not pragma_allows("0.4.25", (0, 4, 26))
+    assert pragma_allows("=0.4.25", (0, 4, 25))
+    assert pragma_allows("^0.4.24", (0, 4, 26))
+    assert not pragma_allows("^0.4.24", (0, 4, 23))
+    assert not pragma_allows("^0.4.24", (0, 5, 0))
+    assert pragma_allows("~0.4.24", (0, 4, 26))
+    assert not pragma_allows("~0.4.24", (0, 5, 17))
+    assert pragma_allows(">=0.4.22 <0.6.0", (0, 5, 17))
+    assert not pragma_allows(">=0.4.22 <0.6.0", (0, 6, 0))
+    assert pragma_allows(">0.4.99 <0.6.0 || ^0.8.0", (0, 8, 36))
+    assert not pragma_allows(">=0.5.0", (0, 4, 26))
+
+
+def test_a_range_takes_its_lowest_line_not_the_newest_compiler_inside_it():
+    """`>=0.4.22 <0.6.0` is 0.4 code that tolerates 0.5; 0.5's breaking changes rarely
+    survive contact with it, so the 0.4 line is chosen even though 0.5.17 satisfies."""
+    if (0, 4, 26) not in installed_solc() or (0, 5, 17) not in installed_solc():
+        return
+    got = solc_for_pragma("pragma solidity >=0.4.22 <0.6.0;")
+    assert got is not None and got.name == "solc-0.4.26"

@@ -195,6 +195,29 @@ def constructor_value(contract) -> str:
     return "1 ether" if _ctor_is_payable(contract) else "0"
 
 
+def origin_prank(contract) -> str:
+    """A `vm.prank` making the test contract both `msg.sender` and `tx.origin`, or "".
+
+    Emitted before a deployment when the constructor -- or a modifier on it -- reads
+    `tx.origin`. SmartBugs' `PoCGame` guards its constructor with `onlyRealPeople`,
+    `require(msg.sender == tx.origin)`; deployed from the test contract, `msg.sender` is
+    that contract and `tx.origin` is forge's default sender, so `setUp` reverted, the gas
+    probe wrote no snapshot, and two contracts were lost before any patch was planned.
+    Pranking both to the deployer keeps ownership exactly where it is for every other
+    constructor -- the test contract -- and only makes the origin agree with it. A
+    constructor that never reads `tx.origin` gets no prank, so nothing else moves.
+    """
+    ctor = contract.constructor if contract is not None else None
+    if ctor is None:
+        return ""
+    reads = list(getattr(ctor, "solidity_variables_read", []) or [])
+    for m in getattr(ctor, "modifiers", []) or []:
+        reads += list(getattr(m, "solidity_variables_read", []) or [])
+    if any(getattr(v, "name", str(v)) == "tx.origin" for v in reads):
+        return "vm.prank(address(this), address(this));\n        "
+    return ""
+
+
 def default_ctor_args(contract) -> str:
     """Deterministic constructor arguments so the harness can deploy both contracts.
 
@@ -307,26 +330,83 @@ def needs_bytecode_deployment(source: str) -> bool:
     return tuple(int(x) for x in versions[0]) < FORGE_STD_MIN
 
 
-def creation_bytecode(source: str, contract: str, solc_binary) -> str:
-    """Compile one contract to creation bytecode with the compiler its pragma names."""
+def _combined_json(source: str, solc_binary) -> dict:
+    """`solc --combined-json bin,bin-runtime` on one source, compiled as `C.sol`.
+
+    The short relative name matters: a 0.4.x link placeholder is the library's fully
+    qualified name cut to 36 characters, and compiled from a temporary directory under
+    `/var/folders/...` the cut fell inside the path, so the placeholder no longer named
+    the library at all.
+    """
     import json
     import subprocess
     import tempfile
 
     with tempfile.TemporaryDirectory() as td:
-        path = Path(td) / f"{contract}.sol"
-        path.write_text(source)
+        (Path(td) / "C.sol").write_text(source)
         proc = subprocess.run(
-            [str(solc_binary), "--combined-json", "bin", str(path)],
-            capture_output=True, check=False, text=True, timeout=300,
+            [str(solc_binary), "--combined-json", "bin,bin-runtime", "C.sol"],
+            capture_output=True, check=False, text=True, timeout=300, cwd=td,
         )
         if proc.returncode != 0:
-            raise RuntimeError(f"solc failed for {contract}: {proc.stderr[-400:]}")
-        data = json.loads(proc.stdout)
-    for key, value in data.get("contracts", {}).items():
-        if key.rsplit(":", 1)[-1] == contract:
-            return value["bin"]
-    raise RuntimeError(f"{contract} not found in solc output")
+            raise RuntimeError(proc.stderr[-400:])
+        return json.loads(proc.stdout)
+
+
+_LINK_PLACEHOLDER = re.compile(r"__(.{36})__")
+
+
+def library_address(name: str) -> str:
+    """A fixed address for library `name`, the same for the original and the patch."""
+    import hashlib
+
+    return hashlib.sha256(f"solsmith-library:{name}".encode()).hexdigest()[:40]
+
+
+def _linked(source: str, contract: str, solc_binary) -> tuple[str, dict[str, str]]:
+    """Creation bytecode with every library placeholder filled, and the libraries' code.
+
+    A contract that calls a library's public functions compiles to bytecode with a
+    placeholder where the library's address belongs; deployed as-is it is not even valid
+    hex, and SmartBugs' `spank_chain_payment` (which calls `ECTools`) was lost before
+    planning because its gas probe could not build. Each placeholder is replaced by
+    `library_address(name)`, and the library's runtime code is returned so the harness
+    can `vm.etch` it there before deploying.
+    """
+    data = _combined_json(source, solc_binary).get("contracts", {})
+    by_name = {key.rsplit(":", 1)[-1]: value for key, value in data.items()}
+    if contract not in by_name:
+        raise RuntimeError(f"{contract} not found in solc output")
+    code = by_name[contract]["bin"]
+    libraries: dict[str, str] = {}
+    for placeholder in set(_LINK_PLACEHOLDER.findall(code)):
+        name = placeholder.strip("_").rsplit(":", 1)[-1]
+        lib = by_name.get(name)
+        if lib is None or _LINK_PLACEHOLDER.search(lib.get("bin-runtime", "")):
+            raise RuntimeError(f"{contract} links library {name!r}, which this "
+                               "harness cannot provide")
+        libraries[name] = lib["bin-runtime"]
+        code = code.replace(f"__{placeholder}__", library_address(name))
+    return code, libraries
+
+
+def creation_bytecode(source: str, contract: str, solc_binary) -> str:
+    """Compile one contract to creation bytecode with the compiler its pragma names."""
+    try:
+        return _linked(source, contract, solc_binary)[0]
+    except RuntimeError as exc:
+        raise RuntimeError(f"solc failed for {contract}: {exc}") from None
+
+
+def library_etches(source: str, contract: str, solc_binary) -> str:
+    """`vm.etch` lines placing each linked library's code at its fixed address, or ""."""
+    _, libraries = _linked(source, contract, solc_binary)
+    return "".join(
+        # `0x00` + 40 digits is a number, not an address literal, so 0.8 does not demand
+        # an EIP-55 checksum for it.
+        f'vm.etch(address(uint160(uint256(0x00{library_address(name)}))), '
+        f'hex"{runtime}");\n        '
+        for name, runtime in sorted(libraries.items()))
 
 
 _DEPLOY_HELPER = """
@@ -372,8 +452,8 @@ contract {name} is Test {{
         // base is harmless to it.
         vm.warp(1700000000);            // 2023-11-14, comfortably past any epoch offset
         vm.deal(address(this), 1000 ether);
-        a = _deploy(bytes.concat(ORIG_CODE, {ctor_encoded}), {ctor_value});
-        b = _deploy(bytes.concat(PATCHED_CODE, {ctor_encoded}), {ctor_value});
+        {lib_etches}{origin_prank}a = _deploy(bytes.concat(ORIG_CODE, {ctor_encoded}), {ctor_value});
+        {origin_prank}b = _deploy(bytes.concat(PATCHED_CODE, {ctor_encoded}), {ctor_value});
         vm.deal(a, 10 ether);
         vm.deal(b, 10 ether);
         vm.deal(BENIGN, 100 ether);
@@ -408,8 +488,8 @@ contract {name} is Test {{
         // base is harmless to it.
         vm.warp(1700000000);            // 2023-11-14, comfortably past any epoch offset
         vm.deal(address(this), 1000 ether);
-        a = _deploy(bytes.concat(ORIG_CODE, {ctor_encoded}), {ctor_value});
-        b = _deploy(bytes.concat(PATCHED_CODE, {ctor_encoded}), {ctor_value});
+        {lib_etches}{origin_prank}a = _deploy(bytes.concat(ORIG_CODE, {ctor_encoded}), {ctor_value});
+        {origin_prank}b = _deploy(bytes.concat(PATCHED_CODE, {ctor_encoded}), {ctor_value});
         vm.deal(a, 10 ether);
         vm.deal(b, 10 ether);
 {actor_init}        vm.deal(BENIGN, 100 ether);
@@ -514,8 +594,8 @@ contract {name} is Test {{
         // base is harmless to it.
         vm.warp(1700000000);            // 2023-11-14, comfortably past any epoch offset
         vm.deal(address(this), 1000 ether);
-        a = new Orig{ctor_value_opt}({ctor_args});
-        b = new Patched{ctor_value_opt}({ctor_args});
+        {origin_prank}a = new Orig{ctor_value_opt}({ctor_args});
+        {origin_prank}b = new Patched{ctor_value_opt}({ctor_args});
         // A drain oracle proves nothing against an empty contract, and value was only
         // sent when the *constructor* was payable -- so contracts that collect through
         // a fallback were deployed broke and nothing could be stolen from them.
@@ -562,8 +642,8 @@ contract {name} is Test {{
         // base is harmless to it.
         vm.warp(1700000000);            // 2023-11-14, comfortably past any epoch offset
         vm.deal(address(this), 1000 ether);
-        a = new Orig{ctor_value_opt}({ctor_args});
-        b = new Patched{ctor_value_opt}({ctor_args});
+        {origin_prank}a = new Orig{ctor_value_opt}({ctor_args});
+        {origin_prank}b = new Patched{ctor_value_opt}({ctor_args});
         // A drain oracle proves nothing against an empty contract, and value was only
         // sent when the *constructor* was payable -- so contracts that collect through
         // a fallback were deployed broke and nothing could be stolen from them.
@@ -1258,6 +1338,7 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
     common = dict(pragma=pragma, orig=orig, patched=patched, orig_path=orig_path,
                   patched_path=patched_path, name=name, ctor_args=ctor_args,
                   ctor_value=ctor_value, ctor_value_opt=ctor_value_opt,
+                  origin_prank=origin_prank(slither_contract),
                   diff_tests=render_diff_tests(eps, mode, policy),
                   storage_helper=(_RECEIVE_HELPER + _LOG_HELPER
                                   + _STORAGE_HELPER.format(n_slots=n_slots)))
@@ -2173,6 +2254,8 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
             pragma="^0.8.20", name=f"SolSmith{contract}Diff",
             ctor_value=constructor_value(slither_contract),
             ctor_encoded=ctor_encoded_args(slither_contract),
+            origin_prank=origin_prank(slither_contract),
+            lib_etches=library_etches(original_source, contract, solc_bin),
             orig_code=creation_bytecode(original_source, contract, solc_bin),
             patched_code=creation_bytecode(patched_source, contract, solc_bin),
             # The plan's comparison policy, as the typed path has always passed. Omitted
@@ -2246,7 +2329,7 @@ contract SolSmith{contract}Gas is Test {{
     address internal constant USER = address(0xB0B);
 
     function setUp() public {{
-        c = new {contract}({ctor_args});
+        {origin_prank}c = new {contract}({ctor_args});
         vm.deal(USER, 100 ether);
 {seed}    }}
 
@@ -2287,7 +2370,7 @@ contract SolSmith{contract}Gas is Test {{
         // base is harmless to it.
         vm.warp(1700000000);            // 2023-11-14, comfortably past any epoch offset
         vm.deal(address(this), 1000 ether);
-        c = _deploy(CODE, {ctor_value});
+        {lib_etches}{origin_prank}c = _deploy(CODE, {ctor_value});
         vm.deal(USER, 100 ether);
 {seed}    }}
 
@@ -2305,7 +2388,7 @@ _GAS_PROBE_FN = """    function testGas_{fn}({decl}) public {{
 
 
 def gas_probe(contract: str, eps: list[Entrypoint], ctor_args: str = "",
-              pragma: str = "^0.8.20") -> str:
+              pragma: str = "^0.8.20", prank: str = "") -> str:
     """Render a synthetic per-entrypoint gas benchmark."""
     seed = "".join(
         f'        vm.prank(USER);\n'
@@ -2320,11 +2403,12 @@ def gas_probe(contract: str, eps: list[Entrypoint], ctor_args: str = "",
         for e in eps
     )
     return _GAS_PROBE.format(contract=contract, ctor_args=ctor_args, pragma=pragma,
-                             seed=seed, probes=probes)
+                             seed=seed, probes=probes, origin_prank=prank)
 
 
 def gas_probe_bytecode(contract: str, eps: list[Entrypoint], code: str,
-                       ctor_value: str = "0", pragma: str = "^0.8.20") -> str:
+                       ctor_value: str = "0", pragma: str = "^0.8.20",
+                       prank: str = "", lib_etches: str = "") -> str:
     """The gas benchmark for a contract too old to import."""
     seed = "".join(
         f'        vm.prank(USER);\n'
@@ -2341,7 +2425,7 @@ def gas_probe_bytecode(contract: str, eps: list[Entrypoint], code: str,
     return _GAS_PROBE_BYTECODE.format(
         contract=contract, pragma=pragma, code=code.removeprefix("0x"),
         ctor_value=ctor_value, seed=seed, probes=probes,
-        deploy_helper=_DEPLOY_HELPER)
+        deploy_helper=_DEPLOY_HELPER, origin_prank=prank, lib_etches=lib_etches)
 
 
 def write_gas_probe(out_dir: Path, contract: str, eps: list[Entrypoint],
@@ -2365,7 +2449,10 @@ def write_gas_probe(out_dir: Path, contract: str, eps: list[Entrypoint],
             )
         code = creation_bytecode(source, contract, solc_bin)
         ctor_value = constructor_value(slither_contract)
-        path.write_text(gas_probe_bytecode(contract, eps, code, ctor_value))
+        path.write_text(gas_probe_bytecode(
+            contract, eps, code, ctor_value, prank=origin_prank(slither_contract),
+            lib_etches=library_etches(source, contract, solc_bin)))
     else:
-        path.write_text(gas_probe(contract, eps, ctor_args))
+        path.write_text(gas_probe(contract, eps, ctor_args,
+                                  prank=origin_prank(slither_contract)))
     return path

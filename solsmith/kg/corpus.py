@@ -240,9 +240,15 @@ def solc_for_pragma(source: str) -> Path | None:
     dominated by 0.4.x contracts, so a 0.8-only toolchain silently ingests almost none of
     them and the corpus ends up made entirely of modern, already-audited library code.
 
-    Only the major/minor line is matched, and the newest installed patch within it is
-    taken. Range expressions are reduced to their lower bound, which is what `^0.4.24`
-    and `>=0.4.22 <0.6.0` both mean in practice for a corpus this old.
+    The pragma is evaluated as the constraint it is, and among the installed compilers
+    that satisfy it the newest patch of the lowest release line is taken. This used to match only the major/minor line and treat
+    every pragma as a lower bound, so an exact pin -- `pragma solidity 0.4.25;` -- was
+    handed 0.4.26 and refused to compile, and the contract was lost before any patch was
+    planned. Three SmartBugs contracts were lost that way in the October re-measurement.
+
+    When nothing installed satisfies the pragma, the old line-based choice is kept as a
+    fallback: a caret-free legacy pragma often compiles on a later patch release, and a
+    compile error later says more than refusing here would.
     """
     m = _PRAGMA.search(source)
     if not m:
@@ -250,13 +256,69 @@ def solc_for_pragma(source: str) -> Path | None:
     versions = re.findall(r"(\d+)\.(\d+)\.(\d+)", m.group(1))
     if not versions:
         return None
-    want = tuple(int(x) for x in versions[0])
     installed = installed_solc()
+    satisfying = [v for v in installed if pragma_allows(m.group(1), v)]
+    if satisfying:
+        # The lowest release line the pragma allows, newest patch within it: a range such
+        # as `>=0.4.22 <0.6.0` was written for 0.4 and only tolerates 0.5, whose breaking
+        # changes old code rarely survives.
+        lowest_line = min(satisfying)[:2]
+        return installed[max(v for v in satisfying if v[:2] == lowest_line)]
+    want = tuple(int(x) for x in versions[0])
     line = [v for v in installed if v[:2] == want[:2] and v[2] >= want[2]]
     if line:
         return installed[max(line)]
     same_minor = [v for v in installed if v[:2] == want[:2]]
     return installed[max(same_minor)] if same_minor else None
+
+
+_COMPARATOR = re.compile(r"(\^|~|>=|<=|>|<|=)?\s*v?(\d+)(?:\.(\d+|x|\*))?(?:\.(\d+|x|\*))?")
+
+
+def pragma_allows(constraint: str, version: tuple[int, int, int]) -> bool:
+    """Whether `version` satisfies a Solidity version pragma such as `^0.4.24`.
+
+    Supports what real contracts write: a bare or `=` version (exact), `^` and `~`
+    (both confined to the same minor line for 0.x releases, which is every release that
+    matters here), the four inequalities, space-separated conjunctions, and `||`.
+    Wildcard or missing components count as zero for comparison.
+    """
+    def comparators(group: str) -> list[tuple[str, tuple[int, int, int]]]:
+        out = []
+        for m in _COMPARATOR.finditer(group):
+            if not m.group(2):
+                continue
+            op = m.group(1) or "="
+            parts = [m.group(2), m.group(3), m.group(4)]
+            v = tuple(int(p) if p and p.isdigit() else 0 for p in parts)
+            out.append((op, v))
+        return out
+
+    def holds(op: str, bound: tuple[int, int, int]) -> bool:
+        if op == "=":
+            return version == bound
+        if op == ">=":
+            return version >= bound
+        if op == ">":
+            return version > bound
+        if op == "<=":
+            return version <= bound
+        if op == "<":
+            return version < bound
+        # ^ and ~ : at least `bound`, within the same release line. For 0.x, ^0.4.24 is
+        # <0.5.0; for 1.x and later it would be <2.0.0 -- Solidity has none, but the
+        # rule costs one branch to state correctly.
+        if version < bound:
+            return False
+        if op == "^" and bound[0] > 0:
+            return version[0] == bound[0]
+        return version[:2] == bound[:2]
+
+    for group in constraint.split("||"):
+        cs = comparators(group)
+        if cs and all(holds(op, b) for op, b in cs):
+            return True
+    return False
 
 
 def compiler_version(sl) -> str | None:

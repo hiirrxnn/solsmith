@@ -1251,3 +1251,28 @@ def test_unparseable_forge_output_is_retried_then_filed_as_infrastructure():
     dead = Runner([_P("", rc=-9), _P("", rc=-9)])
     with pytest.raises(RuntimeError, match="no parseable output"):
         dead.test()
+
+
+def test_a_constructor_that_reads_tx_origin_is_deployed_with_a_matching_origin():
+    """SmartBugs' PoCGame guards its constructor with `require(msg.sender == tx.origin)`.
+
+    Deployed from the test contract, `msg.sender` is that contract and `tx.origin` is
+    forge's default sender, so `setUp` reverted and the contract was lost before planning.
+    The deployment is now pranked so both are the test contract -- and only when the
+    constructor or one of its modifiers reads `tx.origin`, so nothing else moves.
+    """
+    from types import SimpleNamespace as NS
+
+    from solsmith.verify.harness_gen import origin_prank
+
+    origin = NS(name="tx.origin")
+    guarded = NS(constructor=NS(solidity_variables_read=[],
+                                modifiers=[NS(solidity_variables_read=[origin])]))
+    direct = NS(constructor=NS(solidity_variables_read=[origin], modifiers=[]))
+    plain = NS(constructor=NS(solidity_variables_read=[NS(name="msg.sender")], modifiers=[]))
+
+    assert "vm.prank(address(this), address(this));" in origin_prank(guarded)
+    assert "vm.prank(address(this), address(this));" in origin_prank(direct)
+    assert origin_prank(plain) == ""
+    assert origin_prank(NS(constructor=None)) == ""
+    assert origin_prank(None) == ""

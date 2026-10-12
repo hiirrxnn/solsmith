@@ -25,10 +25,16 @@ from .config import CONFIG
 
 CACHE = Path.home() / ".solsmith" / "scaffold"
 
+# `gas_limit` is a real block's worth (30M), not forge's default of 2**30. With the
+# default, a fuzzed loop bound -- `getTokens(uint num, ...)` iterating `num` external
+# calls -- ran each fuzz case for over a billion gas, and two SmartBugs contracts timed
+# out at 600s before any patch was planned. A chain would have reverted those calls out
+# of gas; the harness now does too, identically for the original and the patch.
 FOUNDRY_TOML = """[profile.default]
 src = "src"
 out = "out"
 libs = ["lib"]
+gas_limit = 30000000
 """
 
 
