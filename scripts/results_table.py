@@ -925,8 +925,54 @@ PROSE_CLAIMS: tuple[tuple[str, str], ...] = (
     (r"fails \*vacuously\* — \d+ of its (\d+)", "det_refuted"),
     (r"honest behaviour\* — (\d+) of its \d+", "llm_benign"),
     (r"honest behaviour\* — \d+ of its (\d+)", "llm_refuted"),
+    # The October re-measurement split refutations three ways (lock-outs are new) and the
+    # sentences were reworded to say so. Every reworded figure needs a pattern of its own,
+    # or the rewording quietly retires the guard -- which is what happened to the RQ6
+    # paragraph, whose figures no pattern named and which still quoted a run from before
+    # token counts existed. `\s+` where a sentence wraps.
+    (r"mostly \*vacuous\* — (\d+) of \d+", "det_vacuous"),
+    (r"mostly \*vacuous\* — \d+ of (\d+)", "det_refuted"),
+    (r"(\d+) benign divergences and \d+ lock-outs", "llm_benign"),
+    (r"benign divergences and (\d+) lock-outs", "llm_lockout"),
+    (r"lock-outs, (\d+) of \d+ —", "llm_honest_harm"),
+    (r"lock-outs, \d+ of (\d+) —", "llm_refuted"),
+    (r"\*harming\s+honest users\* — (\d+) of its \d+", "llm_honest_harm"),
+    (r"\*harming\s+honest users\* — \d+ of its (\d+)", "llm_refuted"),
+    (r"(\d+) change what they see and \d+ lock them out", "llm_benign"),
+    (r"change what they see and (\d+) lock them out", "llm_lockout"),
+    (r"\*\*(\d+) of its\s+\d+ patches changed observable behaviour", "llm_benign"),
+    (r"\*\*\d+ of its\s+(\d+) patches changed observable behaviour", "llm_attempts"),
+    (r"a further (\d+) locked an\s+honest caller out", "llm_lockout"),
+    (r"patcher's\s+(\d+) and \d+\. A system", "det_benign"),
+    (r"patcher's\s+\d+ and (\d+)\. A system", "det_lockout"),
+    (r"(\d+) changed observable behaviour for honest\s+> users\*\* and (?:\d+)", "llm_benign"),
+    (r"and (\d+) more locked them out", "llm_lockout"),
+    (r"\*\*Its faithfulness is not\.\*\* (\d+) of \d+ attempts", "llm_benign"),
+    (r"\*\*Its faithfulness is not\.\*\* \d+ of (\d+) attempts", "llm_attempts"),
+    (r"rule library's (\d+) of \d+, which is", "det_benign"),
+    (r"rule library's \d+ of (\d+), which is", "det_attempts"),
+    (r"a further (\d+) —\s+[\d.]+%, against \d+ —", "llm_lockout"),
+    (r"a further \d+ —\s+[\d.]+%, against (\d+) —", "det_lockout"),
+    (r"— (\d+) against \d+\. A stronger model", "llm_verified"),
+    (r"— \d+ against (\d+)\. A stronger model", "verified"),
+    # RQ6. Figures carry thousands separators; `prose_drift` strips them.
+    (r"per verified repair\*\* — (\d+) s against \d+", "llm_s_per_repair"),
+    (r"per verified repair\*\* — \d+ s against (\d+)", "det_s_per_repair"),
+    (r"([\d,]+) tokens over the corpus", "llm_tokens"),
+    (r"and ([\d,]+) tokens per verified", "llm_tokens_per_repair"),
+    (r"produces (\d+) for nothing", "verified"),
+    (r"its median contract \((\d+) s\)", "llm_median_s"),
+    (r"than\s+the rule library's \((\d+) s\)", "det_median_s"),
 )
 HISTORICAL = "<!-- prose-check: historical -->"
+
+
+def _timed(d: dict) -> bool:
+    """Whether an artefact carries per-contract timing, which the RQ6 figures need.
+
+    Every real corpus artefact does; a hand-built fixture often does not, and the cost
+    figures are then left out of the comparison rather than invented."""
+    return bool(d.get("rows")) and all("seconds" in r for r in d["rows"])
 
 
 def headline_figures(d: dict, llm: dict | None = None) -> dict[str, int]:
@@ -940,6 +986,14 @@ def headline_figures(d: dict, llm: dict | None = None) -> dict[str, int]:
     out["det_shipped"] = det_blind["shipped"]
     out["det_refuted"] = det_blind["refuted"]
     out["det_vacuous"] = det_blind["vacuous"]
+    out["det_benign"] = det_blind["benign divergence"]
+    out["det_lockout"] = det_blind["lock-out"]
+    out["det_attempts"] = det_stats["attempts"]
+    if _timed(d):
+        dc = cost(d)
+        if dc["s_per_repair"] is not None:
+            out["det_s_per_repair"] = round(dc["s_per_repair"])
+        out["det_median_s"] = round(dc["median_s"])
     if llm:
         st = arm_stats(llm)
         bl = blindness(llm)
@@ -950,6 +1004,16 @@ def headline_figures(d: dict, llm: dict | None = None) -> dict[str, int]:
         out["llm_shipped"] = bl["shipped"]
         out["llm_refuted"] = bl["refuted"]
         out["llm_vacuous"] = bl["vacuous"]
+        out["llm_lockout"] = bl["lock-out"]
+        out["llm_honest_harm"] = out["llm_benign"] + bl["lock-out"]
+        if _timed(llm):
+            lc = cost(llm)
+            if lc["s_per_repair"] is not None:
+                out["llm_s_per_repair"] = round(lc["s_per_repair"])
+            out["llm_tokens"] = lc["tokens"]
+            if lc["tokens_per_repair"] is not None:
+                out["llm_tokens_per_repair"] = round(lc["tokens_per_repair"])
+            out["llm_median_s"] = round(lc["median_s"])
         v = verified_sets({"deterministic": d, "llm": llm})
         out["overlap_common"] = v["common"]
         out["overlap_only_rules"] = v["only_rules"]
@@ -984,7 +1048,7 @@ def prose_drift(d: dict, llm: dict | None = None) -> list[tuple[str, int, str, i
                     continue
                 if key not in want:        # that arm is not committed in this checkout
                     continue
-                said = int(m.group(1))
+                said = int(m.group(1).replace(",", ""))
                 if said != want[key]:
                     out.append((str(path), text[:m.start()].count("\n") + 1,
                                 key, said, want[key]))

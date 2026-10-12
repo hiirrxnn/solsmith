@@ -299,24 +299,22 @@ taken has to be explicit.
   every artefact; `solsmith doctor` says what a machine can and cannot run
 
 **RQ1, at corpus scale.** Over all 143 SmartBugs contracts the pipeline verifies
-**63 repairs with the exploit demonstrably closed**, every one at `T2_FUZZ`:
+**64 repairs with the exploit demonstrably closed**, every one at `T2_FUZZ`:
 
 <!-- BEGIN GENERATED: funnel -->
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 128 -> patched 63 -> verified 63
+discovered 143 -> parsed 140 -> compiled 139 -> planned 129 -> patched 64 -> verified 64
 ```
-
-1 of the 11 contracts that compiled but never reached a plan were stopped by the 1800s per-contract wall-clock limit rather than by anything the pipeline decided.
 <!-- END GENERATED: funnel -->
 
-63 exploits demonstrably closed, 67 findings resolved.
+64 exploits demonstrably closed, 69 findings resolved.
 
 <!-- BEGIN GENERATED: per_class -->
 | class | n | planned | verified | rate |
 |---|---:|---:|---:|---:|
-| `unchecked_low_level_calls` | 52 | 46 | 28 | **54%** |
+| `unchecked_low_level_calls` | 52 | 46 | 29 | **56%** |
 | `reentrancy` | 31 | 28 | 22 | **71%** |
-| `access_control` | 18 | 16 | 8 | **44%** |
+| `access_control` | 18 | 17 | 8 | **44%** |
 | `arithmetic` | 15 | 14 | 5 | **33%** |
 | `bad_randomness` | 8 | 8 | 0 | 0% |
 | `denial_of_service` | 6 | 5 | 0 | 0% |
@@ -348,39 +346,40 @@ as undecided. A verifier that never refutes anything should have read as suspici
 rather than reassuring.
 
 **Rule library against the model, both arms over the same 143 contracts.** The
-rule-based patcher verifies 63 of 210 attempts (**30%**); the LLM verifies 42 of 451
-(**9%**). The model attempts 2.15x as often and repairs 33% fewer, because **84 of its
-451 patches changed observable behaviour on honest input** while still silencing the
-detector — against the rule-based patcher's 10. A system that verifies with a static
-analyser ships all eighty-four.
+rule-based patcher verifies 64 of 212 attempts (**30%**); the LLM verifies 41 of 460
+(**9%**). The model attempts 2.17x as often and repairs 36% fewer, because **74 of its
+460 patches changed observable behaviour on honest input**, and a further 46 locked an
+honest caller out, while still silencing the detector — against the rule-based patcher's
+7 and 13. A system that verifies with a static analyser ships all hundred and twenty.
 
-*The arms match.* Both were re-measured on one pipeline revision in September 2026 --
+*The arms match.* Both were re-measured on one pipeline revision in October 2026 --
 seeded, single-threaded fuzzing, an 1800s per-contract limit, `gemini-flash-lite-latest`
 (which resolved to `gemini-3.5-flash-lite`) at temperature 0 -- and each artefact records
-that configuration. The rule library's verified set is unchanged by the re-measurement:
-the same 63 contracts.
+that configuration. The rule library's verified set survived the re-measurement intact:
+the same 63 contracts, plus one that a generated test had been mis-targeting.
 
 An earlier revision of this file said the model "earns its place, and narrowly", on a
-verified set that was then a strict superset of the rule library's. It is not one now: 40
-contracts are common, 23 are the rule library's alone and 2 are the model's. The reversal
+verified set that was then a strict superset of the rule library's. It is not one now: 39
+contracts are common, 25 are the rule library's alone and 2 are the model's. The reversal
 is not the model getting worse — before `select_target`, the subject of a repair was
 whichever contract was declared first in the file, and a model that rewrites the whole
 file sometimes repaired the right one by accident. What the model still buys is reach:
-no-ops fall from 410 to 130, and it repairs two contracts no hand-written rule reaches,
+no-ops fall from 413 to 126, and it repairs two contracts no hand-written rule reaches,
 including one whose state write sits inside the call's success branch, a shape the
 deterministic CEI rule correctly refuses to touch.
 
 **RQ3, what a detector-based verifier would ship.** Equivalence is checked after the
 compile, the author's tests and the Slither delta, so a round rejected on equivalence
 grounds had already passed everything prior work checks. Counting those:
-**a detector-only verifier ships 200 patches from the rule library, 59 of them refutable,
-and 344 from the model, 139 of them refutable.**
+**a detector-only verifier ships 202 patches from the rule library, 68 of them refutable,
+and 348 from the model, 174 of them refutable.**
 
-The asymmetry is the finding. The rule library fails *vacuously* — 49 of its 59, a
-syntactically correct rewrite that does not close the hole. The model fails by *breaking
-honest behaviour* — 84 of its 139. A prior system could in principle catch the second with
-a differential suite over benign inputs; nothing short of running the attack catches the
-first.
+The asymmetry is the finding. The rule library fails *vacuously* — 48 of its 68, a
+syntactically correct rewrite that does not close the hole. The model fails by *harming
+honest users* — 120 of its 174: 74 change what they see and 46 lock them out. A prior
+system could in principle catch the benign divergences with a differential suite over benign
+inputs; the lock-outs need the ordinary-user probe, and nothing short of running the attack
+catches the vacuous repairs.
 
 **RQ4b, component ablations.** `scripts/run_ablation.py` runs the corpus once per arm,
 each disabling one mechanism and nothing else. On the 31-contract reentrancy class the

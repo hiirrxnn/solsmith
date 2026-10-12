@@ -1,9 +1,9 @@
 {
   "run": {
     "script": "run_pipeline.py",
-    "finished_utc": "2026-09-25T04:15:43+00:00",
-    "git_commit": "1b95d88",
-    "pipeline_digest": "a45f3c9dceee279e",
+    "finished_utc": "2026-10-04T21:53:47+00:00",
+    "git_commit": "a69da50",
+    "pipeline_digest": "94025a551b585db8",
     "driver_digest": "7fff5084fd3b861f",
     "config": {
       "llm": {
@@ -12,7 +12,8 @@
         "temperature": 0.0,
         "max_tokens": 8192,
         "reasoning_effort": "low",
-        "max_retries": 5
+        "max_retries": 5,
+        "timeout_s": 90.0
       },
       "neo4j": {
         "uri": "bolt://localhost:7687",

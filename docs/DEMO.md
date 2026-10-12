@@ -276,13 +276,14 @@ The argument, in order:
     **actually robs the original and actually fails against the patch**.
 - The second half is the contribution. Without it, a patch that silences the scanner
   and leaves the hole open is a "fix": nothing honest users see changes, every check
-  passes, and the attacker still drains the contract. Across the corpus, 49 of the rule
-  library's 59 refutable patches are exactly that.
+  passes, and the attacker still drains the contract. Across the corpus, 48 of the rule
+  library's 68 refutable patches are exactly that.
 
 Then the number that makes the case:
 
-> Of 451 patches a real LLM produced, **84 changed observable behaviour for honest
-> users** while still silencing the scanner. A scanner-based tool ships all eighty-four.
+> Of 460 patches a real LLM produced, **74 changed observable behaviour for honest
+> users** and 46 more locked them out, while still silencing the scanner. A scanner-based
+> tool ships all hundred and twenty.
 
 ## Act 3 — "Does it work at scale?"  (5 min, terminal)
 

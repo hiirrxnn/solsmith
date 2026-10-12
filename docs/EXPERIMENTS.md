@@ -1,6 +1,6 @@
 # Experiment plan
 
-## RQ1 — Effectiveness  **63 verified repairs, every exploit proven closed**
+## RQ1 — Effectiveness  **64 verified repairs, every exploit proven closed**
 
 Full SmartBugs, 143 contracts nobody selected, both patchers. The current figures are the
 generated funnel and per-class tables below; everything in this section under a *recorded*
@@ -24,7 +24,7 @@ Every verified repair closed a demonstrated exploit, all at `T2_FUZZ`.
 
 **The LLM earns its place, and narrowly.** *(As recorded. This conclusion did not
 survive the targeting fixes of 2026-09-10 — see RQ4a below, where the verified set is no
-longer a superset and the rule library verifies 63 to the model's 42.)* Its verified set
+longer a superset and the rule library verifies 64 to the model's 41.)* Its verified set
 is a strict superset of the rule-based patcher's — the same six plus `list_dos.sol`, a
 denial-of-service contract no hand-written rule covers. That is the case for a model: 207
 no-ops become 45, because a rule library cannot anticipate the shapes real code takes.
@@ -92,20 +92,18 @@ Full SmartBugs, 143 contracts, deterministic patcher:
 
 <!-- BEGIN GENERATED: funnel -->
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 128 -> patched 63 -> verified 63
+discovered 143 -> parsed 140 -> compiled 139 -> planned 129 -> patched 64 -> verified 64
 ```
-
-1 of the 11 contracts that compiled but never reached a plan were stopped by the 1800s per-contract wall-clock limit rather than by anything the pipeline decided.
 <!-- END GENERATED: funnel -->
 
-63 exploits demonstrably closed, 67 findings resolved, all at T2_FUZZ.
+64 exploits demonstrably closed, 69 findings resolved, all at T2_FUZZ.
 
 <!-- BEGIN GENERATED: per_class -->
 | class | n | planned | verified | rate |
 |---|---:|---:|---:|---:|
-| `unchecked_low_level_calls` | 52 | 46 | 28 | **54%** |
+| `unchecked_low_level_calls` | 52 | 46 | 29 | **56%** |
 | `reentrancy` | 31 | 28 | 22 | **71%** |
-| `access_control` | 18 | 16 | 8 | **44%** |
+| `access_control` | 18 | 17 | 8 | **44%** |
 | `arithmetic` | 15 | 14 | 5 | **33%** |
 | `bad_randomness` | 8 | 8 | 0 | 0% |
 | `denial_of_service` | 6 | 5 | 0 | 0% |
@@ -179,41 +177,43 @@ ran every contract with no quota failures, at temperature 0.
 <!-- BEGIN GENERATED: arms -->
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 210 | 410 | **63** | **30.0%** | 63 |
-| LLM | 451 | 130 | 42 | 9.3% | 42 |
+| deterministic | 212 | 413 | **64** | **30.2%** | 64 |
+| LLM | 460 | 126 | 41 | 8.9% | 41 |
 <!-- END GENERATED: arms -->
 
 <!-- BEGIN GENERATED: rejections -->
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
-| no rule / no change | 410 | 130 |
-| undecided (actor could not exploit the original) | 78 | 162 |
-| refuted -- patch left the exploit open | 49 | 55 |
-| refuted -- behaviour changed on honest input | 10 | 84 |
-| rejected -- the patched contract does not compile | 10 | 102 |
+| no rule / no change | 413 | 126 |
+| undecided (actor could not exploit the original) | 70 | 132 |
+| refuted -- patch left the exploit open | 48 | 54 |
+| refuted -- behaviour changed on honest input | 7 | 74 |
+| refuted -- locked an honest caller out | 13 | 46 |
+| rejected -- the patched contract does not compile | 10 | 103 |
 <!-- END GENERATED: rejections -->
 
 <!-- BEGIN GENERATED: overlap -->
-Verified sets: **40 in common**, 23 only the rule library, 2 only the model (`0x7541b76c`, `simple_suicide`).
+Verified sets: **39 in common**, 25 only the rule library, 2 only the model (`0x7541b76c`, `simple_suicide`).
 <!-- END GENERATED: overlap -->
 
-**The model's breadth is real.** No-ops fall from 410 to 130: a rule library cannot
-anticipate the shapes real code takes, and five hand-written rules leave 410 of 620 rounds
+**The model's breadth is real.** No-ops fall from 413 to 126: a rule library cannot
+anticipate the shapes real code takes, and five hand-written rules leave 413 of 625 rounds
 with nothing to apply. Its two exclusive wins say what that reach is worth --
 `0x7541b76c` (U_BANK) and `simple_suicide` are contracts where the rule-based patcher had
 nothing to offer, and U_BANK in particular is one the deterministic CEI rule *declines* because its
 state write sits inside the call's success branch. The model wrote a repair for a shape a
 line-moving rule correctly refuses to touch.
 
-The traffic runs the other way too, and much harder now: **twenty-three** contracts the
+The traffic runs the other way too, and much harder now: **twenty-five** contracts the
 rule library repairs and the model does not, against two the other way. A rule that fires
 is exact; a model that rewrites freely more often changes something it should not, which is
-the same fact this table reports as 84 benign divergences seen from the other end.
+the same fact this table reports as 74 benign divergences and 46 lock-outs seen from the
+other end.
 
-**Its faithfulness is not.** 84 of 451 attempts -- **18.6%** -- changed observable
-behaviour on honest input, against the rule-based patcher's 10 of 210, which is 4.8%. Those
-patches compile and they silence the detector. A system that verifies with a static
-analyser ships all eighty-four.
+**Its faithfulness is not.** 74 of 460 attempts -- **16.1%** -- changed observable
+behaviour on honest input, against the rule-based patcher's 7 of 212, which is 3.3%; a
+further 46 locked an honest caller out, against 13. Those patches compile and they silence
+the detector. A system that verifies with a static analyser ships all hundred and twenty.
 
 **This section's conclusion reversed on 2026-09-10, and the reason is not the model.**
 It previously read "the LLM earns its place, and narrowly", on a verified set that was a
@@ -550,9 +550,9 @@ than comparing counts:
 <!-- BEGIN GENERATED: actor_gap -->
 | | contracts |
 |---|---:|
-| contracts with a blind round *and* a firing standalone actor | 30 |
+| contracts with a blind round *and* a firing standalone actor | 29 |
 | of those, verified anyway — the blind rounds cost nothing | 18 |
-| of those, not verified | 12 |
+| of those, not verified | 11 |
 | **verified while the validator calls them unexploitable** | **0** |
 <!-- END GENERATED: actor_gap -->
 

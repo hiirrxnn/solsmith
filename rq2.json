@@ -1,9 +1,9 @@
 {
   "run": {
     "script": "run_baseline.py",
-    "finished_utc": "2026-09-25T03:58:52+00:00",
-    "git_commit": "1b95d88",
-    "pipeline_digest": "a45f3c9dceee279e",
+    "finished_utc": "2026-10-04T21:30:29+00:00",
+    "git_commit": "a69da50",
+    "pipeline_digest": "94025a551b585db8",
     "driver_digest": "48f7f5d860515e70",
     "config": {
       "llm": {
@@ -12,7 +12,8 @@
         "temperature": 0.0,
         "max_tokens": 8192,
         "reasoning_effort": "low",
-        "max_retries": 5
+        "max_retries": 5,
+        "timeout_s": 90.0
       },
       "neo4j": {
         "uri": "bolt://localhost:7687",
@@ -70,7 +71,7 @@
         "reentrancy-eth"
       ],
       "introduced": [],
-      "wall_clock_s": 7.7
+      "wall_clock_s": 12.8
     },
     {
       "arm": "gas_first",
@@ -94,7 +95,7 @@
         "reentrancy-eth"
       ],
       "introduced": [],
-      "wall_clock_s": 8.4
+      "wall_clock_s": 13.0
     },
     {
       "arm": "vuln_first",
@@ -118,7 +119,7 @@
         "reentrancy-eth"
       ],
       "introduced": [],
-      "wall_clock_s": 8.3
+      "wall_clock_s": 12.9
     },
     {
       "arm": "gas_first_guarded",
@@ -142,7 +143,7 @@
         "reentrancy-eth"
       ],
       "introduced": [],
-      "wall_clock_s": 8.4
+      "wall_clock_s": 13.0
     },
     {
       "arm": "vuln_first_guarded",
@@ -163,7 +164,7 @@
         "reentrancy-eth"
       ],
       "introduced": [],
-      "wall_clock_s": 8.5
+      "wall_clock_s": 12.8
     }
   ]
 }

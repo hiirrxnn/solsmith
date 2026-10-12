@@ -136,18 +136,26 @@ def test_the_committed_figures_are_what_the_chapter_quotes():
     `reject_details` records it and `results_table.compile_failures` counts it. Fourth's
     caveat no longer holds -- at a fixed seed on one thread the arm is bit-reproducible at
     the rejection-reason level, which is what makes these pins exact.
+
+    Seventh, 2026-10-05: re-measured on 94025a55, which adds the ordinary-user lock-out
+    probe, refuses a contract whose baseline gas probe does not build, and stops generated
+    test parameters shadowing the deployments. verified 63 -> 64 (all 63 kept, plus
+    0x0cbe050f, whose benign test had been mis-targeted by a shadowed parameter); shipped
+    200 -> 202; refuted 59 -> 68, now split three ways: vacuous 48, benign divergence 7,
+    and 13 lock-outs, 10 of which September could only call undecided (undecided 78 -> 70).
     """
     import json
 
     b = blindness(json.loads(ARTEFACT.read_text()))
-    assert b["verified"] == 63
-    assert b["refuted"] == 59
-    assert b["vacuous"] == 49
-    assert b["benign divergence"] == 10
-    assert b["shipped"] == 200
+    assert b["verified"] == 64
+    assert b["refuted"] == 68
+    assert b["vacuous"] == 48
+    assert b["benign divergence"] == 7
+    assert b["lock-out"] == 13
+    assert b["shipped"] == 202
     # The invariant behind the split, which is what actually needs guarding: every
-    # refutation is one or the other, and nothing is counted twice.
-    assert b["refuted"] == b["vacuous"] + b["benign divergence"]
+    # refutation is exactly one of the three, and nothing is counted twice.
+    assert b["refuted"] == b["vacuous"] + b["benign divergence"] + b["lock-out"]
 
 
 # ------------------------------------------------------------------ RQ6

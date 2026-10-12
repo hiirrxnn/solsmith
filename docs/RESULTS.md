@@ -53,26 +53,28 @@ figure here is a rate over a population it was not measured on.
 
 <!-- BEGIN GENERATED: funnel -->
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 128 -> patched 63 -> verified 63
+discovered 143 -> parsed 140 -> compiled 139 -> planned 129 -> patched 64 -> verified 64
 ```
-
-1 of the 11 contracts that compiled but never reached a plan were stopped by the 1800s per-contract wall-clock limit rather than by anything the pipeline decided.
 <!-- END GENERATED: funnel -->
 
-**63 repairs, every one with its exploit demonstrated against the original and then
+**64 repairs, every one with its exploit demonstrated against the original and then
 demonstrably blocked.** All at tier T2 (differential fuzzing).
 
-The funnel losses before `planned` are worth stating plainly, because they are not the
-tool's: 3 contracts Slither cannot parse, 1 that no installed compiler accepts, and 19
-where no pattern's preconditions hold. Reporting only "63 of 143" would attribute a
-third-party parser limit to the patcher.
+The funnel losses before `planned` are worth stating plainly, and most of them are the
+tool's, not the corpus's. 3 contracts Slither cannot parse and 1 that no installed compiler
+accepts are third-party limits. Of the 10 that compile but never reach a plan, only 1 has no
+pattern whose preconditions hold; the other 9 are SolSmith's own measurement failing before
+any patch is tried -- 3 where `forge snapshot` writes no file, 3 where the harness's own
+compilation fails, 2 timeouts, and 1 gas probe that does not build. Reporting only
+"64 of 143" would hide both: the parser limits are not the patcher's, and the nine harness
+failures are work still to do.
 
 <!-- BEGIN GENERATED: per_class -->
 | class | n | planned | verified | rate |
 |---|---:|---:|---:|---:|
-| `unchecked_low_level_calls` | 52 | 46 | 28 | **54%** |
+| `unchecked_low_level_calls` | 52 | 46 | 29 | **56%** |
 | `reentrancy` | 31 | 28 | 22 | **71%** |
-| `access_control` | 18 | 16 | 8 | **44%** |
+| `access_control` | 18 | 17 | 8 | **44%** |
 | `arithmetic` | 15 | 14 | 5 | **33%** |
 | `bad_randomness` | 8 | 8 | 0 | 0% |
 | `denial_of_service` | 6 | 5 | 0 | 0% |
@@ -124,27 +126,29 @@ delta, so a round rejected on equivalence grounds had already passed everything 
 work checks. It is a patch such a system ships.
 
 <!-- BEGIN GENERATED: blindness -->
-| arm | patches a detector-only verifier ships | of those, refuted | vacuous | benign divergence |
-|---|---:|---:|---:|---:|
-| deterministic | 200 | **59** (30%) | 49 | 10 |
-| LLM | 344 | **139** (40%) | 55 | 84 |
+| arm | patches a detector-only verifier ships | of those, refuted | vacuous | benign divergence | lock-out |
+|---|---:|---:|---:|---:|---:|
+| deterministic | 202 | **68** (34%) | 48 | 7 | 13 |
+| LLM | 348 | **174** (50%) | 54 | 74 | 46 |
 <!-- END GENERATED: blindness -->
 
 **The two patchers fail in opposite directions, and only one direction is catchable by
 anything short of the existential obligation.** The rule library's refutable patches are
-overwhelmingly *vacuous* — 49 of 59 — because a line-moving rule writes something
-syntactically correct that fails to close the hole. The model's are overwhelmingly
-*benign divergences* — 84 of 139 — because a model rewrites boldly and changes what
-honest users see. A prior system could in principle catch the second class with a
-differential test suite over benign inputs; nothing but running the attack catches the
-first.
+mostly *vacuous* — 48 of 68 — because a line-moving rule writes something syntactically
+correct that fails to close the hole. The model's mostly harm honest users — 74 benign
+divergences and 46 lock-outs, 120 of 174 — because a model rewrites boldly, changes what
+honest users see, and often adds a guard that refuses them outright. A prior system could in
+principle catch the benign divergences with a differential test suite over benign inputs,
+but not the lock-outs, which pass a one-directional benign check by construction; and
+nothing but running the attack catches the vacuous repairs.
 
 So the case for the outer loop is not the same case for both patchers. Against a rule
-library it is almost entirely the existential half. Against a model it is mostly the
-universal half, with a further 55 vacuous repairs that only the existential half reaches.
+library it is mostly the existential half. Against a model it is mostly the universal half
+and the ordinary-user probe, with a further 54 vacuous repairs that only the existential
+half reaches.
 
-**What this table counts, precisely.** Of the rounds this pipeline actually ran, 59 and
-139 respectively were patches a detector-based verifier would have accepted and
+**What this table counts, precisely.** Of the rounds this pipeline actually ran, 68 and
+174 respectively were patches a detector-based verifier would have accepted and
 differential execution refutes. That is sound per round: each of them had passed the
 compile, the tests and the Slither delta at the moment it was judged.
 
@@ -175,12 +179,12 @@ with no quota failures.
 <!-- BEGIN GENERATED: arms -->
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 210 | 410 | **63** | **30.0%** | 63 |
-| LLM | 451 | 130 | 42 | 9.3% | 42 |
+| deterministic | 212 | 413 | **64** | **30.2%** | 64 |
+| LLM | 460 | 126 | 41 | 8.9% | 41 |
 <!-- END GENERATED: arms -->
 
 <!-- BEGIN GENERATED: overlap -->
-Verified sets: **40 in common**, 23 only the rule library, 2 only the model (`0x7541b76c`, `simple_suicide`).
+Verified sets: **39 in common**, 25 only the rule library, 2 only the model (`0x7541b76c`, `simple_suicide`).
 <!-- END GENERATED: overlap -->
 
 **Read the LLM column as approximate.** Two runs of one class on identical code at
@@ -193,24 +197,25 @@ not its third significant figure.
 <!-- BEGIN GENERATED: rejections -->
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
-| no rule / no change | 410 | 130 |
-| undecided (actor could not exploit the original) | 78 | 162 |
-| refuted -- patch left the exploit open | 49 | 55 |
-| refuted -- behaviour changed on honest input | 10 | 84 |
-| rejected -- the patched contract does not compile | 10 | 102 |
+| no rule / no change | 413 | 126 |
+| undecided (actor could not exploit the original) | 70 | 132 |
+| refuted -- patch left the exploit open | 48 | 54 |
+| refuted -- behaviour changed on honest input | 7 | 74 |
+| refuted -- locked an honest caller out | 13 | 46 |
+| rejected -- the patched contract does not compile | 10 | 103 |
 <!-- END GENERATED: rejections -->
 
-**The model's breadth is real.** No-ops fall from 410 to 130: a rule library cannot
-anticipate the shapes real code takes, and five hand-written rules leave 410 of 620 rounds
+**The model's breadth is real.** No-ops fall from 413 to 126: a rule library cannot
+anticipate the shapes real code takes, and five hand-written rules leave 413 of 625 rounds
 with nothing to apply.
 
-**Its faithfulness is not.** 84 of 451 attempts — **18.6%** — changed observable behaviour
-on honest input, against the rule library's 10 of 210, which is 4.8%. Those patches compile
-and they silence the detector. A system that verifies with a static analyser ships all
-eighty-four.
+**Its faithfulness is not.** 74 of 460 attempts — **16.1%** — changed observable behaviour
+on honest input, against the rule library's 7 of 212, which is 3.3%; and a further 46 —
+10.0%, against 13 — locked an honest caller out. Those patches compile and they silence the
+detector. A system that verifies with a static analyser ships all hundred and twenty.
 
 **Survival rate is the metric that follows.** More attempts is not more repairs: the model
-attempts 2.15x as often and verifies **33% fewer** — 42 against 63. A stronger model
+attempts 2.17x as often and verifies **36% fewer** — 41 against 64. A stronger model
 raises the denominator; only a more faithful one raises the ratio. Reporting repair counts
 hides this entirely.
 
@@ -221,14 +226,14 @@ rule library's. It is not, and the reversal is not the model getting worse: befo
 first in the file, and a model that rewrites the whole file sometimes repaired the right
 one by accident. Pointed at the contract that actually ships, on 0.4.x code, its patches
 are refuted more often than the rule library's narrow, conservative rewrites. What the
-model still buys is reach — no-ops fall from 410 to 130 — and what it costs is a
-benign-divergence rate nearly four times higher.
+model still buys is reach — no-ops fall from 413 to 126 — and what it costs is a
+benign-divergence rate nearly five times higher, and three and a half times as many lock-outs.
 
 The two contracts only the model repairs are worth naming, because they show what the
 breadth buys. `0x7541b76c` (U_BANK) is a contract the deterministic CEI rule *declines*
 outright — its state write sits inside the call's success branch, so hoisting it would
 debit on a failed transfer — and the model wrote a repair for a shape a line-moving rule
-correctly refuses to touch. The twenty-three the rule library alone repairs are the other side
+correctly refuses to touch. The twenty-five the rule library alone repairs are the other side
 of the same coin: a rule that fires is exact, and a model that rewrites freely more often
 changes something it should not.
 
@@ -245,11 +250,26 @@ is how many rounds each burns, how its failures split between refuted and undeci
 what a verified repair costs.
 
 <!-- BEGIN GENERATED: rq4a -->
-*Not yet run.* This section is generated from `rq4a/rq4a-table.md`, which does not exist in this checkout. Produce it with:
+31 contracts every arm finished.
 
-```bash
-scripts/reproduce.py --only rq4a-llm,rq4a-raw_llm,rq4a-self_refine && scripts/rq4a_table.py --dir rq4a --out rq4a/rq4a-table.md
-```
+`refuted` is a patch the oracle disproved -- benign divergence or an exploit left open. `undecided` is a round that concluded nothing, which is infrastructure or actor blindness and must not be read as either.
+
+| arm | planned | patched | verified | rounds | no-op | refuted | undecided |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `llm` | 28 | 23 | **23** | 98 | 13 | 31 | 4 |
+| `raw_llm` | 28 | 23 | **23** | 98 | 2 | 34 | 21 |
+| `self_refine` | 26 | 22 | **22** | 92 | 5 | 27 | 15 |
+
+**What it cost.** Tokens are the whole spend of the arm, including `self_refine`'s critique and revision calls.
+
+| arm | prompt | completion | USD | tokens / verified | USD / verified |
+|---|---:|---:|---:|---:|---:|
+| `llm` | 144,418 | 58,546 | n/a | 8,825 | n/a |
+| `raw_llm` | 55,023 | 45,882 | n/a | 4,387 | n/a |
+| `self_refine` | 194,320 | 66,550 | n/a | 11,858 | n/a |
+
+- `raw_llm` verifies **exactly as many** as the full system. Read the cost row before calling that a tie, and the rounds column before calling it a wash -- two arms can agree on outcomes and disagree entirely on what they spent reaching them.
+- The full system verifies **1 more** than `self_refine` on the same 31 contracts.
 <!-- END GENERATED: rq4a -->
 
 ## RQ4b — which components are load-bearing?
@@ -314,7 +334,7 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 | `full` | 28 | 55 | 22 | -- | -- | -- | -- | (nothing) |
 | `no_code_rag` | 28 | 55 | 22 | ±0 | -- | -- | -- | code_rag |
 | `no_constraints` | 28 | 56 | 22 | ±0 | -- | -- | -- | constraints |
-| `no_outer_loop` | 28 | 55 | 28 | n/c | 14 | 19 | -- | outer_loop |
+| `no_outer_loop` | 28 | 55 | 28 | n/c | 15 | 18 | -- | outer_loop |
 | `no_planner` | 28 | 55 | 22 | ±0 | -- | -- | 23 | planner |
 | `no_safety_edges` | 28 | 55 | 22 | ±0 | -- | -- | -- | safety_edges |
 | `no_symbolic` | 28 | 55 | 22 | n/c | -- | -- | -- | symbolic |
@@ -322,9 +342,10 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 `vs full` is the change in verified repairs against the complete system. `n/c` means **not comparable**: that arm checks less, so its `verified` column counts a weaker claim and the honest number is `unsound` instead -- patches it accepted that the full oracle **refutes**. `undecided` is held apart from that and never folded into it: those are patches the oracle could not judge, usually because no actor could exploit the original, and calling them refutations would let infrastructure failure inflate the finding.
 
 * `no_code_rag`: **cannot differ under this patcher.** `DeterministicPatcher` ignores the `references` argument entirely -- it is a rule library, not a reader -- so removing the code layer removes an input nothing consumed. This arm needs `--patcher llm` to measure anything.
-* `no_constraints`: same verified count, different work -- +1 attempted rounds; equivalence: exploit not closed +17; equivalence: actor blind (undecided) -17; patcher no-op +14.
-* `no_outer_loop`: shipped **14 patches the oracle refutes**. Every one compiles, passes the author's tests and satisfies Slither. A further 19 it accepted are undecided rather than wrong.
-  * (the two arms diverged beyond the acceptance gate, so the refutations cannot be split from these artefacts)
+* `no_constraints`: same verified count, different work -- +1 attempted rounds; equivalence: actor blind (undecided) -17; equivalence: exploit not closed +17; patcher no-op +14.
+* `no_outer_loop`: shipped **15 patches the oracle refutes**. Every one compiles, passes the author's tests and satisfies Slither. A further 18 it accepted are undecided rather than wrong.
+  * **12 are vacuous repairs** -- behaviour-preserving, detector silent, adversary still winning. Only the existential half of CONDITIONAL equivalence refuses these, and no prior repair system asserts it.
+  * 3 changed observable behaviour on honest input, which the universal half catches.
 * `no_planner`: selected **23 antagonistic plans** -- pattern pairs the graph joins with CONFLICTS_WITH. RQ2 shows one such pair ships a broken contract that every detector calls repaired.
 * `no_planner`: same verified count, different work -- patcher no-op -13.
 * `no_symbolic`: **cannot differ on this corpus.** The full system reached tier 3 on 0 accepted rounds, because `symbolic_eligible` admits only functions with no loop and no external call -- and the external call is the vulnerability for reentrancy and unchecked-call, which is most of this corpus. The arm is sound and the corpus cannot exercise it.
@@ -511,46 +532,32 @@ The second is a statement about the *patcher*, not about the contracts, and it i
 <!-- BEGIN GENERATED: cost -->
 | arm | rounds (median) | s/contract median | mean | elapsed | s per repair | tokens | tokens per repair | USD | USD per repair |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| deterministic | 3 | 49 | 87 | 3.5 h | **198** | 0 | 0 | $0.0000 | **$0.0000** |
-| LLM | 3 | 49 | 425 | 16.9 h | **1447** | 3,741,757 | 89,089 | $0.4993 | **$0.0119** |
+| deterministic | 3 | 74 | 115 | 4.6 h | **257** | 0 | 0 | $0.0000 | **$0.0000** |
+| LLM | 3 | 61 | 140 | 5.5 h | **487** | 3,784,153 | 92,296 | $0.5105 | **$0.0125** |
 <!-- END GENERATED: cost -->
 
-**The model costs 2.7x more wall clock per verified repair**, and that compounds the
-comparison above rather than restating it: it attempts 1.14x as often, verifies 44%
-fewer, and each one it does verify took nearly three times as long to obtain.
+**The model costs 1.9x more wall clock per verified repair** — 487 s against 257 — and that
+compounds the comparison above rather than restating it: it attempts 2.17x as often,
+verifies 36% fewer, and each repair it does verify takes nearly twice as long to obtain.
 
-**The money is small and the ratio is not.** 609,205 tokens over the corpus cost
-**$0.0876** at `gemini-flash-lite` list price — **$0.0025 and 17,406 tokens per verified
-repair**, against a rule library that produces 63 for nothing. That figure is the reason
-to report cost in tokens as well as dollars: the dollar amount is a property of this
-month's pricing on the cheapest available model, and the token count is a property of the
-system.
+**The money is small and the ratio is not.** 3,784,153 tokens over the corpus cost
+**$0.5105** at `gemini-flash-lite` list price — **$0.0125 and 92,296 tokens per verified
+repair**, against a rule library that produces 64 for nothing. That is the reason to report
+cost in tokens as well as dollars: the dollar amount is a property of this month's pricing on
+the cheapest available model, and the token count is a property of the system.
 
-This half of RQ6 was missing until 2026-09-11, and not for want of data. `run_corpus`
-had been carrying `prompt_tokens`, `completion_tokens` and `usd_cost` into every artefact
-for some time; the table's own docstring still explained that it could not, because the
-gap it described had been closed and the explanation had not been. The same defect as the
-tables it generates, one level up.
+`seconds` is elapsed time inside a worker rather than CPU time, and for the LLM arm much of
+it is spent waiting on the API — which is why its median contract (61 s) is *faster* than
+the rule library's (74 s) while its mean (140 s against 115 s) carries the tail. A handful
+of contracts retry against a rate limit for minutes. For a cost question the tail is the
+bill, so both are reported.
 
-`seconds` is elapsed time inside a worker rather than CPU time, and for the LLM arm most
-of it is spent waiting on the API — which is why its median contract (86 s) sits close to
-the rule library's while its mean (106 s) carries the tail. A handful of contracts retry
-against a rate limit for many minutes. For a cost question the tail is the bill, so both
-are reported.
-
-**Caveat on the ratio.** The two arms were run at different times and the artefacts do
-not record the `--jobs` they used, so per-contract elapsed time carries some machine
-contention that cannot be subtracted. The ratio is large enough — an order of magnitude —
-that load does not explain it, and the mechanism is visible in the distribution rather
-than inferred: the model's median contract is *faster* and only its tail is slow, which
-is what waiting on an API looks like and not what contention looks like. A corpus
-artefact that recorded its own run parameters would remove the caveat entirely.
-
-**Tokens and USD are missing, and that is a wiring gap rather than a measurement one.**
-`OptimiseReport` counts prompt and completion tokens and prices them
-(`solsmith/eval/cost.py`), and `ContractRow` drops them on the way to the artefact — so
-no corpus run has a token column and USD cannot be derived for one. Closing it needs one
-field and a re-run of the LLM arm, which needs quota.
+**How comparable the two rows are.** Both arms ran on the same pipeline revision
+(94025a55) with the same settings, four contracts in parallel, and each artefact records
+its `jobs`, configuration and toolchain. The LLM arm was assembled over several days with
+`--resume` as the free-tier quota allowed, on that one revision throughout; its elapsed
+time therefore includes no idle waiting between days, but it does include each day's
+rate-limit retries, which a paid key would not incur.
 
 ## A note on the committed artefacts
 
@@ -601,12 +608,12 @@ sample moves them is measured rather than assumed:
 | fuzz seed | verified | refuted: exploit left open | refuted: honest behaviour changed | undecided |
 |---|---:|---:|---:|---:|
 | `0x1` | 22 | 12 | 3 | 18 |
-| `0x2` | 22 | 12 | 2 | 19 |
+| `0x2` | 22 | 12 | 3 | 18 |
 | `0x2a` | 22 | 12 | 3 | 18 |
 | `0x3` | 22 | 12 | 3 | 18 |
-| `0x4` | 22 | 13 | 2 | 18 |
+| `0x4` | 22 | 12 | 3 | 18 |
 
-Across 5 seeds `verified` ranges **22–22** and refutations **14–15**.
+Across 5 seeds `verified` ranges **22–22** and refutations **15–15**.
 <!-- END GENERATED: seeds -->
 
 Claims worth making are the ones that survive that range.
