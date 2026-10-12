@@ -436,6 +436,12 @@ contract {name} is Test {{
     address internal b;
 
     address internal constant BENIGN = address(0xB0B);
+    /// Gas each differential call is given -- the same for the original and the patch.
+    /// Forwarding everything let one call starve the test: `proxy(0x0C, data)` sends to a
+    /// BLS precompile, which burns all the gas it is given on malformed input, and under a
+    /// 30M block the test itself then ran out of gas -- read as a benign divergence on
+    /// three proxy contracts whose patches changed nothing on that path.
+    uint256 internal constant CALL_GAS = 12_000_000;
 
     bytes internal constant ORIG_CODE = hex"{orig_code}";
     bytes internal constant PATCHED_CODE = hex"{patched_code}";
@@ -472,6 +478,12 @@ contract {name} is Test {{
 {actor_fields}
 
     address internal constant BENIGN = address(0xB0B);
+    /// Gas each differential call is given -- the same for the original and the patch.
+    /// Forwarding everything let one call starve the test: `proxy(0x0C, data)` sends to a
+    /// BLS precompile, which burns all the gas it is given on malformed input, and under a
+    /// 30M block the test itself then ran out of gas -- read as a benign divergence on
+    /// three proxy contracts whose patches changed nothing on that path.
+    uint256 internal constant CALL_GAS = 12_000_000;
 
     bytes internal constant ORIG_CODE = hex"{orig_code}";
     bytes internal constant PATCHED_CODE = hex"{patched_code}";
@@ -581,6 +593,12 @@ contract {name} is Test {{
     Patched internal b;
 
     address internal constant BENIGN = address(0xB0B);
+    /// Gas each differential call is given -- the same for the original and the patch.
+    /// Forwarding everything let one call starve the test: `proxy(0x0C, data)` sends to a
+    /// BLS precompile, which burns all the gas it is given on malformed input, and under a
+    /// 30M block the test itself then ran out of gas -- read as a benign divergence on
+    /// three proxy contracts whose patches changed nothing on that path.
+    uint256 internal constant CALL_GAS = 12_000_000;
 
     function setUp() public {{
         // Start on a plausible date, not at timestamp 1.
@@ -629,6 +647,12 @@ contract {name} is Test {{
 {actor_fields}
 
     address internal constant BENIGN = address(0xB0B);
+    /// Gas each differential call is given -- the same for the original and the patch.
+    /// Forwarding everything let one call starve the test: `proxy(0x0C, data)` sends to a
+    /// BLS precompile, which burns all the gas it is given on malformed input, and under a
+    /// 30M block the test itself then ran out of gas -- read as a benign divergence on
+    /// three proxy contracts whose patches changed nothing on that path.
+    uint256 internal constant CALL_GAS = 12_000_000;
 
     function setUp() public {{
         // Start on a plausible date, not at timestamp 1.
@@ -663,12 +687,12 @@ _DIFF_TEST = """    function testDiff_{fn}({decl}) public {{
         vm.startPrank(BENIGN);
 
         vm.recordLogs();
-        (bool okA, bytes memory retA) = address(a).call(
+        (bool okA, bytes memory retA) = address(a).call{{gas: CALL_GAS}}(
             abi.encodeWithSignature("{sig}"{args}));
         Vm.Log[] memory logsA = vm.getRecordedLogs();
 
         vm.recordLogs();
-        (bool okB, bytes memory retB) = address(b).call(
+        (bool okB, bytes memory retB) = address(b).call{{gas: CALL_GAS}}(
             abi.encodeWithSignature("{sig}"{args}));
         Vm.Log[] memory logsB = vm.getRecordedLogs();
 
@@ -701,12 +725,12 @@ _DIFF_TEST_NARROWING = """    /// Benign equivalence under a repair that *adds a
         vm.startPrank(BENIGN);
 
         vm.recordLogs();
-        (bool okA, bytes memory retA) = address(a).call(
+        (bool okA, bytes memory retA) = address(a).call{{gas: CALL_GAS}}(
             abi.encodeWithSignature("{sig}"{args}));
         Vm.Log[] memory logsA = vm.getRecordedLogs();
 
         vm.recordLogs();
-        (bool okB, bytes memory retB) = address(b).call(
+        (bool okB, bytes memory retB) = address(b).call{{gas: CALL_GAS}}(
             abi.encodeWithSignature("{sig}"{args}));
         Vm.Log[] memory logsB = vm.getRecordedLogs();
 
@@ -1062,13 +1086,13 @@ _LOCKOUT_TEST = """    /// No honest caller locked out of `{sig}`.
         uint256 held = address(a).balance;
         uint256 mine = BENIGN.balance;
         vm.prank(BENIGN);
-        (bool okA, ) = address(a).call{{value: {value}}}(
+        (bool okA, ) = address(a).call{{value: {value}, gas: CALL_GAS}}(
             abi.encodeWithSignature("{sig}"{args}));
         if (!okA || _privilegedEffect(address(a), slots, held, mine, {value}, {stake})) {{
             return;
         }}
         vm.prank(BENIGN);
-        (bool okB, ) = address(b).call{{value: {value}}}(
+        (bool okB, ) = address(b).call{{value: {value}, gas: CALL_GAS}}(
             abi.encodeWithSignature("{sig}"{args}));
         assertTrue(okB, "repair locked an honest caller out");
     }}
@@ -1291,10 +1315,10 @@ def render_seed_calls(eps: list[Entrypoint], amount: str = "20 ether") -> str:
     lines = []
     for e in payable_noarg:
         lines.append(f'        vm.prank(BENIGN);\n'
-                     f'        (bool sa{e.name}, ) = address(a).call{{value: {amount}}}(\n'
+                     f'        (bool sa{e.name}, ) = address(a).call{{value: {amount}, gas: CALL_GAS}}(\n'
                      f'            abi.encodeWithSignature("{e.sig}"));\n'
                      f'        vm.prank(BENIGN);\n'
-                     f'        (bool sb{e.name}, ) = address(b).call{{value: {amount}}}(\n'
+                     f'        (bool sb{e.name}, ) = address(b).call{{value: {amount}, gas: CALL_GAS}}(\n'
                      f'            abi.encodeWithSignature("{e.sig}"));\n'
                      f'        assertEq(sa{e.name}, sb{e.name}, "seed divergence");\n')
     return "".join(lines)
@@ -1564,7 +1588,7 @@ contract Attacker {
         (bool funded, ) = t.call{value: 1 ether}(__FUND_CALL__);
         funded;   // a contract needing no deposit is still worth probing
 
-        if (_tryDrain(t)) return true;
+        if (_tryDrain(t, address(0))) return true;
 
         // Retry as each privileged address the contract stores.
         //
@@ -1580,10 +1604,7 @@ contract Attacker {
         for (uint256 i = 0; i < hint.length; ++i) {
             address who = address(uint160(hint[i]));
             if (!_isUsableActor(who)) continue;
-            _actAs(who);
-            bool won = _tryDrain(t);
-            _stopActing();
-            if (won) return true;
+            if (_tryDrain(t, who)) return true;
         }
         return false;
     }
@@ -1592,16 +1613,61 @@ contract Attacker {
     /// nothing, because it never looked at what its send returned. Requiring only
     /// `reported` would also accept a contract that paid correctly -- which is the
     /// opposite of the finding -- so delivery has to be checked too.
-    function _tryDrain(address t) internal returns (bool) {
+    ///
+    /// And "reported success, delivered nothing" is not enough on its own: a call that
+    /// pays no one satisfies it as well. `TokenBank.Deposit()` pays nothing, and
+    /// `WithdrawToken` behind `if (owner == msg.sender) _;` silently skips its body for
+    /// anyone else -- on the original *and* on a correct repair, so the round was filed
+    /// as a repair that left the exploit open. The exploit is a payment the target
+    /// *attempted* and then ignored the failure of, so the attempt is established first.
+    function _tryDrain(address t, address who) internal returns (bool) {
+        if (!_paysOnRequest(t, who)) return false;
+        if (who != address(0)) _actAs(who);
         uint256 before = address(this).balance;
         (bool reported, ) = t.call(__DRAIN_CALL__);
+        _stopActing();
         return reported && address(this).balance == before;
     }
 
+    /// Whether the drain, with this actor accepting payment, pays it or calls it.
+    ///
+    /// Run in a call to ourselves that always reverts, so it changes nothing -- the
+    /// target's state, our balance and `reject` all roll back -- and the answer comes out
+    /// in the revert data. A callback counts as well as ether: an unchecked
+    /// `token.call(transfer(...))` moves no ether, and the actor is the token.
+    function _paysOnRequest(address t, address who) internal returns (bool) {
+        (, bytes memory ret) = address(this).call(
+            abi.encodeWithSelector(this.probeDrain.selector, t, who));
+        return ret.length == 32 && abi.decode(ret, (bool));
+    }
 
+    function probeDrain(address t, address who) external {
+        require(msg.sender == address(this));
+        reject = false;
+        _called = 0;
+        if (who != address(0)) _actAs(who);
+        uint256 before = address(this).balance;
+        (bool ok, ) = t.call(__DRAIN_CALL__);
+        _stopActing();
+        bytes memory out = abi.encode(ok && (_called > 0 || address(this).balance > before));
+        assembly { revert(add(out, 32), mload(out)) }
+    }
 
+    uint256 internal _called;
+
+    /// Counts nothing: `send` and `transfer` give 2300 gas, which a storage write
+    /// exceeds, so a counting `receive` refused every payment the probe was meant to
+    /// see. An arriving payment is evidenced by the balance instead; `reject` is warm by
+    /// then (the probe has just written it), so reading it fits in the stipend.
     receive() external payable {
         if (reject) revert("refuse");
+    }
+
+    /// Calls carrying data -- a token transfer to us -- are refused the same way, and
+    /// counted when accepted. They carry the caller's gas, not a stipend.
+    fallback() external payable {
+        if (reject) revert("refuse");
+        ++_called;
     }
 }
 """

@@ -86,7 +86,7 @@ def test_the_stake_discounts_the_seeded_deposits():
 
 def test_seed_amount_matches_what_render_seed_calls_actually_sends():
     seeds = hg.render_seed_calls([_ep("deposit", payable=True)])
-    assert f"{{value: {hg.SEED_AMOUNT_ETHER} ether}}" in seeds
+    assert f"{{value: {hg.SEED_AMOUNT_ETHER} ether, gas: CALL_GAS}}" in seeds
 
 
 def test_ordinary_arguments_are_small_and_about_the_caller():
@@ -100,8 +100,9 @@ def test_ordinary_arguments_are_small_and_about_the_caller():
 
 def test_payable_entrypoints_are_called_with_value():
     out = hg.render_lockout_tests([_ep("deposit", payable=True), _ep("withdraw")])
-    assert "call{value: 1 ether}(\n            abi.encodeWithSignature(\"deposit()\"" in out
-    assert "call{value: 0}(\n            abi.encodeWithSignature(\"withdraw()\"" in out
+    assert ("call{value: 1 ether, gas: CALL_GAS}(\n"
+            "            abi.encodeWithSignature(\"deposit()\"") in out
+    assert "call{value: 0, gas: CALL_GAS}(\n            abi.encodeWithSignature(\"withdraw()\"" in out
 
 
 def test_the_licence_checks_all_four_privileged_effects():
@@ -245,7 +246,7 @@ def test_a_parameter_named_like_a_harness_variable_cannot_shadow_it():
     assert ep.decl == "address p_a"
     assert ep.call_args == ", p_a"
     rendered = hg.render_diff_tests([ep], C)
-    assert "address(a).call(" in rendered and "address p_a" in rendered
+    assert "address(a).call{gas: CALL_GAS}(" in rendered and "address p_a" in rendered
     assert ep.params == [("address", "a")], "actor heuristics still read the real name"
 
 
@@ -282,3 +283,15 @@ def test_output_unreadable_twice_is_inconclusive_not_a_verdict(tmp_path, monkeyp
                                                         returncode=1))
     r = EquivalenceVerifier(tmp_path)._fuzz(tmp_path / "H.t.sol", C, None)
     assert r.outcome is Outcome.INCONCLUSIVE
+
+
+def test_every_differential_call_gets_the_same_gas_and_not_all_of_it():
+    """Forwarding all gas let a precompile that burns it starve the test itself.
+
+    `proxy(0x0C, data)` calls a BLS precompile, which consumes everything it is given on
+    malformed input; under a 30M block the test then ran out of gas and was read as a
+    benign divergence. Each call now gets `CALL_GAS`, identically for both contracts.
+    """
+    for tmpl in (hg._DIFF_TEST, hg._DIFF_TEST_NARROWING):
+        assert tmpl.count("call{{gas: CALL_GAS}}(") == 2
+    assert hg.render_lockout_tests(VAULT).count("gas: CALL_GAS}") == 2 * len(VAULT)
