@@ -465,19 +465,36 @@ them.
   benign test call the fuzzed address; that repair now verifies.
 - LLM request timeout; accepted rounds record their patterns.
 
-**Open, for the next re-measurement:**
+**Closed since, awaiting re-measurement** (every committed artefact is stale against
+these until `scripts/reproduce.py` re-runs them):
 
-- *T2 has no retry.* One round in the October campaign got unreadable forge output under
-  load and was filed inconclusive; the arm was re-run by hand (log in
-  workdir/reproduce/campaign.log). Retry once, as `ForgeRunner.test` already does.
-- *Gas probe for linked libraries.* `spank_chain_payment`'s creation bytecode carries
-  unlinked placeholders, so its probe cannot build and the contract stops at the baseline.
-- *A refused call counted as a gas saving.* The probe counts a reverted call's gas; a
-  repair that makes a function revert reads as cheaper.
-- *Failure credit.* A rejected round records a failure against every planned pattern, and
-  a no-op counts as a failure -- the coverage confound behind the blacklist's sensitivity.
-- *Access control on user-facing functions.* `vuln.access_control_modifier` is proposed
-  wherever state is mutated unprotected; the probe now refuses the lock-outs, but the
-  rounds are spent. Restrict it to functions with a privileged effect.
-- *`reject_details` is cut at 160 characters*, which can drop the verdict tags at the
-  end of a long function name; analysis must match on `reject_reasons` by position.
+- *Tooling lost eight contracts before a plan* (2f8173b). An exact `pragma 0.4.24` was read
+  as a lower bound and given a compiler it rejects -- `solc_for_pragma` now evaluates the
+  constraint, comparators and `||` included. Constructors that read `tx.origin` deploy
+  under a matching prank; unlinked libraries are linked to fixed addresses and etched
+  into the harness; the block gas limit is 30M, so large legacy constructors deploy.
+  Eight of eleven recovered, three of them to verified repairs (`overflow_simple_add`,
+  `unchecked_return_value`, `0x52d2e0f9`), `spank_chain_payment` among the rest.
+- *A refused call counted as a gas saving* (20f313f). `testServe_<fn>` asks whether an
+  ordinary call is served; a function served before the patch and refused after is
+  dropped from the gas delta and reported as `refused`. Vault's lock-out read +0, not a
+  saving.
+- *T2 retry* (20f313f): unreadable forge output is retried once before "inconclusive".
+- *Access control only where privileged* (cec88a2). `unprotected_state_mutation` now also
+  requires a privileged effect -- writing an address or an address registry, selfdestruct,
+  or sending the contract's balance or to a caller-chosen recipient. `deposit` and
+  `withdraw` no longer draw an owner check; `setOwner`, `grant` and `sweep` still do.
+- *Failure credit* (ecc1980). A rejection is charged to the patterns the patcher applied
+  (the rule library says exactly; the LLM is still charged for the whole plan), and a
+  no-op records nothing.
+- *`reject_details` keeps its verdict tags* (377679d): the cap is 400 characters.
+
+**Known limits, not fixed:**
+
+- `parity_wallet_bug_1` pins `pragma solidity 0.4.9` and, per its own header, does not
+  compile on 0.4.11 or later; forge passes `--allow-paths`, which solc only accepts from
+  0.4.11. No compiler forge can drive builds it.
+- `governmental_survey` cannot be deployed: a non-payable constructor requires ether.
+  A corpus defect.
+- `roulette` matches no pattern in the library. A coverage gap, the one honest loss of
+  the three.
