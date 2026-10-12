@@ -575,12 +575,31 @@ _STORAGE_HELPER = """
     /// over a mapping-heavy contract costs more than the fuzz run it is checking.
     function _assertStorageEq() internal view {{
         for (uint256 slot = 0; slot < {n_slots}; ++slot) {{
-            assertEq(
-                vm.load(address(a), bytes32(slot)),
-                vm.load(address(b), bytes32(slot)),
-                "storage divergence"
-            );
+            bytes32 va = vm.load(address(a), bytes32(slot));
+            bytes32 vb = vm.load(address(b), bytes32(slot));
+            if (va == vb || _sameChild(va, vb)) continue;
+            assertEq(va, vb, "storage divergence");
         }}
+    }}
+
+    /// Whether two words are the corresponding contracts `a` and `b` each created.
+    ///
+    /// A contract that deploys a helper in its constructor -- `PrivateDeposit` creates
+    /// its `Log` -- stores the helper's address, and the original's helper and the
+    /// patch's are at different addresses because their deployers are. Comparing the raw
+    /// words reported that as a storage divergence on every input, so a correct overflow
+    /// guard was refuted as changing honest behaviour. Two words match here only if each
+    /// is the address its own contract created at the *same* creation index, so a slot
+    /// that points somewhere else in the patch still diverges.
+    function _sameChild(bytes32 va, bytes32 vb) internal view returns (bool) {{
+        if (uint256(va) >> 160 != 0 || uint256(vb) >> 160 != 0) return false;
+        for (uint256 n = 1; n <= 8; ++n) {{
+            if (address(uint160(uint256(va))) == vm.computeCreateAddress(address(a), n)
+                && address(uint160(uint256(vb))) == vm.computeCreateAddress(address(b), n)) {{
+                return true;
+            }}
+        }}
+        return false;
     }}
 """
 
