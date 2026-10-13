@@ -498,3 +498,91 @@ these until `scripts/reproduce.py` re-runs them):
   A corpus defect.
 - `roulette` matches no pattern in the library. A coverage gap, the one honest loss of
   the three.
+
+### 11. Evaluation 2: RQ2 at benchmark scale, and the actors hardened  *(Oct–Dec 2026)*
+
+The plan for the second evaluation (midterm report, Future Scope) is three items: harden
+the behavioural checks so they cover more contract patterns, run joint planning against
+sequential composition on the benchmark rather than two case studies, and finish RQ1/RQ3
+on all 143 contracts.
+
+**RQ2 at scale -- method.** The case studies were built to contain a conflict; whether
+the benchmark contains any is checked statically first (`scripts/rq2_opportunity.py`:
+facts and retrieval, read inside a scaffold as the pipeline reads them). The experiment
+itself is `scripts/run_rq2_corpus.py`. Three arms, one patcher, one library:
+
+- *joint* -- the planner over both families, with safety edges;
+- *gas_first*, *vuln_first* -- the planner *within* one family per pass, no safety edges.
+  In-family reasoning is kept and everything that crosses families is dropped, which is
+  the one thing RQ2 asks about. (`run_baseline.py`'s single best candidate per family is
+  the same thing on the case studies; on the corpus two repairs tie, the tie goes to one
+  the rule library cannot apply to that shape, and the arm does nothing -- a loss caused
+  by tie-breaking.)
+
+The oracle is the judge and is in no arm's loop -- putting it in the joint arm's loop
+would compare "with a verifier" against "without one", which is RQ3. Each arm's final
+contract is checked against the original per changed function, by the same actors for
+every arm: one per repair retrieval proposes there. Judging by the patterns an arm
+*applied* gave each arm its own adversary -- `PrivateBank.CashOut` closes its reentrancy
+through an overflow guard (the re-entrant unwinding underflows and reverts), which only
+the reentrancy actor shows.
+
+**Actors -- the unchecked-call actor counted a call that paid no one.** Its exploit test
+was "the target reported success and nothing arrived", which any call that pays no one
+also passes: `TokenBank.Deposit()`, and `WithdrawToken` behind `if (owner == msg.sender) _;`,
+which skips its body for anyone else -- on the original and on a correct repair alike, so
+the repair was filed as leaving the exploit open. The actor now establishes that the
+target *attempted* a payment or callback to it (in a self-call that always reverts, so it
+changes nothing) before counting one ignored. `tests/test_unchecked_actor.py` runs the
+actor under forge; against the old actor it fails on exactly these two shapes.
+
+**Two harness false positives, found by the first validation run.**
+
+- *Differential calls forwarded all gas* (392059e). `proxy(0x0C, data)` reaches a BLS
+  precompile that burns everything on malformed input; under the 30M block limit
+  (2f8173b) the test frame itself ran out of gas and was filed as a benign divergence on
+  three proxy contracts. Every call to either contract now gets the same `CALL_GAS`.
+- *Helpers created by the contract compared as raw addresses* (f7ffe36). `PrivateDeposit`
+  deploys its `Log`; the original's and the patch's differ by construction, so its storage
+  diverged on every input and a correct overflow guard was refuted. Words now match when
+  each is the contract its own deployer created at the same creation index.
+
+**The gas rewrite that RQ2 is about never fired on the benchmark** (d8bdd8c).
+`gas.storage_to_memory_cache` matched `uint256 public x` only; SmartBugs keeps balances in
+mappings, so every verified rule-library repair reported +0 gas and the corpus arms could
+not differ. It now hoists `m[k]` read twice (k `msg.sender` or a parameter): 22 functions in
+15 files. On two reentrancy `Collect` functions this reproduces the hazard at corpus
+scale: *vuln_first* applies the overflow guard, then the cache rewrites the guard's own
+read to the cached value, and the repair stops closing the exploit (refuted); *joint*
+reads CONFLICTS_WITH and does not cache (upheld).
+
+**Validation before the campaign** (rule-library arm, `workdir/oct12/rq1-det-4.json`,
+pipeline a6c89ac4, against the committed October artefact on 94025a55):
+
+| | October | now |
+|---|---:|---:|
+| verified | 64 | **74** |
+| shipped | 202 | 210 |
+| refuted | 68 | 25 |
+| vacuous | 48 | 18 |
+| benign divergence | 7 | 3 |
+| lock-out | 13 | 4 |
+| undecided | 70 | 111 |
+
+All 64 kept; ten added. Most of the fall in refutations is the unchecked-call actor no
+longer counting a call that paid no one; those rounds are now undecided, which is what
+they were. The first version of that probe lost 17 verified contracts -- a bare
+`a.call()` with no value and no data left no evidence -- and was fixed (a5aebaa) before
+this run.
+
+**Open:**
+
+- *A gas rewrite is rejected with an undecided repair.* On 0.4.x the overflow guard is
+  proposed almost everywhere, so the mapping cache always rides in a mixed CONDITIONAL
+  round, and when the repair cannot be demonstrated the round -- cache included -- is
+  rejected: no verified rule-library repair changes runtime gas. A gas-only follow-up
+  round (STRICT) for a rejected mixed plan would recover it; the saving on SmartBugs is
+  one warm SLOAD per call, so this waits for the 0.8.x benchmark, where the gas patterns
+  apply.
+- *Durations are awake time* (sleep-safe limit, this batch): a laptop that sleeps
+  mid-campaign no longer turns contracts in flight into timeouts.
