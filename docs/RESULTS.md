@@ -23,14 +23,15 @@ patch:
 
 * **deterministic** — a rule library. Explicitly not a contribution; it exists to
   separate what the *pipeline* achieves from what the *model* achieves. It registers
-  rules for **5 of the pattern library's 16 patterns** (`cei_reorder`,
-  `check_return_value`, `explicit_overflow_check`, `access_control_modifier`,
-  `storage_to_memory_cache`), so a round that selects any of the other eleven can only
+  rules for **8 of the pattern library's 16 patterns** (`cei_reorder`,
+  `nonreentrant_guard`, `check_return_value`, `explicit_overflow_check`,
+  `access_control_modifier`, `storage_to_memory_cache`, `cached_array_length`,
+  `immutable_or_constant`), so a round that selects any of the other eight can only
   no-op. That coverage is the explanation for the rule library's no-op count in RQ4a,
   and it is a
   confound wherever an arm changes *which* pattern is selected rather than how it is
-  patched — see RQ4b's feedback arm, where excluding the one repair the patcher can
-  apply promotes one it cannot.
+  patched — see RQ4b's feedback arm, where, until the reentrancy guard had a rule,
+  excluding the one repair the patcher could apply promoted one it could not.
 * **LLM** — `gemini-flash-lite`, temperature 0, with knowledge-graph retrieval.
 
 **Ablation arms** are a second, orthogonal axis, used in RQ4b: seven configurations of
@@ -399,9 +400,9 @@ by doing so.
 
 **An earlier figure of six repairs lost does not reproduce.** The same sweep, run before
 the fuzzer was seeded and pinned to one thread, put `full` at 16 against 22, and six
-contracts were traced to rule-library coverage: the library implements 5 of 16 patterns,
-so excluding `vuln.cei_reorder` promotes `vuln.nonreentrant_guard`, which has no rule, and
-the round writes nothing. That run records its pipeline digest (`ff9574452cfb4b47`) but
+contracts were traced to rule-library coverage: the library then implemented 5 of 16
+patterns, so excluding `vuln.cei_reorder` promoted `vuln.nonreentrant_guard`, which had no
+rule, and the round wrote nothing. That run records its pipeline digest (`ff9574452cfb4b47`) but
 predates recording the configuration, and several pipeline changes separate it from the
 final one, so the difference cannot be pinned on any single change. The coverage
 mechanism is real and still visible below -- `vuln.cei_reorder` is excluded 6x --

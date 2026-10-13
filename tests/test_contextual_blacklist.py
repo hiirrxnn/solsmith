@@ -441,26 +441,20 @@ def test_the_trial_admission_reaches_the_artefact():
 
 # ------------------------------------- what the exclusion actually costs under this patcher
 
-def test_excluding_the_repair_promotes_one_the_patcher_cannot_apply(threshold):
-    """The mechanism behind the 5 repairs the blacklist still costs on this class.
+def test_excluding_the_repair_now_promotes_one_the_patcher_can_apply(threshold):
+    """The coverage confound behind the feedback ablation, closed for its main pair.
 
-    `DeterministicPatcher` registers rules for 5 of the library's 16 patterns, so a round
-    that selects one of the other 11 can only no-op. Excluding `vuln.cei_reorder` -- one
-    of the five that does anything -- promotes `vuln.nonreentrant_guard`, which is one of
-    the eleven that cannot. The round is then spent and nothing is written.
+    The rule library once registered 5 of the 16 patterns, so excluding
+    `vuln.cei_reorder` promoted `vuln.nonreentrant_guard` -- which had no rule -- and the
+    round was spent writing nothing. That was the signature on every contract the
+    blacklist cost a repair, and it meant the deterministic `no_feedback` arm priced the
+    blacklist and the library's coverage together.
 
-    That is the signature on every contract the blacklist cost a repair: rounds run,
-    exclusions are recorded, and every rejection reads `patcher no-op`.
-
-    The consequence for the ablation is the part worth keeping. On the deterministic arm
-    `no_feedback` measures the blacklist *and* the rule library's coverage together, and
-    the coverage term is the larger one -- so the arm cannot price the mechanism on its
-    own. That is an argument for running it with a patcher that can attempt any pattern,
-    not for a different threshold.
+    The guard now has a rule (a mutex modifier), so the exclusion hands the round to a
+    repair the patcher can write, and the arm measures the mechanism rather than the
+    gap in the library.
     """
     rules = set(DeterministicPatcher().rules)
-    library = {p.id for p in load_patterns()}
-    assert rules < library, "the patcher now covers the whole library; re-read this test"
 
     facts = FunctionFacts("C.withdraw()", "C.withdraw()", "public", "0.4.26")
     facts.n_external_calls = 1
@@ -470,15 +464,12 @@ def test_excluding_the_repair_promotes_one_the_patcher_cannot_apply(threshold):
     threshold(3)
     clean = _retrieve(_Failures(), facts).candidates
     assert clean, "no candidates at all; the fixture no longer exercises anything"
-    assert clean[0].pattern.id in rules, (
-        "the top candidate is already un-appliable, so this test cannot show a change")
+    assert clean[0].pattern.id == "vuln.cei_reorder"
 
     after = _retrieve(_Failures(flat={clean[0].pattern.id: 3}), facts).candidates
-    assert after, "the floor should have kept the candidate set non-empty"
-    assert after[0].pattern.id != clean[0].pattern.id, "the exclusion did not take effect"
-    assert after[0].pattern.id not in rules, (
-        f"expected the exclusion to promote a pattern the rule library cannot apply; "
-        f"{clean[0].pattern.id} -> {after[0].pattern.id}, which does have a rule")
+    assert after and after[0].pattern.id != clean[0].pattern.id, "the exclusion did not take effect"
+    assert after[0].pattern.id == "vuln.nonreentrant_guard"
+    assert after[0].pattern.id in rules
 
 
 def test_the_two_kinds_of_trial_are_distinguishable(threshold, trial_every):

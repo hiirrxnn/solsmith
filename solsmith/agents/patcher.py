@@ -624,6 +624,9 @@ class DeterministicPatcher:
             "vuln.explicit_overflow_check": self._guard_overflow,
             "vuln.check_return_value": self._check_return_value,
             "vuln.access_control_modifier": self._guard_owner,
+            "vuln.nonreentrant_guard": self._guard_reentry,
+            "gas.cached_array_length": self._cache_array_length,
+            "gas.immutable_or_constant": self._make_constant,
         }
 
     # ---- rules ---------------------------------------------------------------------
@@ -801,6 +804,155 @@ class DeterministicPatcher:
         m = re.match(r"\n?(\s*)", inner.lstrip("\n"))
         indent = (m.group(1) if m else "") or "        "
         return body.splice(source, f"\n{indent}{guard}" + inner)
+
+    _UNITS = {"wei", "gwei", "szabo", "finney", "ether", "seconds", "minutes", "hours",
+              "days", "weeks", "years", "true", "false"}
+    _STATE_DECL = re.compile(
+        r"^(?P<indent>[ \t]*)(?P<type>uint\d*|int\d*|bool|address|bytes\d+)\s+"
+        r"(?P<vis>(?:(?:public|internal|private)\s+)?)(?P<name>[A-Za-z_]\w*)\s*=\s*"
+        r"(?P<init>[^;]+);", re.MULTILINE)
+
+    @staticmethod
+    def _make_constant(source: str, fn_name: str, contract: str | None = None) -> str:
+        """Declare `constant` a state variable that only ever holds its initial literal.
+
+        `uint public MinDeposit = 1 ether;`, never assigned, is read from storage on every
+        deposit: a cold SLOAD, 2100 gas. As a constant it is inlined. Applied only where
+        that is both legal and behaviour-preserving: declared at contract scope, a
+        literal initialiser (numbers, units, hex, `true`/`false`, arithmetic of them),
+        written nowhere in the file, and read by the function the round is about.
+
+        It removes the variable from storage, so every later variable moves up a slot;
+        the harness compares storage variable by variable when the layouts differ
+        (`harness_gen.layout_storage_helper`), or this would read as a divergence.
+        `immutable` (constructor-assigned) is not attempted: it needs 0.6.5, and the
+        corpus is 0.4.x.
+        """
+        D = DeterministicPatcher
+        body = D._body(source, fn_name, contract)
+        read_here = set(re.findall(r"\b([A-Za-z_]\w*)\b", body.inner)) if body else set()
+        for m in D._STATE_DECL.finditer(source):
+            name, init = m.group("name"), m.group("init")
+            if name not in read_here or "constant" in m.group(0):
+                continue
+            # Contract scope: exactly one unclosed brace before the declaration.
+            prefix = source[:m.start()]
+            if prefix.count("{") - prefix.count("}") != 1:
+                continue
+            words = re.findall(r"[A-Za-z_]\w*",
+                               re.sub(r"\b0[xX][0-9a-fA-F]+|\b\d+(?:\.\d+)?e\d+", "0", init))
+            if any(w not in D._UNITS for w in words):
+                continue
+            rest = source[:m.start()] + source[m.end():]
+            if re.search(rf"\b{name}\s*(?:=(?!=)|[-+*/]=|\+\+|--)|(?:\+\+|--)\s*{name}\b"
+                         rf"|\bdelete\s+{name}\b", rest):
+                continue
+            decl = (f"{m.group('indent')}{m.group('type')} {m.group('vis')}constant "
+                    f"{name} = {init.strip()};")
+            return source[:m.start()] + decl + source[m.end():]
+        return source
+
+    @staticmethod
+    def _cache_array_length(source: str, fn_name: str, contract: str | None = None) -> str:
+        """Read `xs.length` once before a `for` loop instead of on every iteration.
+
+        For a storage array each test of `i < xs.length` is an SLOAD; the denial-of-service
+        class is built from exactly these loops. Declined where the body can change the
+        length -- `push`, `pop`, an assignment to `.length` (0.4.x allows it), `delete` --
+        because then the cached bound is wrong and the loop runs a different number of
+        times. Unlike the storage cache, this rewrite has no conflicting repair to make
+        it unsafe; a rule that changes behaviour by design would only test the oracle.
+        """
+        D = DeterministicPatcher
+        body = D._body(source, fn_name, contract)
+        if not body:
+            return source
+        inner = body.inner
+        for m in re.finditer(r"for\s*\(([^;()]*);([^;]*?)\b([A-Za-z_][\w.]*)\.length\b"
+                             r"([^;]*);", inner):
+            arr = m.group(3)
+            local = f"_{arr.replace('.', '_')}_length"
+            # A bound compared against, on an array whose length costs a read to fetch,
+            # and not already cached (a second application would redeclare the local).
+            if (not re.search(r"[<>]", m.group(2) + m.group(4)) or arr.startswith("msg.")
+                    or re.search(rf"\b{local}\b", inner)):
+                continue
+            close = inner.find(")", m.end())
+            brace = inner.find("{", close)
+            if close < 0 or brace < 0 or inner[close + 1:brace].strip():
+                continue
+            end = D._span(inner, brace + 1)
+            if end is None:
+                continue
+            loop = inner[m.start():end]
+            a = re.escape(arr)
+            if re.search(rf"\b{a}\s*\.\s*(?:push|pop)\s*\(|\b{a}\s*\.\s*length\s*"
+                         rf"(?:=(?!=)|[-+*/]=|\+\+|--)|\bdelete\s+{a}\b", loop):
+                continue
+            line_start = inner.rfind("\n", 0, m.start()) + 1
+            indent = re.match(r"\s*", inner[line_start:]).group(0)
+            header = inner[m.start():close + 1].replace(f"{arr}.length", local, 1)
+            new_inner = (inner[:line_start] + f"{indent}uint256 {local} = {arr}.length;\n"
+                         + inner[line_start:m.start()] + header + inner[close + 1:])
+            return body.splice(source, new_inner)
+        return source
+
+    # The lock's storage slot: a fixed hash, far from any slot the compiler allocates.
+    # A `bool locked` state variable would be appended to the declaring contract's
+    # layout -- and when that contract is a base, every variable of the contract under
+    # test moves up a slot, which the differential storage sweep reports as a divergence
+    # on every input.
+    _LOCK_SLOT = "0xa9de7e5496496c552ddd491190a75252e54b1df8d12890690d07568839f73115"
+    _LOCK = "solsmithNonReentrant"
+
+    @staticmethod
+    def _guard_reentry(source: str, fn_name: str, contract: str | None = None) -> str:
+        """Put a mutex on the function: a re-entrant call reverts.
+
+        The repair for the shape `vuln.cei_reorder` cannot touch. In
+        `if (msg.sender.call.value(am)()) { balances[msg.sender] -= am; }` the write is
+        conditional on the call's success, so moving it above the call changes what the
+        function does when the call fails, and the reorder rule declines -- the `CashOut`
+        and `Collect` families of SmartBugs' reentrancy class.
+
+        A modifier, not code spliced into the body, because a modifier's tail still runs
+        after an early `return`; a lock released only at the end of the body would stay
+        held after one, and lock every caller out. Defined once per contract, in the one
+        that declares the function -- a base's modifier is visible to its heirs, not the
+        other way round -- and skipped in a library or an interface.
+        """
+        D = DeterministicPatcher
+        body = D._body(source, fn_name, contract)
+        if not body:
+            return source
+        head = body.head
+        if D._LOCK in head or re.search(r"\b(?:nonReentrant|noReentrancy|mutex)\b", head):
+            return source
+        decl = None
+        for m in re.finditer(r"\b(contract|library|interface)\s+[A-Za-z_]\w*\b[^{;]*{",
+                             source):
+            end = D._span(source, m.end())
+            if end is not None and m.end() <= body.start < end:
+                decl = m                       # innermost wins: keep scanning
+        if decl is None or decl.group(1) != "contract":
+            return source
+        at = re.search(r"\breturns\s*\(", head)
+        cut = at.start() if at else head.rstrip().rfind("{")
+        new_head = head[:cut].rstrip() + f" {D._LOCK} " + head[cut:].lstrip()
+        out = source[:body.start] + new_head + source[body.start + len(head):]
+        if f"modifier {D._LOCK}" not in source[decl.end():D._span(source, decl.end())]:
+            modifier = (
+                f"\n    modifier {D._LOCK}() {{\n"
+                f"        bytes32 slot = {D._LOCK_SLOT};\n"
+                f"        uint256 held;\n"
+                f"        assembly {{ held := sload(slot) }}\n"
+                f"        require(held == 0);\n"
+                f"        assembly {{ sstore(slot, 1) }}\n"
+                f"        _;\n"
+                f"        assembly {{ sstore(slot, 0) }}\n"
+                f"    }}\n")
+            out = out[:decl.end()] + modifier + out[decl.end():]
+        return out
 
     @staticmethod
     def _reorder_to_cei(source: str, fn_name: str, contract: str | None = None) -> str:

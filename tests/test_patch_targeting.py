@@ -287,3 +287,99 @@ def test_a_key_that_is_a_local_is_not_hoisted_above_its_declaration():
     from solsmith.agents.patcher import DeterministicPatcher as D
 
     assert D._cache_repeated_reads(_DAO, "local", "Bank") == _DAO
+
+
+# ------------------------------------------------------------ nonreentrant guard
+
+_CASHOUT = '''pragma solidity ^0.4.19;
+contract Base {
+    function payout(uint am) public {
+        if (msg.sender.call.value(am)()) { am = 0; }
+    }
+}
+contract Bank is Base {
+    mapping (address => uint) public balances;
+    function CashOut(uint _am)
+    {
+        if (msg.sender.call.value(_am)()) { balances[msg.sender] -= _am; }
+    }
+    function get() public returns (uint) { if (balances[msg.sender] > 0) return 1; return 0; }
+}
+library L { function f() internal {} }
+'''
+
+
+def test_the_mutex_goes_on_the_function_and_is_defined_once_in_its_contract():
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    out = D._guard_reentry(_CASHOUT, "CashOut", "Bank")
+    assert "function CashOut(uint _am) solsmithNonReentrant {" in out
+    bank = out[out.find("contract Bank"):]
+    assert bank.count("modifier solsmithNonReentrant()") == 1
+    out = D._guard_reentry(out, "get", "Bank")
+    assert "function get() public solsmithNonReentrant returns (uint)" in out
+    assert out.count("modifier solsmithNonReentrant()") == 1
+    assert D._guard_reentry(out, "CashOut", "Bank") == out          # idempotent
+
+
+def test_an_inherited_function_gets_the_modifier_in_the_contract_that_declares_it():
+    """A base's modifier is visible to its heirs; a derived contract's is not to its base."""
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    out = D._guard_reentry(_CASHOUT, "payout", "Bank")
+    base = out[out.find("contract Base"):out.find("contract Bank")]
+    assert "modifier solsmithNonReentrant()" in base
+    assert "solsmithNonReentrant public {" not in out
+    assert "function payout(uint am) public solsmithNonReentrant {" in out
+
+
+def test_the_lock_lives_outside_the_compiler_allocated_layout():
+    """A `bool` state variable would shift every variable of an heir by one slot."""
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    out = D._guard_reentry(_CASHOUT, "CashOut", "Bank")
+    assert "bool " not in out
+    assert D._LOCK_SLOT in out and "sload(slot)" in out and "sstore(slot, 0)" in out
+
+
+# ------------------------------------------------------------ cached array length
+
+_LOOPS = '''pragma solidity ^0.4.24;
+contract Gov {
+    address[] public creditors;
+    uint[] public amounts;
+    function pay() public {
+        uint total = 0;
+        for (uint i = 0; i < creditors.length; i++) {
+            total += amounts[i];
+        }
+    }
+    function grow() public {
+        for (uint i = 0; i < creditors.length; i++) { creditors.push(msg.sender); }
+    }
+    function shrink() public {
+        for (uint i = 0; i < amounts.length; i++) { amounts.length--; }
+    }
+    function wipe() public {
+        for (uint i = 0; i < amounts.length; i++) { delete amounts; }
+    }
+}
+'''
+
+
+def test_a_loop_bound_read_from_storage_is_read_once():
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    out = D._cache_array_length(_LOOPS, "pay", "Gov")
+    pay = out[out.find("function pay"):out.find("function grow")]
+    assert "uint256 _creditors_length = creditors.length;" in pay
+    assert "for (uint i = 0; i < _creditors_length; i++)" in pay
+    assert D._cache_array_length(out, "pay", "Gov") == out          # not twice
+
+
+def test_a_loop_that_changes_the_length_keeps_reading_it():
+    """push, pop, 0.4.x's `length--` and `delete` all make a cached bound wrong."""
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    for fn in ("grow", "shrink", "wipe"):
+        assert D._cache_array_length(_LOOPS, fn, "Gov") == _LOOPS, fn
