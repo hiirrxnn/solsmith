@@ -204,10 +204,54 @@ def test_a_timeout_is_recorded_as_its_own_outcome():
     from scripts import run_corpus
 
     src = inspect.getsource(run_corpus.run_one)
-    assert "setitimer" in src, "the timeout argument is still ignored"
+    assert "_alarm_after(timeout)" in src, "the timeout argument is still ignored"
     assert "_Timeout" in src
     # and it must be cancelled, or the alarm leaks into the next contract on the worker
-    assert "ITIMER_REAL, 0" in src
+    assert "alarm.set()" in src
+
+
+def test_the_alarm_interrupts_a_blocked_call_and_a_cancelled_one_never_fires():
+    import signal
+    import time as _t
+
+    import pytest
+
+    from scripts.run_corpus import _alarm_after
+
+    class Fired(Exception):
+        pass
+
+    def _fire(signum, frame):
+        raise Fired
+
+    previous = signal.signal(signal.SIGALRM, _fire)
+    try:
+        alarm = _alarm_after(0.3)
+        start = _t.monotonic()
+        with pytest.raises(Fired):
+            _t.sleep(5)
+        assert _t.monotonic() - start < 3
+        alarm.set()
+
+        cancelled = _alarm_after(0.3)
+        cancelled.set()
+        _t.sleep(1.2)                      # would have fired by now
+    finally:
+        signal.signal(signal.SIGALRM, previous)
+
+
+def test_durations_and_the_limit_count_awake_time_only():
+    """A sweep that sleeps must not file its in-flight contracts as timeouts, nor bill
+    the sleep to RQ6's cost per repair."""
+    import inspect
+
+    from scripts import run_corpus
+
+    run_one = inspect.getsource(run_corpus.run_one)
+    assert "t0 = time.monotonic()" in run_one
+    assert "row.seconds = time.monotonic() - t0" in run_one
+    assert "setitimer" not in run_one
+    assert "deadline = time.monotonic() + seconds" in inspect.getsource(run_corpus._alarm_after)
 
 
 # ───────────────────────────────────────────── comparable errors

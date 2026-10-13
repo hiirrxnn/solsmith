@@ -178,6 +178,38 @@ class _Timeout(Exception):
     pass
 
 
+def _alarm_after(seconds: float):
+    """SIGALRM to this process once `seconds` of *awake* time have passed.
+
+    `setitimer(ITIMER_REAL)` and `time.time()` count wall-clock time, and a campaign runs
+    for days on a laptop. On 2026-10-12 the machine went into low-power sleep at 1%
+    battery for eight hours in the middle of a sweep; every contract in flight would
+    have been filed as a timeout, and `seconds` -- what RQ6's cost per repair is computed
+    from -- would have carried the eight hours. `time.monotonic` is `mach_absolute_time`
+    here, which stops while the machine sleeps, so the limit and the duration both count
+    only time the pipeline could have been working.
+
+    A thread watches the monotonic deadline and signals the main thread, which is where
+    the handler runs; SIGALRM interrupts a blocked `forge` call exactly as the timer did.
+    Returns the event that cancels it.
+    """
+    import os
+    import signal
+    import threading
+
+    deadline = time.monotonic() + seconds
+    stop = threading.Event()
+
+    def _watch() -> None:
+        while not stop.wait(0.5):
+            if time.monotonic() >= deadline:
+                os.kill(os.getpid(), signal.SIGALRM)
+                return
+
+    threading.Thread(target=_watch, daemon=True).start()
+    return stop
+
+
 def run_one(path_str: str, patcher: str, timeout: float,
             ablation: str = "full", graph: bool = False) -> dict:
     """Run the pipeline on one contract. Never raises: a crash is a datum.
@@ -185,7 +217,9 @@ def run_one(path_str: str, patcher: str, timeout: float,
     `timeout` was accepted and never applied, so a single pathological contract could
     stall a whole corpus run: one file held a 143-contract sweep for over an hour after
     the other 142 had finished, and the run appeared hung rather than slow. A wall-clock
-    alarm bounds each contract and records the overrun as the datum it is.
+    alarm bounds each contract and records the overrun as the datum it is -- counted in
+    awake time (`_alarm_after`), so a machine that sleeps mid-sweep does not turn the
+    contracts in flight into timeouts.
     """
     import signal
 
@@ -203,7 +237,8 @@ def run_one(path_str: str, patcher: str, timeout: float,
 
     path = Path(path_str)
     row = ContractRow(path=path_str, label=label_for(path), ablation=ablation)
-    t0 = time.time()
+    t0 = time.monotonic()
+    alarm = None
 
     def _fire(signum, frame):
         raise _Timeout(f"exceeded {timeout:.0f}s")
@@ -212,7 +247,7 @@ def run_one(path_str: str, patcher: str, timeout: float,
     # which is exactly where these runs stall.
     if timeout > 0 and hasattr(signal, "SIGALRM"):
         signal.signal(signal.SIGALRM, _fire)
-        signal.setitimer(signal.ITIMER_REAL, timeout)
+        alarm = _alarm_after(timeout)
     try:
         report = optimise(path, patcher_kind=patcher,
                           index_path=KG_INDEX,
@@ -292,9 +327,10 @@ def run_one(path_str: str, patcher: str, timeout: float,
     finally:
         if store is not None:
             store.close()
-        if timeout > 0 and hasattr(signal, "SIGALRM"):
-            signal.setitimer(signal.ITIMER_REAL, 0)
-    row.seconds = time.time() - t0
+        # Cancelled, or the alarm leaks into the next contract on this worker.
+        if alarm is not None:
+            alarm.set()
+    row.seconds = time.monotonic() - t0
     return row.__dict__
 
 
