@@ -586,3 +586,26 @@ this run.
   apply.
 - *Durations are awake time* (sleep-safe limit, this batch): a laptop that sleeps
   mid-campaign no longer turns contracts in flight into timeouts.
+
+**The campaign was stopped at launch for a measurement defect** (2026-10-13). The gas
+probe for a contract too old for forge-std embeds its creation bytecode, compiled when the
+probe is written -- before any patch -- and nothing refreshed it. On every such contract
+(most of SmartBugs) runtime gas therefore could not move: every verified repair read +0 and
+no gas-only round could pass its improvement check. `ForgeRunner.measure` now recompiles
+the source and rewrites the probe's bytecode first (c85cef0).
+
+With gas measurable, three more rules (87ca2a0; 8 of 16 patterns now):
+`vuln.nonreentrant_guard` (a mutex modifier, lock in a fixed hashed slot), which repairs
+the `if (call()) { balance -= x; }` shape the reorder rule declines and removes the
+feedback ablation's coverage confound; `gas.cached_array_length`; and
+`gas.immutable_or_constant`, which needs the storage comparison to follow a changed layout
+(802357c: variable by variable, from Slither's layout, when the two differ).
+
+Validation on the full corpus (rule library, `../solsmith-dev/workdir/dev/rq1-det-dev.json`,
+against `workdir/oct12/rq1-det-4.json`): verified 74 -> **85**, none lost; 44 contracts now
+show a runtime gas change (a constant `MinDeposit` -2100 per call; an overflow guard +238);
+no-ops 463 -> 425; refuted 25 -> 41, as more rounds reach the oracle. Among the new
+refutations is the one the oracle exists for: `NameRegistrar.unlocked` is never assigned
+in the text, so the constant rule applied, but the contract's uninitialised storage
+pointer writes it through slot 0 -- making it constant changes behaviour, and T2 refuted
+the patch.
