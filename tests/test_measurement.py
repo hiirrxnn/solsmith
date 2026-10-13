@@ -1322,3 +1322,40 @@ def test_the_gas_probe_carries_one_serve_call_per_entrypoint():
     assert "function testServe_give()" in out and "function testServe_give_1()" in out
     assert 'abi.encodeWithSignature("give(address,uint256)", USER, 1)' in out
     assert 'emit log_named_uint("served", ok ? 1 : 0);' in out
+
+
+def test_a_bytecode_gas_probe_deploys_the_contract_as_it_is_now(tmp_path):
+    """The probe embedded the pre-patch bytecode and was never refreshed, so on every
+    legacy contract a patch could not change runtime gas: +0 on every verified repair,
+    and no gas-only round could pass its improvement check."""
+    from solsmith.verify import harness_gen as hg
+
+    src = tmp_path / "src" / "Bank.sol"
+    src.parent.mkdir()
+    before = ("pragma solidity ^0.4.24;\ncontract Bank {\n    uint public Min = 1 ether;\n"
+              "    function f() public view returns (uint) { return Min; }\n}\n")
+    src.write_text(before)
+    from solsmith.kg.corpus import solc_for_pragma
+
+    if solc_for_pragma(before) is None:
+        pytest.skip("no 0.4.x compiler installed")
+    probe = tmp_path / "test" / "solsmith_gas" / "SolSmithBankGas.t.sol"
+    probe.parent.mkdir(parents=True)
+    old = hg.creation_bytecode(before, "Bank", solc_for_pragma(before)).removeprefix("0x")
+    probe.write_text(f'contract P {{\n    bytes internal constant CODE = hex"{old}";\n}}\n')
+
+    assert hg.refresh_gas_probe(tmp_path, "Bank", src) is False      # unchanged source
+    src.write_text(before.replace("uint public Min", "uint public constant Min"))
+    assert hg.refresh_gas_probe(tmp_path, "Bank", src) is True
+    assert old not in probe.read_text()
+    src.write_text("pragma solidity ^0.4.24;\ncontract Bank { this does not compile }\n")
+    assert hg.refresh_gas_probe(tmp_path, "Bank", src) is False      # left for the build
+
+
+def test_measure_refreshes_the_probe_before_measuring():
+    import inspect
+
+    from solsmith.verify.forge import ForgeRunner
+
+    src = inspect.getsource(ForgeRunner.measure)
+    assert src.index("refresh_gas_probe") < src.index("self.test()")

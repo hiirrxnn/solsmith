@@ -2551,6 +2551,45 @@ def gas_probe_bytecode(contract: str, eps: list[Entrypoint], code: str,
         deploy_helper=_DEPLOY_HELPER, origin_prank=prank, lib_etches=lib_etches)
 
 
+_PROBE_CODE = re.compile(r'bytes internal constant CODE = hex"([0-9a-fA-F]*)";')
+
+
+def refresh_gas_probe(root: Path, contract: str, source_path: Path) -> bool:
+    """Point a bytecode-deployed gas probe at the contract as it is *now*.
+
+    The probe embeds the contract's creation bytecode, compiled when the probe was
+    written -- before any patch. It was never refreshed, so on every contract too old for
+    forge-std to import (most of SmartBugs) the probe kept deploying the original after
+    a patch: runtime gas could not change, every verified repair reported +0, and a
+    gas-only round could never pass its "gas improved" check. The calls the probe makes
+    stay fixed, which is what holding the benchmark fixed means; the contract it
+    deploys must follow the source. Linked libraries keep their etched code -- a patch
+    to a library is out of scope here. Returns whether the probe was rewritten; a
+    source that does not compile is left for the build to report.
+    """
+    probe = root / "test" / "solsmith_gas" / f"SolSmith{contract}Gas.t.sol"
+    if not probe.exists():
+        return False
+    text = probe.read_text()
+    m = _PROBE_CODE.search(text)
+    if not m:
+        return False                    # a typed probe imports the source: always current
+    from ..kg.corpus import solc_for_pragma
+
+    source = source_path.read_text()
+    solc_bin = solc_for_pragma(source)
+    if solc_bin is None:
+        return False
+    try:
+        code = creation_bytecode(source, contract, solc_bin).removeprefix("0x")
+    except Exception:                                             # noqa: BLE001
+        return False
+    if code == m.group(1):
+        return False
+    probe.write_text(text[:m.start(1)] + code + text[m.end(1):])
+    return True
+
+
 def write_gas_probe(out_dir: Path, contract: str, eps: list[Entrypoint],
                     ctor_args: str = "", source: str = "",
                     slither_contract=None) -> Path:
