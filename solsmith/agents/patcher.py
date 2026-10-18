@@ -641,7 +641,9 @@ class DeterministicPatcher:
         for var, n in counts.most_common():
             if n < 2 or var in ("uint256", "return", "if"):
                 continue
-            if not re.search(rf"^\s*(uint256|address|bool)\s+public\s+{var}\b", source, re.MULTILINE):
+            decl_m = re.search(rf"^\s*(uint256|uint|address|bool)\s+public\s+{var}\b",
+                               source, re.MULTILINE)
+            if not decl_m:
                 continue
             # Hoist *reads* only; assignments keep targeting storage. This deliberately
             # does not check whether the variable is also written in the function, and
@@ -651,11 +653,16 @@ class DeterministicPatcher:
             # *other* family of patches, and that fact lives in the graph as
             # CONFLICTS_WITH / MAY_VIOLATE, not in the rewriter. A pipeline without
             # those edges ships the bug; that is what RQ2 measures.
+            # The local takes the variable's own type: declaring every one `uint256` made
+            # an `address` or `bool` cache fail to compile on every compiler line. A write
+            # through `++`, `--` or `delete` stays on storage like any other write, and a
+            # member access (`a.owner`) is not this variable.
             local = f"_{var}"
-            cached = re.sub(rf"\b{var}\b(?!\s*(?:=(?!=)|[-+*/]=))", local, inner)
+            cached = re.sub(rf"(?<![.\w])(?<!delete ){var}\b"
+                            + DeterministicPatcher._NOT_A_WRITE, local, inner)
             if cached == inner:
                 continue
-            decl = f"\n        uint256 {local} = {var};"
+            decl = f"\n        {decl_m.group(1)} {local} = {var};"
             return body.splice(source, decl + cached)
         return DeterministicPatcher._cache_mapping_reads(source, body)
 

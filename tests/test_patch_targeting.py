@@ -383,3 +383,36 @@ def test_a_loop_that_changes_the_length_keeps_reading_it():
 
     for fn in ("grow", "shrink", "wipe"):
         assert D._cache_array_length(_LOOPS, fn, "Gov") == _LOOPS, fn
+
+
+_SCALARS = '''pragma solidity ^0.4.24;
+contract Owned {
+    address public owner;
+    uint public count;
+    function check(address who) public view returns (bool) {
+        return who == owner || msg.sender == owner;
+    }
+    function bump() public {
+        if (count > 0) { count++; }
+        count += count;
+    }
+}
+'''
+
+
+def test_a_cached_scalar_keeps_its_type():
+    """`uint256 _owner = owner;` does not compile on any compiler line."""
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    out = D._cache_repeated_reads(_SCALARS, "check", "Owned")
+    assert "address _owner = owner;" in out
+    assert "return who == _owner || msg.sender == _owner;" in out
+
+
+def test_increment_and_delete_keep_writing_storage():
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    out = D._cache_repeated_reads(_SCALARS, "bump", "Owned")
+    bump = out[out.find("function bump"):]
+    assert "count++" in bump and "_count++" not in bump
+    assert "count += _count;" in bump
