@@ -351,7 +351,9 @@ def cost(d: dict) -> dict:
     rows = d["rows"]
     reached = [r for r in rows if r["rounds"]] or rows
     secs = [r["seconds"] for r in rows]
-    verified = sum(r["accepted"] for r in rows)
+    # Per closed exploit, not per accepted round: a gas-only round is accepted and repairs
+    # nothing, and dividing by it made a repair look cheaper than it was.
+    verified = sum(r.get("exploits_closed", 0) for r in rows)
     prompt = sum(r.get("prompt_tokens") or 0 for r in rows)
     completion = sum(r.get("completion_tokens") or 0 for r in rows)
     costs = [r.get("usd_cost") for r in rows if r["rounds"]]
@@ -1003,9 +1005,9 @@ def report_staleness() -> None:
 # than every number in the docs. A sentence that legitimately quotes an old figure --
 # "10 verified repairs became 63" -- marks its paragraph `<!-- prose-check: historical -->`.
 PROSE_CLAIMS: tuple[tuple[str, str], ...] = (
-    (r"\*\*(\d+) repairs\b", "verified"),
-    (r"\b(\d+) verified repairs\b", "verified"),
-    (r'"(\d+) of 143"', "verified"),
+    (r"\*\*(\d+) repairs\b", "repaired"),
+    (r"\b(\d+) verified repairs\b", "repaired"),
+    (r'"(\d+) of 143"', "repaired"),
     (r"\b(\d+) exploits demonstrably closed\b", "exploits_closed"),
     (r"\b(\d+) findings resolved\b", "findings_resolved"),
     # The LLM arm. Every pattern above reads the deterministic artefact, so the one
@@ -1029,8 +1031,8 @@ PROSE_CLAIMS: tuple[tuple[str, str], ...] = (
     # kept narrow on purpose: see the note above about a guard that cries wolf.
     (r"the LLM verifies (\d+) of \d+", "llm_verified"),
     (r"the LLM verifies \d+ of (\d+)", "llm_attempts"),
-    (r"the rule library verifies \d+ to the model's (\d+)", "llm_verified"),
-    (r"patcher verifies (\d+) of \d+ attempts", "verified"),
+    (r"the rule library verifies \d+ to the model's (\d+)", "llm_repaired"),
+    (r"patcher verifies (\d+) of \d+ attempts", "det_verified_rounds"),
     (r"[Nn]o-ops fall from (\d+) to \d+", "det_noop"),
     (r"[Nn]o-ops fall from \d+ to (\d+)", "llm_noop"),
     (r"rules leave (\d+) of \d+ rounds", "det_noop"),
@@ -1084,14 +1086,14 @@ PROSE_CLAIMS: tuple[tuple[str, str], ...] = (
     (r"rule library's \d+ of (\d+), which is", "det_attempts"),
     (r"a further (\d+) —\s+[\d.]+%, against \d+ —", "llm_lockout"),
     (r"a further \d+ —\s+[\d.]+%, against (\d+) —", "det_lockout"),
-    (r"— (\d+) against \d+\. A stronger model", "llm_verified"),
-    (r"— \d+ against (\d+)\. A stronger model", "verified"),
+    (r"— (\d+) against \d+\. A stronger model", "llm_repaired"),
+    (r"— \d+ against (\d+)\. A stronger model", "repaired"),
     # RQ6. Figures carry thousands separators; `prose_drift` strips them.
     (r"per verified repair\*\* — (\d+) s against \d+", "llm_s_per_repair"),
     (r"per verified repair\*\* — \d+ s against (\d+)", "det_s_per_repair"),
     (r"([\d,]+) tokens over the corpus", "llm_tokens"),
     (r"and ([\d,]+) tokens per verified", "llm_tokens_per_repair"),
-    (r"produces (\d+) for nothing", "verified"),
+    (r"produces (\d+) for nothing", "repaired"),
     (r"its median contract \((\d+) s\)", "llm_median_s"),
     (r"than\s+the rule library's \((\d+) s\)", "det_median_s"),
 )
@@ -1108,10 +1110,15 @@ def _timed(d: dict) -> bool:
 
 def headline_figures(d: dict, llm: dict | None = None) -> dict[str, int]:
     s = d["summary"]
+    # `verified` is contracts with any accepted round; `repaired`, contracts where an
+    # exploit was demonstrated and closed. They coincided until gas-only rounds could be
+    # accepted, and the prose quotes repairs.
     out = {"verified": s["funnel"]["verified"],
+           "repaired": sum(1 for r in d["rows"] if r.get("exploits_closed", 0)),
            "exploits_closed": s["exploits_closed"],
            "findings_resolved": s["findings_resolved"]}
     det_stats, det_blind = arm_stats(d), blindness(d)
+    out["det_verified_rounds"] = det_stats["verified"]
     out["det_noop"] = det_stats["no_op"]
     out["det_rounds"] = det_stats["rounds"]
     out["det_shipped"] = det_blind["shipped"]
@@ -1131,6 +1138,7 @@ def headline_figures(d: dict, llm: dict | None = None) -> dict[str, int]:
         out["llm_attempts"] = st["attempts"]
         out["llm_benign"] = st["buckets"]["equivalence: benign divergence"]
         out["llm_verified"] = st["verified"]
+        out["llm_repaired"] = sum(1 for r in llm["rows"] if r.get("exploits_closed", 0))
         out["llm_noop"] = st["no_op"]
         out["llm_shipped"] = bl["shipped"]
         out["llm_refuted"] = bl["refuted"]

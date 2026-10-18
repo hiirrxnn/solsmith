@@ -223,7 +223,10 @@ def test_nothing_is_verified_that_no_actor_can_exploit():
     rows = {_P(r["path"]).name: r
             for r in rows_of(json.loads(ARTEFACT.read_text()))}
     blind = {k for k, r in reach.items() if r.get("verdict") == "actor_blind"}
-    verified = {k for k, r in rows.items() if r["stage"] == "verified"}
+    # Contracts that claim a closed exploit. `stage == "verified"` also holds for a
+    # contract verified on a gas optimisation alone, which claims no exploit -- BlackJack's
+    # `constant` -- and an actor that cannot reach it says nothing about its soundness.
+    verified = {k for k, r in rows.items() if r.get("exploits_closed", 0)}
     unsound = sorted(verified & blind)
     assert not unsound, (
         "these contracts were verified -- meaning an exploit was demonstrated against the "

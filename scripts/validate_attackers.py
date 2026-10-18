@@ -108,10 +108,6 @@ def probe(path_str: str, vuln_class: str) -> dict:
 
         # Rewrite the file so the harness's contract name matches what it deploys.
         detector = CLASS_TO_DETECTOR[vuln_class]
-        harness = harness_gen.synthesise(
-            work / "test" / "solsmith", target.name, EquivalenceMode.CONDITIONAL,
-            source, source, target,
-            [{"detector": detector, "target": target.name, "fn": "probe"}])
 
         # `CONFIG.tools.forge`, not a bare name: `SOLSMITH_FOUNDRY_BIN` exists so a
         # specific Foundry build can be pinned, and this was the one caller that ignored
@@ -119,30 +115,47 @@ def probe(path_str: str, vuln_class: str) -> dict:
         # the pipeline it is quoted alongside.
         from solsmith.config import CONFIG
 
-        proc = subprocess.run(
-            [CONFIG.tools.forge, "test", "--match-path", str(harness.relative_to(work)),
-             "--match-test", "testAdv"],
-            cwd=work, capture_output=True, text=True, timeout=300, check=False)
-        out = proc.stdout + proc.stderr
+        def run(hint: str) -> tuple[str, str]:
+            shutil.rmtree(work / "test" / "solsmith", ignore_errors=True)
+            harness = harness_gen.synthesise(
+                work / "test" / "solsmith", target.name, EquivalenceMode.CONDITIONAL,
+                source, source, target,
+                [{"detector": detector, "target": target.name, "fn": hint or "probe"}],
+                drain_hint=hint)
+            proc = subprocess.run(
+                [CONFIG.tools.forge, "test", "--match-path", str(harness.relative_to(work)),
+                 "--match-test", "testAdv"],
+                cwd=work, capture_output=True, text=True, timeout=300, check=False)
+            out = proc.stdout + proc.stderr
+            if "original was not exploitable" in out:
+                return "actor_blind", ""
+            if "patched contract remains exploitable" in out:
+                return "actor_fires", ""
+            if "Compiler run failed" in out or "Error (" in out:
+                return "compile_error", out[-200:]
+            if "No tests found" in out or "(0 total tests)" in out:
+                return "no_adversarial_test", ""
+            if "EvmError" in out or "FAIL" in out:
+                # The adversarial test failed for a reason that is neither of the two
+                # assertions -- the exploit path itself reverted. Distinct from the actor
+                # being blind, and worth separating: it usually means the harness, not
+                # the contract, refused something.
+                return "attempt_reverted", out[-300:]
+            return "error", out[-200:]
 
-        if "original was not exploitable" in out:
-            row["verdict"] = "actor_blind"
-        elif "patched contract remains exploitable" in out:
-            row["verdict"] = "actor_fires"
-        elif "Compiler run failed" in out or "Error (" in out:
-            row["verdict"] = "compile_error"
-            row["detail"] = out[-200:]
-        elif "No tests found" in out or "(0 total tests)" in out:
-            row["verdict"] = "no_adversarial_test"
-        elif "EvmError" in out or "FAIL" in out:
-            # The adversarial test failed for a reason that is neither of the two
-            # assertions -- the exploit path itself reverted. Distinct from the actor
-            # being blind, and worth separating: it usually means the harness, not the
-            # contract, refused something.
-            row["verdict"] = "attempt_reverted"
-            row["detail"] = out[-300:]
-        else:
-            row["detail"] = out[-200:]
+        # The actor aimed at each entrypoint in turn, the way the pipeline aims it at the
+        # function under repair. Aimed at nothing in particular -- as this did -- it
+        # drained whichever entrypoint the defaults picked, and so reported "no actor can
+        # exploit this" on contracts the pipeline had just exploited through another
+        # function: `WhaleGiveaway2.Command(address,bytes)` reached as its stored owner.
+        # The undirected run comes first and decides the verdict unless an aimed one fires.
+        row["verdict"], row["detail"] = run("")
+        if row["verdict"] != "actor_fires":
+            for ep in harness_gen.entrypoints(target):
+                verdict, _ = run(ep.sig)
+                if verdict == "actor_fires":
+                    row["verdict"], row["detail"] = verdict, f"fires aimed at {ep.sig}"
+                    break
     except subprocess.TimeoutExpired:
         row["verdict"] = "timeout"
     except Exception as exc:                                   # noqa: BLE001
