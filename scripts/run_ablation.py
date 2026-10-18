@@ -646,7 +646,17 @@ def report(results: dict[str, dict], patcher: str) -> str:
         shifts = [(k, e["reasons"][k] - base_effort["reasons"][k])
                   for k in set(e["reasons"]) | set(base_effort["reasons"])]
         shifts = sorted((s for s in shifts if abs(s[1]) >= 3), key=lambda s: -abs(s[1]))
-        if d_att or shifts:
+        # "Same verified count" was asserted, never checked: in October every arm that got
+        # here did match the full system, and when `no_planner` began losing twelve
+        # repairs the bullet went on calling it the same, under a table reading -12.
+        moved = (funnels[arm]["verified"] - funnels["full"]["verified"]
+                 if "full" in funnels else 0)
+        if moved:
+            bits = [f"{d_att:+d} attempted rounds"] if d_att else []
+            bits += [f"{k} {d:+d}" for k, d in shifts]
+            w(f"* `{arm}`: **{moved:+d} verified** against the full system"
+              + (f" -- {'; '.join(bits)}." if bits else "."))
+        elif d_att or shifts:
             bits = [f"{d_att:+d} attempted rounds"] if d_att else []
             bits += [f"{k} {d:+d}" for k, d in shifts]
             w(f"* `{arm}`: same verified count, different work -- {'; '.join(bits)}.")
