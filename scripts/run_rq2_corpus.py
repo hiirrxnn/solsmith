@@ -47,6 +47,14 @@ ARMS = ("joint", "gas_first", "vuln_first")
 ORDER = {"joint": None, "gas_first": ("gas", "vuln"), "vuln_first": ("vuln", "gas")}
 
 
+class _PassBroke(Exception):
+    """A pass left source the next pass could not analyse -- it does not compile."""
+
+    def __init__(self, applied: dict, cause: Exception):
+        super().__init__(f"{type(cause).__name__}: {cause}")
+        self.applied = applied
+
+
 def _apply_arm(arm: str, src: Path, contract: str, patcher, retrievers, planner) -> dict:
     """Run one strategy's passes on `src` in place: {function: patterns applied}.
 
@@ -70,7 +78,16 @@ def _apply_arm(arm: str, src: Path, contract: str, patcher, retrievers, planner)
     retriever = retrievers[order is None]
     applied: dict[str, list[str]] = defaultdict(list)
     for fam in passes:
-        for key, facts in extract_facts(str(src), None).for_contract(contract).items():
+        try:
+            facts_now = extract_facts(str(src), None).for_contract(contract)
+        except Exception as exc:                                  # noqa: BLE001
+            # Only reachable after a pass wrote something: the original was analysed
+            # before any arm ran. Reported as the composite not compiling, with what
+            # was applied -- it used to surface as an arm that changed nothing.
+            if not applied:
+                raise
+            raise _PassBroke(dict(applied), exc) from exc
+        for key, facts in facts_now.items():
             retrieval = retriever.retrieve(facts)
             if not retrieval.candidates:
                 continue
@@ -192,6 +209,9 @@ def run_contract(path: str, all_arms: bool = False) -> dict:
             row["arms"][arm] = out
             try:
                 applied = _apply_arm(arm, src, contract, patcher, retrievers, planner)
+            except _PassBroke as exc:
+                applied = exc.applied
+                out["error"] = str(exc)[:300]
             except Exception as exc:                          # noqa: BLE001
                 out["error"] = f"{type(exc).__name__}: {exc}"[:300]
                 continue
@@ -200,8 +220,13 @@ def run_contract(path: str, all_arms: bool = False) -> dict:
             if not applied:
                 out["compiled"] = True
                 continue
-            out["compiled"], _ = forge.build()
+            out["compiled"] = False if out.get("error") else forge.build()[0]
             if not out["compiled"]:
+                # Every function it touched is reported, so a composite that does not
+                # build is a visible outcome in the comparison, not an absence.
+                out["functions"] = {k: {"patterns": p, "verdict": "does not compile"}
+                                    for k, p in applied.items()}
+                out["broken"] = True
                 continue
             after = forge.measure(contract)
             delta = measure_delta(baseline, after)

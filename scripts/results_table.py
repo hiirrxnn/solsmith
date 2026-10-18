@@ -707,7 +707,8 @@ def rq2_corpus_block() -> str:
     d = json.loads(RQ2_CORPUS.read_text())
     rows = d["rows"]
     arms = d["run"].get("arms") or ["joint", "gas_first", "vuln_first"]
-    kinds = ["upheld", "vacuous", "benign divergence", "lock-out", "undecided"]
+    kinds = ["upheld", "vacuous", "benign divergence", "lock-out", "undecided",
+             "does not compile"]
     lines = [f"{sum(bool(r['opportunity']) for r in rows)} of {len(rows)} contracts have a "
              f"function where the arms can differ "
              f"({sum(len(r['opportunity']) for r in rows)} functions); the arms run there.",
