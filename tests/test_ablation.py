@@ -345,3 +345,45 @@ def test_a_rejection_is_charged_to_the_patterns_the_patcher_applied():
     # A patcher that cannot say what it applied is charged for the whole plan.
     assert _attribution(plan, []) == plan
     assert _attribution(plan, None) == plan
+
+
+def test_a_rejected_mixed_round_is_followed_by_its_gas_rewrites_alone():
+    """The cache rode in rounds with an undecided overflow guard and died with them."""
+    from types import SimpleNamespace
+
+    from solsmith.kg.schema import EquivalenceMode, PatternFamily
+    from solsmith.optimise import _gas_only
+    from solsmith.retrieval.planner import Plan
+
+    def sp(pid, fam):
+        return SimpleNamespace(pattern=SimpleNamespace(id=pid, family=fam))
+
+    gas = sp("gas.storage_to_memory_cache", PatternFamily.GAS)
+    vuln = sp("vuln.explicit_overflow_check", PatternFamily.VULN)
+    mixed = Plan(patches=[vuln, gas], equivalence_mode=EquivalenceMode.CONDITIONAL)
+
+    follow = _gas_only(mixed, "equivalence not established: mode=CONDITIONAL ...")
+    assert [p.pattern.id for p in follow.patches] == ["gas.storage_to_memory_cache"]
+    assert follow.equivalence_mode is EquivalenceMode.STRICT
+    assert "gas-only follow-up" in follow.notes
+    assert mixed.equivalence_mode is EquivalenceMode.CONDITIONAL     # original untouched
+
+    # Not after a verdict that says nothing about which half failed, and not for a plan
+    # with nothing to split.
+    assert _gas_only(mixed, "patched contract does not compile: ...") is None
+    assert _gas_only(Plan(patches=[vuln]), "equivalence not established") is None
+    assert _gas_only(Plan(patches=[gas]), "equivalence not established") is None
+    # A gas rewrite that did not apply in the mixed round will not apply alone.
+    assert _gas_only(mixed, "equivalence not established",
+                     ["vuln.explicit_overflow_check"]) is None
+    assert _gas_only(mixed, "equivalence not established",
+                     ["vuln.explicit_overflow_check", "gas.storage_to_memory_cache"])
+
+
+def test_a_follow_up_is_never_followed_up():
+    import inspect
+
+    from solsmith import optimise
+
+    src = inspect.getsource(optimise.optimise)
+    assert "if forced is None and not outcome.accepted:" in src
