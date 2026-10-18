@@ -504,6 +504,7 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
     out: dict[str, str] = {name: imported_block(name) for name in IMPORTED}
     out["seeds"] = seed_sensitivity_block()
     out["rq2_corpus"] = rq2_corpus_block()
+    out["gas"] = gas_block(arms)
     warning = provenance_warning(arms)
 
     def prefixed(body: str) -> str:
@@ -681,6 +682,40 @@ def seed_sensitivity_block() -> str:
     return "\n".join(rows)
 
 
+# A probe whose patched run moved by more than half the 30M block limit (scaffold.py) hit
+# the ceiling: one fuzzed input ran out of gas, and the delta measures the limit, not the
+# patch. Three LLM repairs of `airdrop.transfer(..., address[] _tos, ...)` read +29.3M on
+# 2026-10-14 for that reason. Counted apart, never summed.
+EXHAUSTED_GAS = 15_000_000
+
+
+def gas_block(arms: dict[str, dict | None]) -> str:
+    """Runtime gas on the benchmark, over each arm's verified contracts.
+
+    Savings and costs are counted and summarised apart, by median, because they come
+    from different places -- a constant inlined saves an SLOAD, a mutex costs two SSTOREs
+    -- and a single total would let one cancel the other into a number that describes
+    neither.
+    """
+    head = ["| arm | verified | runtime saved | median saving | runtime cost | median cost "
+            "| unchanged | exhausted |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    rows = []
+    for name, d in arms.items():
+        if not d:
+            continue
+        ver = [r for r in d["rows"] if r["stage"] == "verified"]
+        deltas = [r.get("runtime_delta") or 0 for r in ver]
+        exhausted = [x for x in deltas if abs(x) > EXHAUSTED_GAS]
+        kept = [x for x in deltas if abs(x) <= EXHAUSTED_GAS]
+        saved = sorted(x for x in kept if x < 0)
+        spent = sorted(x for x in kept if x > 0)
+        med = lambda xs: f"{statistics.median(xs):+,.0f}" if xs else "–"
+        rows.append(f"| {DISPLAY.get(name, name)} | {len(ver)} | {len(saved)} | {med(saved)} "
+                    f"| {len(spent)} | {med(spent)} | {kept.count(0)} | {len(exhausted)} |")
+    return "\n".join(head + rows) if rows else "*No corpus arm to report.*"
+
+
 RQ2_CORPUS = Path("rq2-corpus.json")
 
 
@@ -762,7 +797,8 @@ def imported_block(name: str) -> str:
 
 
 DOCS: dict[Path, tuple[str, ...]] = {
-    Path("docs/RESULTS.md"): ("funnel", "per_class", "arms", "rejections", "rq2_corpus",
+    Path("docs/RESULTS.md"): ("funnel", "per_class", "gas", "arms", "rejections",
+                              "rq2_corpus",
                               "blindness",
                               "cost", "overlap", "rq4a", "rq4", "rq4_feedback",
                               "rq4_feedback_requires", "rq5", "seeds"),

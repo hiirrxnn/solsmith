@@ -85,6 +85,18 @@ failures are work still to do.
 | `time_manipulation` | 5 | 3 | 0 | 0% |
 <!-- END GENERATED: per_class -->
 
+### Gas on the benchmark
+
+A repair is allowed to cost gas and an optimisation is not, so the two are reported apart:
+over each arm's verified contracts, how many saved runtime gas and how many paid for their
+repair, each by median. Until 2026-10-13 this table could not exist -- the gas probe for a
+contract too old for forge-std kept deploying the pre-patch bytecode, and every legacy
+contract read +0. A probe that hit the block gas limit on some fuzzed input measures the
+limit, not the patch, and is counted as *exhausted*.
+
+<!-- BEGIN GENERATED: gas -->
+<!-- END GENERATED: gas -->
+
 The zeros divide into three kinds, and only one is a limitation:
 
 * `other` and `short_addresses` are SmartBugs' residual categories, four contracts
