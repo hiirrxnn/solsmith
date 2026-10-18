@@ -33,6 +33,9 @@ class GasDelta:
     # Entrypoints an ordinary user is served by on the original and refused by on the
     # patch. Their probe gas is left out above: a refusal is cheap, not a saving.
     refused: list[str] = field(default_factory=list)
+    # Probes that hit the block gas limit on one side only: a fuzzed input ran out of gas,
+    # so the reading measures the limit, not the patch. Excluded like `refused`.
+    exhausted: list[str] = field(default_factory=list)
 
     @property
     def improved(self) -> bool:
@@ -42,9 +45,14 @@ class GasDelta:
         d = f"deploy={self.deploy_delta:+d}" if self.deploy_delta is not None else "deploy=n/a"
         r = f"runtime={self.runtime_delta:+d}" if self.runtime_delta is not None else "runtime=n/a"
         refused = f" refused={','.join(self.refused)}" if self.refused else ""
+        if self.exhausted:
+            refused += f" exhausted={','.join(self.exhausted)}"
         return (f"{d} {r} total={self.total_delta:+d} "
                 f"affected={self.n_affected}/{len(self.per_function)} "
                 f"regressions={len(self.regressions)}{refused}")
+
+
+EXHAUSTED_GAS = 15_000_000
 
 
 def measure_delta(before: ForgeFeedback, after: ForgeFeedback) -> GasDelta:
@@ -76,6 +84,14 @@ def measure_delta(before: ForgeFeedback, after: ForgeFeedback) -> GasDelta:
                          if ok and after.served.get(fn) is False})
     shared = set(before.gas_per_function) & set(after.gas_per_function)
     shared = {t for t in shared if _probe_fn(t) not in gd.refused}
+    # A probe whose median crossed half the 30M block limit (scaffold.py) on one side
+    # only: some fuzzed input -- a long array, a precompile that burns what it is
+    # forwarded -- ran out of gas. Three LLM repairs of `airdrop.transfer(..., address[]
+    # _tos, ...)` read +29.3M runtime that way, swamping every real saving in the arm.
+    gd.exhausted = sorted(t for t in shared
+                          if (before.gas_per_function[t] > EXHAUSTED_GAS)
+                          != (after.gas_per_function[t] > EXHAUSTED_GAS))
+    shared -= set(gd.exhausted)
     for fn in shared:
         d = after.gas_per_function[fn] - before.gas_per_function[fn]
         gd.per_function[fn] = d
