@@ -575,16 +575,20 @@ def test_an_already_checked_send_is_left_alone():
     assert D._check_return_value(src, "pay") == src
 
 
-def test_the_owner_guard_needs_an_existing_owner():
-    """Inventing one changes the constructor and the storage layout, which is a much
-    larger rewrite than this pattern describes."""
+def test_the_owner_guard_uses_an_existing_owner_and_otherwise_introduces_one():
+    """Inventing an owner used to be refused because it changes the storage layout; the
+    harness now compares storage variable by variable when layouts differ, and an owner
+    initialised to `msg.sender` needs no constructor rewrite on any compiler line."""
     from solsmith.agents.patcher import DeterministicPatcher as D
 
     with_owner = ("contract C {\n    address public owner;\n"
                   "    function f() public { }\n}\n")
     without = "contract C {\n    function f() public { }\n}\n"
     assert "require(msg.sender == owner);" in D._guard_owner(with_owner, "f")
-    assert D._guard_owner(without, "f") == without
+    assert "solsmithOwner" not in D._guard_owner(with_owner, "f")
+    out = D._guard_owner(without, "f")
+    assert "require(msg.sender == solsmithOwner);" in out
+    assert "address private solsmithOwner = msg.sender;" in out
 
 
 def test_the_owner_guard_is_not_applied_twice():
