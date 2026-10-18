@@ -177,6 +177,25 @@ def per_class(d: dict) -> dict[str, tuple[int, int, int]]:
     return {k: tuple(v) for k, v in out.items()}
 
 
+def per_class_repairs(d: dict) -> dict[str, tuple[int, int, int, int]]:
+    """(contracts, planned, repaired, optimised only) per class.
+
+    `verified` counts a contract with any accepted round, and since gas-only rounds can be
+    accepted it no longer means "repaired": five SmartBugs contracts verify on a
+    `constant` alone and close no exploit -- BlackJack was the whole of bad randomness's
+    12%. A repair is a contract with at least one round whose exploit was demonstrated on
+    the original and closed by the patch.
+    """
+    out: dict[str, list[int]] = {}
+    for r in d["rows"]:
+        e = out.setdefault(r["label"] or "(unlabelled)", [0, 0, 0, 0])
+        e[0] += 1
+        e[1] += 1 if r["rounds"] else 0
+        if r["accepted"]:
+            e[2 if r.get("exploits_closed", 0) else 3] += 1
+    return {k: tuple(v) for k, v in out.items()}
+
+
 def facts(arms: dict[str, dict | None]) -> dict:
     """The handful of figures the prose quotes, derived rather than typed.
 
@@ -301,11 +320,14 @@ def verified_sets(arms: dict[str, dict | None]) -> dict:
     det, llm = arms.get("deterministic"), arms.get("llm")
     if not (det and llm):
         return {}
+    # Keyed by path, not file name: SmartBugs files the same contract under two classes
+    # (`0x627fa62c...sol` is both reentrancy and unchecked calls), and once both copies
+    # verified, keying by name merged them and the partition stopped adding up.
     def names(d):
-        return {Path(r["path"]).name for r in d["rows"] if r["accepted"]}
+        return {r["path"] for r in d["rows"] if r["accepted"]}
     a, b = names(det), names(llm)
     return {"common": len(a & b), "only_rules": len(a - b), "only_model": len(b - a),
-            "only_model_names": sorted(b - a)}
+            "only_model_names": sorted(Path(p).name for p in b - a)}
 
 
 def cost(d: dict) -> dict:
@@ -520,13 +542,20 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
         out["actor_gap"] = ("| | contracts |\n|---|---:|\n" + gap)
     if det:
         f = det["summary"]["funnel"]
-        out["funnel"] = "```\n" + " -> ".join(
-            f"{k} {v}" for k, v in f.items()) + "\n```" + timeout_note(det)
-        rows = ["| class | n | planned | verified | rate |", "|---|---:|---:|---:|---:|"]
-        for cls, (n, planned, ver) in sorted(
-                per_class(det).items(), key=lambda kv: (-kv[1][2], kv[0])):
-            rate = f"**{ver / max(n, 1):.0%}**" if ver else f"{ver / max(n, 1):.0%}"
-            rows.append(f"| `{cls}` | {n} | {planned} | {ver} | {rate} |")
+        by = per_class_repairs(det)
+        repaired = sum(v[2] for v in by.values())
+        optimised = sum(v[3] for v in by.values())
+        out["funnel"] = ("```\n" + " -> ".join(f"{k} {v}" for k, v in f.items())
+                         + "\n```\n\nOf the " + str(f.get("verified", 0)) + " verified, **"
+                         + str(repaired) + " are repairs** -- an exploit demonstrated on the "
+                         "original and closed by the patch -- and " + str(optimised)
+                         + " verified on a gas optimisation alone." + timeout_note(det))
+        rows = ["| class | n | planned | repaired | rate | optimised only |",
+                "|---|---:|---:|---:|---:|---:|"]
+        for cls, (n, planned, rep, opt) in sorted(
+                by.items(), key=lambda kv: (-kv[1][2], kv[0])):
+            rate = f"**{rep / max(n, 1):.0%}**" if rep else f"{rep / max(n, 1):.0%}"
+            rows.append(f"| `{cls}` | {n} | {planned} | {rep} | {rate} | {opt} |")
         out["per_class"] = "\n".join(rows)
 
     live = {k: v for k, v in arms.items() if v}

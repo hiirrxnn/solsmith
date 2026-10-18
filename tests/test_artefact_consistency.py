@@ -83,6 +83,19 @@ def test_the_per_class_table_covers_every_contract():
     assert sum(v for _n, _p, v in by_class.values()) == d["summary"]["funnel"]["verified"]
 
 
+@pytest.mark.skipif("deterministic" not in PRESENT, reason="needs the deterministic arm")
+def test_a_verified_contract_is_a_repair_or_an_optimisation_and_never_both_counts():
+    """Gas-only rounds can be accepted, so `verified` stopped meaning `repaired`."""
+    from results_table import per_class, per_class_repairs
+
+    d = _load("deterministic")
+    split, whole = per_class_repairs(d), per_class(d)
+    for cls, (n, planned, rep, opt) in split.items():
+        assert (n, planned, rep + opt) == whole[cls]
+    assert sum(v[2] for v in split.values()) == sum(
+        1 for r in d["rows"] if r["accepted"] and r.get("exploits_closed", 0))
+
+
 # ------------------------------------------------------------------ error attribution
 
 def test_a_slither_failure_is_attributed_to_slither_not_to_a_later_stage():
