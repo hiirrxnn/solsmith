@@ -1359,3 +1359,18 @@ def test_measure_refreshes_the_probe_before_measuring():
 
     src = inspect.getsource(ForgeRunner.measure)
     assert src.index("refresh_gas_probe") < src.index("self.test()")
+
+
+def test_a_probe_that_hits_the_gas_limit_is_not_a_gas_reading():
+    """One fuzzed input running out of gas read as +29.3M runtime on three LLM repairs."""
+    from solsmith.measure.gas import measure_delta
+    from solsmith.verify.forge import ForgeFeedback
+
+    before = ForgeFeedback(compiled=True, gas_per_function={"testGas_transfer": 60_000,
+                                                            "testGas_pay": 30_000})
+    after = ForgeFeedback(compiled=True, gas_per_function={"testGas_transfer": 29_400_000,
+                                                           "testGas_pay": 27_900})
+    d = measure_delta(before, after)
+    assert d.exhausted == ["testGas_transfer"]
+    assert d.runtime_delta == -2_100
+    assert "exhausted=testGas_transfer" in d.summary()

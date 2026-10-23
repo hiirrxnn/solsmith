@@ -641,7 +641,9 @@ class DeterministicPatcher:
         for var, n in counts.most_common():
             if n < 2 or var in ("uint256", "return", "if"):
                 continue
-            if not re.search(rf"^\s*(uint256|address|bool)\s+public\s+{var}\b", source, re.MULTILINE):
+            decl_m = re.search(rf"^\s*(uint256|uint|address|bool)\s+public\s+{var}\b",
+                               source, re.MULTILINE)
+            if not decl_m:
                 continue
             # Hoist *reads* only; assignments keep targeting storage. This deliberately
             # does not check whether the variable is also written in the function, and
@@ -651,11 +653,16 @@ class DeterministicPatcher:
             # *other* family of patches, and that fact lives in the graph as
             # CONFLICTS_WITH / MAY_VIOLATE, not in the rewriter. A pipeline without
             # those edges ships the bug; that is what RQ2 measures.
+            # The local takes the variable's own type: declaring every one `uint256` made
+            # an `address` or `bool` cache fail to compile on every compiler line. A write
+            # through `++`, `--` or `delete` stays on storage like any other write, and a
+            # member access (`a.owner`) is not this variable.
             local = f"_{var}"
-            cached = re.sub(rf"\b{var}\b(?!\s*(?:=(?!=)|[-+*/]=))", local, inner)
+            cached = re.sub(rf"(?<![.\w])(?<!delete ){var}\b"
+                            + DeterministicPatcher._NOT_A_WRITE, local, inner)
             if cached == inner:
                 continue
-            decl = f"\n        uint256 {local} = {var};"
+            decl = f"\n        {decl_m.group(1)} {local} = {var};"
             return body.splice(source, decl + cached)
         return DeterministicPatcher._cache_mapping_reads(source, body)
 
@@ -726,18 +733,32 @@ class DeterministicPatcher:
         if not body:
             return source
         inner = body.inner
-        m = re.search(r"^(\s*)([A-Za-z_][A-Za-z0-9_\[\]\.]*)\s*([-+])=\s*([^;]+);",
-                      inner, re.MULTILINE)
-        if not m:
+        ident = r"[A-Za-z_][A-Za-z0-9_\[\]\.]*"
+        # Four shapes, guarded at whichever comes first: `x += y` / `x -= y` (the
+        # arithmetic class), `x--` / `x++` -- `bonusCodes.length--` underflowing an
+        # array's length is how both arbitrary-write contracts reach any storage slot --
+        # and `x = a + b`, where `map.length = key + 1` wraps to 0 at the largest key.
+        found = []
+        for m in re.finditer(rf"^(\s*)({ident})\s*([-+])=\s*([^;]+);", inner, re.MULTILINE):
+            lhs, op, rhs = m.group(2), m.group(3), m.group(4).strip()
+            found.append((m.start(), m.group(1),
+                          f"require({lhs} + {rhs} >= {lhs});" if op == "+"
+                          else f"require({lhs} >= {rhs});"))
+        for m in re.finditer(rf"^(\s*)({ident})\s*(\+\+|--)\s*;", inner, re.MULTILINE):
+            lhs = m.group(2)
+            found.append((m.start(), m.group(1),
+                          f"require({lhs} + 1 > {lhs});" if m.group(3) == "++"
+                          else f"require({lhs} > 0);"))
+        for m in re.finditer(rf"^(\s*)({ident})\s*=\s*({ident})\s*\+\s*([^;]+);", inner,
+                             re.MULTILINE):
+            a, rest = m.group(3), m.group(4).strip()
+            found.append((m.start(), m.group(1), f"require({a} + {rest} >= {a});"))
+        if not found:
             return source
-        indent, lhs, op, rhs = m.groups()
-        rhs = rhs.strip()
-        # Addition overflows upward, subtraction underflows downward; the guard differs.
-        guard = (f"{indent}require({lhs} + {rhs} >= {lhs});\n" if op == "+"
-                 else f"{indent}require({lhs} >= {rhs});\n")
-        if guard.strip() in inner:
+        at, indent, guard = min(found)
+        if guard in inner:
             return source
-        return body.splice(source, inner[:m.start()] + guard + inner[m.start():])
+        return body.splice(source, inner[:at] + f"{indent}{guard}\n" + inner[at:])
 
     @staticmethod
     def _check_return_value(source: str, fn_name: str, contract: str | None = None) -> str:
@@ -780,6 +801,8 @@ class DeterministicPatcher:
         replacement = f"{indent}require({expr});"
         return body.splice(source, inner[:m.start()] + replacement + inner[m.end():])
 
+    _OWNER = "solsmithOwner"
+
     @staticmethod
     def _guard_owner(source: str, fn_name: str, contract: str | None = None) -> str:
         """Restrict a function to the contract's owner.
@@ -789,12 +812,40 @@ class DeterministicPatcher:
         larger rewrite than this pattern describes.
         """
         m_owner = re.search(r"^\s*address\s+(?:public\s+|internal\s+|private\s+)?"
-                            r"(owner|Owner|_owner|creator|admin)\s*;", source, re.MULTILINE)
-        if not m_owner:
-            return source
-        owner = m_owner.group(1)
+                            r"(owner|Owner|_owner|creator|admin)\s*(?:=[^;]*)?;", source,
+                            re.MULTILINE)
         body = DeterministicPatcher._body(source, fn_name, contract)
         if not body:
+            return source
+        if m_owner:
+            owner = m_owner.group(1)
+        else:
+            # No owner to check against: introduce one. A state-variable initialiser runs
+            # in the constructor on every compiler line, so no constructor -- old-style,
+            # `constructor`, or absent -- needs rewriting. Appended at the end of the
+            # contract that declares the function, so that contract's own slots keep
+            # their numbers; the harness compares storage variable by variable when the
+            # layout changes. `SimpleSuicide.sudicideAnyone()` -- anyone can destroy the
+            # contract -- planned this pattern and no-opped on every run for want of one.
+            owner = DeterministicPatcher._OWNER
+            decl = None
+            for m in re.finditer(r"\b(contract)\s+[A-Za-z_]\w*\b[^{;]*{", source):
+                end = DeterministicPatcher._span(source, m.end())
+                if end is not None and m.end() <= body.start < end:
+                    decl = (m, end)
+            if decl is None:
+                return source
+            guard = f"require(msg.sender == {owner});"
+            if guard in body.inner:
+                return source
+            m_in = re.match(r"\n?(\s*)", body.inner.lstrip("\n"))
+            indent = (m_in.group(1) if m_in else "") or "        "
+            source = body.splice(source, f"\n{indent}{guard}" + body.inner)
+            # The contract grew by the guard; its closing brace moved with it.
+            close = decl[1] - 1 + len(f"\n{indent}{guard}")
+            if f"address private {owner}" not in source[decl[0].end():close]:
+                source = (source[:close].rstrip() + f"\n    address private {owner} = "
+                          f"msg.sender;\n" + source[close:])
             return source
         inner = body.inner
         guard = f"require(msg.sender == {owner});"

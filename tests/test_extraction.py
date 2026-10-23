@@ -375,3 +375,44 @@ def test_access_control_is_proposed_only_where_the_effect_is_privileged(tmp_path
     flag = {k.split("(")[0].split(".")[-1]: v.unprotected_mutation for k, v in facts.items()}
     assert flag["deposit"] is False and flag["withdraw"] is False
     assert flag["setOwner"] is True and flag["grant"] is True and flag["sweep"] is True
+
+
+_GRANTS = """pragma solidity ^0.4.24;
+contract Proxy {
+    address owner;
+    constructor() public { owner = msg.sender; }
+    function forward(address callee, bytes _data) public {
+        require(callee.delegatecall(_data));
+    }
+    function fixedLib(bytes _data) public {
+        require(owner.delegatecall(_data));
+    }
+}
+contract Multi {
+    mapping(address => address) owners;
+    mapping(address => address) referrer;
+    function newOwner(address _owner) external returns (bool) {
+        owners[_owner] = msg.sender;
+        return true;
+    }
+    function setReferrer(address r) external { referrer[msg.sender] = r; }
+}
+"""
+
+
+def test_a_delegatecall_to_a_chosen_address_and_a_granted_role_are_privileged(tmp_path):
+    """`Proxy.forward` writes nothing directly and can overwrite every slot;
+    `newOwner` grants a role to someone else. Writing your own referrer is ordinary."""
+    from solsmith.kg.corpus import solc_for_pragma
+    from solsmith.kg.facts import extract_facts
+
+    if solc_for_pragma(_GRANTS) is None:
+        pytest.skip("no 0.4.x compiler installed")
+    f = tmp_path / "Grants.sol"
+    f.write_text(_GRANTS)
+    ex = extract_facts(str(f), str(solc_for_pragma(_GRANTS)))
+    proxy, multi = ex.for_contract("Proxy"), ex.for_contract("Multi")
+    assert proxy["Proxy.forward(address,bytes)"].unprotected_mutation is True
+    assert proxy["Proxy.fixedLib(bytes)"].unprotected_mutation is False
+    assert multi["Multi.newOwner(address)"].unprotected_mutation is True
+    assert multi["Multi.setReferrer(address)"].unprotected_mutation is False

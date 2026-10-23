@@ -383,3 +383,84 @@ def test_a_loop_that_changes_the_length_keeps_reading_it():
 
     for fn in ("grow", "shrink", "wipe"):
         assert D._cache_array_length(_LOOPS, fn, "Gov") == _LOOPS, fn
+
+
+_SCALARS = '''pragma solidity ^0.4.24;
+contract Owned {
+    address public owner;
+    uint public count;
+    function check(address who) public view returns (bool) {
+        return who == owner || msg.sender == owner;
+    }
+    function bump() public {
+        if (count > 0) { count++; }
+        count += count;
+    }
+}
+'''
+
+
+def test_a_cached_scalar_keeps_its_type():
+    """`uint256 _owner = owner;` does not compile on any compiler line."""
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    out = D._cache_repeated_reads(_SCALARS, "check", "Owned")
+    assert "address _owner = owner;" in out
+    assert "return who == _owner || msg.sender == _owner;" in out
+
+
+def test_increment_and_delete_keep_writing_storage():
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    out = D._cache_repeated_reads(_SCALARS, "bump", "Owned")
+    bump = out[out.find("function bump"):]
+    assert "count++" in bump and "_count++" not in bump
+    assert "count += _count;" in bump
+
+
+# ------------------------------------------------- owner introduced, overflow shapes
+
+_OWNERLESS = '''pragma solidity ^0.4.24;
+contract SimpleSuicide {
+  function sudicideAnyone() {
+    selfdestruct(msg.sender);
+  }
+}
+'''
+
+
+def test_a_contract_with_no_owner_gets_one_initialised_to_its_deployer():
+    """`sudicideAnyone()` planned access control and no-opped for want of an owner."""
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    out = D._guard_owner(_OWNERLESS, "sudicideAnyone", "SimpleSuicide")
+    assert "require(msg.sender == solsmithOwner);" in out
+    assert out.count("address private solsmithOwner = msg.sender;") == 1
+    # appended after the contract's existing declarations, inside the contract
+    assert out.index("solsmithOwner = msg.sender") > out.index("function sudicideAnyone")
+    assert out.rstrip().endswith("}")
+    assert D._guard_owner(out, "sudicideAnyone", "SimpleSuicide") == out
+
+
+_WRAPS = '''pragma solidity ^0.4.24;
+contract W {
+    uint[] codes;
+    mapping(uint => uint) m;
+    uint count;
+    function pop() public { codes.length--; }
+    function inc() public { count++; }
+    function grow(uint key) public {
+        if (codes.length <= key) {
+            codes.length = key + 1;
+        }
+    }
+}
+'''
+
+
+def test_the_overflow_guard_covers_decrement_increment_and_assigned_sums():
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    assert "require(codes.length > 0);\n" in D._guard_overflow(_WRAPS, "pop", "W")
+    assert "require(count + 1 > count);" in D._guard_overflow(_WRAPS, "inc", "W")
+    assert "require(key + 1 >= key);" in D._guard_overflow(_WRAPS, "grow", "W")

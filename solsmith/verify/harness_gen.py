@@ -424,6 +424,7 @@ _BYTECODE_HEADER = """// SPDX-License-Identifier: UNLICENSED
 pragma solidity {pragma};
 
 import "forge-std/Test.sol";
+import {{VmSafe}} from "forge-std/Vm.sol";
 """
 
 _BYTECODE_STRICT = _BYTECODE_HEADER + """
@@ -521,6 +522,7 @@ _HEADER = """// SPDX-License-Identifier: UNLICENSED
 pragma solidity {pragma};
 
 import "forge-std/Test.sol";
+import {{VmSafe}} from "forge-std/Vm.sol";
 import {{{orig} as Orig}} from "{orig_path}";
 import {{{patched} as Patched}} from "{patched_path}";
 """
@@ -1188,10 +1190,13 @@ _LOCKOUT_TEST = """    /// No honest caller locked out of `{sig}`.
         bytes32[8] memory slots = _slotsOf(address(a));
         uint256 held = address(a).balance;
         uint256 mine = BENIGN.balance;
+        vm.startStateDiffRecording();
         vm.prank(BENIGN);
         (bool okA, ) = address(a).call{{value: {value}, gas: CALL_GAS}}(
             abi.encodeWithSignature("{sig}"{args}));
-        if (!okA || _privilegedEffect(address(a), slots, held, mine, {value}, {stake})) {{
+        bool delegated = _delegatedToCaller(vm.stopAndReturnStateDiff());
+        if (!okA || delegated
+                || _privilegedEffect(address(a), slots, held, mine, {value}, {stake})) {{
             return;
         }}
         vm.prank(BENIGN);
@@ -1220,13 +1225,36 @@ _LOCKOUT_HELPER = """
         if (BENIGN.balance + sent > balanceBefore + stake) return true;
         bytes32 me = bytes32(uint256(uint160(BENIGN)));
         for (uint256 i = 0; i < 8; ++i) {
-            if (vm.load(t, bytes32(i)) == me && slotsBefore[i] != me) return true;
+            bytes32 now_ = vm.load(t, bytes32(i));
+            if (now_ == me && slotsBefore[i] != me) return true;
+            // Wrapped: a small word became one at or above 2**255 on an ordinary call
+            // with small arguments. That is an underflow -- `bonusCodes.length--` on an
+            // empty array, which is how an arbitrary-write contract reaches every slot --
+            // and refusing the call is the repair, not a lock-out.
+            if (uint256(slotsBefore[i]) < 2**128 && uint256(now_) >= 2**255) return true;
         }
         return false;
     }
 
     function _slotsOf(address t) internal view returns (bytes32[8] memory out) {
         for (uint256 i = 0; i < 8; ++i) out[i] = vm.load(t, bytes32(i));
+    }
+
+    /// Whether the call `delegatecall`ed into the address its caller passed in -- code of
+    /// the caller's choosing run against this contract's storage. `Proxy.forward` does
+    /// exactly that and writes nothing itself, so none of the consequences above shows on
+    /// an ordinary call, and an owner check on it read as a lock-out. Exact: a delegate
+    /// to the contract's own library is a different address and does not count.
+    function _delegatedToCaller(VmSafe.AccountAccess[] memory acc)
+        internal pure returns (bool)
+    {
+        for (uint256 i = 0; i < acc.length; ++i) {
+            if (acc[i].kind == VmSafe.AccountAccessKind.DelegateCall
+                    && acc[i].account == BENIGN && !acc[i].reverted) {
+                return true;
+            }
+        }
+        return false;
     }
 """
 
@@ -1638,8 +1666,31 @@ __PROBE_PAYLOADS__
             if (targetBefore > 0 && t.balance == 0) return true;       // emptied
             if (address(this).balance > balanceBefore) return true;    // profited
             if (_seizedRole(t)) return true;                           // took ownership
+            if (_slot(t, MARKER_SLOT) == MARKER) return true;          // ran our code
         }
         return false;
+    }
+
+    /// Code of the attacker's choosing, run against the target's storage.
+    ///
+    /// `Proxy.forward(address callee, bytes data)` delegatecalls whatever its caller
+    /// names. None of the four consequences above shows -- nothing is destroyed, emptied
+    /// or paid, and no address lands in the first storage words -- yet the attacker can
+    /// rewrite any slot it likes, the owner's included. So the actor names itself, and
+    /// when its own code runs under someone else's `delegatecall` (`address(this)` is
+    /// then the target, not the actor) it writes a marker into a slot no compiler
+    /// allocates. Finding the marker in the target's storage is the takeover.
+    uint256 internal constant MARKER_SLOT =
+        0x2825e0231a49cafaa1680d193f8207fee2cff9ab89193d0e544cbb3944037b73;
+    bytes32 internal constant MARKER = bytes32(uint256(0x5011d5317));
+    address internal immutable SELF = address(this);
+
+    function _markIfDelegated() internal {
+        if (address(this) != SELF) {
+            uint256 s = MARKER_SLOT;
+            bytes32 m = MARKER;
+            assembly { sstore(s, m) }
+        }
     }
 
     /// Whether the attacker now occupies a privileged address slot it did not before.
@@ -1672,7 +1723,9 @@ __PROBE_PAYLOADS__
 
     mapping(uint256 => bool) internal _wasMine;
 
-    receive() external payable {}
+    receive() external payable { _markIfDelegated(); }
+
+    fallback() external payable { _markIfDelegated(); }
 }
 """
 
@@ -1902,17 +1955,53 @@ contract Attacker {
     bool internal accUp;          // the calibration moved the word upward
 
     function attack(address t, uint256[] memory) external payable returns (bool) {
-        if (!_probe(t)) return false;                     // nothing accumulates
+        if (_wrapsWithoutTrace(t)) return true;
+        if (_probe(t)) {
+            uint256 before = uint256(vm_load(t, accSlot));
+            (bool ok, ) = t.call(abi.encodeWithSignature(__ACC_SIG__, type(uint256).max));
+            if (ok) {
+                uint256 after_ = uint256(vm_load(t, accSlot));
+                // The largest representable value can only move the word the *wrong*
+                // way, and which way is wrong depends on the operation the calibration
+                // observed. A checked implementation never reaches here either way.
+                if (accUp ? after_ < before : after_ > before) return true;
+            }
+        }
+        return false;
+    }
 
-        uint256 before = uint256(vm_load(t, accSlot));
-        (bool ok, ) = t.call(abi.encodeWithSignature(__ACC_SIG__, type(uint256).max));
-        if (!ok) return false;                            // the guard fired
-        uint256 after_ = uint256(vm_load(t, accSlot));
+    /// An underflow with no argument to make huge: `bonusCodes.length--` on an empty
+    /// array. The round's own function is called with the actor's ordinary arguments --
+    /// small amounts, so a plain setter cannot fake it -- and a storage word that was
+    /// small and is now at least 2**255 has wrapped.
+    ///
+    /// Run first and without trace -- in a call to ourselves that always reverts, the
+    /// answer coming out in the revert data -- because it must see the contract as it
+    /// starts: the accumulator probe below pushes onto that very array, after which the
+    /// pop no longer underflows. Leaving no trace also leaves every case the accumulator
+    /// path demonstrated exactly as it was.
+    function _wrapsWithoutTrace(address t) internal returns (bool) {
+        (, bytes memory ret) = address(this).call(
+            abi.encodeWithSelector(this.probeWrap.selector, t));
+        return ret.length == 32 && abi.decode(ret, (bool));
+    }
 
-        // The largest representable value can only move the word the *wrong* way, and
-        // which way is wrong depends on the operation the calibration observed. A
-        // checked implementation never reaches here either way.
-        return accUp ? after_ < before : after_ > before;
+    function probeWrap(address t) external {
+        require(msg.sender == address(this));
+        bytes memory out = abi.encode(_wrapsOnCall(t));
+        assembly { revert(add(out, 32), mload(out)) }
+    }
+
+    function _wrapsOnCall(address t) internal returns (bool) {
+        uint256[8] memory pre;
+        for (uint256 i = 0; i < 8; ++i) pre[i] = uint256(vm_load(t, i));
+        (bool ok, ) = t.call(__DRAIN_CALL__);
+        if (!ok) return false;
+        for (uint256 i = 0; i < 8; ++i) {
+            uint256 post = uint256(vm_load(t, i));
+            if (pre[i] < 2**128 && post >= 2**255) return true;
+        }
+        return false;
     }
 
     /// Which slot the entrypoint accumulates into, and in which direction.

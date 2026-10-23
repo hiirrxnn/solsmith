@@ -110,7 +110,7 @@ def test_the_licence_checks_all_four_privileged_effects():
     assert "t.code.length == 0" in helper                     # destroyed
     assert "t.balance == 0" in helper                         # emptied
     assert "balanceBefore + stake" in helper                  # paid out more than put in
-    assert "vm.load(t, bytes32(i)) == me" in helper           # took a role
+    assert "now_ == me && slotsBefore[i] != me" in helper           # took a role
 
 
 def test_no_entrypoints_means_no_helper_either():
@@ -295,3 +295,26 @@ def test_every_differential_call_gets_the_same_gas_and_not_all_of_it():
     for tmpl in (hg._DIFF_TEST, hg._DIFF_TEST_NARROWING):
         assert tmpl.count("call{{gas: CALL_GAS}}(") == 2
     assert hg.render_lockout_tests(VAULT).count("gas: CALL_GAS}") == 2 * len(VAULT)
+
+
+def test_a_delegatecall_into_the_callers_address_licenses_the_refusal():
+    """`Proxy.forward` writes nothing itself; an owner check on it read as a lock-out."""
+    out = hg.render_lockout_tests([_ep("forward", [("address", "callee"), ("bytes", "d")])])
+    assert "vm.startStateDiffRecording();" in out
+    assert "bool delegated = _delegatedToCaller(vm.stopAndReturnStateDiff());" in out
+    assert "acc[i].kind == VmSafe.AccountAccessKind.DelegateCall" in out
+    assert "acc[i].account == BENIGN" in out
+
+
+def test_a_wrapped_storage_word_licenses_the_refusal():
+    """`PopBonusCode()` on an empty array underflows its length: the call is the bug."""
+    out = hg.render_lockout_tests([_ep("PopBonusCode")])
+    assert "uint256(slotsBefore[i]) < 2**128 && uint256(now_) >= 2**255" in out
+
+
+def test_the_actors_can_show_a_takeover_by_delegatecall_and_an_underflow_by_wrap():
+    assert "_markIfDelegated()" in hg.ACCESS_CONTROL_ATTACKER
+    assert "_slot(t, MARKER_SLOT) == MARKER" in hg.ACCESS_CONTROL_ATTACKER
+    assert "address internal immutable SELF = address(this);" in hg.ACCESS_CONTROL_ATTACKER
+    arith = hg.ARITHMETIC_ATTACKER
+    assert arith.index("if (_wrapsWithoutTrace(t)) return true;") < arith.index("_probe(t)")

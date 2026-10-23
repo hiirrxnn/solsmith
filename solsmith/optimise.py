@@ -48,7 +48,7 @@ from .eval.ablation import get as get_ablation
 from .kg.facts import extract_facts
 from .kg.patterns import load_patterns, load_preconditions
 from .kg.priors import PriorSet
-from .kg.schema import EquivalenceMode
+from .kg.schema import EquivalenceMode, PatternFamily
 from .kg.store import failure_context
 from .measure.gas import feed_evidence, measure_delta
 from .paths import ESS_PRIORS
@@ -495,8 +495,12 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
             pid for _k, _f, r in rounds
             for pid, kind in r.trial_kind.items() if kind == "floor")
 
-        for key, facts, retrieval in rounds:
-            plan = planner.plan(retrieval)
+        # A work queue rather than a loop over `rounds`, so a rejected mixed round can be
+        # followed by its gas rewrites alone (`_gas_only`).
+        queue = [(key, facts, retrieval, None) for key, facts, retrieval in rounds]
+        while queue:
+            key, facts, retrieval, forced = queue.pop(0)
+            plan = forced if forced is not None else planner.plan(retrieval)
             if not plan.patches:
                 continue
 
@@ -688,6 +692,10 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
             if verbose:
                 mark = "accept" if outcome.accepted else "reject"
                 print(f"  [{mark}] {key} {outcome.patterns} {outcome.mode} :: {outcome.reason}")
+            if forced is None and not outcome.accepted:
+                follow_up = _gas_only(plan, outcome.reason, blamed)
+                if follow_up is not None:
+                    queue.insert(0, (key, facts, retrieval, follow_up))
 
         report.final_source = src.read_text()
         try:
@@ -735,6 +743,34 @@ def _record_failure(store, ab, pattern_ids, retrieval, reason: str) -> None:
     for pid in pattern_ids:
         for cid in _failure_key(retrieval, pid):
             store.record_failure(pid, cid, reason[:120])
+
+
+def _gas_only(plan, reason: str, applied: list[str] | None = None):
+    """The gas half of a rejected mixed plan, as a round of its own -- or None.
+
+    On 0.4.x the overflow guard is proposed for almost every function, so a gas rewrite
+    nearly always rides in a CONDITIONAL round with a repair, and when the repair cannot
+    be demonstrated the round is rejected with the rewrite in it: the mapping cache was
+    never accepted on the corpus. Only a rejection on equivalence grounds is followed up
+    -- that verdict was about the repair; a compile failure or a regressed test says
+    nothing about which half was at fault, and a follow-up would usually repeat it. The
+    gas-only round is STRICT: identical behaviour on every input, and a real saving.
+    """
+    from dataclasses import replace
+
+    if not reason.startswith("equivalence not established"):
+        return None
+    gas = [p for p in plan.patches if p.pattern.family is PatternFamily.GAS]
+    if not gas or len(gas) == len(plan.patches):
+        return None
+    # `applied` is what the patcher says it wrote (`_attribution`: exact for the rule
+    # library, the whole plan for the model). A gas rewrite that did not apply in the
+    # mixed round will not apply alone either, and the follow-up would be a no-op round.
+    if applied is not None and not {p.pattern.id for p in gas} & set(applied):
+        return None
+    follow = replace(plan, patches=gas, notes=[*plan.notes, "gas-only follow-up"])
+    follow.equivalence_mode = follow.required_mode()
+    return follow
 
 
 def _attribution(planned: list[str], applied: list[str] | None) -> list[str]:

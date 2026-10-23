@@ -439,7 +439,10 @@ class FactExtractor:
 
         readonly_params = self._readonly_reference_params(fn)
         touches_sender = self._checks_msg_sender(nodes)
-        mutates_state = bool(fn.state_variables_written)
+        # A `delegatecall` writes whatever the callee's code writes, into this contract's
+        # storage; `Proxy.forward` writes nothing directly and can overwrite the owner.
+        mutates_state = bool(fn.state_variables_written) or any(
+            ".delegatecall" in str(getattr(n, "expression", "") or "") for n in nodes)
         externally_callable = fn.visibility in ("public", "external")
         unprotected = (
             externally_callable and mutates_state
@@ -582,7 +585,12 @@ class FactExtractor:
             or an `address => bool` registry (`isMinter[a] = true`);
           * it can `selfdestruct` / `suicide`;
           * it sends the contract's whole balance;
-          * it sends ether to an address the caller chose (a parameter).
+          * it sends ether to an address the caller chose (a parameter);
+          * it `delegatecall`s an address the caller chose -- running arbitrary code with
+            this contract's storage, which is `Proxy.forward`'s whole vulnerability;
+          * it writes someone else's entry in an `address => address` map
+            (`owners[_new] = msg.sender`, MultiOwnable's grant). A caller writing their
+            *own* entry (`referrer[msg.sender] = r`) is ordinary and does not count.
 
         Detector-backed findings (arbitrary-send-eth, suicidal, unprotected-upgrade) set
         the flag independently of this, as before.
@@ -600,7 +608,22 @@ class FactExtractor:
         called = {getattr(c, "name", str(c)) for c in getattr(fn, "solidity_calls", [])}
         if any(n.startswith(("selfdestruct", "suicide")) for n in called):
             return True
-        params = {p.name for p in fn.parameters}
+        params = {p.name for p in fn.parameters if p.name}
+        exprs = [str(getattr(n, "expression", "") or "") for n in fn.nodes]
+        for v in fn.state_variables_written:
+            t = getattr(v, "type", None)
+            if (params and isinstance(t, MappingType)
+                    and str(t.type_from).startswith("address")
+                    and str(t.type_to).startswith("address")):
+                keyed = rf"\b{re.escape(v.name)}\s*\[\s*(?:{'|'.join(map(re.escape, params))})\s*\]\s*=(?!=)"
+                if any(re.search(keyed, e) for e in exprs):
+                    return True
+        for e in exprs:
+            m = re.match(r"\s*(?:\(.*?\)\s*=\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*\.delegatecall\b", e)
+            if m is None:
+                m = re.search(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\.delegatecall\b", e)
+            if m and m.group(1) in params:
+                return True
         for n in fn.nodes:
             expr = str(getattr(n, "expression", "") or "")
             if not re.search(r"\.(transfer|send)\(|\.call\.value\(|\.call\{value", expr):
