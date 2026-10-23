@@ -311,6 +311,17 @@ divergence compounds down the funnel. The deterministic arm is exactly reproduci
 is the load-bearing measurement; the LLM arm establishes the *shape* of the difference,
 not its third significant figure.
 
+How wide that is, measured: the full LLM arm on the reentrancy class, repeated on
+identical code.
+
+<!-- BEGIN GENERATED: llm_variance -->
+*Not yet run.* Produce it with:
+
+```bash
+scripts/reproduce.py --only llm-rep1,llm-rep2,llm-rep3
+```
+<!-- END GENERATED: llm_variance -->
+
 <!-- BEGIN GENERATED: rejections -->
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|

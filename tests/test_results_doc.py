@@ -495,3 +495,26 @@ def test_seed_sensitivity_reads_the_recorded_seed_and_reports_the_range(tmp_path
     assert "| `0x1` | 22 | 12 |" in block
     assert "`0x9`" in block and "`0x2`" not in block
     assert "ranges **21–22**" in block and "refutations **12–14**" in block
+
+
+def test_the_llm_variance_table_separates_stable_repairs_from_lucky_ones(tmp_path, monkeypatch):
+    """Four runs of one arm: the range, and repairs present in every run against any."""
+    import json
+
+    mod = _results_table()
+
+    def arm(paths_repaired):
+        rows = [{"path": p, "accepted": 1 if ok else 0, "exploits_closed": 1 if ok else 0,
+                 "rounds": 2, "reject_reasons": [], "prompt_tokens": 10,
+                 "completion_tokens": 5} for p, ok in paths_repaired]
+        return {"run": {}, "rows": rows}
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "rq4a").mkdir()
+    (tmp_path / "llm-variance").mkdir()
+    (tmp_path / "rq4a" / "llm.json").write_text(json.dumps(arm([("a", 1), ("b", 1), ("c", 0)])))
+    (tmp_path / "llm-variance" / "llm-rep1.json").write_text(
+        json.dumps(arm([("a", 1), ("b", 0), ("c", 1)])))
+    out = mod.llm_variance_block()
+    assert "repairs **2–2** contracts" in out
+    assert "**1** are repaired in every run and 3 in at least one" in out

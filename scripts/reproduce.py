@@ -84,6 +84,10 @@ RQ4_ARMS = ["full", "no_code_rag", "no_constraints", "no_outer_loop", "no_planne
 REENTRANCY = "corpus/smartbugs/reentrancy"
 # 0x2a is the seed every other artefact uses; the other four are arbitrary and fixed.
 SENSITIVITY_SEEDS = ["0x2a", "0x1", "0x2", "0x3", "0x4"]
+# Repeats of the full LLM arm on the reentrancy class, identical to rq4a-llm. At
+# temperature 0 the provider still samples differently run to run, and the only
+# measurement of how much was "two runs gave 5 and 7"; with rq4a/llm.json these make four.
+LLM_REPEATS = [1, 2, 3]
 
 
 def steps() -> list[Step]:
@@ -113,6 +117,10 @@ def steps() -> list[Step]:
              whole_window=True),
         Step("rq4a-llm", corpus("--corpus", REENTRANCY, "--patcher", "llm", "--resume",
                                 "--out", "rq4a/llm.json"), ["rq4a/llm.json"], llm=True),
+        *[Step(f"llm-rep{k}", corpus("--corpus", REENTRANCY, "--patcher", "llm", "--resume",
+                                     "--out", f"llm-variance/llm-rep{k}.json"),
+               [f"llm-variance/llm-rep{k}.json"], llm=True)
+          for k in LLM_REPEATS],
         Step("rq4a-raw_llm", corpus("--corpus", REENTRANCY, "--patcher", "raw_llm",
                                     "--resume", "--out", "rq4a/raw_llm.json"),
              ["rq4a/raw_llm.json"], llm=True),

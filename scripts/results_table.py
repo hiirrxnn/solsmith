@@ -527,6 +527,7 @@ def render_blocks(arms: dict[str, dict | None]) -> dict[str, str]:
     det = arms.get("deterministic")
     out: dict[str, str] = {name: imported_block(name) for name in IMPORTED}
     out["seeds"] = seed_sensitivity_block()
+    out["llm_variance"] = llm_variance_block()
     out["rq2_corpus"] = rq2_corpus_block()
     out["gas"] = gas_block(arms)
     warning = provenance_warning(arms)
@@ -672,6 +673,44 @@ IMPORTED = {
 
 
 SEED_DIR = Path("seed-sensitivity")
+
+
+VARIANCE_DIR = Path("llm-variance")
+
+
+def llm_variance_block() -> str:
+    """The full LLM arm on the reentrancy class, run four times on identical code.
+
+    Temperature 0 does not make the provider deterministic, and each different patch
+    changes what the next round plans, so the arm's result is a distribution. The rows are
+    `rq4a/llm.json` and its repeats; the line under them says how wide the distribution is
+    and how many repairs are stable -- verified in every run -- against merely possible.
+    """
+    files = [p for p in [Path("rq4a/llm.json"), *sorted(VARIANCE_DIR.glob("llm-rep*.json"))]
+             if p.exists()]
+    runs = [(p, load(p)) for p in files]
+    runs = [(p, d) for p, d in runs if d]
+    if len(runs) < 2:
+        return ("*Not yet run.* Produce it with:\n\n```bash\nscripts/reproduce.py --only "
+                "llm-rep1,llm-rep2,llm-rep3\n```")
+    rows = ["| run | repaired | verified rounds | refuted | undecided | no-op | tokens |",
+            "|---|---:|---:|---:|---:|---:|---:|"]
+    sets, repaired = [], []
+    for p, d in runs:
+        b, st = blindness(d), arm_stats(d)
+        rep = {r["path"] for r in d["rows"] if r.get("exploits_closed", 0)}
+        sets.append(rep)
+        repaired.append(len(rep))
+        tokens = sum((r.get("prompt_tokens") or 0) + (r.get("completion_tokens") or 0)
+                     for r in d["rows"])
+        rows.append(f"| `{p}` | {len(rep)} | {b['verified']} | {b['refuted']} | "
+                    f"{b['undecided']} | {st['no_op']} | {tokens:,} |")
+    always, ever = set.intersection(*sets), set.union(*sets)
+    rows.append("")
+    rows.append(f"Across {len(runs)} runs the arm repairs **{min(repaired)}–{max(repaired)}** "
+                f"contracts; **{len(always)}** are repaired in every run and {len(ever)} in "
+                f"at least one.")
+    return "\n".join(rows)
 
 
 def seed_sensitivity_block() -> str:
@@ -828,7 +867,8 @@ def imported_block(name: str) -> str:
 
 
 DOCS: dict[Path, tuple[str, ...]] = {
-    Path("docs/RESULTS.md"): ("funnel", "per_class", "gas", "arms", "rejections",
+    Path("docs/RESULTS.md"): ("funnel", "per_class", "gas", "arms", "llm_variance",
+                              "rejections",
                               "rq2_corpus",
                               "blindness",
                               "cost", "overlap", "rq4a", "rq4", "rq4_feedback",
@@ -907,6 +947,9 @@ ARTEFACTS: tuple[tuple[str, str], ...] = (
     ("rq4a/*.json",
      ("scripts/run_corpus.py --corpus corpus/smartbugs/reentrancy --patcher ARM "
       "--timeout 1800 --resume --out rq4a/ARM.json   # ARM in llm, raw_llm, self_refine")),
+    ("llm-variance/llm-rep*.json",
+     ("scripts/run_corpus.py --corpus corpus/smartbugs/reentrancy --patcher llm "
+      "--timeout 1800 --resume --out llm-variance/llm-repK.json   # K in 1, 2, 3")),
     ("seed-sensitivity/seed-*.json",
      ("scripts/run_corpus.py --corpus corpus/smartbugs/reentrancy --patcher deterministic "
       "--timeout 1800 --out seed-sensitivity/seed-SEED.json   # with SOLSMITH_FUZZ_SEED=SEED")),
