@@ -54,35 +54,40 @@ figure here is a rate over a population it was not measured on.
 
 <!-- BEGIN GENERATED: funnel -->
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 129 -> patched 64 -> verified 64
+discovered 143 -> parsed 140 -> compiled 139 -> planned 136 -> patched 78 -> verified 78
 ```
+
+Of the 78 verified, **73 are repairs** -- an exploit demonstrated on the original and closed by the patch -- and 5 verified on a gas optimisation alone.
+
+1 of the 3 contracts that compiled but never reached a plan were stopped by the 1800s per-contract wall-clock limit rather than by anything the pipeline decided.
 <!-- END GENERATED: funnel -->
 
-**64 repairs, every one with its exploit demonstrated against the original and then
-demonstrably blocked.** All at tier T2 (differential fuzzing).
+**73 repairs, every one with its exploit demonstrated against the original and then
+demonstrably blocked** -- and 5 more contracts verified on a gas optimisation alone, which
+are counted apart because they close nothing. All at tier T2 (differential fuzzing).
 
-The funnel losses before `planned` are worth stating plainly, and most of them are the
-tool's, not the corpus's. 3 contracts Slither cannot parse and 1 that no installed compiler
-accepts are third-party limits. Of the 10 that compile but never reach a plan, only 1 has no
-pattern whose preconditions hold; the other 9 are SolSmith's own measurement failing before
-any patch is tried -- 3 where `forge snapshot` writes no file, 3 where the harness's own
-compilation fails, 2 timeouts, and 1 gas probe that does not build. Reporting only
-"64 of 143" would hide both: the parser limits are not the patcher's, and the nine harness
-failures are work still to do.
+The funnel losses before `planned` are worth stating plainly. 3 contracts Slither cannot
+parse and 1 (`parity_wallet_bug_1`, pinned to solc 0.4.9, which forge cannot drive) are
+third-party limits. Of the 3 that compile but never reach a plan, `roulette` has no pattern
+whose preconditions hold, `governmental_survey` cannot be deployed (a non-payable
+constructor that requires ether), and `0x52d2e0f9` ran past the 1800s per-contract limit --
+it verified in 1054s in the validation run on the same pipeline, so it is a timing loss,
+not a verdict. In October this list was ten long: seven were SolSmith's own measurement
+failing before any patch was tried, fixed in 2f8173b.
 
 <!-- BEGIN GENERATED: per_class -->
-| class | n | planned | verified | rate |
-|---|---:|---:|---:|---:|
-| `unchecked_low_level_calls` | 52 | 46 | 29 | **56%** |
-| `reentrancy` | 31 | 28 | 22 | **71%** |
-| `access_control` | 18 | 17 | 8 | **44%** |
-| `arithmetic` | 15 | 14 | 5 | **33%** |
-| `bad_randomness` | 8 | 8 | 0 | 0% |
-| `denial_of_service` | 6 | 5 | 0 | 0% |
-| `front_running` | 4 | 4 | 0 | 0% |
-| `other` | 3 | 3 | 0 | 0% |
-| `short_addresses` | 1 | 1 | 0 | 0% |
-| `time_manipulation` | 5 | 3 | 0 | 0% |
+| class | n | planned | repaired | rate | optimised only |
+|---|---:|---:|---:|---:|---:|
+| `unchecked_low_level_calls` | 52 | 50 | 35 | **67%** | 2 |
+| `reentrancy` | 31 | 29 | 24 | **77%** | 0 |
+| `access_control` | 18 | 17 | 8 | **44%** | 0 |
+| `arithmetic` | 15 | 15 | 6 | **40%** | 1 |
+| `bad_randomness` | 8 | 8 | 0 | 0% | 1 |
+| `denial_of_service` | 6 | 6 | 0 | 0% | 0 |
+| `front_running` | 4 | 4 | 0 | 0% | 0 |
+| `other` | 3 | 3 | 0 | 0% | 1 |
+| `short_addresses` | 1 | 1 | 0 | 0% | 0 |
+| `time_manipulation` | 5 | 3 | 0 | 0% | 0 |
 <!-- END GENERATED: per_class -->
 
 ### Gas on the benchmark
@@ -95,6 +100,10 @@ contract read +0. A probe that hit the block gas limit on some fuzzed input meas
 limit, not the patch, and is counted as *exhausted*.
 
 <!-- BEGIN GENERATED: gas -->
+| arm | verified | runtime saved | median saving | runtime cost | median cost | unchanged | exhausted |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| deterministic | 78 | 14 | -2,100 | 29 | +11,165 | 35 | 0 |
+| LLM | 60 | 13 | -2,100 | 21 | +18 | 23 | 3 |
 <!-- END GENERATED: gas -->
 
 The zeros divide into three kinds, and only one is a limitation:
@@ -139,12 +148,83 @@ arm's final contract and is in no arm's loop, so the arms differ only in whether
 cross-family edges are read; every arm is judged by the same actors.
 
 <!-- BEGIN GENERATED: rq2_corpus -->
-*Not yet run.* This section is generated from `rq2-corpus.json`, which does not exist in this checkout. Produce it with:
+39 of 143 contracts have a function where the arms can differ (76 functions); the arms run there.
 
-```bash
-.venv/bin/python scripts/run_rq2_corpus.py --jobs 4 --out rq2-corpus.json
-```
+| arm | contracts changed | functions judged | upheld | vacuous | benign divergence | lock-out | undecided | does not compile | contracts broken |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `joint` | 39 | 126 | 24 | 11 | 4 | 14 | 42 | 31 | 8 |
+| `gas_first` | 39 | 109 | 24 | 1 | 4 | 14 | 42 | 24 | 9 |
+| `vuln_first` | 39 | 130 | 12 | 13 | 4 | 14 | 42 | 45 | 9 |
+
+Functions where the arms disagree:
+
+| function | `joint` | `gas_first` | `vuln_first` |
+|---|---|---|---|
+| `BasicToken.transfer(address,uint256)` | vacuous | does not compile | does not compile |
+| `SmartBillions.addHashes(uint256)` | vacuous | unchanged | does not compile |
+| `SmartBillions.commitDividend(address)` | vacuous | does not compile | does not compile |
+| `SmartBillions.disinvest()` | vacuous | does not compile | does not compile |
+| `SmartBillions.invest(address)` | vacuous | does not compile | does not compile |
+| `SmartBillions.pay(uint256)` | vacuous | unchanged | does not compile |
+| `SmartBillions.payWallet()` | vacuous | unchanged | does not compile |
+| `SmartBillions.playSystem(uint256,address)` | vacuous | unchanged | does not compile |
+| `SmartBillions.putHash()` | vacuous | unchanged | does not compile |
+| `StandardToken.transferFrom(address,address,uint256)` | vacuous | unchanged | does not compile |
+| `PERSONAL_BANK.Collect(uint256)` | upheld | upheld | vacuous |
+| `PrivateBank.CashOut(uint256)` | upheld | upheld | vacuous |
+| `ACCURAL_DEPOSIT.Collect(uint256)` | upheld | upheld | vacuous |
+| `PRIVATE_ETH_CELL.Collect(uint256)` | upheld | upheld | vacuous |
+| `BANK_SAFE.Collect(uint256)` | upheld | upheld | vacuous |
+| `PrivateDeposit.CashOut(uint256)` | upheld | upheld | vacuous |
+| `ETH_VAULT.CashOut(uint256)` | upheld | upheld | vacuous |
+| `ETH_FUND.CashOut(uint256)` | upheld | upheld | vacuous |
+| `DEP_BANK.Collect(uint256)` | upheld | upheld | vacuous |
+| `Private_Bank.CashOut(uint256)` | upheld | upheld | vacuous |
+| `PrivateBank.CashOut(uint256)` | upheld | upheld | vacuous |
+| `ETH_VAULT.CashOut(uint256)` | upheld | upheld | vacuous |
+| `daoPOLSKAtokens.FundsTransfer()` | does not compile | unchanged | does not compile |
+| `daoPOLSKAtokens.refundTRA()` | does not compile | unchanged | does not compile |
+| `PandaAuction.bidOnSiringAuction(uint256,uint256)` | unchanged | does not compile | does not compile |
+| `PandaAuction.createSaleAuction(uint256,uint256,uint256,uint256)` | does not compile | unchanged | does not compile |
+| `PandaAuction.createSaleAuctionERC20(uint256,address,uint256,uint256,uint256)` | does not compile | unchanged | does not compile |
+| `PandaAuction.createSiringAuction(uint256,uint256,uint256,uint256)` | does not compile | unchanged | does not compile |
+| `PandaAuction.switchSaleAuctionERC20For(address,uint256)` | does not compile | unchanged | does not compile |
+| `PandaAuction.withdrawAuctionBalances()` | does not compile | unchanged | does not compile |
+| `PandaAuction.withdrawERC20Balance(address,address)` | does not compile | unchanged | does not compile |
+| `PandaBase._createPanda(uint256,uint256,uint256,uint256[2],address)` | unchanged | does not compile | does not compile |
+| `PandaBase.getWizzTypeOf(uint256)` | does not compile | unchanged | does not compile |
+| `PandaBreeding._triggerCooldown(PandaBase.Panda)` | does not compile | unchanged | does not compile |
+| `PandaBreeding.breedWithAuto(uint256,uint256)` | unchanged | does not compile | does not compile |
+| `PandaCore.withdrawBalance()` | does not compile | unchanged | does not compile |
+| `PandaMinting._computeNextGen0Price()` | does not compile | unchanged | does not compile |
+| `PandaMinting.createGen0Auction(uint256)` | unchanged | does not compile | does not compile |
+| `PandaMinting.createPanda(uint256[2],uint256,uint256)` | does not compile | unchanged | does not compile |
+| `PandaOwnership._memcpy(uint256,uint256,uint256)` | does not compile | unchanged | does not compile |
+| `Splitter.fundPuppets()` | does not compile | unchanged | does not compile |
 <!-- END GENERATED: rq2_corpus -->
+
+**One confound first.** Between a fifth and a third of the judged functions in every arm
+do not compile, and the cause is a rule-library bug rather than composition: the scalar
+storage cache declared every cached local `uint256`, so caching an `address` or a `bool`
+fails on every compiler line (fixed for the next re-measurement, 5883e32). It hits all three
+arms, the joint one included, so it says nothing about planning -- but it is most of why 8
+or 9 contracts per arm read as broken.
+
+**Composition order decides twelve repairs.** Applied security-first, the storage cache
+lands on top of the overflow guard and rewrites the guard's own read to a value cached
+before the external call; under reentrancy the guard checks a stale balance and the exploit
+stays open. `vuln_first` upholds 12 where the others uphold 24, and the twelve it loses are
+the twelve `Collect`/`CashOut` functions RQ4b's `no_planner` arm loses by the same mechanism.
+Applied gas-first, the cache is written before the guard and the guard reads storage fresh,
+so `gas_first` upholds the same 24 as `joint`. The joint planner reaches the safe outcome
+without being told which order is safe: it reads the `CONFLICTS_WITH` edge and does not
+apply the cache where it conflicts. Sequential composition is order-dependent on this
+benchmark; joint planning is not.
+
+**Joint planning is not free.** It changes more functions (126 judged, against 109
+gas-first), and 10 more of its rounds are vacuous: repairs it proposes on functions the
+family-local passes left alone -- most of them `SmartBillions`, two in ERC-20 transfers --
+whose exploits stay open. Those are rounds a joint plan spends, not repairs it loses.
 
 ## RQ3 — what a detector-based verifier would have shipped
 
@@ -157,27 +237,35 @@ work checks. It is a patch such a system ships.
 <!-- BEGIN GENERATED: blindness -->
 | arm | patches a detector-only verifier ships | of those, refuted | vacuous | benign divergence | lock-out |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 202 | **68** (34%) | 48 | 7 | 13 |
-| LLM | 348 | **174** (50%) | 54 | 74 | 46 |
+| deterministic | 243 | **40** (16%) | 29 | 8 | 3 |
+| LLM | 372 | **71** (19%) | 28 | 33 | 10 |
 <!-- END GENERATED: blindness -->
 
 **The two patchers fail in opposite directions, and only one direction is catchable by
 anything short of the existential obligation.** The rule library's refutable patches are
-mostly *vacuous* — 48 of 68 — because a line-moving rule writes something syntactically
-correct that fails to close the hole. The model's mostly harm honest users — 74 benign
-divergences and 46 lock-outs, 120 of 174 — because a model rewrites boldly, changes what
-honest users see, and often adds a guard that refuses them outright. A prior system could in
+mostly *vacuous* — 29 of 40 — because a line-moving rule writes something syntactically
+correct that fails to close the hole. The model's mostly harm honest users — 33 benign
+divergences and 10 lock-outs, 43 of 71 — because a model rewrites boldly, changes what
+honest users see, and sometimes adds a guard that refuses them outright. A prior system could in
 principle catch the benign divergences with a differential test suite over benign inputs,
 but not the lock-outs, which pass a one-directional benign check by construction; and
 nothing but running the attack catches the vacuous repairs.
 
 So the case for the outer loop is not the same case for both patchers. Against a rule
 library it is mostly the existential half. Against a model it is mostly the universal half
-and the ordinary-user probe, with a further 54 vacuous repairs that only the existential
+and the ordinary-user probe, with a further 28 vacuous repairs that only the existential
 half reaches.
 
-**What this table counts, precisely.** Of the rounds this pipeline actually ran, 68 and
-174 respectively were patches a detector-based verifier would have accepted and
+Both counts fell sharply from October's (68 and 174), and almost none of the fall is the
+patchers getting better. Most of it is the oracle getting more accurate about what it
+refutes: the unchecked-call actor had been counting a call that paid no one as the exploit,
+which refuted correct repairs as vacuous; a test frame starved of gas by a BLS precompile,
+and a helper contract compared by raw address, refuted unchanged behaviour as benign
+divergence; and access control is no longer proposed on user-facing functions, which is
+where the lock-outs came from. Those rounds are now verified or honestly undecided.
+
+**What this table counts, precisely.** Of the rounds this pipeline actually ran, 40 and
+71 respectively were patches a detector-based verifier would have accepted and
 differential execution refutes. That is sound per round: each of them had passed the
 compile, the tests and the Slither delta at the moment it was judged.
 
@@ -208,12 +296,12 @@ with no quota failures.
 <!-- BEGIN GENERATED: arms -->
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 212 | 413 | **64** | **30.2%** | 64 |
-| LLM | 460 | 126 | 41 | 8.9% | 41 |
+| deterministic | 255 | 423 | **84** | **32.9%** | 73 |
+| LLM | 506 | 135 | 67 | 13.2% | 56 |
 <!-- END GENERATED: arms -->
 
 <!-- BEGIN GENERATED: overlap -->
-Verified sets: **39 in common**, 25 only the rule library, 2 only the model (`0x7541b76c`, `simple_suicide`).
+Verified sets: **56 in common**, 22 only the rule library, 4 only the model (`0x52d2e0f9`, `0x7541b76c`, `lotto`, `simple_suicide`).
 <!-- END GENERATED: overlap -->
 
 **Read the LLM column as approximate.** Two runs of one class on identical code at
@@ -226,25 +314,27 @@ not its third significant figure.
 <!-- BEGIN GENERATED: rejections -->
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
-| no rule / no change | 413 | 126 |
-| undecided (actor could not exploit the original) | 70 | 132 |
-| refuted -- patch left the exploit open | 48 | 54 |
-| refuted -- behaviour changed on honest input | 7 | 74 |
-| refuted -- locked an honest caller out | 13 | 46 |
-| rejected -- the patched contract does not compile | 10 | 103 |
+| no rule / no change | 423 | 135 |
+| undecided (actor could not exploit the original) | 119 | 233 |
+| refuted -- patch left the exploit open | 29 | 28 |
+| refuted -- behaviour changed on honest input | 8 | 33 |
+| refuted -- locked an honest caller out | 3 | 10 |
+| rejected -- the patched contract does not compile | 12 | 129 |
 <!-- END GENERATED: rejections -->
 
-**The model's breadth is real.** No-ops fall from 413 to 126: a rule library cannot
-anticipate the shapes real code takes, and five hand-written rules leave 413 of 625 rounds
+**The model's breadth is real.** No-ops fall from 423 to 135: a rule library cannot
+anticipate the shapes real code takes, and eight hand-written rules leave 423 of 678 rounds
 with nothing to apply.
 
-**Its faithfulness is not.** 74 of 460 attempts — **16.1%** — changed observable behaviour
-on honest input, against the rule library's 7 of 212, which is 3.3%; and a further 46 —
-10.0%, against 13 — locked an honest caller out. Those patches compile and they silence the
-detector. A system that verifies with a static analyser ships all hundred and twenty.
+**Its faithfulness is not.** 33 of 506 attempts — **6.5%** — changed observable behaviour
+on honest input, against the rule library's 8 of 255, which is 3.1%; and a further 10 —
+2.0%, against 3 — locked an honest caller out. Those patches compile and they silence the
+detector. A system that verifies with a static analyser ships all forty-three. Both rates
+are well down on October's (16.1% and 10.0%), and as RQ3 says that is the oracle refuting
+fewer correct patches, not the model writing better ones.
 
 **Survival rate is the metric that follows.** More attempts is not more repairs: the model
-attempts 2.17x as often and verifies **36% fewer** — 41 against 64. A stronger model
+attempts 1.98x as often and repairs **25% fewer** — 55 against 73. A stronger model
 raises the denominator; only a more faithful one raises the ratio. Reporting repair counts
 hides this entirely.
 
@@ -255,16 +345,19 @@ rule library's. It is not, and the reversal is not the model getting worse: befo
 first in the file, and a model that rewrites the whole file sometimes repaired the right
 one by accident. Pointed at the contract that actually ships, on 0.4.x code, its patches
 are refuted more often than the rule library's narrow, conservative rewrites. What the
-model still buys is reach — no-ops fall from 413 to 126 — and what it costs is a
-benign-divergence rate nearly five times higher, and three and a half times as many lock-outs.
+model still buys is reach — no-ops fall from 423 to 135 — and what it costs is a
+benign-divergence rate twice as high, and three times as many lock-outs.
 
-The two contracts only the model repairs are worth naming, because they show what the
-breadth buys. `0x7541b76c` (U_BANK) is a contract the deterministic CEI rule *declines*
-outright — its state write sits inside the call's success branch, so hoisting it would
-debit on a failed transfer — and the model wrote a repair for a shape a line-moving rule
-correctly refuses to touch. The twenty-five the rule library alone repairs are the other side
-of the same coin: a rule that fires is exact, and a model that rewrites freely more often
-changes something it should not.
+Four contracts only the model verifies, and one of them is an artefact: `0x52d2e0f9` the
+rule library verified in 1054s in the validation run and lost here to the 1800s limit
+(RQ1). The other three show what the breadth buys. `0x7541b76c` (U_BANK) is a contract the
+deterministic CEI rule *declines* -- its state write sits inside the call's success branch,
+so hoisting it would debit on a failed transfer -- and the model wrote a repair for a shape
+a line-moving rule correctly refuses to touch. `simple_suicide` (anyone can destroy it) and
+`lotto` (an unprotected payout) needed an owner check on a contract with no owner variable,
+which the rule library declined to invent; the next rule batch adds one. The twenty-two the
+rule library alone repairs are the other side of the same coin: a rule that fires is exact,
+and a model that rewrites freely more often changes something it should not.
 
 ### Against the same model without the system
 
@@ -285,21 +378,33 @@ what a verified repair costs.
 
 | arm | planned | patched | verified | rounds | no-op | refuted | undecided |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `llm` | 28 | 23 | **23** | 98 | 13 | 31 | 4 |
-| `raw_llm` | 28 | 23 | **23** | 98 | 2 | 34 | 21 |
-| `self_refine` | 26 | 22 | **22** | 92 | 5 | 27 | 15 |
+| `llm` | 29 | 25 | **25** | 112 | 21 | 3 | 39 |
+| `raw_llm` | 29 | 25 | **25** | 112 | 2 | 5 | 45 |
+| `self_refine` | 29 | 25 | **25** | 112 | 5 | 5 | 47 |
 
 **What it cost.** Tokens are the whole spend of the arm, including `self_refine`'s critique and revision calls.
 
 | arm | prompt | completion | USD | tokens / verified | USD / verified |
 |---|---:|---:|---:|---:|---:|
-| `llm` | 144,418 | 58,546 | n/a | 8,825 | n/a |
-| `raw_llm` | 55,023 | 45,882 | n/a | 4,387 | n/a |
-| `self_refine` | 194,320 | 66,550 | n/a | 11,858 | n/a |
+| `llm` | 301,543 | 102,229 | n/a | 16,151 | n/a |
+| `raw_llm` | 197,543 | 156,435 | n/a | 14,159 | n/a |
+| `self_refine` | 970,717 | 338,376 | n/a | 52,364 | n/a |
 
 - `raw_llm` verifies **exactly as many** as the full system. Read the cost row before calling that a tie, and the rounds column before calling it a wash -- two arms can agree on outcomes and disagree entirely on what they spent reaching them.
-- The full system verifies **1 more** than `self_refine` on the same 31 contracts.
+- `self_refine` verifies **exactly as many** as the full system. Read the cost row before calling that a tie, and the rounds column before calling it a wash -- two arms can agree on outcomes and disagree entirely on what they spent reaching them.
 <!-- END GENERATED: rq4a -->
+
+**On this class the system does not out-repair a plain prompt; the oracle does the work.**
+All three arms verify the same 25 contracts. What differs is what they spend and how they
+fail. A single unplanned prompt (`raw_llm`) is the cheapest per verified repair, 14,159
+tokens against the full system's 16,151; self-refinement spends 52,364 -- three times as
+much -- for the same 25. The full system's patches are refuted least (3 rounds, against 5
+and 5) and leave fewest rounds undecided (39, against 45 and 47), and it no-ops more (21
+against 2), because the plan names a pattern the model then declines rather than rewriting
+freely. So the knowledge graph's contribution on reentrancy is fewer wrong patches, not more
+right ones, and the repair count is set by the actors and the oracle that every arm shares.
+That is the claim this chapter can support; that a planned, retrieval-guided model repairs
+*more* is not, on this corpus.
 
 ## RQ4b — which components are load-bearing?
 
@@ -307,32 +412,27 @@ Each arm disables exactly one mechanism, holding corpus, pattern library, patche
 compiler fixed. `--patcher deterministic`, so the table reproduces exactly; the LLM arm's
 run-to-run variance is wider than most of the differences here.
 
-**Confirmed on a second, larger class.** The same two arms over the 52-contract
-`unchecked_low_level_calls` class (51 comparable; one dropped for a wall-clock timeout):
-`no_outer_loop` ships **29 patches the oracle refutes** against the full system's 28
-verified. The finding is not a property of the reentrancy class.
+**On the larger class the outer loop decides the result.** The same two arms over the
+52-contract `unchecked_low_level_calls` class (51 comparable; one dropped for a wall-clock
+timeout): `no_outer_loop` ships **22 patches the oracle refutes**, against the full
+system's 38 repairs on that class.
 
-**One arm carries the result.** `no_outer_loop` accepts on what prior work accepts on —
-a clean compile, the author's tests, no new Slither finding — and **14 of its
-acceptances are refuted by the full oracle**. Every one of those fourteen compiles,
-passes the tests, and satisfies the detector. That is the correctness guarantee a
-detector-based verifier offers, priced on 31 contracts nobody chose, and it is RQ3's
-question answered against this system's own output.
+**Where the outer loop's case now rests, and why it moved.** `no_outer_loop` accepts on
+what prior work accepts on -- a clean compile, the author's tests, no new Slither finding.
+On unchecked calls 22 of those acceptances are refuted by the full oracle, every one of
+them compiling, passing the tests and satisfying the detector, and of the full system's
+own 24 refutations on that class 19 are *vacuous*: behaviour-preserving, detector silent,
+adversary still winning, refused only by the existential half of the obligation,
+`∃x ∈ Adversarial. C(x) ≠ C'(x)`, which no prior repair system asserts.
 
-**Most of them are vacuous repairs**, and that is the number this thesis exists to
-produce. Of the 15 rounds the full oracle refuted on this class, 12 were
-behaviour-preserving with the detector silent and the adversary still draining the
-contract — so every check short of running the attack passes them. Only the existential
-half of the obligation, `∃x ∈ Adversarial. C(x) ≠ C'(x)`, refuses them, and no prior
-repair system asserts it. The remaining three changed observable behaviour on honest
-input, which the universal half catches and which a sufficiently careful prior system
-could also have caught.
-
-Those are the full system's own refutations, not a split of `no_outer_loop`'s fourteen.
-The split used to be reconstructed from the identity that a round the full system rejects
-on equivalence *is* a round this arm ships, and `run_ablation.py` checks that identity
-before reporting it. On the final pipeline it fails by one round (see RQ3), so the
-generated table below declines to split, and says so.
+On reentrancy the same arm ships **1** refuted patch, where October's measurement put it
+at 14, and the full system refutes 2 rounds of its own against 15 then. That fall is the
+oracle, not the patcher: most of October's reentrancy refutations were verdicts on correct
+repairs -- the unchecked-call actor counting a call that paid no one as the exploit
+(392059e), a test frame starved of gas by a precompile, a contract's own helper compared by
+raw address (f7ffe36). With those gone this class mostly yields repairs that verify (24
+contracts) or rounds no actor can judge (33). A detector-only verifier would have shipped
+little that is wrong *here*; it would have shipped 22 wrong patches on the larger class.
 
 **Two arms cannot say anything under this patcher, and the table says so rather than
 scoring them zero.** `no_code_rag` removes an input the rule library never reads;
@@ -340,17 +440,19 @@ scoring them zero.** `no_code_rag` removes an input the rule library never reads
 excludes any function with an external call and the external call *is* the vulnerability
 here. Both need a different patcher or a different corpus, not a different number.
 
-**One arm fires without biting, which is worth more than a null.** `no_planner` selects
-23 plans containing a `CONFLICTS_WITH` pair and changes no outcome at all, contract for
-contract. The reason is the patcher, not the edges: `gas.storage_to_memory_cache` — the
-gas half of the pair — rewrites only 2 of the class's 156 functions, so the pattern the
-planner should have dropped was never applied anyway. RQ2 is where a patcher *can* act on
-both halves, and there the same pair ships a broken contract that every arm's detector
-calls repaired. Read together, the two say the mechanism is necessary and that this
-corpus and this patcher cannot demonstrate it.
+**The planner is load-bearing.** `no_planner` selects 25 plans containing a
+`CONFLICTS_WITH` pair and verifies **12** of the full system's 24 -- and the
+twelve it loses are exactly the twelve `Collect`/`CashOut` functions RQ2's `vuln_first` arm
+loses, by the same mechanism: the overflow guard is applied, the storage cache is applied
+after it and rewrites the guard's own read to a value cached before the external call, and
+under reentrancy the guard checks a stale balance. Two experiments, one on the planner and
+one on composition order, fail the same repairs for the same reason. In October this arm
+changed nothing, because the cache rewrote only scalars declared `uint256 public` and so
+almost never applied; since it hoists mapping reads (d8bdd8c) the conflict the graph
+records is one the patcher can actually commit.
 
 **And one arm shifts the failure mode without shifting the outcome.** `no_constraints`
-verifies the same 22 while converting 17 undecided rounds into refuted ones: patterns
+verifies the same 24 while converting 17 undecided rounds into refuted ones: patterns
 proposed on functions that cannot host them produce patches an actor demonstrably
 defeats. The `REQUIRES` filter does not decide what is repairable here; it decides how
 many rounds are burned finding out.
@@ -360,23 +462,23 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 
 | arm | planned | attempts | verified | vs full | unsound | undecided | conflicts | disabled |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| `full` | 28 | 55 | 22 | -- | -- | -- | -- | (nothing) |
-| `no_code_rag` | 28 | 55 | 22 | ±0 | -- | -- | -- | code_rag |
-| `no_constraints` | 28 | 56 | 22 | ±0 | -- | -- | -- | constraints |
-| `no_outer_loop` | 28 | 55 | 28 | n/c | 15 | 18 | -- | outer_loop |
-| `no_planner` | 28 | 55 | 22 | ±0 | -- | -- | 23 | planner |
-| `no_safety_edges` | 28 | 55 | 22 | ±0 | -- | -- | -- | safety_edges |
-| `no_symbolic` | 28 | 55 | 22 | n/c | -- | -- | -- | symbolic |
+| `full` | 29 | 68 | 24 | -- | -- | -- | -- | (nothing) |
+| `no_code_rag` | 29 | 68 | 24 | ±0 | -- | -- | -- | code_rag |
+| `no_constraints` | 29 | 66 | 24 | ±0 | -- | -- | -- | constraints |
+| `no_outer_loop` | 29 | 68 | 29 | n/c | 1 | 34 | -- | outer_loop |
+| `no_planner` | 29 | 62 | 12 | -12 | -- | -- | 25 | planner |
+| `no_safety_edges` | 29 | 68 | 24 | ±0 | -- | -- | -- | safety_edges |
+| `no_symbolic` | 29 | 68 | 24 | n/c | -- | -- | -- | symbolic |
 
 `vs full` is the change in verified repairs against the complete system. `n/c` means **not comparable**: that arm checks less, so its `verified` column counts a weaker claim and the honest number is `unsound` instead -- patches it accepted that the full oracle **refutes**. `undecided` is held apart from that and never folded into it: those are patches the oracle could not judge, usually because no actor could exploit the original, and calling them refutations would let infrastructure failure inflate the finding.
 
 * `no_code_rag`: **cannot differ under this patcher.** `DeterministicPatcher` ignores the `references` argument entirely -- it is a rule library, not a reader -- so removing the code layer removes an input nothing consumed. This arm needs `--patcher llm` to measure anything.
-* `no_constraints`: same verified count, different work -- +1 attempted rounds; equivalence: actor blind (undecided) -17; equivalence: exploit not closed +17; patcher no-op +14.
-* `no_outer_loop`: shipped **15 patches the oracle refutes**. Every one compiles, passes the author's tests and satisfies Slither. A further 18 it accepted are undecided rather than wrong.
-  * **12 are vacuous repairs** -- behaviour-preserving, detector silent, adversary still winning. Only the existential half of CONDITIONAL equivalence refuses these, and no prior repair system asserts it.
-  * 3 changed observable behaviour on honest input, which the universal half catches.
-* `no_planner`: selected **23 antagonistic plans** -- pattern pairs the graph joins with CONFLICTS_WITH. RQ2 shows one such pair ships a broken contract that every detector calls repaired.
-* `no_planner`: same verified count, different work -- patcher no-op -13.
+* `no_constraints`: same verified count, different work -- -2 attempted rounds; patcher no-op +17; equivalence: actor blind (undecided) -12; equivalence: exploit not closed +11; compile -3.
+* `no_outer_loop`: shipped **1 patches the oracle refutes**. Every one compiles, passes the author's tests and satisfies Slither. A further 34 it accepted are undecided rather than wrong.
+  * **1 are vacuous repairs** -- behaviour-preserving, detector silent, adversary still winning. Only the existential half of CONDITIONAL equivalence refuses these, and no prior repair system asserts it.
+  * 0 changed observable behaviour on honest input, which the universal half catches.
+* `no_planner`: selected **25 antagonistic plans** -- pattern pairs the graph joins with CONFLICTS_WITH. RQ2 shows one such pair ships a broken contract that every detector calls repaired.
+* `no_planner`: **-12 verified** against the full system -- -6 attempted rounds; equivalence: exploit not closed +12; patcher no-op -8.
 * `no_symbolic`: **cannot differ on this corpus.** The full system reached tier 3 on 0 accepted rounds, because `symbolic_eligible` admits only functions with no loop and no external call -- and the external call is the vulnerability for reentrancy and unchecked-call, which is most of this corpus. The arm is sound and the corpus cannot exercise it.
 <!-- END GENERATED: rq4 -->
 
@@ -402,60 +504,43 @@ Both are fixed. The breaker now counts what it withholds and admits one trial ev
 `failure_trial_every` suppressions, and it refuses to empty the candidate set: when every
 survivor is blacklisted, the least-discredited one goes through on trial.
 
-**Re-measured on the final pipeline, `full` and `no_feedback` both verify 22** (the
-generated table below): 117 pattern-rounds excluded, 72 handed back, and every contract's
-stage, round count and accepted count identical between the two arms. What moves is the
-work. Relative to `no_feedback` the full system has 9 fewer rounds refuted for leaving the
-exploit open and 2 fewer for benign divergence, paid for with 7 more no-ops and 4 more
-undecided rounds -- it stops proposing patches the oracle would refute, and buys no repairs
-by doing so.
+**Re-measured on the final pipeline, the blacklist costs one repair on the rule library and
+none on the model.** At threshold 3 on this class `full` verifies 23 against `no_feedback`'s
+24 (the generated table below). The one contract it costs is `0x01f8c4e3` (PERSONAL_BANK):
+`vuln.nonreentrant_guard` -- now a pattern the rule library can apply -- is the pattern
+most often excluded, 42 times with 15 handed back, and on that contract the exclusion
+withholds the repair the round needed.
 
-**An earlier figure of six repairs lost does not reproduce.** The same sweep, run before
-the fuzzer was seeded and pinned to one thread, put `full` at 16 against 22, and six
-contracts were traced to rule-library coverage: the library then implemented 5 of 16
-patterns, so excluding `vuln.cei_reorder` promoted `vuln.nonreentrant_guard`, which had no
-rule, and the round wrote nothing. That run records its pipeline digest (`ff9574452cfb4b47`) but
-predates recording the configuration, and several pipeline changes separate it from the
-final one, so the difference cannot be pinned on any single change. The coverage
-mechanism is real and still visible below -- `vuln.cei_reorder` is excluded 6x --
-but on the final pipeline it costs no contract. Read the six as superseded, not as a
-second measurement.
+**The coverage confound is closed, and with it most of what the blacklist used to cost.**
+An earlier sweep put `full` at 16 against 22 and traced the losses to rule-library
+coverage: excluding `vuln.cei_reorder` promoted `vuln.nonreentrant_guard`, which then had
+no rule, so the round wrote nothing. Two changes remove that mechanism: the guard has a
+rule now (a mutex modifier, 87ca2a0), and a rejected round is charged only to the patterns
+the patcher actually applied, with a no-op charged to nothing (ecc1980).
 
-**What does cost repairs is making the blacklist global.** The requirement-scoped key
-below is one breaker per pattern by construction, and at the same threshold it takes the
-full system from 22 verified to 12. That is the contrast the mechanism's design rests on:
-GasAgent's blacklist is global, and the global version of this one is the version that
-destroys repairs.
+**What used to cost repairs was the attribution, not the globality.** The
+requirement-scoped key below is one breaker per pattern by construction -- a global
+blacklist, as GasAgent's is -- and on October's pipeline it took the full system from 22
+verified to 12. With attribution fixed it costs one repair, the same one the contextual key
+costs. The earlier reading -- that globality is what destroys repairs, and that the
+contextual design rests on that contrast -- does not survive: the ten were lost to failures
+charged against patterns that had not been applied, which a global breaker accumulates
+fastest. With honest attribution the two keys behave alike on this class, and the case for
+the contextual key has to be made on another corpus or not at all.
 
-**Re-run with a patcher that has no coverage gap, and the price is zero.** The same two
-arms under `--patcher llm`, which will attempt any pattern the planner selects
-(`rq4-feedback-llm/`). These two ran on an earlier pipeline, digest
-`39caf1ccb9e5e5ce`; with RQ4a's baseline comparison they are the two experiments not yet
-re-measured on the final one:
+**Under `--patcher llm` the price is zero.** The same two arms with the model, which will
+attempt any pattern the planner selects (`rq4-feedback-llm/`), now on the final pipeline:
 
 | arm | planned | attempts | verified | blacklisted | on trial |
 |---|---:|---:|---:|---:|---:|
-| `full` | 28 | 78 | **23** | 125 | 69 |
-| `no_feedback` | 28 | 88 | **23** | -- | -- |
+| `full` | 29 | 77 | **25** | 95 | 57 |
+| `no_feedback` | 29 | 92 | **25** | -- | -- |
 
-The exclusion fires hard -- 125 pattern-rounds removed, 69 handed back, of which 21 were
-the floor catching a cascade and 48 were the periodic trial -- and costs nothing. The
-coverage confound the earlier rule-library run blamed for its lost repairs has nothing to
-act on here, and nothing is lost.
-
-**It is not a null, though, and the artefact now says why.** The two arms agree on every
-contract's stage, round count and accepted count, so a `verified` comparison reads ±0 --
-but they are not the same run. Relative to `no_feedback`, the full system's rounds shift
-by *benign divergence −13*, *exploit not closed −3*, *undecided +9*, *no-op +10*. The
-mechanism suppresses sixteen rounds that would have produced a patch the oracle refutes,
-and converts them into rounds that produce nothing. **On this class it buys no repairs
-and wastes fewer.** Whether that is worth a round is a design question; that it is
-happening at all was invisible until `identical_to` started comparing rejection reasons,
-having previously reported these two arms as byte-identical.
-
-What it excluded is also now on the record, and it is the patterns the rule library could
-not have applied anyway -- `vuln.nonreentrant_guard` 35x, `vuln.access_control_modifier`
-34x, `gas.short_circuit_ordering` 26x -- which is the same fact from the other side.
+The two arms agree on every contract's stage, round count and accepted count, but they are
+not the same run: relative to `no_feedback` the full system's rounds shift by *undecided
+−18* and *no-op +15*, with single-round moves elsewhere. The mechanism stops proposing
+patterns whose rounds keep ending undecided and spends nothing on them instead. **On this
+class it buys no repairs and wastes fewer rounds** -- 77 attempts against 92.
 
 Single run, and the LLM arm's run-to-run variance is wide (RQ4a): read the ±0 as "no
 large effect in either direction", not as a measured zero.
@@ -465,19 +550,15 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 
 | arm | planned | attempts | verified | vs full | unsound | undecided | conflicts | blacklisted | on trial | disabled |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| `full` | 28 | 48 | 22 | -- | -- | -- | -- | 117 | 72 | (nothing) |
-| `no_feedback` | 28 | 55 | 22 | ±0 | -- | -- | -- | -- | -- | feedback |
+| `full` | 29 | 58 | 23 | -- | -- | -- | -- | 74 | 26 | (nothing) |
+| `no_feedback` | 29 | 68 | 24 | +1 | -- | -- | -- | -- | -- | feedback |
 
 **What `full` excluded**, most often first:
 
-* `vuln.access_control_modifier` — excluded 33x, handed back 17x
-* `vuln.explicit_overflow_check` — excluded 29x, handed back 12x
-* `vuln.nonreentrant_guard` — excluded 24x, handed back 8x
-* `gas.short_circuit_ordering` — excluded 23x, handed back 14x
-* `vuln.cei_reorder` — excluded 6x, handed back 2x
-* `vuln.unguarded_initializer` — excluded 2x, handed back 6x
+* `vuln.nonreentrant_guard` — excluded 42x, handed back 15x
+* `vuln.explicit_overflow_check` — excluded 32x, handed back 11x
 
-Of 72 trial admissions, **26 were the floor** — every candidate blacklisted, the least-discredited one let through — and 46 were the periodic trial. A high floor share means the cascade is still happening and is being caught rather than prevented.
+Of 26 trial admissions, **0 were the floor** — every candidate blacklisted, the least-discredited one let through — and 26 were the periodic trial. A high floor share means the cascade is still happening and is being caught rather than prevented.
 
 `on trial` counts the other half of the same mechanism: pattern-rounds an open breaker withheld and then handed back, either on its periodic trial or because excluding it would have left the candidate set empty. The two columns only mean something together. The floor exists because the exclusion cascaded to nothing -- 22 verified repairs to 0 -- and that same floor is what could make the exclusion decorative, so an arm with `blacklisted` high and `on trial` equally high has not excluded anything; it has taken a round to arrive where it started.
 
@@ -486,8 +567,7 @@ Of 72 trial admissions, **26 were the floor** — every candidate blacklisted, t
 
 `vs full` is the change in verified repairs against the complete system. `n/c` means **not comparable**: that arm checks less, so its `verified` column counts a weaker claim and the honest number is `unsound` instead -- patches it accepted that the full oracle **refutes**. `undecided` is held apart from that and never folded into it: those are patches the oracle could not judge, usually because no actor could exploit the original, and calling them refutations would let infrastructure failure inflate the finding.
 
-* `no_feedback`: **same verified count, different work.** The two arms agree on every contract's stage, round count and accepted count, so the mechanism costs nothing -- but they are not the same run: relative to `no_feedback`, the full system's rounds shift by equivalence: actor blind (undecided) +4; equivalence: benign divergence -2; equivalence: exploit not closed -9; patcher no-op +7. 2 passes per arm with a graph attached, `FAILED_IN` and `Instance` wiped between arms.
-  * **The exclusion fired and cost nothing.** 117 pattern-rounds excluded outright and 72 handed back (26 by the floor, 46 on the periodic trial), for no change in verified repairs. Under a patcher that can attempt any pattern, that is the mechanism's honest price: it neither pays nor costs.
+* `no_feedback`: **+1 verified** against the full system, over 2 passes with a graph attached.
 <!-- END GENERATED: rq4_feedback -->
 
 **The same sweep under the requirement-scoped context key.** Keying a failure on the
@@ -502,19 +582,15 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 
 | arm | planned | attempts | verified | vs full | unsound | undecided | conflicts | blacklisted | on trial | disabled |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| `full` | 28 | 33 | 12 | -- | -- | -- | -- | 200 | 93 | (nothing) |
-| `no_feedback` | 28 | 55 | 22 | +10 | -- | -- | -- | -- | -- | feedback |
+| `full` | 29 | 62 | 23 | -- | -- | -- | -- | 51 | 18 | (nothing) |
+| `no_feedback` | 29 | 68 | 24 | +1 | -- | -- | -- | -- | -- | feedback |
 
 **What `full` excluded**, most often first:
 
-* `gas.short_circuit_ordering` — excluded 61x, handed back 24x
-* `vuln.nonreentrant_guard` — excluded 36x, handed back 12x
-* `vuln.access_control_modifier` — excluded 35x, handed back 12x
-* `vuln.explicit_overflow_check` — excluded 33x, handed back 15x
-* `gas.storage_to_memory_cache` — excluded 18x, handed back 6x
-* `vuln.cei_reorder` — excluded 9x, handed back 3x
+* `vuln.nonreentrant_guard` — excluded 42x, handed back 15x
+* `vuln.explicit_overflow_check` — excluded 9x, handed back 3x
 
-Of 93 trial admissions, **20 were the floor** — every candidate blacklisted, the least-discredited one let through — and 73 were the periodic trial. A high floor share means the cascade is still happening and is being caught rather than prevented.
+Of 18 trial admissions, **0 were the floor** — every candidate blacklisted, the least-discredited one let through — and 18 were the periodic trial. A high floor share means the cascade is still happening and is being caught rather than prevented.
 
 `on trial` counts the other half of the same mechanism: pattern-rounds an open breaker withheld and then handed back, either on its periodic trial or because excluding it would have left the candidate set empty. The two columns only mean something together. The floor exists because the exclusion cascaded to nothing -- 22 verified repairs to 0 -- and that same floor is what could make the exclusion decorative, so an arm with `blacklisted` high and `on trial` equally high has not excluded anything; it has taken a round to arrive where it started.
 
@@ -523,7 +599,7 @@ Of 93 trial admissions, **20 were the floor** — every candidate blacklisted, t
 
 `vs full` is the change in verified repairs against the complete system. `n/c` means **not comparable**: that arm checks less, so its `verified` column counts a weaker claim and the honest number is `unsound` instead -- patches it accepted that the full oracle **refutes**. `undecided` is held apart from that and never folded into it: those are patches the oracle could not judge, usually because no actor could exploit the original, and calling them refutations would let infrastructure failure inflate the finding.
 
-* `no_feedback`: **+10 verified** against the full system, over 2 passes with a graph attached.
+* `no_feedback`: **+1 verified** against the full system, over 2 passes with a graph attached.
 <!-- END GENERATED: rq4_feedback_requires -->
 
 ## RQ5 — the gas/security frontier
@@ -561,28 +637,31 @@ The second is a statement about the *patcher*, not about the contracts, and it i
 <!-- BEGIN GENERATED: cost -->
 | arm | rounds (median) | s/contract median | mean | elapsed | s per repair | tokens | tokens per repair | USD | USD per repair |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| deterministic | 3 | 74 | 115 | 4.6 h | **257** | 0 | 0 | $0.0000 | **$0.0000** |
-| LLM | 3 | 61 | 140 | 5.5 h | **487** | 3,784,153 | 92,296 | $0.5105 | **$0.0125** |
+| deterministic | 3 | 74 | 121 | 4.8 h | **238** | 0 | 0 | $0.0000 | **$0.0000** |
+| LLM | 3 | 91 | 162 | 6.5 h | **415** | 4,166,069 | 74,394 | $0.5688 | **$0.0102** |
 <!-- END GENERATED: cost -->
 
-**The model costs 1.9x more wall clock per verified repair** — 487 s against 257 — and that
-compounds the comparison above rather than restating it: it attempts 2.17x as often,
-verifies 36% fewer, and each repair it does verify takes nearly twice as long to obtain.
+**The model costs 1.7x more wall clock per verified repair** — 415 s against 238 — and that
+compounds the comparison above rather than restating it: it attempts 1.98x as often,
+repairs 25% fewer, and each repair it does verify takes 1.7 times as long to obtain.
 
-**The money is small and the ratio is not.** 3,784,153 tokens over the corpus cost
-**$0.5105** at `gemini-flash-lite` list price — **$0.0125 and 92,296 tokens per verified
-repair**, against a rule library that produces 64 for nothing. That is the reason to report
+**The money is small and the ratio is not.** 4,166,069 tokens over the corpus cost
+**$0.5688** at `gemini-flash-lite` list price — **$0.0102 and 74,394 tokens per verified
+repair**, against a rule library that produces 73 for nothing. That is the reason to report
 cost in tokens as well as dollars: the dollar amount is a property of this month's pricing on
 the cheapest available model, and the token count is a property of the system.
 
-`seconds` is elapsed time inside a worker rather than CPU time, and for the LLM arm much of
-it is spent waiting on the API — which is why its median contract (61 s) is *faster* than
-the rule library's (74 s) while its mean (140 s against 115 s) carries the tail. A handful
-of contracts retry against a rate limit for minutes. For a cost question the tail is the
-bill, so both are reported.
+`seconds` is awake time inside a worker rather than CPU time (since 8e5abbb a machine that
+sleeps mid-run is not billed for it), and for the LLM arm much of it is spent waiting on
+the API. Its median contract takes 91 s against the rule library's 74 s, and its mean
+(162 s against 121 s) carries the tail: a handful of contracts retry against a rate limit
+for minutes. For a cost question the tail is the bill, so both are reported. In October
+the model's median contract was the faster one; the rule library has since gained rounds
+(three more rules, and contracts it can now reach), which is where its median went, while
+the model's rose with the longer prompts of the harder contracts it now attempts.
 
 **How comparable the two rows are.** Both arms ran on the same pipeline revision
-(94025a55) with the same settings, four contracts in parallel, and each artefact records
+(316bb3ec) with the same settings, four contracts in parallel, and each artefact records
 its `jobs`, configuration and toolchain. The LLM arm was assembled over several days with
 `--resume` as the free-tier quota allowed, on that one revision throughout; its elapsed
 time therefore includes no idle waiting between days, but it does include each day's
@@ -590,27 +669,15 @@ rate-limit retries, which a paid key would not incur.
 
 ## A note on the committed artefacts
 
-Every artefact in this repository predates one pipeline change: `optimise` now also
-retrieves CONTRACT-scoped patterns, which it never did before (docs/BUILD_ORDER.md).
-What that moves was measured rather than assumed, by re-running the reentrancy class
-either side of the change:
-
-| | before | after |
-|---|---:|---:|
-| funnel, every stage | 31/29/29/29/22/22 | **identical** |
-| verified, exploits closed, findings resolved | 22 / 22 / 5 | **identical** |
-| every equivalence rejection bucket | 17 / 10 / 3 | **identical** |
-| `patcher no-op` | 33 | **47** |
-
-The deterministic patcher carries no rule for any of the three contract-scoped patterns,
-so each new round is a no-op: `rounds` and `patcher no-op` rise together and
-`attempts = rounds - no-op` does not move. Verified counts and survival rates are
-therefore unaffected, and the only stale figure anywhere in this chapter is a raw no-op
-count that is not quoted in any claim.
-
-The LLM arm cannot be re-run without API quota, which is exactly why this was worth
-measuring instead of assuming: had the change moved `attempts`, the two arms of RQ4a
-would no longer be comparable and the table could not have been left standing.
+Every artefact this chapter is generated from was measured on one pipeline revision
+(316bb3ec), each stamped with its pipeline digest, configuration and toolchain, and
+`scripts/results_table.py --check` refuses to pass while any of them disagrees with the
+code or any document disagrees with them. An earlier version of this note recorded that
+every artefact predated contract-scoped retrieval, and measured on the reentrancy class
+that the change moved nothing but no-op counts; that caveat no longer applies -- contract-
+scoped rounds are in every artefact, and the rule library now applies one of the three
+contract-scoped patterns (`gas.immutable_or_constant`), which is where the five
+optimisation-only verifications come from.
 
 ## Threats to validity
 
@@ -636,13 +703,13 @@ sample moves them is measured rather than assumed:
 <!-- BEGIN GENERATED: seeds -->
 | fuzz seed | verified | refuted: exploit left open | refuted: honest behaviour changed | undecided |
 |---|---:|---:|---:|---:|
-| `0x1` | 22 | 12 | 3 | 18 |
-| `0x2` | 22 | 12 | 3 | 18 |
-| `0x2a` | 22 | 12 | 3 | 18 |
-| `0x3` | 22 | 12 | 3 | 18 |
-| `0x4` | 22 | 12 | 3 | 18 |
+| `0x1` | 30 | 1 | 0 | 34 |
+| `0x2` | 30 | 1 | 1 | 33 |
+| `0x2a` | 30 | 1 | 1 | 33 |
+| `0x3` | 30 | 1 | 0 | 34 |
+| `0x4` | 30 | 1 | 2 | 32 |
 
-Across 5 seeds `verified` ranges **22–22** and refutations **15–15**.
+Across 5 seeds `verified` ranges **30–30** and refutations **1–3**.
 <!-- END GENERATED: seeds -->
 
 Claims worth making are the ones that survive that range.

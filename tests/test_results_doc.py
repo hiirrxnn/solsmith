@@ -145,21 +145,23 @@ def test_the_prose_around_the_tables_is_checked_too():
     assert mod.prose_drift(det) == [], (
         "the committed docs already contradict the artefact: " f"{mod.prose_drift(det)}")
 
-    verified = det["summary"]["funnel"]["verified"]
+    # The headline counts repairs -- contracts with an exploit closed -- which stopped
+    # equalling `verified` once a gas-only round could be accepted.
+    repaired = sum(1 for r in det["rows"] if r.get("exploits_closed", 0))
     doc = ROOT / "README.md"
     original = doc.read_text()
-    assert f"**{verified} repairs" in original, "fixture phrasing has moved"
+    assert f"**{repaired} repairs" in original, "fixture phrasing has moved"
     try:
-        doc.write_text(original.replace(f"**{verified} repairs",
-                                        f"**{verified + 5} repairs", 1))
+        doc.write_text(original.replace(f"**{repaired} repairs",
+                                        f"**{repaired + 5} repairs", 1))
         found = mod.prose_drift(det)
     finally:
         doc.write_text(original)
 
     assert found, "a headline number contradicting the artefact was not caught"
     path, _line, key, said, want = found[0]
-    assert path == "README.md" and key == "verified"
-    assert (said, want) == (verified + 5, verified)
+    assert path == "README.md" and key == "repaired"
+    assert (said, want) == (repaired + 5, repaired)
 
 
 @pytest.mark.skipif(not ARTEFACTS[0].exists(), reason="deterministic artefact not present")

@@ -143,16 +143,28 @@ def test_the_committed_figures_are_what_the_chapter_quotes():
     0x0cbe050f, whose benign test had been mis-targeted by a shadowed parameter); shipped
     200 -> 202; refuted 59 -> 68, now split three ways: vacuous 48, benign divergence 7,
     and 13 lock-outs, 10 of which September could only call undecided (undecided 78 -> 70).
+
+    Eighth, 2026-10-13/18: re-measured on 316bb3ec, the Evaluation 2 snapshot. `verified`
+    here counts accepted *rounds*, and since gas-only rounds can be accepted it no longer
+    equals the contracts repaired: 84 rounds over 78 verified contracts, 73 of them repairs
+    with an exploit closed. shipped 202 -> 243 (three new rules, eight contracts the tooling
+    used to lose, rounds that reach the oracle); refuted 68 -> 40, and the fall is the oracle,
+    not the patcher -- vacuous 48 -> 29 because the unchecked-call actor stopped counting a
+    call that paid no one as the exploit, benign divergence 7 -> 8 net of a gas-starved test
+    frame and a helper compared by raw address no longer refuting unchanged behaviour,
+    lock-out 13 -> 3 because access control is no longer proposed on user-facing functions.
+    Undecided 70 -> 119: rounds the old actor wrongly refuted, now honestly undecided, plus
+    the new rounds.
     """
     import json
 
     b = blindness(json.loads(ARTEFACT.read_text()))
-    assert b["verified"] == 64
-    assert b["refuted"] == 68
-    assert b["vacuous"] == 48
-    assert b["benign divergence"] == 7
-    assert b["lock-out"] == 13
-    assert b["shipped"] == 202
+    assert b["verified"] == 84
+    assert b["refuted"] == 40
+    assert b["vacuous"] == 29
+    assert b["benign divergence"] == 8
+    assert b["lock-out"] == 3
+    assert b["shipped"] == 243
     # The invariant behind the split, which is what actually needs guarding: every
     # refutation is exactly one of the three, and nothing is counted twice.
     assert b["refuted"] == b["vacuous"] + b["benign divergence"] + b["lock-out"]

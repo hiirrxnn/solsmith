@@ -299,45 +299,52 @@ taken has to be explicit.
   every artefact; `solsmith doctor` says what a machine can and cannot run
 
 **RQ1, at corpus scale.** Over all 143 SmartBugs contracts the pipeline verifies
-**64 repairs with the exploit demonstrably closed**, every one at `T2_FUZZ`:
+**73 repairs with the exploit demonstrably closed**, every one at `T2_FUZZ`:
 
 <!-- BEGIN GENERATED: funnel -->
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 129 -> patched 64 -> verified 64
+discovered 143 -> parsed 140 -> compiled 139 -> planned 136 -> patched 78 -> verified 78
 ```
+
+Of the 78 verified, **73 are repairs** -- an exploit demonstrated on the original and closed by the patch -- and 5 verified on a gas optimisation alone.
+
+1 of the 3 contracts that compiled but never reached a plan were stopped by the 1800s per-contract wall-clock limit rather than by anything the pipeline decided.
 <!-- END GENERATED: funnel -->
 
-64 exploits demonstrably closed, 69 findings resolved.
+73 exploits demonstrably closed, 110 findings resolved.
 
 <!-- BEGIN GENERATED: per_class -->
-| class | n | planned | verified | rate |
-|---|---:|---:|---:|---:|
-| `unchecked_low_level_calls` | 52 | 46 | 29 | **56%** |
-| `reentrancy` | 31 | 28 | 22 | **71%** |
-| `access_control` | 18 | 17 | 8 | **44%** |
-| `arithmetic` | 15 | 14 | 5 | **33%** |
-| `bad_randomness` | 8 | 8 | 0 | 0% |
-| `denial_of_service` | 6 | 5 | 0 | 0% |
-| `front_running` | 4 | 4 | 0 | 0% |
-| `other` | 3 | 3 | 0 | 0% |
-| `short_addresses` | 1 | 1 | 0 | 0% |
-| `time_manipulation` | 5 | 3 | 0 | 0% |
+| class | n | planned | repaired | rate | optimised only |
+|---|---:|---:|---:|---:|---:|
+| `unchecked_low_level_calls` | 52 | 50 | 35 | **67%** | 2 |
+| `reentrancy` | 31 | 29 | 24 | **77%** | 0 |
+| `access_control` | 18 | 17 | 8 | **44%** | 0 |
+| `arithmetic` | 15 | 15 | 6 | **40%** | 1 |
+| `bad_randomness` | 8 | 8 | 0 | 0% | 1 |
+| `denial_of_service` | 6 | 6 | 0 | 0% | 0 |
+| `front_running` | 4 | 4 | 0 | 0% | 0 |
+| `other` | 3 | 3 | 0 | 0% | 1 |
+| `short_addresses` | 1 | 1 | 0 | 0% | 0 |
+| `time_manipulation` | 5 | 3 | 0 | 0% | 0 |
 <!-- END GENERATED: per_class -->
 
 That is with the *deterministic* patcher — a rule-based test double that is explicitly
 not a contribution — so `patcher no-op` is still the dominant rejection (RQ4a in
 docs/RESULTS.md has the count). The
-number rose from 10 to 63 without touching patch generation at all: the binding
-constraint was the verifier's ability to *pose* the adversarial question and to pose it
-against the right contract, not the patcher's ability to answer it.
+number rose from 10 to 63 by September without touching patch generation at all: the
+binding constraint was the verifier's ability to *pose* the adversarial question and to
+pose it against the right contract, not the patcher's ability to answer it. October's
+rise to 73 is mostly the same story -- an actor that had been calling a call that paid no
+one an exploit, a gas-starved test frame, a measurement that lost eight contracts before
+any patch -- plus three new rules (a reentrancy mutex, a cached array length, `constant`
+state variables).
 
 The single most useful diagnostic came from splitting one label in two. "Exploit not
 closed" conflated *the patch did not work* with *no actor could test it*, and counting the
 second as the first charges the patcher for the actor's blind spots. Separated, the
-corpus reads **55 undecided, 46 refuted, 6 benign divergences** — the undecided bucket is
-still the largest — but re-measuring the actors in isolation puts their reach at 78%, so
-that bucket is no longer evidence the actor cannot do the job. It is evidence the
-pipeline did not get the actor to it, which is a different and more tractable problem.
+corpus reads **119 undecided rounds against 40 refuted** -- the undecided bucket is the
+largest by far, and it is where the remaining work is: rounds an actor could not drive to
+the bug, not repairs shown to be wrong.
 
 An earlier revision of this file claimed the refuted bucket was *empty*. It was not; the
 blindness flag was being set by any one actor of several failing to reach the bug, so
@@ -346,51 +353,51 @@ as undecided. A verifier that never refutes anything should have read as suspici
 rather than reassuring.
 
 **Rule library against the model, both arms over the same 143 contracts.** The
-rule-based patcher verifies 64 of 212 attempts (**30%**); the LLM verifies 41 of 460
-(**9%**). The model attempts 2.17x as often and repairs 36% fewer, because **74 of its
-460 patches changed observable behaviour on honest input**, and a further 46 locked an
+rule-based patcher verifies 84 of 255 attempts (**33%**); the LLM verifies 67 of 506
+(**13%**). The model attempts 1.98x as often and repairs 25% fewer, because **33 of its
+506 patches changed observable behaviour on honest input**, and a further 10 locked an
 honest caller out, while still silencing the detector — against the rule-based patcher's
-7 and 13. A system that verifies with a static analyser ships all hundred and twenty.
+8 and 3. A system that verifies with a static analyser ships all forty-three.
 
-*The arms match.* Both were re-measured on one pipeline revision in October 2026 --
-seeded, single-threaded fuzzing, an 1800s per-contract limit, `gemini-flash-lite-latest`
-(which resolved to `gemini-3.5-flash-lite`) at temperature 0 -- and each artefact records
-that configuration. The rule library's verified set survived the re-measurement intact:
-the same 63 contracts, plus one that a generated test had been mis-targeting.
+*The arms match.* Both were re-measured on one pipeline revision in October 2026
+(316bb3ec) -- seeded, single-threaded fuzzing, an 1800s per-contract limit,
+`gemini-flash-lite-latest` (which resolved to `gemini-3.5-flash-lite`) at temperature 0 --
+and each artefact records that configuration. No contract the rule library verified in
+September or early October was lost.
 
 An earlier revision of this file said the model "earns its place, and narrowly", on a
-verified set that was then a strict superset of the rule library's. It is not one now: 39
-contracts are common, 25 are the rule library's alone and 2 are the model's. The reversal
+verified set that was then a strict superset of the rule library's. It is not one now: 56
+contracts are common, 22 are the rule library's alone and 4 are the model's. The reversal
 is not the model getting worse — before `select_target`, the subject of a repair was
 whichever contract was declared first in the file, and a model that rewrites the whole
 file sometimes repaired the right one by accident. What the model still buys is reach:
-no-ops fall from 413 to 126, and it repairs two contracts no hand-written rule reaches,
+no-ops fall from 423 to 135, and it repairs contracts no hand-written rule reaches,
 including one whose state write sits inside the call's success branch, a shape the
 deterministic CEI rule correctly refuses to touch.
 
 **RQ3, what a detector-based verifier would ship.** Equivalence is checked after the
 compile, the author's tests and the Slither delta, so a round rejected on equivalence
 grounds had already passed everything prior work checks. Counting those:
-**a detector-only verifier ships 202 patches from the rule library, 68 of them refutable,
-and 348 from the model, 174 of them refutable.**
+**a detector-only verifier ships 243 patches from the rule library, 40 of them refutable,
+and 372 from the model, 71 of them refutable.**
 
-The asymmetry is the finding. The rule library fails *vacuously* — 48 of its 68, a
+The asymmetry is the finding. The rule library fails *vacuously* — 29 of its 40, a
 syntactically correct rewrite that does not close the hole. The model fails by *harming
-honest users* — 120 of its 174: 74 change what they see and 46 lock them out. A prior
+honest users* — 43 of its 71: 33 change what they see and 10 lock them out. A prior
 system could in principle catch the benign divergences with a differential suite over benign
 inputs; the lock-outs need the ordinary-user probe, and nothing short of running the attack
 catches the vacuous repairs.
 
 **RQ4b, component ablations.** `scripts/run_ablation.py` runs the corpus once per arm,
-each disabling one mechanism and nothing else. On the 31-contract reentrancy class the
-result is one row: `no_outer_loop` ships **14 patches the oracle refutes**, each of which
-compiles, passes the author's tests and satisfies Slither. Three arms are null and two of
-those nulls are structural — `no_code_rag` removes an input the rule library never reads,
+each disabling one mechanism and nothing else. Two rows carry it. Without the planner
+the reentrancy class loses **12 of its 24 repairs** -- the storage cache, applied on top of
+an overflow guard, rewrites the guard's read to a stale value -- and they are the same
+twelve that security-first composition loses in RQ2. Without the outer loop, a
+detector-only acceptance ships **22 patches the oracle refutes** on the unchecked-call
+class, each of which compiles, passes the author's tests and satisfies Slither. Two arms
+are structurally null — `no_code_rag` removes an input the rule library never reads,
 `no_symbolic` a proof tier that cannot fire on legacy code with external calls — which the
-table says rather than scoring them zero. And `no_planner` selects 23 antagonistic plans
-while changing no outcome at all, because the patcher never applies the pattern the
-planner should have dropped: a mechanism that fires without biting, which is a different
-finding from one that does neither.
+table says rather than scoring them zero.
 
 The metric that follows is **survival rate, not repair count**. A stronger model raises
 the denominator; only a more faithful one raises the ratio. See `docs/EXPERIMENTS.md`

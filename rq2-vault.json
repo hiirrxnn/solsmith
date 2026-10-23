@@ -1,9 +1,9 @@
 {
   "run": {
     "script": "run_baseline.py",
-    "finished_utc": "2026-10-04T21:31:38+00:00",
-    "git_commit": "a69da50",
-    "pipeline_digest": "94025a551b585db8",
+    "finished_utc": "2026-10-13T12:46:11+00:00",
+    "git_commit": "0c44e35",
+    "pipeline_digest": "316bb3ecd6b1326a",
     "driver_digest": "48f7f5d860515e70",
     "config": {
       "llm": {
@@ -68,11 +68,11 @@
       "high_med_before": 1,
       "high_med_after": 0,
       "resolved": [
-        "reentrancy-benign",
-        "reentrancy-eth"
+        "reentrancy-eth",
+        "reentrancy-benign"
       ],
       "introduced": [],
-      "wall_clock_s": 13.0
+      "wall_clock_s": 10.3
     },
     {
       "arm": "gas_first",
@@ -90,11 +90,11 @@
       "high_med_before": 1,
       "high_med_after": 0,
       "resolved": [
-        "reentrancy-benign",
-        "reentrancy-eth"
+        "reentrancy-eth",
+        "reentrancy-benign"
       ],
       "introduced": [],
-      "wall_clock_s": 13.5
+      "wall_clock_s": 11.0
     },
     {
       "arm": "vuln_first",
@@ -112,11 +112,11 @@
       "high_med_before": 1,
       "high_med_after": 0,
       "resolved": [
-        "reentrancy-benign",
-        "reentrancy-eth"
+        "reentrancy-eth",
+        "reentrancy-benign"
       ],
       "introduced": [],
-      "wall_clock_s": 13.6
+      "wall_clock_s": 10.9
     },
     {
       "arm": "gas_first_guarded",
@@ -134,11 +134,11 @@
       "high_med_before": 1,
       "high_med_after": 0,
       "resolved": [
-        "reentrancy-benign",
-        "reentrancy-eth"
+        "reentrancy-eth",
+        "reentrancy-benign"
       ],
       "introduced": [],
-      "wall_clock_s": 13.5
+      "wall_clock_s": 10.8
     },
     {
       "arm": "vuln_first_guarded",
@@ -156,11 +156,11 @@
       "high_med_before": 1,
       "high_med_after": 0,
       "resolved": [
-        "reentrancy-benign",
-        "reentrancy-eth"
+        "reentrancy-eth",
+        "reentrancy-benign"
       ],
       "introduced": [],
-      "wall_clock_s": 14.0
+      "wall_clock_s": 11.0
     }
   ]
 }
