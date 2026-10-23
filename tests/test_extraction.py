@@ -416,3 +416,20 @@ def test_a_delegatecall_to_a_chosen_address_and_a_granted_role_are_privileged(tm
     assert proxy["Proxy.fixedLib(bytes)"].unprotected_mutation is False
     assert multi["Multi.newOwner(address)"].unprotected_mutation is True
     assert multi["Multi.setReferrer(address)"].unprotected_mutation is False
+
+
+def test_a_blockhash_of_a_stored_block_is_a_stale_read_and_the_previous_block_is_not():
+    from types import SimpleNamespace
+
+    from solsmith.kg.facts import FactExtractor
+
+    def fn(src):
+        return SimpleNamespace(source_mapping=SimpleNamespace(content=src))
+
+    stale = FactExtractor._stale_blockhash
+    assert stale(fn("bytes32 a = blockhash(guesses[msg.sender].block);"))
+    assert stale(fn("return block.blockhash(blockIndex);"))
+    assert stale(fn("uint h = uint(blockhash(block.number));"))        # current block: zero
+    assert not stale(fn("bytes32 a = blockhash(block.number - 1);"))
+    assert not stale(fn("bytes32 a = block.blockhash(block.number - 256);"))
+    assert stale(fn("bytes32 a = blockhash(block.number - 300);"))

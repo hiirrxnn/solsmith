@@ -41,6 +41,9 @@ class FunctionFacts:
     state_write_after_call: bool = False
     unchecked_lowlevel: bool = False
     timestamp_in_branch: bool = False
+    # `blockhash(n)` on an `n` that can be more than 256 blocks back (or the current block),
+    # where the EVM returns zero rather than a hash.
+    stale_blockhash: bool = False
     revert_string_count: int = 0
     unguarded_initializer: bool = False
     unprotected_mutation: bool = False
@@ -155,6 +158,11 @@ def _unchecked_ll(f: FunctionFacts, p: dict) -> bool:
 @evaluator("timestamp_dependence")
 def _timestamp(f: FunctionFacts, p: dict) -> bool:
     return f.timestamp_in_branch
+
+
+@evaluator("stale_blockhash")
+def _stale_blockhash(f: FunctionFacts, p: dict) -> bool:
+    return f.stale_blockhash
 
 
 @evaluator("revert_string_count")

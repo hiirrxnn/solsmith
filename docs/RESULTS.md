@@ -23,10 +23,10 @@ patch:
 
 * **deterministic** — a rule library. Explicitly not a contribution; it exists to
   separate what the *pipeline* achieves from what the *model* achieves. It registers
-  rules for **8 of the pattern library's 16 patterns** (`cei_reorder`,
+  rules for **9 of the pattern library's 17 patterns** (`cei_reorder`,
   `nonreentrant_guard`, `check_return_value`, `explicit_overflow_check`,
-  `access_control_modifier`, `storage_to_memory_cache`, `cached_array_length`,
-  `immutable_or_constant`), so a round that selects any of the other eight can only
+  `access_control_modifier`, `blockhash_window`, `storage_to_memory_cache`,
+  `cached_array_length`, `immutable_or_constant`), so a round that selects any of the other eight can only
   no-op. That coverage is the explanation for the rule library's no-op count in RQ4a,
   and it is a
   confound wherever an arm changes *which* pattern is selected rather than how it is

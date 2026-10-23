@@ -627,6 +627,7 @@ class DeterministicPatcher:
             "vuln.nonreentrant_guard": self._guard_reentry,
             "gas.cached_array_length": self._cache_array_length,
             "gas.immutable_or_constant": self._make_constant,
+            "vuln.blockhash_window": self._guard_blockhash_window,
         }
 
     # ---- rules ---------------------------------------------------------------------
@@ -862,6 +863,39 @@ class DeterministicPatcher:
         r"^(?P<indent>[ \t]*)(?P<type>uint\d*|int\d*|bool|address|bytes\d+)\s+"
         r"(?P<vis>(?:(?:public|internal|private)\s+)?)(?P<name>[A-Za-z_]\w*)\s*=\s*"
         r"(?P<init>[^;]+);", re.MULTILINE)
+
+    @staticmethod
+    def _guard_blockhash_window(source: str, fn_name: str,
+                                contract: str | None = None) -> str:
+        """Refuse to read a blockhash outside the 256-block window, where it is zero.
+
+        `settle()` reads `blockhash(guesses[msg.sender].block)` with nothing stopping the
+        block from being 257 back, so a guess of zero wins by waiting. The guard goes on the
+        line before the first such read and names the same argument; a read of
+        `block.number - k` for a constant 1 <= k <= 256 is always in range and is left
+        alone, as `facts._stale_blockhash` leaves it.
+        """
+        D = DeterministicPatcher
+        body = D._body(source, fn_name, contract)
+        if not body:
+            return source
+        inner = body.inner
+        for m in re.finditer(r"(?:block\.)?blockhash\s*\(", inner):
+            depth, i = 1, m.end()
+            while i < len(inner) and depth:
+                depth += {"(": 1, ")": -1}.get(inner[i], 0)
+                i += 1
+            arg = inner[m.end():i - 1].strip()
+            k = re.fullmatch(r"block\.number\s*-\s*(\d+)", arg)
+            if (k and 1 <= int(k.group(1)) <= 256) or not arg:
+                continue
+            guard = f"require({arg} < block.number && block.number - ({arg}) <= 256);"
+            if guard in inner:
+                return source
+            line = inner.rfind("\n", 0, m.start()) + 1
+            indent = re.match(r"[ \t]*", inner[line:]).group(0)
+            return body.splice(source, inner[:line] + f"{indent}{guard}\n" + inner[line:])
+        return source
 
     @staticmethod
     def _make_constant(source: str, fn_name: str, contract: str | None = None) -> str:

@@ -14,6 +14,9 @@
   {"id": "return_checked",    "name": "Return values checked",
    "description": "Every low-level call / ERC20 transfer return value is inspected.",
    "witness_detectors": ["unchecked-lowlevel", "unchecked-transfer", "unchecked-send"]},
+  {"id": "blockhash_fresh",   "name": "Blockhash read in window",
+   "description": "Every blockhash read is of one of the 256 most recent blocks, where the EVM returns the hash rather than zero.",
+   "witness_detectors": []},
   {"id": "no_weak_randomness","name": "No weak randomness",
    "description": "No control-flow decision depends on miner-influenced block properties.",
    "witness_detectors": ["weak-prng", "timestamp"]}

@@ -17,6 +17,7 @@
   {"id": "write_after_external_call","description": "A state write occurs after an external call (CEI violation)", "evaluator": "state_write_after_call"},
   {"id": "unprotected_state_mutation","description": "Public/external function with no authorisation modifier or msg.sender check whose effect is privileged: it writes a role (an address state variable or an address=>bool registry), can self-destruct, sends the whole balance, or sends ether to a caller-chosen address", "evaluator": "unprotected_mutation"},
   {"id": "unchecked_lowlevel_call",  "description": "Return value of call/send/delegatecall is discarded", "evaluator": "unchecked_lowlevel"},
+  {"id": "blockhash_of_stored_block", "description": "blockhash(n) is read for an n that can be more than 256 blocks back or the current block, where it is zero", "evaluator": "stale_blockhash"},
   {"id": "timestamp_in_branch",      "description": "block.timestamp or blockhash influences a branch or value assignment", "evaluator": "timestamp_dependence"},
   {"id": "has_revert_string",        "description": "Function contains require/revert with a string reason", "evaluator": "revert_string_count", "params": {"min": 1}},
   {"id": "no_offchain_revert_consumer", "description": "Project declares no dependency on literal revert strings (manifest flag)", "evaluator": "manifest_flag", "params": {"flag": "revert_strings_not_consumed"}},

@@ -468,6 +468,7 @@ class FactExtractor:
             state_write_after_call=False,             # set from the reentrancy detectors
             unchecked_lowlevel=False,                 # set from the unchecked-* detectors
             timestamp_in_branch=False,                # set from timestamp / weak-prng
+            stale_blockhash=self._stale_blockhash(fn),
             revert_string_count=revert_strings,
             unguarded_initializer=self._is_unguarded_initializer(fn, unprotected),
             unprotected_mutation=unprotected,
@@ -633,6 +634,32 @@ class FactExtractor:
             recipient = re.match(r"\s*([A-Za-z_][A-Za-z0-9_]*)\s*\.", expr)
             if recipient and recipient.group(1) in params:
                 return True
+        return False
+
+    @staticmethod
+    def _stale_blockhash(fn) -> bool:
+        """Whether the function reads `blockhash(n)` for an `n` that can be out of window.
+
+        The EVM answers `blockhash(n)` only for the 256 most recent blocks and returns zero
+        for anything older -- and for the current block. A contract that stores a block
+        number and reads its hash later (`PredictTheBlockHashChallenge.settle`) pays anyone
+        who guessed zero and waited 257 blocks. Only `blockhash(block.number - k)` with a
+        constant 1 <= k <= 256 is always in range; every other argument -- a stored number,
+        a parameter, arithmetic on either -- is counted. Read from the source, because no
+        Slither detector names this.
+        """
+        sm = getattr(fn, "source_mapping", None)
+        text = getattr(sm, "content", "") or ""
+        for m in re.finditer(r"(?:block\.)?blockhash\s*\(", text):
+            depth, i = 1, m.end()
+            while i < len(text) and depth:
+                depth += {"(": 1, ")": -1}.get(text[i], 0)
+                i += 1
+            arg = text[m.end():i - 1].strip()
+            k = re.fullmatch(r"block\.number\s*-\s*(\d+)", arg)
+            if k and 1 <= int(k.group(1)) <= 256:
+                continue
+            return True
         return False
 
     @staticmethod

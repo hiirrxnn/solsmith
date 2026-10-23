@@ -148,5 +148,24 @@
       "randomness",
       "high-footprint"
     ]
+  },
+  {
+    "id": "vuln.blockhash_window",
+    "family": "VULN",
+    "name": "Bound blockhash to its 256-block window",
+    "description": "blockhash(n) is zero for any block more than 256 back and for the current block, so a stored guess of zero wins by waiting. Require the block to be inside the window before its hash is read.",
+    "equivalence_mode": "CONDITIONAL",
+    "severity": "HIGH",
+    "requires": [
+      "blockhash_of_stored_block"
+    ],
+    "establishes": [
+      "blockhash_fresh"
+    ],
+    "conflicts_with": [],
+    "rewrite_hint": "require(n < block.number && block.number - n <= 256); bytes32 h = blockhash(n);",
+    "tags": [
+      "randomness"
+    ]
   }
 ]

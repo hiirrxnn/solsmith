@@ -464,3 +464,40 @@ def test_the_overflow_guard_covers_decrement_increment_and_assigned_sums():
     assert "require(codes.length > 0);\n" in D._guard_overflow(_WRAPS, "pop", "W")
     assert "require(count + 1 > count);" in D._guard_overflow(_WRAPS, "inc", "W")
     assert "require(key + 1 >= key);" in D._guard_overflow(_WRAPS, "grow", "W")
+
+
+# ------------------------------------------------------------- stale blockhash window
+
+_STALE = '''pragma solidity ^0.4.24;
+contract Predict {
+    struct guess { uint block; bytes32 guess; }
+    mapping(address => guess) guesses;
+    function settle() public {
+        require(block.number > guesses[msg.sender].block);
+        bytes32 answer = blockhash(guesses[msg.sender].block);
+        guesses[msg.sender].block = 0;
+    }
+    function recent() public view returns (bytes32) {
+        return blockhash(block.number - 1);
+    }
+}
+'''
+
+
+def test_a_stored_block_number_is_checked_against_the_window_before_its_hash_is_read():
+    """`blockhash(n)` is zero more than 256 blocks back: a guess of zero wins by waiting."""
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    out = D._guard_blockhash_window(_STALE, "settle", "Predict")
+    settle = out[out.find("function settle"):out.find("function recent")]
+    guard = ("require(guesses[msg.sender].block < block.number && "
+             "block.number - (guesses[msg.sender].block) <= 256);")
+    assert guard in settle
+    assert settle.index(guard) < settle.index("bytes32 answer = blockhash(")
+    assert D._guard_blockhash_window(out, "settle", "Predict") == out
+
+
+def test_the_previous_block_is_always_in_window_and_left_alone():
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    assert D._guard_blockhash_window(_STALE, "recent", "Predict") == _STALE

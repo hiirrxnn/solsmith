@@ -318,3 +318,12 @@ def test_the_actors_can_show_a_takeover_by_delegatecall_and_an_underflow_by_wrap
     assert "address internal immutable SELF = address(this);" in hg.ACCESS_CONTROL_ATTACKER
     arith = hg.ARITHMETIC_ATTACKER
     assert arith.index("if (_wrapsWithoutTrace(t)) return true;") < arith.index("_probe(t)")
+
+
+def test_the_stale_blockhash_pattern_has_an_actor_that_locks_in_zero_and_waits():
+    assert hg.ATTACKER_BY_PATTERN["vuln.blockhash_window"] == (hg.STALE_BLOCKHASH_ATTACKER,)
+    assert "bytes32(0)" in hg.STALE_BLOCKHASH_ATTACKER
+    assert "_roll(block.number + 300);" in hg.STALE_BLOCKHASH_ATTACKER
+    lock = hg.discover_lock([_ep("lockInGuess", [("bytes32", "hash")], payable=True),
+                             _ep("settle")])
+    assert lock is not None and lock.sig == "lockInGuess(bytes32)"
