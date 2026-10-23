@@ -609,3 +609,30 @@ refutations is the one the oracle exists for: `NameRegistrar.unlocked` is never 
 in the text, so the constant rule applied, but the contract's uninitialised storage
 pointer writes it through slot 0 -- making it constant changes behaviour, and T2 refuted
 the patch.
+
+### 12. Evaluation 3, first batch  *(Oct 2026)*
+
+The Evaluation 2 snapshot (a2f80e5, pipeline 316bb3ec) is committed. The next batch,
+validated on the full corpus before its campaign (`workdir/oct23/rq1-det.json`, rule
+library): repairs 73 -> **78**, none lost; verified contracts 78 -> 91; contracts saving
+runtime gas 14 -> 22; compile failures 12 -> 5; no timeouts.
+
+- *Rules:* an owner introduced where a contract has none (SimpleSuicide, Lotto); the
+  overflow guard covers `x--`, `x++` and `x = a + b` (arbitrary_location_write_simple); the
+  scalar storage cache keeps its variable's type and leaves `++`/`--`/`delete` on storage.
+- *Oracle:* access control proposed for a delegatecall to a caller-chosen address and for
+  granting a role in an `address => address` map; the lock-out licence accepts a
+  delegatecall into the caller's address and a wrapped storage word; the access-control
+  actor shows a takeover by delegatecall (a marker in a slot no compiler allocates) and
+  the arithmetic actor an underflow by wrap. Proxy now verifies.
+- *Gas:* a rejected mixed round is followed by its gas rewrites alone (STRICT); a probe that
+  hits the block limit on one side is excluded as exhausted.
+- *Reporting:* the ablation report lives outside run_ablation.py's digest; three repeats of
+  the LLM arm on reentrancy measure its run-to-run variance.
+
+**Open.** Refutations rose 40 -> 75, mostly the oracle refusing rules that now apply more
+widely: an owner check introduced on a game's payout (`guess`, `play`, `payOut`) is a
+lock-out, because statically "pays the whole balance to the caller" cannot tell a winner
+from a drain. The lock-out probe refuses every one of them; the cost is rounds, not wrong
+results. Four classes still have no pattern at all -- denial of service, front-running, time
+manipulation, bad randomness -- which the plan schedules for the final evaluation.
