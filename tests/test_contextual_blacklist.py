@@ -434,7 +434,8 @@ def test_the_trial_admission_reaches_the_artefact():
         "optimise never reads RetrievalResult.admitted, so every trial admission is "
         "invisible and `blacklisted` alone cannot be interpreted")
 
-    for script in ("scripts/run_corpus.py", "scripts/run_ablation.py"):
+    # The ablation table is rendered in ablation_report.py, outside run_ablation's digest.
+    for script in ("scripts/run_corpus.py", "scripts/ablation_report.py"):
         text = pathlib.Path(script).read_text()
         assert "on_trial" in text, f"{script} does not carry the trial count"
 
@@ -523,4 +524,5 @@ def test_the_trial_kind_reaches_the_artefact():
     corpus = pathlib.Path("scripts/run_corpus.py").read_text()
     for field_name in ("on_trial_floor", "blacklisted_patterns", "on_trial_patterns"):
         assert field_name in corpus, f"run_corpus drops {field_name}"
-    assert "blacklisted_patterns" in pathlib.Path("scripts/run_ablation.py").read_text()
+    assert "blacklisted_patterns" in (pathlib.Path("scripts/run_ablation.py").read_text()
+              + pathlib.Path("scripts/ablation_report.py").read_text())
