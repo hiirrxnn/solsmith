@@ -167,5 +167,25 @@
     "tags": [
       "randomness"
     ]
+  },
+  {
+    "id": "vuln.pull_over_push",
+    "family": "VULN",
+    "name": "Pull payments instead of pushing them",
+    "description": "A payment whose failure reverts the function lets its payee block it: a bidder whose contract refuses the refund freezes the auction. Record what is owed and let the payee withdraw it.",
+    "equivalence_mode": "CONDITIONAL",
+    "severity": "MEDIUM",
+    "requires": [
+      "payment_can_block_progress"
+    ],
+    "establishes": [
+      "payments_pulled"
+    ],
+    "conflicts_with": [],
+    "rewrite_hint": "owed[previous] += amount;  // and: function withdrawOwed() { uint a = owed[msg.sender]; owed[msg.sender] = 0; msg.sender.transfer(a); }",
+    "tags": [
+      "denial-of-service",
+      "external-call"
+    ]
   }
 ]

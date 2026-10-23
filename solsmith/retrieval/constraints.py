@@ -44,6 +44,9 @@ class FunctionFacts:
     # `blockhash(n)` on an `n` that can be more than 256 blocks back (or the current block),
     # where the EVM returns zero rather than a hash.
     stale_blockhash: bool = False
+    # A payment to someone other than the caller whose failure reverts the function, to a
+    # payee an attacker can become: the holder the caller replaces, or one of a loop's.
+    blocking_payment: bool = False
     revert_string_count: int = 0
     unguarded_initializer: bool = False
     unprotected_mutation: bool = False
@@ -163,6 +166,11 @@ def _timestamp(f: FunctionFacts, p: dict) -> bool:
 @evaluator("stale_blockhash")
 def _stale_blockhash(f: FunctionFacts, p: dict) -> bool:
     return f.stale_blockhash
+
+
+@evaluator("blocking_payment")
+def _blocking_payment(f: FunctionFacts, p: dict) -> bool:
+    return f.blocking_payment
 
 
 @evaluator("revert_string_count")

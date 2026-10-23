@@ -370,11 +370,17 @@ def test_access_control_is_proposed_only_where_the_effect_is_privileged(tmp_path
         "    function grant(address a) public { isAdmin[a] = true; balances[a] = 0; }\n"
         "    function sweep(address payable to) public { balances[to] = 0;"
         " to.transfer(address(this).balance); }\n"
+        "    function close() public { require(msg.sender == owner); balances[owner] = 0; }\n"
+        "    address public frontrunner;\n"
+        "    function bid() public payable { frontrunner = msg.sender; }\n"
         "}\n")
     facts = extract_facts(str(src)).for_contract("Bank")
     flag = {k.split("(")[0].split(".")[-1]: v.unprotected_mutation for k, v in facts.items()}
     assert flag["deposit"] is False and flag["withdraw"] is False
     assert flag["setOwner"] is True and flag["grant"] is True and flag["sweep"] is True
+    # An address nothing authorises against is state, not a role: an owner check on an
+    # auction's `bid()` locked every bidder but the deployer out.
+    assert flag["bid"] is False
 
 
 _GRANTS = """pragma solidity ^0.4.24;
@@ -433,3 +439,20 @@ def test_a_blockhash_of_a_stored_block_is_a_stale_read_and_the_previous_block_is
     assert not stale(fn("bytes32 a = blockhash(block.number - 1);"))
     assert not stale(fn("bytes32 a = block.blockhash(block.number - 256);"))
     assert stale(fn("bytes32 a = blockhash(block.number - 300);"))
+
+
+def test_a_payment_blocks_progress_only_where_an_attacker_can_be_the_payee():
+    from types import SimpleNamespace
+
+    from solsmith.kg.facts import FactExtractor
+
+    def fn(src):
+        return SimpleNamespace(source_mapping=SimpleNamespace(content=src))
+
+    blocking = FactExtractor._blocking_payment
+    assert blocking(fn("require(currentFrontrunner.send(currentBid)); "
+                       "currentFrontrunner = msg.sender;"))                 # replaced holder
+    assert blocking(fn("for (uint x; x < a.length; x++) { require(a[x].send(r[a[x]])); }"))
+    assert not blocking(fn("msg.sender.transfer(amount);"))                 # the caller
+    assert not blocking(fn("owner.transfer(this.balance);"))                # no attacker seat
+    assert not blocking(fn("token.transfer(to, amount);"))                  # ERC-20, two args

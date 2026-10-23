@@ -327,3 +327,36 @@ def test_the_stale_blockhash_pattern_has_an_actor_that_locks_in_zero_and_waits()
     lock = hg.discover_lock([_ep("lockInGuess", [("bytes32", "hash")], payable=True),
                              _ep("settle")])
     assert lock is not None and lock.sig == "lockInGuess(bytes32)"
+
+
+def test_the_blocking_payee_actor_judges_by_contrast_and_outbids_honestly():
+    assert hg.ATTACKER_BY_PATTERN["vuln.pull_over_push"] == (hg.BLOCKING_PAYEE_ATTACKER,)
+    a = hg.BLOCKING_PAYEE_ATTACKER
+    assert "return joinedA && servedA && joinedR && !servedR;" in a
+    assert "stake * 2" in a and "25 ether" in a
+
+
+def test_differential_tests_cover_the_originals_entrypoints_not_the_patchs(tmp_path):
+    """A function a repair adds is out of scope; one it removes is still called."""
+    from slither import Slither
+
+    from solsmith.doctor import require_toolchain
+    from solsmith.kg.schema import EquivalenceMode
+
+    try:
+        require_toolchain()
+    except RuntimeError as exc:
+        pytest.skip(str(exc))
+    orig = ("// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\n"
+            "contract C { uint256 x; function set(uint256 v) public { x = v; }\n"
+            "  function gone() public { x = 0; } }\n")
+    patched = ("// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\n"
+               "contract C { uint256 x; function set(uint256 v) public { x = v; }\n"
+               "  function added() public { x = 1; } }\n")
+    p = tmp_path / "C.sol"
+    p.write_text(patched)
+    target = next(c for c in Slither(str(p)).contracts if c.name == "C")
+    harness = hg.synthesise(tmp_path / "h", "C", EquivalenceMode.STRICT, orig, patched, target)
+    text = harness.read_text()
+    assert "testDiff_set(" in text and "testDiff_gone(" in text
+    assert "testDiff_added(" not in text

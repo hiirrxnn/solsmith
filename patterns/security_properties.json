@@ -17,6 +17,9 @@
   {"id": "blockhash_fresh",   "name": "Blockhash read in window",
    "description": "Every blockhash read is of one of the 256 most recent blocks, where the EVM returns the hash rather than zero.",
    "witness_detectors": []},
+  {"id": "payments_pulled",   "name": "Payments pulled, not pushed",
+   "description": "No function's progress depends on a payment to a third party succeeding; what is owed is recorded and withdrawn by its owner.",
+   "witness_detectors": []},
   {"id": "no_weak_randomness","name": "No weak randomness",
    "description": "No control-flow decision depends on miner-influenced block properties.",
    "witness_detectors": ["weak-prng", "timestamp"]}

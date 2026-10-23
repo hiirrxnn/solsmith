@@ -469,6 +469,7 @@ class FactExtractor:
             unchecked_lowlevel=False,                 # set from the unchecked-* detectors
             timestamp_in_branch=False,                # set from timestamp / weak-prng
             stale_blockhash=self._stale_blockhash(fn),
+            blocking_payment=self._blocking_payment(fn),
             revert_string_count=revert_strings,
             unguarded_initializer=self._is_unguarded_initializer(fn, unprotected),
             unprotected_mutation=unprotected,
@@ -596,9 +597,24 @@ class FactExtractor:
         Detector-backed findings (arbitrary-send-eth, suicidal, unprotected-upgrade) set
         the flag independently of this, as before.
         """
+        # An address variable is a role only if something authorises against it:
+        # `require(msg.sender == owner)`, a modifier, `tx.origin == owner`. `owner` in
+        # `onlyOwner` is one; `currentFrontrunner` in an auction is never compared with a
+        # caller, and treating its write as taking a role put an owner check on `bid()`
+        # -- every bidder but the deployer locked out of a public auction.
+        contract_text = getattr(getattr(getattr(fn, "contract", None), "source_mapping",
+                                        None), "content", "") or ""
+
+        def authorises(name: str) -> bool:
+            n = re.escape(name)
+            return bool(re.search(
+                rf"(?:msg\.sender|tx\.origin)\s*[!=]=\s*{n}\b"
+                rf"|\b{n}\s*[!=]=\s*(?:msg\.sender|tx\.origin)", contract_text))
+
         for v in fn.state_variables_written:
             t = getattr(v, "type", None)
-            if isinstance(t, ElementaryType) and str(t).startswith("address"):
+            if (isinstance(t, ElementaryType) and str(t).startswith("address")
+                    and (authorises(v.name) or not contract_text)):
                 return True
             # A role registry: `mapping(address => bool) isMinter`. Granting an entry is
             # granting a role. A balance mapping (`address => uint`) is not one -- every
@@ -660,6 +676,38 @@ class FactExtractor:
             if k and 1 <= int(k.group(1)) <= 256:
                 continue
             return True
+        return False
+
+    # A payment whose failure reverts: `R.transfer(v)` (one argument -- an ERC-20
+    # `transfer(to, amount)` has two), `require(R.send(v))`, `if (!R.send(v)) throw`.
+    _BLOCKING = re.compile(
+        r"require\s*\(\s*(?P<a>[\w\.\[\]]+?)\.send\s*\([^,()]*\)\s*\)"
+        r"|(?P<b>[\w\.\[\]]+?)\.transfer\s*\([^,()]*\)"
+        r"|if\s*\(\s*!\s*(?P<c>[\w\.\[\]]+?)\.send\s*\([^,()]*\)\s*\)\s*throw")
+
+    @staticmethod
+    def _blocking_payment(fn) -> bool:
+        """A payment that can block the function, to a payee an attacker can become.
+
+        `require(currentFrontrunner.send(currentBid))`: a frontrunner whose contract refuses
+        the refund makes every later bid revert, and the auction is frozen with them on
+        top. Two payees qualify, because an attacker can occupy them: the holder the caller
+        replaces in the same function (`currentFrontrunner = msg.sender`), and an indexed
+        payee inside a loop (`refundAddresses[x]`), where one refusal stops everyone after
+        it. A payment to the caller itself only hurts the caller, and one to the owner has
+        no attacker in the payee's seat.
+        """
+        sm = getattr(fn, "source_mapping", None)
+        text = getattr(sm, "content", "") or ""
+        loops = [m.start() for m in re.finditer(r"\b(?:for|while)\s*\(", text)]
+        for m in FactExtractor._BLOCKING.finditer(text):
+            payee = (m.group("a") or m.group("b") or m.group("c")).strip()
+            if payee in ("msg.sender", "this", "tx.origin"):
+                continue
+            replaced = re.search(rf"\b{re.escape(payee)}\s*=\s*msg\.sender\b", text)
+            in_loop = "[" in payee and any(p < m.start() for p in loops)
+            if replaced or in_loop:
+                return True
         return False
 
     @staticmethod

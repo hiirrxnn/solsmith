@@ -628,6 +628,7 @@ class DeterministicPatcher:
             "gas.cached_array_length": self._cache_array_length,
             "gas.immutable_or_constant": self._make_constant,
             "vuln.blockhash_window": self._guard_blockhash_window,
+            "vuln.pull_over_push": self._pull_over_push,
         }
 
     # ---- rules ---------------------------------------------------------------------
@@ -863,6 +864,58 @@ class DeterministicPatcher:
         r"^(?P<indent>[ \t]*)(?P<type>uint\d*|int\d*|bool|address|bytes\d+)\s+"
         r"(?P<vis>(?:(?:public|internal|private)\s+)?)(?P<name>[A-Za-z_]\w*)\s*=\s*"
         r"(?P<init>[^;]+);", re.MULTILINE)
+
+    _OWED = "solsmithOwed"
+    _PUSH = re.compile(
+        r"require\s*\(\s*(?P<a>[\w\.\[\]]+?)\.send\s*\((?P<va>[^,()]*(?:\([^()]*\))?[^,()]*)\)\s*\)\s*;"
+        r"|(?P<b>[\w\.\[\]]+?)\.transfer\s*\((?P<vb>[^,()]*(?:\([^()]*\))?[^,()]*)\)\s*;"
+        r"|if\s*\(\s*!\s*(?P<c>[\w\.\[\]]+?)\.send\s*\((?P<vc>[^,()]*(?:\([^()]*\))?[^,()]*)\)\s*\)\s*throw\s*;")
+
+    @staticmethod
+    def _pull_over_push(source: str, fn_name: str, contract: str | None = None) -> str:
+        """Record what a blocking payment owes instead of sending it; let the payee withdraw.
+
+        `require(currentFrontrunner.send(currentBid));` becomes
+        `solsmithOwed[currentFrontrunner] += currentBid;`, and the declaring contract gains
+        the ledger and a `solsmithWithdrawOwed()` that pays the caller what it is owed --
+        checks-effects-interactions inside, so the withdrawal cannot be re-entered for
+        more. A refusing payee then blocks only its own withdrawal. Payments to the caller
+        are left alone: they block nobody else.
+        """
+        D = DeterministicPatcher
+        body = D._body(source, fn_name, contract)
+        if not body:
+            return source
+        inner = body.inner
+        for m in D._PUSH.finditer(inner):
+            payee = (m.group("a") or m.group("b") or m.group("c")).strip()
+            value = (m.group("va") or m.group("vb") or m.group("vc") or "").strip()
+            if payee in ("msg.sender", "this", "tx.origin") or not value:
+                continue
+            credit = f"{D._OWED}[{payee}] += {value};"
+            new_inner = inner[:m.start()] + credit + inner[m.end():]
+            out = body.splice(source, new_inner)
+            decl = None
+            for c in re.finditer(r"\b(contract)\s+[A-Za-z_]\w*\b[^{;]*{", out):
+                end = D._span(out, c.end())
+                if end is not None and c.end() <= body.start < end:
+                    decl = (c, end)
+            if decl is None:
+                return source
+            if f"mapping(address => uint256) public {D._OWED}" in out:
+                return out
+            modern = re.search(r"pragma\s+solidity\s*[\^>=~]*\s*0\.(\d+)", out)
+            sender = ("payable(msg.sender)" if modern and int(modern.group(1)) >= 8
+                      else "msg.sender")
+            close = decl[1] - 1
+            ledger = (f"\n    mapping(address => uint256) public {D._OWED};\n\n"
+                      f"    function solsmithWithdrawOwed() public {{\n"
+                      f"        uint256 amount = {D._OWED}[msg.sender];\n"
+                      f"        {D._OWED}[msg.sender] = 0;\n"
+                      f"        {sender}.transfer(amount);\n"
+                      f"    }}\n")
+            return out[:close].rstrip() + "\n" + ledger + out[close:]
+        return source
 
     @staticmethod
     def _guard_blockhash_window(source: str, fn_name: str,

@@ -501,3 +501,41 @@ def test_the_previous_block_is_always_in_window_and_left_alone():
     from solsmith.agents.patcher import DeterministicPatcher as D
 
     assert D._guard_blockhash_window(_STALE, "recent", "Predict") == _STALE
+
+
+# ------------------------------------------------------------------ pull over push
+
+_AUCTION = '''pragma solidity ^0.4.24;
+contract DosAuction {
+  address currentFrontrunner;
+  uint currentBid;
+  function bid() payable {
+    require(msg.value > currentBid);
+    if (currentFrontrunner != 0) {
+      require(currentFrontrunner.send(currentBid));
+    }
+    currentFrontrunner = msg.sender;
+    currentBid = msg.value;
+  }
+  function refundMe(uint a) public { msg.sender.transfer(a); }
+}
+'''
+
+
+def test_a_blocking_refund_becomes_a_credit_the_payee_withdraws():
+    """A frontrunner whose contract refuses the refund froze the auction for everyone."""
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    out = D._pull_over_push(_AUCTION, "bid", "DosAuction")
+    assert "solsmithOwed[currentFrontrunner] += currentBid;" in out
+    assert "currentFrontrunner.send(" not in out
+    assert out.count("mapping(address => uint256) public solsmithOwed;") == 1
+    w = out[out.find("function solsmithWithdrawOwed"):]
+    # checks-effects-interactions inside the withdrawal: zeroed before it pays
+    assert w.index("solsmithOwed[msg.sender] = 0;") < w.index("msg.sender.transfer(amount);")
+
+
+def test_a_payment_to_the_caller_blocks_nobody_else_and_is_left_alone():
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    assert D._pull_over_push(_AUCTION, "refundMe", "DosAuction") == _AUCTION
