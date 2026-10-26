@@ -688,6 +688,14 @@ and an address variable is a role only if something authorises against it (an au
 - *Weak randomness proper* (`roulette`, `guess_the_random_number`): needs entropy the
   attacker does not control -- a VRF or an oracle -- which no local rewrite provides.
 
-**Pending before merge:** a class-level regression run of the role refinement (the
-access-control class) once the running campaign frees the CPU, and a reload of the Neo4j
-pattern layer (`scripts/build_kg.py`, no flags).
+**Validated before merge** on the full corpus (rule library, `workdir/dev/rq1-det-patterns.json`
+in the worktree, against the Evaluation 3 snapshot): repairs 77 -> **81**, none lost --
+`old_blockhash`, `auction` (`DosAuction`) and `etheraffle` through the new patterns, and
+`0x52d2e0f9`, which the snapshot lost to the per-contract limit and which finished on a
+quiet machine. Compile failures 5 -> 0 (the `++` misparse, the cross-contract declaration
+and the stack-room guard). The access-control class is unchanged at 11, so the role
+refinement cost nothing there. Refutations 74 -> 78, each the oracle refusing rather than
+anything lost: three vacuous `blockhash_window` rounds on `smart_billions`, the
+`getHashOfBlock` lock-out described above, and a lock-out on `0x52d2e0f9` now that it runs
+to the end. The per-contract limit is raised to 2700 s for the next campaign
+(`reproduce.LIMIT`), so that last contract stops depending on machine load.
