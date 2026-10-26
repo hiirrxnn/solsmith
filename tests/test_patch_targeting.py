@@ -539,3 +539,38 @@ def test_a_payment_to_the_caller_blocks_nobody_else_and_is_left_alone():
     from solsmith.agents.patcher import DeterministicPatcher as D
 
     assert D._pull_over_push(_AUCTION, "refundMe", "DosAuction") == _AUCTION
+
+
+def test_a_post_increment_is_not_read_as_an_addition():
+    """`ret = x.length++;` emitted `require(x.length + + >= x.length);`, which does not parse."""
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    src = ("pragma solidity ^0.4.24;\ncontract P {\n    uint[] xs;\n"
+           "    function grow() public returns (uint ret) {\n"
+           "        ret = xs.length++;\n    }\n}\n")
+    out = D._guard_overflow(src, "grow", "P")
+    assert "+ +" not in out
+
+
+def test_a_cached_read_is_a_state_variable_of_this_contract_not_a_later_local():
+    """PandaCore hoisted `address _owner = owner;` where `owner` is a local declared later
+    -- the `address public owner` it matched belonged to another contract in the file."""
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    src = ("pragma solidity ^0.4.24;\ncontract Other { address public owner; }\n"
+           "contract Core {\n    mapping(uint => address) idToOwner;\n"
+           "    function f(uint id) public view returns (bool) {\n"
+           "        address owner = idToOwner[id];\n"
+           "        return owner != address(0) && owner != msg.sender;\n    }\n}\n")
+    assert D._cache_repeated_reads(src, "f", "Core") == src
+
+
+def test_no_local_is_added_to_a_function_already_near_the_stack_limit():
+    """One more local in a large function is `Stack too deep` (spank_chain_payment)."""
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    params = ", ".join(f"uint p{i}" for i in range(9))
+    src = ("pragma solidity ^0.4.24;\ncontract Big {\n    uint public total;\n"
+           f"    function f({params}) public {{\n"
+           "        if (total > 0) { p0 = total + total; }\n    }\n}\n")
+    assert D._cache_repeated_reads(src, "f", "Big") == src

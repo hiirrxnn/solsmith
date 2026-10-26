@@ -632,6 +632,39 @@ class DeterministicPatcher:
         }
 
     # ---- rules ---------------------------------------------------------------------
+    # A rule that adds a local declines past this many parameters and locals: the EVM
+    # reaches only 16 stack slots, and one more local in an already-large function is
+    # "Stack too deep" (spank_chain_payment's channel functions).
+    _LOCAL_ROOM = 9
+    _LOCAL_DECL = re.compile(
+        r"\b(?:u?int\d*|address(?:\s+payable)?|bool|bytes\d*|string|var|[A-Z]\w*)"
+        r"(?:\s+(?:memory|storage|calldata))?\s+([A-Za-z_]\w*)\s*[=;]")
+
+    @staticmethod
+    def _names_in_scope(body) -> set[str]:
+        """The parameters and locals of a function: names a hoisted read must not mean."""
+        params = set(re.findall(r"\b([A-Za-z_]\w*)\s*(?:,|\))",
+                                body.head[body.head.find("("):]))
+        return params | set(DeterministicPatcher._LOCAL_DECL.findall(body.inner))
+
+    @staticmethod
+    def _declared_in(source: str, contract: str | None, pattern: str):
+        """A state-variable declaration matching `pattern` in `contract` or its bases.
+
+        Searched file-wide, a declaration in *another* contract of the same file was taken
+        for this one's -- PandaCore hoisted `address _owner = owner;` where `owner` is a
+        local declared further down, and the contract did not compile.
+        """
+        D = DeterministicPatcher
+        spans = ([sp for sp in (D._find_contract_span(source, n)
+                                for n in D._search_order(source, contract)) if sp]
+                 if contract else [(0, len(source))]) or [(0, len(source))]
+        for lo, hi in spans:
+            m = re.search(pattern, source[lo:hi], re.MULTILINE)
+            if m:
+                return m
+        return None
+
     @staticmethod
     def _cache_repeated_reads(source: str, fn_name: str, contract: str | None = None) -> str:
         """Hoist a state variable read more than once in a function into a local."""
@@ -639,12 +672,17 @@ class DeterministicPatcher:
         if not body:
             return source
         inner = body.inner
+        in_scope = DeterministicPatcher._names_in_scope(body)
+        if len(in_scope) >= DeterministicPatcher._LOCAL_ROOM:
+            return source
         counts = Counter(re.findall(r"\b([a-z_][A-Za-z0-9_]*)\b", inner))
         for var, n in counts.most_common():
             if n < 2 or var in ("uint256", "return", "if"):
                 continue
-            decl_m = re.search(rf"^\s*(uint256|uint|address|bool)\s+public\s+{var}\b",
-                               source, re.MULTILINE)
+            if var in in_scope or f"_{var}" in in_scope:
+                continue
+            decl_m = DeterministicPatcher._declared_in(
+                source, contract, rf"^\s*(uint256|uint|address|bool)\s+public\s+{var}\b")
             if not decl_m:
                 continue
             # Hoist *reads* only; assignments keep targeting storage. This deliberately
@@ -666,14 +704,14 @@ class DeterministicPatcher:
                 continue
             decl = f"\n        {decl_m.group(1)} {local} = {var};"
             return body.splice(source, decl + cached)
-        return DeterministicPatcher._cache_mapping_reads(source, body)
+        return DeterministicPatcher._cache_mapping_reads(source, body, contract)
 
     # A read to hoist: not the target of `=`, a compound assignment, `++`/`--`, or
     # `delete` -- each of those must keep reaching storage.
     _NOT_A_WRITE = r"(?!\s*(?:=(?!=)|[-+*/]=|\+\+|--))"
 
     @staticmethod
-    def _cache_mapping_reads(source: str, body) -> str:
+    def _cache_mapping_reads(source: str, body, contract: str | None = None) -> str:
         """The same hoist for `m[k]`, where the corpus keeps its balances.
 
         The scalar case above matches `uint256 public x` -- the case studies' shape --
@@ -692,9 +730,16 @@ class DeterministicPatcher:
         inner = body.inner
         params = set(re.findall(r"\b([A-Za-z_]\w*)\s*(?:,|\))",
                                 body.head[body.head.find("("):]))
+        if len(DeterministicPatcher._names_in_scope(body)) >= DeterministicPatcher._LOCAL_ROOM:
+            return source
+        D = DeterministicPatcher
+        scope = "".join(source[lo:hi] for lo, hi in
+                        ([sp for sp in (D._find_contract_span(source, n)
+                                        for n in D._search_order(source, contract)) if sp]
+                         if contract else [(0, len(source))]) or [(0, len(source))])
         decls = re.findall(
             r"mapping\s*\(\s*\w+\s*=>\s*(uint256|uint|int256|int)\s*\)\s*"
-            r"(?:public\s+|internal\s+|private\s+)?([A-Za-z_]\w*)\s*;", source)
+            r"(?:public\s+|internal\s+|private\s+)?([A-Za-z_]\w*)\s*;", scope)
         for vtype, var in decls:
             keys = Counter(k.strip() for k in
                            re.findall(rf"\b{var}\s*\[\s*([A-Za-z_][\w\.]*)\s*\]", inner))
@@ -751,9 +796,14 @@ class DeterministicPatcher:
             found.append((m.start(), m.group(1),
                           f"require({lhs} + 1 > {lhs});" if m.group(3) == "++"
                           else f"require({lhs} > 0);"))
-        for m in re.finditer(rf"^(\s*)({ident})\s*=\s*({ident})\s*\+\s*([^;]+);", inner,
-                             re.MULTILINE):
+        # `+` not followed by `+`, and a right operand that is an operand: `ret = x.length++;`
+        # read as `x.length + +` and emitted a guard that does not parse -- which, in one
+        # contract, turns every other change in the arm into "does not compile".
+        for m in re.finditer(rf"^(\s*)({ident})\s*=\s*({ident})\s*\+(?!\+)\s*([^;+][^;]*);",
+                             inner, re.MULTILINE):
             a, rest = m.group(3), m.group(4).strip()
+            if not re.match(r"[\w(]", rest):
+                continue
             found.append((m.start(), m.group(1), f"require({a} + {rest} >= {a});"))
         if not found:
             return source
@@ -1005,6 +1055,8 @@ class DeterministicPatcher:
         body = D._body(source, fn_name, contract)
         if not body:
             return source
+        if len(D._names_in_scope(body)) >= D._LOCAL_ROOM:
+            return source
         inner = body.inner
         for m in re.finditer(r"for\s*\(([^;()]*);([^;]*?)\b([A-Za-z_][\w.]*)\.length\b"
                              r"([^;]*);", inner):
@@ -1065,6 +1117,10 @@ class DeterministicPatcher:
             return source
         head = body.head
         if D._LOCK in head or re.search(r"\b(?:nonReentrant|noReentrancy|mutex)\b", head):
+            return source
+        # The modifier's two locals share the function's stack: on spank_chain_payment's
+        # channel functions they were "Stack too deep".
+        if len(D._names_in_scope(body)) + 2 >= D._LOCAL_ROOM:
             return source
         decl = None
         for m in re.finditer(r"\b(contract|library|interface)\s+[A-Za-z_]\w*\b[^{;]*{",
