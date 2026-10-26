@@ -16,9 +16,9 @@
     "security_win_share": 0.4838709677419355,
     "joint_share": 0.06451612903225806,
     "total_runtime_saved": 333234,
-    "exploits_closed": 24,
-    "unsound_accepted": 1,
-    "unchecked_accepted": 34,
+    "exploits_closed": 25,
+    "unsound_accepted": 2,
+    "unchecked_accepted": 35,
     "conflicts_ignored": 0,
     "spliced": 0,
     "blacklisted": 0,
@@ -26,18 +26,18 @@
     "on_trial_floor": 0,
     "blacklisted_patterns": {},
     "on_trial_patterns": {},
-    "findings_resolved": 24,
+    "findings_resolved": 25,
     "tiers": {
-      "T2_FUZZ": 65
+      "T2_FUZZ": 68
     },
     "rejections": {
-      "patcher no-op": 44,
+      "patcher no-op": 41,
       "compile": 3
     },
     "errors": {
       "slither could not parse this contract (SlitherUnavailable)": 2
     },
-    "wall_clock_s": 2414.881611877987,
+    "wall_clock_s": 1783.7201225008466,
     "notes": [],
     "prompt_tokens": 0,
     "completion_tokens": 0,
@@ -47,11 +47,11 @@
   },
   "rows": [
     {
-      "path": "corpus/smartbugs/reentrancy/0x01f8c4e3fa3edeb29e514cba738d87ce8c091d3f.sol",
+      "path": "corpus/smartbugs/reentrancy/0x4320e6f8c05b27ab4707cd1f6d5ce6f3e4b3a5a1.sol",
       "label": "reentrancy",
       "stage": "verified",
       "error": "",
-      "contract": "PERSONAL_BANK",
+      "contract": "ACCURAL_DEPOSIT",
       "rounds": 5,
       "accepted": 2,
       "runtime_delta": 22580,
@@ -64,8 +64,8 @@
         "T2_FUZZ"
       ],
       "accepted_patterns": [
-        "PERSONAL_BANK.Deposit(): vuln.nonreentrant_guard, vuln.explicit_overflow_check",
-        "PERSONAL_BANK.Collect(uint256): vuln.cei_reorder, vuln.explicit_overflow_check"
+        "ACCURAL_DEPOSIT.Deposit(): vuln.nonreentrant_guard, vuln.explicit_overflow_check",
+        "ACCURAL_DEPOSIT.Collect(uint256): vuln.cei_reorder, vuln.explicit_overflow_check"
       ],
       "exploits_closed": 1,
       "reject_reasons": [
@@ -74,11 +74,11 @@
         "patcher no-op"
       ],
       "reject_details": [
-        "PERSONAL_BANK.SetMinSum(uint256): patcher returned the source unchanged",
-        "PERSONAL_BANK.SetLogFile(address): patcher returned the source unchanged",
-        "PERSONAL_BANK.Initialized(): patcher returned the source unchanged"
+        "ACCURAL_DEPOSIT.SetMinSum(uint256): patcher returned the source unchanged",
+        "ACCURAL_DEPOSIT.SetLogFile(address): patcher returned the source unchanged",
+        "ACCURAL_DEPOSIT.Initialized(): patcher returned the source unchanged"
       ],
-      "seconds": 72.7289491670017,
+      "seconds": 55.49646987498272,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -126,7 +126,7 @@
         "PRIVATE_ETH_CELL.SetLogFile(address): patcher returned the source unchanged",
         "PRIVATE_ETH_CELL.Initialized(): patcher returned the source unchanged"
       ],
-      "seconds": 73.87468099999387,
+      "seconds": 56.266991375014186,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -143,11 +143,11 @@
       "on_trial_patterns": {}
     },
     {
-      "path": "corpus/smartbugs/reentrancy/0x4320e6f8c05b27ab4707cd1f6d5ce6f3e4b3a5a1.sol",
+      "path": "corpus/smartbugs/reentrancy/0x01f8c4e3fa3edeb29e514cba738d87ce8c091d3f.sol",
       "label": "reentrancy",
       "stage": "verified",
       "error": "",
-      "contract": "ACCURAL_DEPOSIT",
+      "contract": "PERSONAL_BANK",
       "rounds": 5,
       "accepted": 2,
       "runtime_delta": 22580,
@@ -160,8 +160,8 @@
         "T2_FUZZ"
       ],
       "accepted_patterns": [
-        "ACCURAL_DEPOSIT.Deposit(): vuln.nonreentrant_guard, vuln.explicit_overflow_check",
-        "ACCURAL_DEPOSIT.Collect(uint256): vuln.cei_reorder, vuln.explicit_overflow_check"
+        "PERSONAL_BANK.Deposit(): vuln.nonreentrant_guard, vuln.explicit_overflow_check",
+        "PERSONAL_BANK.Collect(uint256): vuln.cei_reorder, vuln.explicit_overflow_check"
       ],
       "exploits_closed": 1,
       "reject_reasons": [
@@ -170,11 +170,11 @@
         "patcher no-op"
       ],
       "reject_details": [
-        "ACCURAL_DEPOSIT.SetMinSum(uint256): patcher returned the source unchanged",
-        "ACCURAL_DEPOSIT.SetLogFile(address): patcher returned the source unchanged",
-        "ACCURAL_DEPOSIT.Initialized(): patcher returned the source unchanged"
+        "PERSONAL_BANK.SetMinSum(uint256): patcher returned the source unchanged",
+        "PERSONAL_BANK.SetLogFile(address): patcher returned the source unchanged",
+        "PERSONAL_BANK.Initialized(): patcher returned the source unchanged"
       ],
-      "seconds": 74.15085679200274,
+      "seconds": 56.44810575002339,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -203,8 +203,8 @@
       "findings_before": 18,
       "findings_after": 16,
       "resolved": [
-        "naming-convention",
-        "constable-states"
+        "constable-states",
+        "naming-convention"
       ],
       "tiers": [
         "T2_FUZZ",
@@ -219,7 +219,7 @@
       "exploits_closed": 1,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 85.36119716699613,
+      "seconds": 65.15188433299772,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -263,7 +263,7 @@
       "reject_details": [
         "U_BANK <contract scope>: patcher returned the source unchanged"
       ],
-      "seconds": 72.57499170800293,
+      "seconds": 55.40521912503755,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 1,
@@ -311,7 +311,7 @@
         "BANK_SAFE.SetLogFile(address): patcher returned the source unchanged",
         "BANK_SAFE.Initialized(): patcher returned the source unchanged"
       ],
-      "seconds": 76.46254654200311,
+      "seconds": 58.03551362501457,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -357,67 +357,10 @@
         "PrivateDeposit.setLog(address): patcher returned the source unchanged",
         "PrivateDeposit <contract scope>: patcher returned the source unchanged"
       ],
-      "seconds": 70.68835695800226,
+      "seconds": 53.378389750025235,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/reentrancy/0x627fa62ccbb1c1b04ffaecd72a53e37fc0e17839.sol",
-      "label": "reentrancy",
-      "stage": "verified",
-      "error": "",
-      "contract": "TokenBank",
-      "rounds": 7,
-      "accepted": 3,
-      "runtime_delta": 415,
-      "deploy_delta": 60256,
-      "findings_before": 23,
-      "findings_after": 20,
-      "resolved": [
-        "unchecked-lowlevel",
-        "missing-zero-check",
-        "missing-zero-check",
-        "deprecated-standards"
-      ],
-      "tiers": [
-        "T2_FUZZ",
-        "T2_FUZZ",
-        "T2_FUZZ"
-      ],
-      "accepted_patterns": [
-        "TokenBank.Deposit(): vuln.explicit_overflow_check",
-        "TokenBank.WithdrawToHolder(address,uint256): vuln.cei_reorder, vuln.explicit_overflow_check",
-        "Token.WithdrawToken(address,uint256,address): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.check_return_value"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "reject_details": [
-        "TokenBank.initTokenBank(): patcher returned the source unchanged",
-        "TokenBank.WitdrawTokenToHolder(address,address,uint256): patcher returned the source unchanged",
-        "Ownable.changeOwner(address): patcher returned the source unchanged",
-        "Ownable.confirmOwner(): patcher returned the source unchanged"
-      ],
-      "seconds": 131.62084000000323,
-      "ablation": "no_outer_loop",
-      "unsound": 0,
-      "unchecked": 2,
       "notes": [],
       "prompt_tokens": 0,
       "completion_tokens": 0,
@@ -458,7 +401,7 @@
       "reject_details": [
         "W_WALLET <contract scope>: patcher returned the source unchanged"
       ],
-      "seconds": 77.50077004199557,
+      "seconds": 54.826658624981064,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -502,7 +445,7 @@
       "reject_details": [
         "X_WALLET <contract scope>: patcher returned the source unchanged"
       ],
-      "seconds": 77.22939670900087,
+      "seconds": 54.94154020800488,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -547,7 +490,7 @@
       "exploits_closed": 1,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 95.64333900000202,
+      "seconds": 66.86204412498046,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -564,38 +507,50 @@
       "on_trial_patterns": {}
     },
     {
-      "path": "corpus/smartbugs/reentrancy/0x941d225236464a25eb18076df7da6a91d0f95e9e.sol",
+      "path": "corpus/smartbugs/reentrancy/0x627fa62ccbb1c1b04ffaecd72a53e37fc0e17839.sol",
       "label": "reentrancy",
       "stage": "verified",
       "error": "",
-      "contract": "ETH_FUND",
-      "rounds": 3,
-      "accepted": 3,
-      "runtime_delta": -2100,
-      "deploy_delta": 26037,
-      "findings_before": 20,
-      "findings_after": 18,
+      "contract": "TokenBank",
+      "rounds": 7,
+      "accepted": 4,
+      "runtime_delta": 415,
+      "deploy_delta": 78675,
+      "findings_before": 23,
+      "findings_after": 20,
       "resolved": [
-        "naming-convention",
-        "constable-states"
+        "missing-zero-check",
+        "deprecated-standards",
+        "unchecked-lowlevel",
+        "missing-zero-check"
       ],
       "tiers": [
+        "T2_FUZZ",
         "T2_FUZZ",
         "T2_FUZZ",
         "T2_FUZZ"
       ],
       "accepted_patterns": [
-        "ETH_FUND.Deposit(): vuln.cei_reorder, vuln.explicit_overflow_check",
-        "ETH_FUND.CashOut(uint256): vuln.cei_reorder, vuln.explicit_overflow_check",
-        "ETH_FUND <contract scope>: gas.immutable_or_constant"
+        "TokenBank.initTokenBank(): vuln.explicit_overflow_check, vuln.access_control_modifier, vuln.unguarded_initializer",
+        "TokenBank.Deposit(): vuln.explicit_overflow_check",
+        "TokenBank.WithdrawToHolder(address,uint256): vuln.cei_reorder, vuln.explicit_overflow_check",
+        "Token.WithdrawToken(address,uint256,address): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.check_return_value"
       ],
-      "exploits_closed": 1,
-      "reject_reasons": [],
-      "reject_details": [],
-      "seconds": 96.34271291700134,
+      "exploits_closed": 2,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "TokenBank.WitdrawTokenToHolder(address,address,uint256): patcher returned the source unchanged",
+        "Ownable.changeOwner(address): patcher returned the source unchanged",
+        "Ownable.confirmOwner(): patcher returned the source unchanged"
+      ],
+      "seconds": 132.41908341599628,
       "ablation": "no_outer_loop",
       "unsound": 0,
-      "unchecked": 1,
+      "unchecked": 2,
       "notes": [],
       "prompt_tokens": 0,
       "completion_tokens": 0,
@@ -640,7 +595,52 @@
         "PENNY_BY_PENNY.SetLogFile(address): patcher returned the source unchanged",
         "PENNY_BY_PENNY.Initialized(): patcher returned the source unchanged"
       ],
-      "seconds": 85.92434250000224,
+      "seconds": 58.45347612502519,
+      "ablation": "no_outer_loop",
+      "unsound": 0,
+      "unchecked": 1,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x941d225236464a25eb18076df7da6a91d0f95e9e.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "ETH_FUND",
+      "rounds": 3,
+      "accepted": 3,
+      "runtime_delta": -2100,
+      "deploy_delta": 26037,
+      "findings_before": 20,
+      "findings_after": 18,
+      "resolved": [
+        "naming-convention",
+        "constable-states"
+      ],
+      "tiers": [
+        "T2_FUZZ",
+        "T2_FUZZ",
+        "T2_FUZZ"
+      ],
+      "accepted_patterns": [
+        "ETH_FUND.Deposit(): vuln.cei_reorder, vuln.explicit_overflow_check",
+        "ETH_FUND.CashOut(uint256): vuln.cei_reorder, vuln.explicit_overflow_check",
+        "ETH_FUND <contract scope>: gas.immutable_or_constant"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [],
+      "reject_details": [],
+      "seconds": 65.82155608397443,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -688,7 +688,7 @@
         "DEP_BANK.SetLogFile(address): patcher returned the source unchanged",
         "DEP_BANK.Initialized(): patcher returned the source unchanged"
       ],
-      "seconds": 81.68821783400199,
+      "seconds": 55.75992858299287,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -717,8 +717,8 @@
       "findings_before": 19,
       "findings_after": 17,
       "resolved": [
-        "naming-convention",
-        "constable-states"
+        "constable-states",
+        "naming-convention"
       ],
       "tiers": [
         "T2_FUZZ",
@@ -733,52 +733,7 @@
       "exploits_closed": 1,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 95.20698395799991,
-      "ablation": "no_outer_loop",
-      "unsound": 0,
-      "unchecked": 1,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/reentrancy/0xb93430ce38ac4a6bb47fb1fc085ea669353fd89e.sol",
-      "label": "reentrancy",
-      "stage": "verified",
-      "error": "",
-      "contract": "PrivateBank",
-      "rounds": 3,
-      "accepted": 3,
-      "runtime_delta": 20480,
-      "deploy_delta": 40049,
-      "findings_before": 18,
-      "findings_after": 16,
-      "resolved": [
-        "naming-convention",
-        "constable-states"
-      ],
-      "tiers": [
-        "T2_FUZZ",
-        "T2_FUZZ",
-        "T2_FUZZ"
-      ],
-      "accepted_patterns": [
-        "PrivateBank.Deposit(): vuln.nonreentrant_guard, vuln.explicit_overflow_check",
-        "PrivateBank.CashOut(uint256): vuln.cei_reorder, vuln.explicit_overflow_check",
-        "PrivateBank <contract scope>: gas.immutable_or_constant"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [],
-      "reject_details": [],
-      "seconds": 94.21843795899622,
+      "seconds": 64.01565774995834,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -826,7 +781,52 @@
         "MONEY_BOX.SetLogFile(address): patcher returned the source unchanged",
         "MONEY_BOX.Initialized(): patcher returned the source unchanged"
       ],
-      "seconds": 84.1438454589952,
+      "seconds": 58.00615041697165,
+      "ablation": "no_outer_loop",
+      "unsound": 0,
+      "unchecked": 1,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0xb93430ce38ac4a6bb47fb1fc085ea669353fd89e.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "PrivateBank",
+      "rounds": 3,
+      "accepted": 3,
+      "runtime_delta": 20480,
+      "deploy_delta": 40049,
+      "findings_before": 18,
+      "findings_after": 16,
+      "resolved": [
+        "constable-states",
+        "naming-convention"
+      ],
+      "tiers": [
+        "T2_FUZZ",
+        "T2_FUZZ",
+        "T2_FUZZ"
+      ],
+      "accepted_patterns": [
+        "PrivateBank.Deposit(): vuln.nonreentrant_guard, vuln.explicit_overflow_check",
+        "PrivateBank.CashOut(uint256): vuln.cei_reorder, vuln.explicit_overflow_check",
+        "PrivateBank <contract scope>: gas.immutable_or_constant"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [],
+      "reject_details": [],
+      "seconds": 65.62022012501257,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -855,8 +855,8 @@
       "findings_before": 19,
       "findings_after": 17,
       "resolved": [
-        "constable-states",
-        "naming-convention"
+        "naming-convention",
+        "constable-states"
       ],
       "tiers": [
         "T2_FUZZ",
@@ -871,7 +871,7 @@
       "exploits_closed": 1,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 93.84219429200311,
+      "seconds": 65.28991441696417,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -915,7 +915,7 @@
       "reject_details": [
         "WALLET <contract scope>: patcher returned the source unchanged"
       ],
-      "seconds": 76.46631104099652,
+      "seconds": 52.94947708398104,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -953,7 +953,7 @@
       "exploits_closed": 0,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 44.02298383399466,
+      "seconds": 30.10695470799692,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -997,7 +997,7 @@
       "reject_details": [
         "MY_BANK <contract scope>: patcher returned the source unchanged"
       ],
-      "seconds": 77.0756122909952,
+      "seconds": 53.29214004200185,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -1031,7 +1031,7 @@
       "exploits_closed": 0,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 7.5001459999984945,
+      "seconds": 5.2105521250050515,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -1065,7 +1065,7 @@
       "exploits_closed": 0,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 7.410257999996247,
+      "seconds": 5.057109792018309,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -1111,10 +1111,10 @@
       "reject_details": [
         "EtherBank.getBalance(address): patcher returned the source unchanged"
       ],
-      "seconds": 91.97742320800171,
+      "seconds": 61.585711083956994,
       "ablation": "no_outer_loop",
-      "unsound": 0,
-      "unchecked": 2,
+      "unsound": 1,
+      "unchecked": 1,
       "notes": [],
       "prompt_tokens": 0,
       "completion_tokens": 0,
@@ -1157,7 +1157,7 @@
       "reject_details": [
         "EtherStore <contract scope>: patcher returned the source unchanged"
       ],
-      "seconds": 90.62799929200264,
+      "seconds": 62.02566054201452,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -1197,7 +1197,7 @@
       "exploits_closed": 0,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 44.00342583299789,
+      "seconds": 29.662453958007973,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -1243,7 +1243,7 @@
       "reject_details": [
         "Reentrance.balanceOf(address): patcher returned the source unchanged"
       ],
-      "seconds": 98.9544335419996,
+      "seconds": 67.20931649999693,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -1285,7 +1285,7 @@
       "exploits_closed": 1,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 79.29182337500242,
+      "seconds": 54.51104354194831,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -1331,7 +1331,7 @@
       "reject_details": [
         "Reentrance.getBalance(address): patcher returned the source unchanged"
       ],
-      "seconds": 84.74119124999561,
+      "seconds": 59.48318458296126,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -1377,7 +1377,7 @@
       "reject_details": [
         "SimpleDAO.queryCredit(address): patcher returned the source unchanged"
       ],
-      "seconds": 69.50253387499833,
+      "seconds": 51.15148558298824,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -1400,30 +1400,33 @@
       "error": "",
       "contract": "LedgerChannel",
       "rounds": 14,
-      "accepted": 4,
+      "accepted": 6,
       "runtime_delta": 0,
-      "deploy_delta": 91944,
+      "deploy_delta": 115810,
       "findings_before": 126,
-      "findings_after": 125,
+      "findings_after": 124,
       "resolved": [
-        "reentrancy-eth"
+        "reentrancy-eth",
+        "arbitrary-send-eth"
       ],
       "tiers": [
+        "T2_FUZZ",
+        "T2_FUZZ",
         "T2_FUZZ",
         "T2_FUZZ",
         "T2_FUZZ",
         "T2_FUZZ"
       ],
       "accepted_patterns": [
+        "LedgerChannel.createChannel(bytes32,address,uint256,address,uint256[2]): vuln.cei_reorder, vuln.explicit_overflow_check, vuln.replace_weak_randomness",
         "LedgerChannel.joinChannel(bytes32,uint256[2]): vuln.cei_reorder, vuln.explicit_overflow_check, vuln.replace_weak_randomness",
         "LedgerChannel.deposit(bytes32,address,uint256,bool): vuln.cei_reorder, vuln.explicit_overflow_check, vuln.replace_weak_randomness",
+        "LedgerChannel.consensusCloseChannel(bytes32,uint256,uint256[4],string,string): vuln.cei_reorder, vuln.explicit_overflow_check, vuln.access_control_modifier, vuln.replace_weak_randomness",
         "LedgerChannel.closeVirtualChannel(bytes32,bytes32): vuln.explicit_overflow_check, vuln.replace_weak_randomness, gas.storage_to_memory_cache",
         "LedgerChannel.byzantineCloseChannel(bytes32): vuln.cei_reorder, vuln.explicit_overflow_check, vuln.replace_weak_randomness"
       ],
       "exploits_closed": 0,
       "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op",
         "patcher no-op",
         "compile",
         "compile",
@@ -1434,21 +1437,19 @@
         "patcher no-op"
       ],
       "reject_details": [
-        "LedgerChannel.createChannel(bytes32,address,uint256,address,uint256[2]): patcher returned the source unchanged",
         "LedgerChannel.LCOpenTimeout(bytes32): patcher returned the source unchanged",
-        "LedgerChannel.consensusCloseChannel(bytes32,uint256,uint256[4],string,string): patcher returned the source unchanged",
-        "LedgerChannel.updateLCstate(bytes32,uint256[6],bytes32,string,string): patched contract does not compile: ['src/Token.sol:592:18: CompilerError: Stack too deep, try removing local variables.\\n                 updateParams[4],\\n                 ^----------^\\n']",
-        "LedgerChannel.initVCstate(bytes32,bytes32,bytes,address,address,uint256[2],uint256[4],string): patched contract does not compile: ['src/Token.sol:655:60: CompilerError: Stack too deep, try removing local variables.\\n         require(_isContained(_initState, _proof, Channels[_lcID].VCrootHash) == true);\\n                                                           ^---^\\n']",
-        "LedgerChannel.settleVC(bytes32,bytes32,uint256,address,address,uint256[4],string): patched contract does not compile: ['src/Token.sol:734:108: CompilerError: Stack too deep, try removing local variables.\\n         emit DidVCSettle(_lcID, _vcID, updateSeq, updateBal[0], updateBal[1], msg.sender, virtualChannels[_vcID].updateVCtimeout);\\n                                                              ",
+        "LedgerChannel.updateLCstate(bytes32,uint256[6],bytes32,string,string): patched contract does not compile: ['src/Token.sol:596:18: CompilerError: Stack too deep, try removing local variables.\\n                 updateParams[4],\\n                 ^----------^\\n']",
+        "LedgerChannel.initVCstate(bytes32,bytes32,bytes,address,address,uint256[2],uint256[4],string): patched contract does not compile: ['src/Token.sol:659:60: CompilerError: Stack too deep, try removing local variables.\\n         require(_isContained(_initState, _proof, Channels[_lcID].VCrootHash) == true);\\n                                                           ^---^\\n']",
+        "LedgerChannel.settleVC(bytes32,bytes32,uint256,address,address,uint256[4],string): patched contract does not compile: ['src/Token.sol:740:108: CompilerError: Stack too deep, try removing local variables.\\n         emit DidVCSettle(_lcID, _vcID, updateSeq, updateBal[0], updateBal[1], msg.sender, virtualChannels[_vcID].updateVCtimeout);\\n                                                              ",
         "LedgerChannel._isContained(bytes32,bytes,bytes32): patcher returned the source unchanged",
         "LedgerChannel.getChannel(bytes32): patcher returned the source unchanged",
         "LedgerChannel.getVirtualChannel(bytes32): patcher returned the source unchanged",
         "LedgerChannel <contract scope>: patcher returned the source unchanged"
       ],
-      "seconds": 104.10481033300312,
+      "seconds": 109.27622925001197,
       "ablation": "no_outer_loop",
       "unsound": 0,
-      "unchecked": 4,
+      "unchecked": 6,
       "notes": [],
       "prompt_tokens": 0,
       "completion_tokens": 0,
@@ -1465,10 +1466,10 @@
   "aborted_quota": false,
   "run": {
     "script": "run_ablation.py",
-    "finished_utc": "2026-10-13T14:32:06+00:00",
-    "git_commit": "0c44e35",
-    "pipeline_digest": "316bb3ecd6b1326a",
-    "driver_digest": "6bafebfed86dd903",
+    "finished_utc": "2026-10-23T11:51:56+00:00",
+    "git_commit": "4972f7e",
+    "pipeline_digest": "8222b178dd691152",
+    "driver_digest": "e5c392601808d63e",
     "config": {
       "llm": {
         "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",

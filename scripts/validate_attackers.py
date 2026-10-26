@@ -115,18 +115,24 @@ def probe(path_str: str, vuln_class: str) -> dict:
         # the pipeline it is quoted alongside.
         from solsmith.config import CONFIG
 
-        def run(hint: str) -> tuple[str, str]:
+        def run(hint: str, every_actor: bool = False) -> tuple[str, str]:
             shutil.rmtree(work / "test" / "solsmith", ignore_errors=True)
             harness = harness_gen.synthesise(
                 work / "test" / "solsmith", target.name, EquivalenceMode.CONDITIONAL,
                 source, source, target,
                 [{"detector": detector, "target": target.name, "fn": hint or "probe"}],
-                drain_hint=hint)
+                drain_hint=hint,
+                pattern_ids=list(harness_gen.ATTACKER_BY_PATTERN) if every_actor else None)
             proc = subprocess.run(
                 [CONFIG.tools.forge, "test", "--match-path", str(harness.relative_to(work)),
                  "--match-test", "testAdv"],
                 cwd=work, capture_output=True, text=True, timeout=300, check=False)
             out = proc.stdout + proc.stderr
+            # With every actor in one harness, each has its own test and one blind actor's
+            # failure says nothing about the others: any test that robbed the original
+            # decides it.
+            if every_actor and "patched contract remains exploitable" in out:
+                return "actor_fires", ""
             if "original was not exploitable" in out:
                 return "actor_blind", ""
             if "patched contract remains exploitable" in out:
@@ -156,6 +162,29 @@ def probe(path_str: str, vuln_class: str) -> dict:
                 if verdict == "actor_fires":
                     row["verdict"], row["detail"] = verdict, f"fires aimed at {ep.sig}"
                     break
+
+        # Every actor the pipeline has, not only the class's. `verdict` stays the class
+        # actor's, because per-class reach is what this script reports; `any_actor` is
+        # the soundness cross-check's. The pipeline picks actors from Slither's findings
+        # and the plan's patterns, not from the directory a file is filed under, so a
+        # repair can close an exploit this script's class actor never looks for:
+        # `lotto.sol`, filed as unchecked calls, falls to the access-control actor (a
+        # stranger draining `withdrawLeftOver`), and `arbitrary_location_write_simple.sol`,
+        # filed as access control, to the underflow one. Checked against the class actor
+        # alone, both read as "repaired while no actor can exploit them" -- the one
+        # disagreement that would mean the existential half was unsound.
+        if row["verdict"] == "actor_fires":
+            row["any_actor"] = "actor_fires"
+        else:
+            seen: list[str] = []
+            for ep in [""] + [e.sig for e in harness_gen.entrypoints(target)]:
+                verdict, _ = run(ep, every_actor=True)
+                seen.append(verdict)
+                if verdict == "actor_fires":
+                    row["any_detail"] = f"fires aimed at {ep}" if ep else "fires"
+                    break
+            row["any_actor"] = ("actor_fires" if "actor_fires" in seen else
+                                "actor_blind" if "actor_blind" in seen else seen[0])
     except subprocess.TimeoutExpired:
         row["verdict"] = "timeout"
     except Exception as exc:                                   # noqa: BLE001

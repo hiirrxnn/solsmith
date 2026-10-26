@@ -5,8 +5,8 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 
 | arm | planned | attempts | verified | vs full | unsound | undecided | conflicts | blacklisted | on trial | disabled |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| `full` | 29 | 62 | 23 | -- | -- | -- | -- | 51 | 18 | (nothing) |
-| `no_feedback` | 29 | 68 | 24 | +1 | -- | -- | -- | -- | -- | feedback |
+| `full` | 29 | 68 | 23 | -- | -- | -- | -- | 51 | 18 | (nothing) |
+| `no_feedback` | 29 | 71 | 24 | +1 | -- | -- | -- | -- | -- | feedback |
 
 **What `full` excluded**, most often first:
 

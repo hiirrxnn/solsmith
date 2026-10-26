@@ -476,6 +476,16 @@ def actor_gap(det: dict | None, reach_rows: list[dict] | None) -> str:
     contract the pipeline verified while the validator says no actor can exploit it would
     mean the CONDITIONAL obligation was discharged against an actor that cannot act, which
     is the one way this could be unsound rather than merely pessimistic.
+
+    That row is split, because "verified" stopped meaning "repaired": a contract verified
+    on a gas rewrite alone makes no existential claim, so the validator's verdict on it is
+    beside the point. Pinned at zero for two evaluations, the unsplit row read 3 and then 6
+    while the prose beside it still said zero -- and four of the six were gas-only. The
+    other two were repaired by an actor the validator did not try: it built one finding
+    from the file's class label, and `lotto.sol` (filed as unchecked calls) fell to the
+    access-control actor, `arbitrary_location_write_simple.sol` (access control) to the
+    underflow one. The validator now also runs every actor the pipeline has and records
+    that as `any_actor`, and the soundness row is counted against it.
     """
     if not det or not reach_rows:
         return ""
@@ -483,16 +493,25 @@ def actor_gap(det: dict | None, reach_rows: list[dict] | None) -> str:
     rows = {Path(r["path"]).name: r for r in rows_of(det)}
     fires = {k for k, r in reach.items() if r.get("verdict") == "actor_fires"}
     blind = {k for k, r in reach.items() if r.get("verdict") == "actor_blind"}
+    # Blind to every actor the pipeline has, not only the class's (`validate_attackers`
+    # records both); an artefact from before the field falls back to the class verdict.
+    none = {k for k, r in reach.items()
+            if r.get("any_actor", r.get("verdict")) == "actor_blind"}
     und = {k for k, r in rows.items()
            if any("actor blind" in x for x in (r.get("reject_reasons") or []))}
     ver = {k for k, r in rows.items() if r["stage"] == "verified"}
+    fixed = {k for k, r in rows.items() if r.get("exploits_closed")}
     both = und & fires
     return (
         f"| contracts with a blind round *and* a firing standalone actor | {len(both)} |\n"
         f"| of those, verified anyway — the blind rounds cost nothing | {len(both & ver)} |\n"
         f"| of those, not verified | {len(both - ver)} |\n"
-        f"| **verified while the validator calls them unexploitable** | "
-        f"**{len(ver & blind)}** |"
+        f"| verified while the class's actor is blind to them | {len(ver & blind)} |\n"
+        f"| of those, on a gas rewrite alone — no exploit claimed | "
+        f"{len((ver & blind) - fixed)} |\n"
+        f"| of those, repaired — by an actor of another class | "
+        f"{len((ver & blind & fixed) - none)} |\n"
+        f"| **repaired while no actor can exploit them** | **{len(fixed & none)}** |"
     )
 
 
@@ -1132,14 +1151,21 @@ PROSE_CLAIMS: tuple[tuple[str, str], ...] = (
     (r"a further \d+ —\s+[\d.]+%, against (\d+) —", "det_lockout"),
     (r"— (\d+) against \d+\. A stronger model", "llm_repaired"),
     (r"— \d+ against (\d+)\. A stronger model", "repaired"),
-    # RQ6. Figures carry thousands separators; `prose_drift` strips them.
-    (r"per verified repair\*\* — (\d+) s against \d+", "llm_s_per_repair"),
-    (r"per verified repair\*\* — \d+ s against (\d+)", "det_s_per_repair"),
+    # RQ6. Figures carry thousands separators; `prose_drift` strips them. The divisor is
+    # exploits closed, and when the Evaluation 3 rewrite said so -- "per closed exploit"
+    # for "per verified repair" -- every pattern here stopped matching at once. The two
+    # median patterns had never matched: they expected parentheses the sentence never had.
+    (r"per closed exploit\*\* — (\d+) s against \d+", "llm_s_per_repair"),
+    (r"per closed exploit\*\* — \d+ s against (\d+)", "det_s_per_repair"),
     (r"([\d,]+) tokens over the corpus", "llm_tokens"),
-    (r"and ([\d,]+) tokens per verified", "llm_tokens_per_repair"),
-    (r"produces (\d+) for nothing", "repaired"),
-    (r"its median contract \((\d+) s\)", "llm_median_s"),
-    (r"than\s+the rule library's \((\d+) s\)", "det_median_s"),
+    (r"and ([\d,]+) tokens per closed", "llm_tokens_per_repair"),
+    (r"repairs (\d+) contracts for nothing", "repaired"),
+    (r"[Ii]ts median contract takes (\d+) s", "llm_median_s"),
+    (r"against\s+the rule library's (\d+) s, and its mean", "det_median_s"),
+    # The overlap counted by repairs rather than by verified contracts. The two diverged
+    # once gas-only rounds could verify a contract, and the prose quotes repairs.
+    (r"(\d+)\s+(?:contracts\s+)?are\s+repaired\s+by\s+both", "repair_common"),
+    (r"repaired\s+by\s+both,\s+(\d+)\s+by\s+the\s+rule\s+library\s+alone", "repair_only_rules"),
 )
 HISTORICAL = "<!-- prose-check: historical -->"
 
@@ -1201,6 +1227,10 @@ def headline_figures(d: dict, llm: dict | None = None) -> dict[str, int]:
         out["overlap_common"] = v["common"]
         out["overlap_only_rules"] = v["only_rules"]
         out["overlap_only_model"] = v["only_model"]
+        fixed = [{r["path"] for r in x["rows"] if r.get("exploits_closed")} for x in (d, llm)]
+        out["repair_common"] = len(fixed[0] & fixed[1])
+        out["repair_only_rules"] = len(fixed[0] - fixed[1])
+        out["repair_only_model"] = len(fixed[1] - fixed[0])
     return out
 
 

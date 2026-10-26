@@ -637,6 +637,20 @@ from a drain. The lock-out probe refuses every one of them; the cost is rounds, 
 results. Four classes still have no pattern at all -- denial of service, front-running, time
 manipulation, bad randomness -- which the plan schedules for the final evaluation.
 
+**Measured** (the Evaluation 3 campaign, pipeline 8222b178, 2026-10-23/27). Repairs **77**
+against the validation's 78: the difference is `0x52d2e0f9`, which took 1357 s in the
+validation and hit the 1800 s per-contract limit under campaign load -- a load-dependent
+loss, the second time this contract has gone that way. Refutations 74 (vacuous 50, benign
+15, lock-out 9). The LLM arm repairs 59 (55 at Evaluation 2); three repeats of it on the
+reentrancy class repair 23 to 25. The new figures and what they change are in RESULTS.md.
+
+One cross-check needed fixing as a result. The actor-gap table's "verified while the
+validator calls them unexploitable" row, pinned at zero in prose, had read 3 at
+Evaluation 2 and read 6 now: four contracts verified on gas alone, and two repaired by an
+actor of a different class than the file's label, which the validator -- one actor, chosen
+from the label -- never ran. `validate_attackers.py` now also runs every actor and records
+`any_actor`, and the soundness test reads that.
+
 ### 13. New patterns for the classes the library had nothing for  *(late Oct 2026)*
 
 Branch `eval3-patterns`. Two patterns, each with a fact, precondition, security property,

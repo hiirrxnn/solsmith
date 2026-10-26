@@ -1,6 +1,6 @@
 # Experiment plan
 
-## RQ1 — Effectiveness  **73 verified repairs, every exploit proven closed**
+## RQ1 — Effectiveness  **77 repairs, every exploit proven closed**
 
 Full SmartBugs, 143 contracts nobody selected, both patchers. The current figures are the
 generated funnel and per-class tables below; everything in this section under a *recorded*
@@ -24,7 +24,7 @@ Every verified repair closed a demonstrated exploit, all at `T2_FUZZ`.
 
 **The LLM earns its place, and narrowly.** *(As recorded. This conclusion did not
 survive the targeting fixes of 2026-09-10 — see RQ4a below, where the verified set is no
-longer a superset and the rule library verifies 73 to the model's 55.)* Its verified set
+longer a superset and the rule library repairs 77 contracts to the model's 59.)* Its verified set
 is a strict superset of the rule-based patcher's — the same six plus `list_dos.sol`, a
 denial-of-service contract no hand-written rule covers. That is the case for a model: 207
 no-ops become 45, because a rule library cannot anticipate the shapes real code takes.
@@ -92,26 +92,26 @@ Full SmartBugs, 143 contracts, deterministic patcher:
 
 <!-- BEGIN GENERATED: funnel -->
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 136 -> patched 78 -> verified 78
+discovered 143 -> parsed 140 -> compiled 139 -> planned 136 -> patched 90 -> verified 90
 ```
 
-Of the 78 verified, **73 are repairs** -- an exploit demonstrated on the original and closed by the patch -- and 5 verified on a gas optimisation alone.
+Of the 90 verified, **77 are repairs** -- an exploit demonstrated on the original and closed by the patch -- and 13 verified on a gas optimisation alone.
 
 1 of the 3 contracts that compiled but never reached a plan were stopped by the 1800s per-contract wall-clock limit rather than by anything the pipeline decided.
 <!-- END GENERATED: funnel -->
 
-73 exploits demonstrably closed, 110 findings resolved, all at T2_FUZZ.
+83 exploits demonstrably closed, 115 findings resolved, all at T2_FUZZ.
 
 <!-- BEGIN GENERATED: per_class -->
 | class | n | planned | repaired | rate | optimised only |
 |---|---:|---:|---:|---:|---:|
-| `unchecked_low_level_calls` | 52 | 50 | 35 | **67%** | 2 |
+| `unchecked_low_level_calls` | 52 | 50 | 36 | **69%** | 3 |
 | `reentrancy` | 31 | 29 | 24 | **77%** | 0 |
-| `access_control` | 18 | 17 | 8 | **44%** | 0 |
-| `arithmetic` | 15 | 15 | 6 | **40%** | 1 |
-| `bad_randomness` | 8 | 8 | 0 | 0% | 1 |
+| `access_control` | 18 | 17 | 11 | **61%** | 3 |
+| `arithmetic` | 15 | 15 | 6 | **40%** | 2 |
+| `bad_randomness` | 8 | 8 | 0 | 0% | 3 |
 | `denial_of_service` | 6 | 6 | 0 | 0% | 0 |
-| `front_running` | 4 | 4 | 0 | 0% | 0 |
+| `front_running` | 4 | 4 | 0 | 0% | 1 |
 | `other` | 3 | 3 | 0 | 0% | 1 |
 | `short_addresses` | 1 | 1 | 0 | 0% | 0 |
 | `time_manipulation` | 5 | 3 | 0 | 0% | 0 |
@@ -181,56 +181,58 @@ ran every contract with no quota failures, at temperature 0.
 <!-- BEGIN GENERATED: arms -->
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 255 | 423 | **84** | **32.9%** | 73 |
-| LLM | 506 | 135 | 67 | 13.2% | 56 |
+| deterministic | 335 | 389 | 106 | **31.6%** | 83 |
+| LLM | 541 | 154 | **117** | 21.6% | 60 |
 <!-- END GENERATED: arms -->
 
 <!-- BEGIN GENERATED: rejections -->
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
-| no rule / no change | 423 | 135 |
-| undecided (actor could not exploit the original) | 119 | 233 |
-| refuted -- patch left the exploit open | 29 | 28 |
-| refuted -- behaviour changed on honest input | 8 | 33 |
-| refuted -- locked an honest caller out | 3 | 10 |
-| rejected -- the patched contract does not compile | 12 | 129 |
+| no rule / no change | 389 | 154 |
+| undecided (actor could not exploit the original) | 133 | 208 |
+| refuted -- patch left the exploit open | 50 | 30 |
+| refuted -- behaviour changed on honest input | 15 | 24 |
+| refuted -- locked an honest caller out | 9 | 8 |
+| rejected -- the patched contract does not compile | 5 | 114 |
 <!-- END GENERATED: rejections -->
 
 <!-- BEGIN GENERATED: overlap -->
-Verified sets: **56 in common**, 22 only the rule library, 4 only the model (`0x52d2e0f9`, `0x7541b76c`, `lotto`, `simple_suicide`).
+Verified sets: **77 in common**, 13 only the rule library, 9 only the model (`0x7541b76c`, `auction`, `crypto_roulette`, `etherpot_lotto`, `lottery`, `odds_and_evens`, `old_blockhash`, `spank_chain_payment`, `tokensalechallenge`).
 <!-- END GENERATED: overlap -->
 
-**The model's breadth is real.** No-ops fall from 423 to 135: a rule library cannot
-anticipate the shapes real code takes, and eight hand-written rules leave 423 of 678 rounds
-with nothing to apply. Its two exclusive wins say what that reach is worth --
-`0x7541b76c` (U_BANK) and `simple_suicide` are contracts where the rule-based patcher had
-nothing to offer, and U_BANK in particular is one the deterministic CEI rule *declines* because its
-state write sits inside the call's success branch. The model wrote a repair for a shape a
-line-moving rule correctly refuses to touch.
+**The model's breadth is real.** No-ops fall from 389 to 154: a rule library cannot
+anticipate the shapes real code takes, and its rules leave 389 of 724 rounds with nothing
+to apply. What that reach is worth, counted by repairs rather than by verified rounds, is
+one contract: 58 are repaired by both, 19 by the rule library alone, and only `0x7541b76c`
+(U_BANK) by the model alone -- a contract the deterministic CEI rule *declines*, because
+its state write sits inside the call's success branch. The model wrote a repair for a
+shape a line-moving rule correctly refuses to touch. The nine contracts the overlap above
+lists as the model's alone are that repair plus gas optimisations verified on their own.
 
-The traffic runs the other way too, and much harder now: **twenty-two** contracts the
-rule library verifies and the model does not, against four the other way. A rule that fires
-is exact; a model that rewrites freely more often changes something it should not, which is
-the same fact this table reports as 33 benign divergences and 10 lock-outs seen from the
-other end.
-
-**Its faithfulness is not.** 33 of 506 attempts -- **6.5%** -- changed observable
-behaviour on honest input, against the rule-based patcher's 8 of 255, which is 3.1%; a
-further 10 locked an honest caller out, against 3. Those patches compile and they silence
-the detector. A system that verifies with a static analyser ships all forty-three.
+**Its faithfulness, measured this way, now matches the rule library's.** 24 of 541
+attempts -- **4.4%** -- changed observable behaviour on honest input, against the rule
+library's 15 of 335, which is 4.5%; a further 8 locked an honest caller out, against 9.
+Those patches compile and they silence the detector. At Evaluation 2 the model's rate was
+twice the rule library's (33 of 506 against 8 of 255); the gap closed from the rule
+library's side, as its new rules were tried in places where they change what an honest
+caller sees, and refused.
 
 **This section's conclusion reversed on 2026-09-10, and the reason is not the model.**
 It previously read "the LLM earns its place, and narrowly", on a verified set that was a
 strict superset of the rule library's. Before `select_target`, the subject of a repair was
 whichever contract happened to be declared first in the file; a model that rewrites the
 whole file sometimes repaired the right one by accident, and a rule that edits one named
-function could not. Pointed at the contract that actually ships, the rule library verifies
-63 to the model's 42. The model's own absolute numbers have stayed in a narrow band across
-re-measurements (39, 35, 45, 44, 42); almost all of the change in the comparison is the rule
-library gaining.
+function could not. Pointed at the contract that actually ships, the rule library verified
+63 to the model's 42 at the time. The model's own absolute numbers stayed in a narrow band
+across the re-measurements of that month (39, 35, 45, 44, 42); almost all of the change in
+the comparison was the rule library gaining. Both have risen since -- 73 to 55 at
+Evaluation 2, 77 to 59 at Evaluation 3, counted by repairs -- and the gap between them has
+stayed near twenty.
+<!-- prose-check: historical -->
 
-**Survival rate is the number to report: 30.0% against 9.3%.** More attempts is not more
-repairs; the model attempts 2.15x as often and verifies 33% *fewer*. A stronger model
+**Survival rate is the number to report: 31.6% against 21.6%.** More attempts is not more
+repairs; the model attempts 1.61x as often and repairs 23% *fewer*, 59 contracts against
+77. A stronger model
 raises the denominator, and only a more faithful one raises the ratio. Report repair
 counts and this is invisible.
 
@@ -517,13 +519,13 @@ Over all 114 SmartBugs contracts in the five classes with an actor:
 <!-- BEGIN GENERATED: reach -->
 | class | n | fires | blind | undecided | reach (of decided) |
 |---|---:|---:|---:|---:|---:|
-| `access_control` | 18 | **10** | 6 | 2 | 62% |
+| `access_control` | 18 | **11** | 5 | 2 | 69% |
 | `unchecked_low_level_calls` | 52 | **36** | 13 | 3 | 73% |
 | `reentrancy` | 31 | **24** | 5 | 2 | 83% |
-| `bad_randomness` | 8 | **2** | 5 | 1 | 29% |
+| `bad_randomness` | 8 | **2** | 4 | 2 | 33% |
 | `time_manipulation` | 5 | **0** | 2 | 3 | 0% |
 
-**72 exploits demonstrated, 103 of 114 contracts decided.**
+**73 exploits demonstrated, 102 of 114 contracts decided.**
 <!-- END GENERATED: reach -->
 
 **Generated from `attackers.json`, and generating it forced the re-run that produced
@@ -534,42 +536,66 @@ had been updated by hand after the synthesis fixes described below and the artef
 never regenerated, so the table summed to 41 fires while the paragraph beneath it said 31.
 
 Re-running the script settled it, and the hand-written figures were not optimistic but
-**badly pessimistic**. Reach on `reentrancy` is 86%, not the 24% in the stale artefact or
-the 53% the table claimed; on `unchecked_low_level_calls` it is 89%, not 34% or 49%.
-**79 exploits demonstrated where the committed artefact showed 31.** The actor work
-described below landed and nobody had measured how much.
+**badly pessimistic**. The September re-run put reach on `reentrancy` at 86%, not the 24%
+in the stale artefact or the 53% the table claimed, and on `unchecked_low_level_calls` at
+89%, not 34% or 49%: **79 exploits demonstrated where the committed artefact showed 31.**
+The actor work described below landed and nobody had measured how much. Those September
+figures were unseeded single samples; the table above is the seeded Evaluation 3 run, and
+it moved by one contract from Evaluation 2's (72 fires to 73: `proxy.sol` now falls to the
+delegatecall-takeover actor).
+<!-- prose-check: historical -->
 
 **And this reopens a question the corpus runs had seemed to settle.** The actors reach
-78% of these contracts *in isolation*, yet the full-corpus run still records 55 rounds
-undecided because no actor could rob the original -- 41% of its attempts. The two numbers
+72% of these contracts *in isolation*, yet the full-corpus run still records 133 rounds
+undecided because no actor could rob the original -- 40% of its attempts, on 73
+contracts. The two numbers
 are measured differently and the gap between them is now the interesting quantity rather
 than reach itself: this script hands `synthesise` a finding it builds by hand and targets
 the largest contract in the file, while the pipeline passes Slither's actual findings and
 targets the contract under repair. Whatever separates those two is what the pipeline
 loses, and it is no longer the actors' capability.
 
-**Measured, 2026-09-18: it loses very little.** Intersecting the two per contract rather
-than comparing counts:
+**It loses very little.** First measured 2026-09-18 and regenerated with every campaign
+since, intersecting the two per contract rather than comparing counts:
 
 <!-- BEGIN GENERATED: actor_gap -->
 | | contracts |
 |---|---:|
-| contracts with a blind round *and* a firing standalone actor | 39 |
-| of those, verified anyway — the blind rounds cost nothing | 35 |
-| of those, not verified | 4 |
-| **verified while the validator calls them unexploitable** | **3** |
+| contracts with a blind round *and* a firing standalone actor | 40 |
+| of those, verified anyway — the blind rounds cost nothing | 39 |
+| of those, not verified | 1 |
+| verified while the class's actor is blind to them | 6 |
+| of those, on a gas rewrite alone — no exploit claimed | 4 |
+| of those, repaired — by an actor of another class | 2 |
+| **repaired while no actor can exploit them** | **0** |
 <!-- END GENERATED: actor_gap -->
 
-The blind rounds land overwhelmingly on contracts that fail for a different reason. Of the
-twelve that did not verify, every one is dominated by `patcher no-op` -- four, five,
-eleven, nineteen no-op rounds against one or two blind ones -- so the binding constraint
-there is the rule library's coverage, not the actor's reach. The eighteen that verified
-had blind rounds on other functions entirely, which cost nothing at all.
+The blind rounds land overwhelmingly on contracts that verify anyway: 39 of the 40 had
+blind rounds on other functions, which cost nothing. The one that did not is `0x7541b76c`
+(U_BANK), and blindness is not what stopped it -- its one decided round was refuted, the
+patch leaving the exploit open, and it is the contract the model repairs and the rule
+library does not (RQ4a in RESULTS).
 
-The last row is the one that matters. A contract verified while the validator says no
-actor can exploit it would mean the existential half was discharged against an actor that
-cannot act -- unsound rather than merely pessimistic. It is zero, and
-`tests/test_blindness.py` pins it at zero.
+The last row is the one that matters. A contract *repaired* while no actor can exploit
+it would mean the existential half was discharged against an actor that cannot act --
+unsound rather than merely pessimistic. It is zero, and `tests/test_blindness.py` pins it
+at zero.
+
+Getting there took a correction. Earlier versions of this table had one row for it,
+counted every verified contract against the class's actor alone, and stood beside a
+sentence saying the count was zero; the artefacts said 3 at Evaluation 2 and 6 at
+Evaluation 3. Split, four of the six are verified on a gas rewrite alone and claim no
+exploit, and the other two were repaired by an actor the validator never ran: it built one
+finding from the file's class label, while the pipeline picks actors from Slither's
+findings and the plan. `lotto.sol`, filed as unchecked calls, fell to the access-control
+actor (a stranger draining `withdrawLeftOver`, from `arbitrary-send-eth`), and
+`arbitrary_location_write_simple.sol`, filed as access control, to the underflow actor
+(`bonusCodes.length--` on an empty array, from `tautology`); both were re-run by hand to
+confirm which actor fired. The validator now also runs every actor the pipeline has
+wherever the class's own is blind, records that as `any_actor` beside the class verdict,
+and the soundness row is counted against it. Every actor together reaches 79 contracts
+against the class actors' 73: the two above, three reentrancy contracts, and
+`0x52d2e0f9`.
 
 That is worth stating as a process point rather than only a result. The table had been
 edited to match what the fixes were believed to achieve, which is the one thing a results
