@@ -332,7 +332,7 @@ def test_the_stale_blockhash_pattern_has_an_actor_that_locks_in_zero_and_waits()
 def test_the_blocking_payee_actor_judges_by_contrast_and_outbids_honestly():
     assert hg.ATTACKER_BY_PATTERN["vuln.pull_over_push"] == (hg.BLOCKING_PAYEE_ATTACKER,)
     a = hg.BLOCKING_PAYEE_ATTACKER
-    assert "return joinedA && servedA && joinedR && !servedR;" in a
+    assert "return accepting & ~refusing != 0;" in a
     assert "stake * 2" in a and "25 ether" in a
 
 
