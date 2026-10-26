@@ -69,12 +69,21 @@ class Step:
         return [ROOT / o for o in self.outputs]
 
 
+# The per-contract wall-clock limit, in seconds, for every corpus and ablation step. One
+# constant because it is one setting: the registry in results_table.py documents it, and a
+# step at a different limit would measure a different corpus. Raised from 1800 for the
+# campaign after Evaluation 3: `0x52d2e0f9` verifies in 1050-1360 s on a quiet machine and
+# was lost to the 1800 s limit under campaign load twice, which is a timing loss reported
+# as a funnel loss.
+LIMIT = "2700"
+
+
 def corpus(*args: str) -> list[str]:
-    return [PY, "-u", "scripts/run_corpus.py", "--jobs", "4", "--timeout", "1800", *args]
+    return [PY, "-u", "scripts/run_corpus.py", "--jobs", "4", "--timeout", LIMIT, *args]
 
 
 def ablation(out_dir: str, arms: list[str], *args: str) -> tuple[list[str], list[str]]:
-    argv = [PY, "-u", "scripts/run_ablation.py", "--timeout", "1800", "--reuse",
+    argv = [PY, "-u", "scripts/run_ablation.py", "--timeout", LIMIT, "--reuse",
             "--arms", ",".join(arms), "--out-dir", out_dir, *args]
     return argv, [f"{out_dir}/rq4-{a}.json" for a in arms]
 

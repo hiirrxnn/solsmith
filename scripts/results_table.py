@@ -656,7 +656,7 @@ IMPORTED = {
     "rq4_feedback": (Path("rq4-feedback/rq4-table.md"),
                      ("scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy "
                       "--arms full,no_feedback --graph --passes 2 --blacklist-n 3 "
-                      "--timeout 1800 --out-dir rq4-feedback")),
+                      "--timeout 2700 --out-dir rq4-feedback")),
     # `--patcher deterministic` is not optional: `run_pipeline.py` defaults to the LLM,
     # and RQ5 was measured with the rule library -- rq5-table.md says so -- so this hint
     # without it regenerated the table under a different patcher.
@@ -664,7 +664,7 @@ IMPORTED = {
                               ("scripts/run_ablation.py --corpus "
                                "corpus/smartbugs/reentrancy --arms full,no_feedback "
                                "--graph --passes 2 --blacklist-n 3 --failure-key requires "
-                               "--timeout 1800 --out-dir rq4-feedback-requires")),
+                               "--timeout 2700 --out-dir rq4-feedback-requires")),
     "rq5": (Path("rq5-table.md"),
             ("scripts/run_pipeline.py --bench ./bench --pareto --patcher deterministic "
              "--out rq5-pareto.json && "
@@ -903,20 +903,21 @@ DOCS: dict[Path, tuple[str, ...]] = {
 # is not listed in `HISTORICAL_ARTEFACTS`: an artefact the guard does not know about is
 # one it is silently exempting, which the doc-marker tests already call worse than none.
 #
-# Timeouts are 1800s throughout. `verified` is only stable away from the per-contract
-# limit, and a table whose arms ran under different limits compares the limits. It was
-# 900s until single-threaded fuzzing (for determinism) lengthened the heaviest
-# contracts' campaigns: `smart_billions.sol`, already at 850s, and `dos_number.sol`
-# (590s -> over 900s) were cut off, with the verified set unchanged but their rounds
-# gone from every rejection count -- the limit deciding outcomes, which is what it was
-# raised from 300s to avoid in the first place.
+# Timeouts are `reproduce.LIMIT` throughout. `verified` is only stable away from the
+# per-contract limit, and a table whose arms ran under different limits compares the
+# limits. It was 900s until single-threaded fuzzing (for determinism) lengthened the
+# heaviest contracts' campaigns: `smart_billions.sol`, already at 850s, and
+# `dos_number.sol` (590s -> over 900s) were cut off, with the verified set unchanged but
+# their rounds gone from every rejection count -- the limit deciding outcomes, which is
+# what it was raised from 300s to avoid in the first place. It was 1800s through
+# Evaluation 3, where `0x52d2e0f9` (1050-1360s quiet) was lost to it under load twice.
 ARTEFACTS: tuple[tuple[str, str], ...] = (
     ("rq1-smartbugs-deterministic.json",
      ("scripts/run_corpus.py --corpus corpus/smartbugs --patcher deterministic "
-      "--timeout 1800 --out rq1-smartbugs-deterministic.json")),
+      "--timeout 2700 --out rq1-smartbugs-deterministic.json")),
     ("rq1-smartbugs-llm.json",
      ("scripts/run_corpus.py --corpus corpus/smartbugs --patcher llm "
-      "--timeout 1800 --resume --out rq1-smartbugs-llm.json")),
+      "--timeout 2700 --resume --out rq1-smartbugs-llm.json")),
     ("attackers.json",
      "scripts/validate_attackers.py --jobs 4 --out attackers.json"),
     ("rq2.json",
@@ -926,33 +927,33 @@ ARTEFACTS: tuple[tuple[str, str], ...] = (
     ("rq2-corpus.json",
      "scripts/run_rq2_corpus.py --jobs 4 --out rq2-corpus.json"),
     ("rq4/rq4-*.json",
-     ("scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy --timeout 1800 "
+     ("scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy --timeout 2700 "
       "--out-dir rq4")),
     ("rq4-unchecked/rq4-*.json",
      ("scripts/run_ablation.py --corpus corpus/smartbugs/unchecked_low_level_calls "
-      "--arms full,no_outer_loop --timeout 1800 --out-dir rq4-unchecked")),
+      "--arms full,no_outer_loop --timeout 2700 --out-dir rq4-unchecked")),
     ("rq4-feedback/rq4-*.json",
      ("scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy "
-      "--arms full,no_feedback --graph --passes 2 --blacklist-n 3 --timeout 1800 "
+      "--arms full,no_feedback --graph --passes 2 --blacklist-n 3 --timeout 2700 "
       "--out-dir rq4-feedback")),
     ("rq4-feedback-requires/rq4-*.json",
      ("scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy "
       "--arms full,no_feedback --graph --passes 2 --blacklist-n 3 --failure-key requires "
-      "--timeout 1800 --out-dir rq4-feedback-requires")),
+      "--timeout 2700 --out-dir rq4-feedback-requires")),
     ("rq4-feedback-llm/rq4-*.json",
      ("scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy --patcher llm "
-      "--arms full,no_feedback --graph --passes 2 --blacklist-n 3 --timeout 1800 "
+      "--arms full,no_feedback --graph --passes 2 --blacklist-n 3 --timeout 2700 "
       "--out-dir rq4-feedback-llm")),
     # Named as `scripts/rq4a_table.py` reads them: rq4a/{llm,raw_llm,self_refine}.json.
     ("rq4a/*.json",
      ("scripts/run_corpus.py --corpus corpus/smartbugs/reentrancy --patcher ARM "
-      "--timeout 1800 --resume --out rq4a/ARM.json   # ARM in llm, raw_llm, self_refine")),
+      "--timeout 2700 --resume --out rq4a/ARM.json   # ARM in llm, raw_llm, self_refine")),
     ("llm-variance/llm-rep*.json",
      ("scripts/run_corpus.py --corpus corpus/smartbugs/reentrancy --patcher llm "
-      "--timeout 1800 --resume --out llm-variance/llm-repK.json   # K in 1, 2, 3")),
+      "--timeout 2700 --resume --out llm-variance/llm-repK.json   # K in 1, 2, 3")),
     ("seed-sensitivity/seed-*.json",
      ("scripts/run_corpus.py --corpus corpus/smartbugs/reentrancy --patcher deterministic "
-      "--timeout 1800 --out seed-sensitivity/seed-SEED.json   # with SOLSMITH_FUZZ_SEED=SEED")),
+      "--timeout 2700 --out seed-sensitivity/seed-SEED.json   # with SOLSMITH_FUZZ_SEED=SEED")),
     ("rq5-pareto.json",
      ("scripts/run_pipeline.py --bench ./bench --pareto --patcher deterministic "
       "--out rq5-pareto.json")),

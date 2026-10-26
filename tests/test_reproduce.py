@@ -41,8 +41,12 @@ def test_steps_use_the_settings_the_registry_documents():
     assert "--blacklist-n 3" in by["rq4-feedback"] and "--blacklist-n 3" in by[
         "rq4-feedback-llm"]
     assert "--patcher deterministic" in by["rq5"]
-    assert all("--timeout 1800" in cmd for name, cmd in by.items()
-               if "run_corpus" in cmd or "run_ablation" in cmd), "a step not at 1800s"
+    limit = f"--timeout {reproduce.LIMIT}"
+    assert all(limit in cmd for name, cmd in by.items()
+               if "run_corpus" in cmd or "run_ablation" in cmd), f"a step not at {limit}"
+    # And the registry documents the same limit for every corpus and ablation artefact.
+    assert all(limit in how for _pattern, how in rt.ARTEFACTS
+               if "run_corpus" in how or "run_ablation" in how), f"registry not at {limit}"
 
 
 def _write(path: Path, run: dict, summary: dict | None = None, **top) -> Path:
