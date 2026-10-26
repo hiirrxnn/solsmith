@@ -155,16 +155,26 @@ def test_the_committed_figures_are_what_the_chapter_quotes():
     lock-out 13 -> 3 because access control is no longer proposed on user-facing functions.
     Undecided 70 -> 119: rounds the old actor wrongly refuted, now honestly undecided, plus
     the new rounds.
+
+    Ninth, 2026-10-23/27: re-measured on 8222b178, the Evaluation 3 snapshot. 106 rounds
+    over 90 verified contracts, 77 of them repairs (all 73 of Evaluation 2's kept, plus
+    `proxy`, `simple_suicide`, `lotto` and `arbitrary_location_write_simple`); the rest of
+    the rise in rounds is the gas-only follow-up after a rejected mixed round. shipped
+    243 -> 314 and refuted 40 -> 74 -- vacuous 29 -> 50, benign divergence 8 -> 15,
+    lock-out 3 -> 9 -- and the rise is the rule library trying more, not getting worse: an
+    owner introduced where there was none, and guards on `--`, `++` and assigned sums, are
+    proposed in many more places, and the oracle refuses the ones that lock an honest
+    caller out or that a fuzzer cannot drive to the edge. Undecided 119 -> 134.
     """
     import json
 
     b = blindness(json.loads(ARTEFACT.read_text()))
-    assert b["verified"] == 84
-    assert b["refuted"] == 40
-    assert b["vacuous"] == 29
-    assert b["benign divergence"] == 8
-    assert b["lock-out"] == 3
-    assert b["shipped"] == 243
+    assert b["verified"] == 106
+    assert b["refuted"] == 74
+    assert b["vacuous"] == 50
+    assert b["benign divergence"] == 15
+    assert b["lock-out"] == 9
+    assert b["shipped"] == 314
     # The invariant behind the split, which is what actually needs guarding: every
     # refutation is exactly one of the three, and nothing is counted twice.
     assert b["refuted"] == b["vacuous"] + b["benign divergence"] + b["lock-out"]
@@ -220,6 +230,12 @@ def test_nothing_is_verified_that_no_actor_can_exploit():
     targets the largest contract in a file; the pipeline passes Slither's findings and
     targets the contract under repair), so their counts are not expected to agree. This
     intersection is the part that must.
+
+    Against `any_actor`, not `verdict`. The class actor is the right measure of per-class
+    reach and the wrong one here: at Evaluation 3 this failed on `lotto.sol` and
+    `arbitrary_location_write_simple.sol`, both repaired by an actor of another class than
+    the file's label, both re-run by hand to confirm which actor fired. An artefact from
+    before the field existed falls back to the class verdict.
     """
     import json
     from pathlib import Path as _P
@@ -234,7 +250,8 @@ def test_nothing_is_verified_that_no_actor_can_exploit():
              for r in rows_of(json.loads(reach_path.read_text()))}
     rows = {_P(r["path"]).name: r
             for r in rows_of(json.loads(ARTEFACT.read_text()))}
-    blind = {k for k, r in reach.items() if r.get("verdict") == "actor_blind"}
+    blind = {k for k, r in reach.items()
+             if r.get("any_actor", r.get("verdict")) == "actor_blind"}
     # Contracts that claim a closed exploit. `stage == "verified"` also holds for a
     # contract verified on a gas optimisation alone, which claims no exploit -- BlackJack's
     # `constant` -- and an actor that cannot reach it says nothing about its soundness.
@@ -244,3 +261,44 @@ def test_nothing_is_verified_that_no_actor_can_exploit():
         "these contracts were verified -- meaning an exploit was demonstrated against the "
         f"original -- while the actor validator reports no actor can exploit them: {unsound}"
     )
+
+
+def test_the_actor_gap_counts_only_unreachable_repairs_as_unsound():
+    """Three ways to be verified while the class's actor is blind, and only one is unsound.
+
+    The table's last row was one count of every verified contract the validator called
+    unexploitable. It read 6 at Evaluation 3 while the prose beside it said zero: four were
+    verified on gas alone, which claims no exploit, and two were repaired by an actor of
+    another class than the file's label. Only a repair that *no* actor can reach is the
+    soundness failure, so that is the row that is bold, and the others are said apart.
+    """
+    from results_table import actor_gap
+
+    def row(name, stage, closed):
+        return {"path": f"c/{name}.sol", "stage": stage, "exploits_closed": closed,
+                "reject_reasons": []}
+
+    det = {"rows": [row("gas", "verified", 0), row("other", "verified", 1),
+                    row("bad", "verified", 1), row("fine", "verified", 1)]}
+    reach = [
+        {"path": "c/gas.sol", "verdict": "actor_blind", "any_actor": "actor_blind"},
+        {"path": "c/other.sol", "verdict": "actor_blind", "any_actor": "actor_fires"},
+        {"path": "c/bad.sol", "verdict": "actor_blind", "any_actor": "actor_blind"},
+        {"path": "c/fine.sol", "verdict": "actor_fires", "any_actor": "actor_fires"},
+    ]
+    lines = dict(line.strip("| ").split(" | ") for line in actor_gap(det, reach).splitlines())
+    assert lines["verified while the class's actor is blind to them"] == "3"
+    assert lines["of those, on a gas rewrite alone — no exploit claimed"] == "1"
+    assert lines["of those, repaired — by an actor of another class"] == "1"
+    assert lines["**repaired while no actor can exploit them**"] == "**1**"
+
+
+def test_an_artefact_without_any_actor_falls_back_to_the_class_verdict():
+    """Older `attackers.json` files have no `any_actor`; they must still be read, not
+    silently treated as reaching everything."""
+    from results_table import actor_gap
+
+    det = {"rows": [{"path": "c/x.sol", "stage": "verified", "exploits_closed": 1,
+                     "reject_reasons": []}]}
+    reach = [{"path": "c/x.sol", "verdict": "actor_blind"}]
+    assert "| **repaired while no actor can exploit them** | **1** |" in actor_gap(det, reach)

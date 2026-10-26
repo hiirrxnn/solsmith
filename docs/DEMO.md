@@ -276,14 +276,14 @@ The argument, in order:
     **actually robs the original and actually fails against the patch**.
 - The second half is the contribution. Without it, a patch that silences the scanner
   and leaves the hole open is a "fix": nothing honest users see changes, every check
-  passes, and the attacker still drains the contract. Across the corpus, 48 of the rule
-  library's 68 refutable patches are exactly that.
+  passes, and the attacker still drains the contract. Across the corpus, 50 of the rule
+  library's 74 refutable patches are exactly that.
 
 Then the number that makes the case:
 
-> Of 506 patches a real LLM produced, **33 changed observable behaviour for honest
-> users** and 10 more locked them out, while still silencing the scanner. A scanner-based
-> tool ships all forty-three.
+> Of 541 patches a real LLM produced, **24 changed observable behaviour for honest
+> users** and 8 more locked them out, while still silencing the scanner. A scanner-based
+> tool ships all thirty-two.
 
 ## Act 3 — "Does it work at scale?"  (5 min, terminal)
 
@@ -311,8 +311,8 @@ say:
   of the corpus's verified repairs it would reverse is not yet counted.
 - The binding constraint is **getting the attacker to the bug**, not the patcher. When
   the actor cannot rob the original we record *undecided*, never *fixed*. Most recent
-  work has been teaching it to get in, which took reentrancy from 19% to 71% verified
-  and the actors' own reach to 78% across the five classes that have one — measured by
+  work has been teaching it to get in, which took reentrancy from 19% to 77% repaired
+  and the actors' own reach to 72% across the five classes that have one — measured by
   comparing each contract against itself, where exactly one of two contradictory
   assertions must fail and which one is the measurement.
 - The LLM arm needs a paid key to iterate: the free tier's 500 requests a day cover about
@@ -321,25 +321,27 @@ say:
 ### The one number to show if there is time for exactly one
 
 ```bash
-grep -A2 'shipped' rq4/rq4-table.md
+grep -A2 'shipped' rq4-unchecked/rq4-table.md
 ```
 
 `no_outer_loop` is the ablation that accepts on precisely what prior work accepts on: a
-clean compile, the author's tests, no new Slither finding. On the 31-contract reentrancy
-class it ships **14 patches the full oracle refutes** -- every one compiles, passes the
-tests and satisfies Slither.
+clean compile, the author's tests, no new Slither finding. On the 52-contract
+unchecked-call class it ships **38 patches the full oracle refutes** -- every one
+compiles, passes the tests and satisfies Slither. (On the reentrancy class, which the
+other ablations use, it ships 2: the rule library now gets little wrong there.)
 
 For *which way* they fail, go to the whole corpus rather than this table (once the arm
 accepts a bad patch its later rounds start from different code, so they cannot be matched
 round for round with the full system's):
 
-> Across all 143 contracts a detector-only verifier would ship 200 of the rule library's
-> patches. **59 are refutable, and 49 of those are vacuous** -- behaviour-preserving,
+> Across all 143 contracts a detector-only verifier would ship 314 of the rule library's
+> patches. **74 are refutable, and 50 of those are vacuous** -- behaviour-preserving,
 > detector silent, the attacker still draining the contract.
 
-That is the thesis in one number. Everything except running the attack passes those 49,
+That is the thesis in one number. Everything except running the attack passes those 50,
 so only the existential half of the obligation refuses them, and no prior repair system
-asserts it. The other ten changed what honest users see, which the universal half catches.
+asserts it. Of the other 24, 15 changed what honest users see, which the universal half
+catches, and 9 locked an honest caller out, which needs the ordinary-user probe.
 
 If she pushes on the other six arms, the honest answer is that three are null and two of
 those nulls are *structural* -- `no_code_rag` removes an input the rule library never

@@ -1,9 +1,9 @@
 {
  "run": {
   "script": "run_rq2_corpus.py",
-  "finished_utc": "2026-10-18T04:46:22+00:00",
-  "git_commit": "734e228",
-  "pipeline_digest": "316bb3ecd6b1326a",
+  "finished_utc": "2026-10-23T10:59:41+00:00",
+  "git_commit": "4972f7e",
+  "pipeline_digest": "8222b178dd691152",
   "driver_digest": "391a64cf41a3cc8f",
   "config": {
    "llm": {
@@ -58,41 +58,41 @@
   "joint": {
    "contracts": 39,
    "changed": 39,
-   "compiled": 35,
+   "compiled": 36,
    "broken": 8,
-   "runtime_delta": 399907,
+   "runtime_delta": 413372,
+   "fn_refuted": 39,
+   "repairs_judged": 104,
+   "exploits_closed": 26,
+   "fn_does not compile": 35,
    "fn_undecided": 42,
-   "repairs_judged": 94,
-   "exploits_closed": 24,
-   "fn_refuted": 29,
-   "fn_upheld": 24,
-   "fn_does not compile": 31
+   "fn_upheld": 30
   },
   "gas_first": {
    "contracts": 39,
    "changed": 39,
-   "compiled": 34,
+   "compiled": 36,
    "broken": 9,
-   "runtime_delta": 343216,
-   "fn_undecided": 42,
-   "repairs_judged": 84,
-   "exploits_closed": 24,
-   "fn_refuted": 19,
-   "fn_does not compile": 24,
-   "fn_upheld": 24
+   "runtime_delta": 357748,
+   "fn_refuted": 38,
+   "repairs_judged": 104,
+   "exploits_closed": 26,
+   "fn_does not compile": 23,
+   "fn_upheld": 30,
+   "fn_undecided": 43
   },
   "vuln_first": {
    "contracts": 39,
    "changed": 39,
-   "compiled": 34,
+   "compiled": 36,
    "broken": 9,
-   "runtime_delta": 283911,
-   "fn_undecided": 42,
-   "repairs_judged": 84,
-   "exploits_closed": 12,
-   "fn_refuted": 31,
-   "fn_does not compile": 45,
-   "fn_upheld": 12
+   "runtime_delta": 300542,
+   "fn_refuted": 52,
+   "repairs_judged": 104,
+   "exploits_closed": 14,
+   "fn_does not compile": 37,
+   "fn_upheld": 20,
+   "fn_undecided": 39
   }
  },
  "rows": [
@@ -113,7 +113,8 @@
      "applied": {
       "FibonacciBalance.withdraw()": [
        "vuln.nonreentrant_guard",
-       "vuln.explicit_overflow_check"
+       "vuln.explicit_overflow_check",
+       "vuln.access_control_modifier"
       ]
      },
      "compiled": true,
@@ -121,59 +122,76 @@
       "FibonacciBalance.withdraw()": {
        "patterns": [
         "vuln.nonreentrant_guard",
-        "vuln.explicit_overflow_check"
+        "vuln.explicit_overflow_check",
+        "vuln.access_control_modifier"
        ],
        "mode": "CONDITIONAL",
-       "verdict": "undecided",
-       "benign_equiv": true,
-       "locked_out": false,
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": true,
        "exploit_closed": false,
-       "blind": true,
-       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None locked_out=True"
       }
      },
-     "broken": false,
-     "runtime_delta": 6657,
-     "deploy_delta": 18418,
-     "refused": [],
-     "resolved": [],
+     "broken": true,
+     "runtime_delta": null,
+     "deploy_delta": 57103,
+     "refused": [
+      "withdraw"
+     ],
+     "resolved": [
+      "controlled-delegatecall",
+      "arbitrary-send-eth"
+     ],
      "introduced": []
     },
     "gas_first": {
      "applied": {
       "FibonacciBalance.withdraw()": [
+       "gas.storage_to_memory_cache",
        "vuln.nonreentrant_guard",
-       "vuln.explicit_overflow_check"
+       "vuln.explicit_overflow_check",
+       "vuln.access_control_modifier"
       ]
      },
      "compiled": true,
      "functions": {
       "FibonacciBalance.withdraw()": {
        "patterns": [
+        "gas.storage_to_memory_cache",
         "vuln.nonreentrant_guard",
-        "vuln.explicit_overflow_check"
+        "vuln.explicit_overflow_check",
+        "vuln.access_control_modifier"
        ],
        "mode": "CONDITIONAL",
-       "verdict": "undecided",
-       "benign_equiv": true,
-       "locked_out": false,
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": true,
        "exploit_closed": false,
-       "blind": true,
-       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None locked_out=True"
       }
      },
-     "broken": false,
-     "runtime_delta": 6657,
-     "deploy_delta": 18418,
-     "refused": [],
-     "resolved": [],
+     "broken": true,
+     "runtime_delta": null,
+     "deploy_delta": 58303,
+     "refused": [
+      "withdraw"
+     ],
+     "resolved": [
+      "controlled-delegatecall",
+      "arbitrary-send-eth"
+     ],
      "introduced": []
     },
     "vuln_first": {
      "applied": {
       "FibonacciBalance.withdraw()": [
        "vuln.nonreentrant_guard",
-       "vuln.explicit_overflow_check"
+       "vuln.explicit_overflow_check",
+       "vuln.access_control_modifier",
+       "gas.storage_to_memory_cache"
       ]
      },
      "compiled": true,
@@ -181,27 +199,34 @@
       "FibonacciBalance.withdraw()": {
        "patterns": [
         "vuln.nonreentrant_guard",
-        "vuln.explicit_overflow_check"
+        "vuln.explicit_overflow_check",
+        "vuln.access_control_modifier",
+        "gas.storage_to_memory_cache"
        ],
        "mode": "CONDITIONAL",
-       "verdict": "undecided",
-       "benign_equiv": true,
-       "locked_out": false,
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": true,
        "exploit_closed": false,
-       "blind": true,
-       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None locked_out=True"
       }
      },
-     "broken": false,
-     "runtime_delta": 6657,
-     "deploy_delta": 18418,
-     "refused": [],
-     "resolved": [],
+     "broken": true,
+     "runtime_delta": null,
+     "deploy_delta": 57503,
+     "refused": [
+      "withdraw"
+     ],
+     "resolved": [
+      "controlled-delegatecall",
+      "arbitrary-send-eth"
+     ],
      "introduced": []
     }
    },
    "error": null,
-   "seconds": 70.1
+   "seconds": 108.2
   },
   {
    "path": "corpus/smartbugs/access_control/arbitrary_location_write_simple.sol",
@@ -209,7 +234,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.5
+   "seconds": 13.8
   },
   {
    "path": "corpus/smartbugs/access_control/incorrect_constructor_name1.sol",
@@ -217,7 +242,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.4
+   "seconds": 13.6
   },
   {
    "path": "corpus/smartbugs/access_control/incorrect_constructor_name2.sol",
@@ -225,7 +250,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.5
+   "seconds": 13.7
   },
   {
    "path": "corpus/smartbugs/access_control/incorrect_constructor_name3.sol",
@@ -233,7 +258,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 10.9
+   "seconds": 13.6
   },
   {
    "path": "corpus/smartbugs/access_control/mapping_write.sol",
@@ -241,7 +266,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 11.0
+   "seconds": 13.7
   },
   {
    "path": "corpus/smartbugs/access_control/multiowned_vulnerable.sol",
@@ -249,7 +274,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 11.2
+   "seconds": 13.8
   },
   {
    "path": "corpus/smartbugs/access_control/mycontract.sol",
@@ -257,7 +282,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 11.3
+   "seconds": 14.6
   },
   {
    "path": "corpus/smartbugs/access_control/parity_wallet_bug_1.sol",
@@ -265,7 +290,7 @@
    "opportunity": [],
    "arms": {},
    "error": "RuntimeError: input contract does not compile: [\"Error: solc exited with exit status: 1\\nunrecognised option '--allow-paths'\\n\"]",
-   "seconds": 0.9
+   "seconds": 1.0
   },
   {
    "path": "corpus/smartbugs/access_control/parity_wallet_bug_2.sol",
@@ -297,181 +322,262 @@
    "arms": {
     "joint": {
      "applied": {
+      "WalletLibrary.initMultiowned(address[],uint256)": [
+       "vuln.explicit_overflow_check"
+      ],
       "WalletLibrary.revoke(bytes32)": [
        "vuln.explicit_overflow_check"
+      ],
+      "WalletLibrary.addOwner(address)": [
+       "vuln.explicit_overflow_check",
+       "gas.storage_to_memory_cache"
+      ],
+      "WalletLibrary.kill(address)": [
+       "vuln.access_control_modifier"
       ],
       "WalletLibrary.execute(address,uint256,bytes)": [
        "vuln.cei_reorder"
       ],
-      "WalletLibrary.underLimit(uint256)": [
+      "WalletLibrary.confirmAndCheck(bytes32)": [
        "vuln.explicit_overflow_check"
+      ],
+      "WalletLibrary.reorganizeOwners()": [
+       "gas.storage_to_memory_cache"
+      ],
+      "WalletLibrary.underLimit(uint256)": [
+       "vuln.explicit_overflow_check",
+       "gas.storage_to_memory_cache"
       ]
      },
-     "compiled": true,
+     "compiled": false,
      "functions": {
+      "WalletLibrary.initMultiowned(address[],uint256)": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
+       ],
+       "verdict": "does not compile"
+      },
       "WalletLibrary.revoke(bytes32)": {
        "patterns": [
         "vuln.explicit_overflow_check"
        ],
-       "mode": "CONDITIONAL",
-       "verdict": "undecided",
-       "benign_equiv": true,
-       "locked_out": false,
-       "exploit_closed": false,
-       "blind": true,
-       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+       "verdict": "does not compile"
+      },
+      "WalletLibrary.addOwner(address)": {
+       "patterns": [
+        "vuln.explicit_overflow_check",
+        "gas.storage_to_memory_cache"
+       ],
+       "verdict": "does not compile"
+      },
+      "WalletLibrary.kill(address)": {
+       "patterns": [
+        "vuln.access_control_modifier"
+       ],
+       "verdict": "does not compile"
       },
       "WalletLibrary.execute(address,uint256,bytes)": {
        "patterns": [
         "vuln.cei_reorder"
        ],
-       "mode": "CONDITIONAL",
-       "verdict": "undecided",
-       "benign_equiv": true,
-       "locked_out": false,
-       "exploit_closed": false,
-       "blind": true,
-       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+       "verdict": "does not compile"
       },
-      "WalletLibrary.underLimit(uint256)": {
+      "WalletLibrary.confirmAndCheck(bytes32)": {
        "patterns": [
         "vuln.explicit_overflow_check"
        ],
-       "mode": "CONDITIONAL",
-       "verdict": "undecided",
-       "benign_equiv": true,
-       "locked_out": false,
-       "exploit_closed": false,
-       "blind": true,
-       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+       "verdict": "does not compile"
+      },
+      "WalletLibrary.reorganizeOwners()": {
+       "patterns": [
+        "gas.storage_to_memory_cache"
+       ],
+       "verdict": "does not compile"
+      },
+      "WalletLibrary.underLimit(uint256)": {
+       "patterns": [
+        "vuln.explicit_overflow_check",
+        "gas.storage_to_memory_cache"
+       ],
+       "verdict": "does not compile"
       }
      },
-     "broken": false,
-     "runtime_delta": -8042,
-     "deploy_delta": 7007,
+     "broken": true,
+     "runtime_delta": null,
+     "deploy_delta": null,
      "refused": [],
      "resolved": [],
      "introduced": []
     },
     "gas_first": {
      "applied": {
+      "WalletLibrary.addOwner(address)": [
+       "gas.storage_to_memory_cache",
+       "vuln.explicit_overflow_check"
+      ],
+      "WalletLibrary.reorganizeOwners()": [
+       "gas.storage_to_memory_cache"
+      ],
+      "WalletLibrary.underLimit(uint256)": [
+       "gas.storage_to_memory_cache",
+       "vuln.explicit_overflow_check"
+      ],
+      "WalletLibrary.initMultiowned(address[],uint256)": [
+       "vuln.explicit_overflow_check"
+      ],
       "WalletLibrary.revoke(bytes32)": [
        "vuln.explicit_overflow_check"
+      ],
+      "WalletLibrary.kill(address)": [
+       "vuln.access_control_modifier"
       ],
       "WalletLibrary.execute(address,uint256,bytes)": [
        "vuln.cei_reorder"
       ],
-      "WalletLibrary.underLimit(uint256)": [
+      "WalletLibrary.confirmAndCheck(bytes32)": [
        "vuln.explicit_overflow_check"
       ]
      },
-     "compiled": true,
+     "compiled": false,
      "functions": {
+      "WalletLibrary.addOwner(address)": {
+       "patterns": [
+        "gas.storage_to_memory_cache",
+        "vuln.explicit_overflow_check"
+       ],
+       "verdict": "does not compile"
+      },
+      "WalletLibrary.reorganizeOwners()": {
+       "patterns": [
+        "gas.storage_to_memory_cache"
+       ],
+       "verdict": "does not compile"
+      },
+      "WalletLibrary.underLimit(uint256)": {
+       "patterns": [
+        "gas.storage_to_memory_cache",
+        "vuln.explicit_overflow_check"
+       ],
+       "verdict": "does not compile"
+      },
+      "WalletLibrary.initMultiowned(address[],uint256)": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
+       ],
+       "verdict": "does not compile"
+      },
       "WalletLibrary.revoke(bytes32)": {
        "patterns": [
         "vuln.explicit_overflow_check"
        ],
-       "mode": "CONDITIONAL",
-       "verdict": "undecided",
-       "benign_equiv": true,
-       "locked_out": false,
-       "exploit_closed": false,
-       "blind": true,
-       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+       "verdict": "does not compile"
+      },
+      "WalletLibrary.kill(address)": {
+       "patterns": [
+        "vuln.access_control_modifier"
+       ],
+       "verdict": "does not compile"
       },
       "WalletLibrary.execute(address,uint256,bytes)": {
        "patterns": [
         "vuln.cei_reorder"
        ],
-       "mode": "CONDITIONAL",
-       "verdict": "undecided",
-       "benign_equiv": true,
-       "locked_out": false,
-       "exploit_closed": false,
-       "blind": true,
-       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+       "verdict": "does not compile"
       },
-      "WalletLibrary.underLimit(uint256)": {
+      "WalletLibrary.confirmAndCheck(bytes32)": {
        "patterns": [
         "vuln.explicit_overflow_check"
        ],
-       "mode": "CONDITIONAL",
-       "verdict": "undecided",
-       "benign_equiv": true,
-       "locked_out": false,
-       "exploit_closed": false,
-       "blind": true,
-       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+       "verdict": "does not compile"
       }
      },
-     "broken": false,
-     "runtime_delta": -8042,
-     "deploy_delta": 7007,
+     "broken": true,
+     "runtime_delta": null,
+     "deploy_delta": null,
      "refused": [],
      "resolved": [],
      "introduced": []
     },
     "vuln_first": {
      "applied": {
+      "WalletLibrary.initMultiowned(address[],uint256)": [
+       "vuln.explicit_overflow_check"
+      ],
       "WalletLibrary.revoke(bytes32)": [
        "vuln.explicit_overflow_check"
       ],
+      "WalletLibrary.addOwner(address)": [
+       "vuln.explicit_overflow_check"
+      ],
+      "WalletLibrary.kill(address)": [
+       "vuln.access_control_modifier"
+      ],
       "WalletLibrary.execute(address,uint256,bytes)": [
        "vuln.cei_reorder"
+      ],
+      "WalletLibrary.confirmAndCheck(bytes32)": [
+       "vuln.explicit_overflow_check"
       ],
       "WalletLibrary.underLimit(uint256)": [
        "vuln.explicit_overflow_check"
       ]
      },
-     "compiled": true,
+     "compiled": false,
      "functions": {
+      "WalletLibrary.initMultiowned(address[],uint256)": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
+       ],
+       "verdict": "does not compile"
+      },
       "WalletLibrary.revoke(bytes32)": {
        "patterns": [
         "vuln.explicit_overflow_check"
        ],
-       "mode": "CONDITIONAL",
-       "verdict": "undecided",
-       "benign_equiv": true,
-       "locked_out": false,
-       "exploit_closed": false,
-       "blind": true,
-       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+       "verdict": "does not compile"
+      },
+      "WalletLibrary.addOwner(address)": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
+       ],
+       "verdict": "does not compile"
+      },
+      "WalletLibrary.kill(address)": {
+       "patterns": [
+        "vuln.access_control_modifier"
+       ],
+       "verdict": "does not compile"
       },
       "WalletLibrary.execute(address,uint256,bytes)": {
        "patterns": [
         "vuln.cei_reorder"
        ],
-       "mode": "CONDITIONAL",
-       "verdict": "undecided",
-       "benign_equiv": true,
-       "locked_out": false,
-       "exploit_closed": false,
-       "blind": true,
-       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+       "verdict": "does not compile"
+      },
+      "WalletLibrary.confirmAndCheck(bytes32)": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
+       ],
+       "verdict": "does not compile"
       },
       "WalletLibrary.underLimit(uint256)": {
        "patterns": [
         "vuln.explicit_overflow_check"
        ],
-       "mode": "CONDITIONAL",
-       "verdict": "undecided",
-       "benign_equiv": true,
-       "locked_out": false,
-       "exploit_closed": false,
-       "blind": true,
-       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+       "verdict": "does not compile"
       }
      },
-     "broken": false,
-     "runtime_delta": -8042,
-     "deploy_delta": 7007,
+     "broken": true,
+     "runtime_delta": null,
+     "deploy_delta": null,
      "refused": [],
      "resolved": [],
-     "introduced": []
+     "introduced": [],
+     "error": "SlitherError: Invalid compilation: \nCompilation failed. Can you run build command?\n/private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-rq2-_sv7b4v9/project/out/build-info is not a directory."
     }
    },
    "error": null,
-   "seconds": 316.6
+   "seconds": 55.6
   },
   {
    "path": "corpus/smartbugs/access_control/phishable.sol",
@@ -479,7 +585,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 11.3
+   "seconds": 14.6
   },
   {
    "path": "corpus/smartbugs/access_control/proxy.sol",
@@ -487,7 +593,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 11.0
+   "seconds": 16.1
   },
   {
    "path": "corpus/smartbugs/access_control/rubixi.sol",
@@ -495,7 +601,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 11.7
+   "seconds": 17.9
   },
   {
    "path": "corpus/smartbugs/access_control/simple_suicide.sol",
@@ -503,7 +609,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 10.1
+   "seconds": 15.3
   },
   {
    "path": "corpus/smartbugs/access_control/unprotected0.sol",
@@ -511,7 +617,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 10.0
+   "seconds": 14.7
   },
   {
    "path": "corpus/smartbugs/access_control/wallet_02_refund_nosub.sol",
@@ -519,7 +625,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.9
+   "seconds": 15.4
   },
   {
    "path": "corpus/smartbugs/access_control/wallet_03_wrong_constructor.sol",
@@ -527,7 +633,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 10.0
+   "seconds": 15.6
   },
   {
    "path": "corpus/smartbugs/access_control/wallet_04_confused_sign.sol",
@@ -535,7 +641,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 10.4
+   "seconds": 15.7
   },
   {
    "path": "corpus/smartbugs/arithmetic/BECToken.sol",
@@ -563,15 +669,15 @@
         "vuln.nonreentrant_guard"
        ],
        "mode": "CONDITIONAL",
-       "verdict": "refuted",
-       "benign_equiv": false,
+       "verdict": "undecided",
+       "benign_equiv": true,
        "locked_out": false,
        "exploit_closed": false,
-       "blind": false,
-       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
+       "blind": true,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
       }
      },
-     "broken": true,
+     "broken": false,
      "runtime_delta": 22165,
      "deploy_delta": 14013,
      "refused": [],
@@ -640,7 +746,7 @@
     }
    },
    "error": null,
-   "seconds": 100.2
+   "seconds": 186.8
   },
   {
    "path": "corpus/smartbugs/arithmetic/insecure_transfer.sol",
@@ -648,7 +754,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.9
+   "seconds": 15.2
   },
   {
    "path": "corpus/smartbugs/arithmetic/integer_overflow_1.sol",
@@ -656,7 +762,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.8
+   "seconds": 13.9
   },
   {
    "path": "corpus/smartbugs/arithmetic/integer_overflow_add.sol",
@@ -664,7 +770,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.4
+   "seconds": 13.7
   },
   {
    "path": "corpus/smartbugs/arithmetic/integer_overflow_benign_1.sol",
@@ -672,7 +778,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.3
+   "seconds": 13.4
   },
   {
    "path": "corpus/smartbugs/arithmetic/integer_overflow_mapping_sym_1.sol",
@@ -680,7 +786,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.9
+   "seconds": 13.5
   },
   {
    "path": "corpus/smartbugs/arithmetic/integer_overflow_minimal.sol",
@@ -688,7 +794,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.9
+   "seconds": 15.1
   },
   {
    "path": "corpus/smartbugs/arithmetic/integer_overflow_mul.sol",
@@ -696,7 +802,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.1
+   "seconds": 15.2
   },
   {
    "path": "corpus/smartbugs/arithmetic/integer_overflow_multitx_multifunc_feasible.sol",
@@ -704,7 +810,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.1
+   "seconds": 15.0
   },
   {
    "path": "corpus/smartbugs/arithmetic/integer_overflow_multitx_onefunc_feasible.sol",
@@ -712,7 +818,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.8
+   "seconds": 15.1
   },
   {
    "path": "corpus/smartbugs/arithmetic/overflow_simple_add.sol",
@@ -720,7 +826,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.8
+   "seconds": 15.2
   },
   {
    "path": "corpus/smartbugs/arithmetic/overflow_single_tx.sol",
@@ -728,7 +834,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.3
+   "seconds": 18.0
   },
   {
    "path": "corpus/smartbugs/arithmetic/timelock.sol",
@@ -736,7 +842,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.3
+   "seconds": 22.3
   },
   {
    "path": "corpus/smartbugs/arithmetic/token.sol",
@@ -744,7 +850,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.4
+   "seconds": 26.3
   },
   {
    "path": "corpus/smartbugs/arithmetic/tokensalechallenge.sol",
@@ -752,7 +858,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.2
+   "seconds": 26.0
   },
   {
    "path": "corpus/smartbugs/bad_randomness/blackjack.sol",
@@ -794,7 +900,8 @@
        "vuln.nonreentrant_guard"
       ],
       "BlackJack.hit()": [
-       "vuln.nonreentrant_guard"
+       "vuln.nonreentrant_guard",
+       "vuln.explicit_overflow_check"
       ],
       "BlackJack.stand()": [
        "vuln.nonreentrant_guard",
@@ -824,7 +931,8 @@
       },
       "BlackJack.hit()": {
        "patterns": [
-        "vuln.nonreentrant_guard"
+        "vuln.nonreentrant_guard",
+        "vuln.explicit_overflow_check"
        ],
        "mode": "CONDITIONAL",
        "verdict": "refuted",
@@ -875,7 +983,7 @@
      },
      "broken": true,
      "runtime_delta": 0,
-     "deploy_delta": 83494,
+     "deploy_delta": 86494,
      "refused": [
       "deal"
      ],
@@ -888,7 +996,8 @@
        "vuln.nonreentrant_guard"
       ],
       "BlackJack.hit()": [
-       "vuln.nonreentrant_guard"
+       "vuln.nonreentrant_guard",
+       "vuln.explicit_overflow_check"
       ],
       "BlackJack.stand()": [
        "vuln.nonreentrant_guard",
@@ -918,7 +1027,8 @@
       },
       "BlackJack.hit()": {
        "patterns": [
-        "vuln.nonreentrant_guard"
+        "vuln.nonreentrant_guard",
+        "vuln.explicit_overflow_check"
        ],
        "mode": "CONDITIONAL",
        "verdict": "refuted",
@@ -969,7 +1079,7 @@
      },
      "broken": true,
      "runtime_delta": 0,
-     "deploy_delta": 83494,
+     "deploy_delta": 86494,
      "refused": [
       "deal"
      ],
@@ -982,7 +1092,8 @@
        "vuln.nonreentrant_guard"
       ],
       "BlackJack.hit()": [
-       "vuln.nonreentrant_guard"
+       "vuln.nonreentrant_guard",
+       "vuln.explicit_overflow_check"
       ],
       "BlackJack.stand()": [
        "vuln.nonreentrant_guard",
@@ -1012,7 +1123,8 @@
       },
       "BlackJack.hit()": {
        "patterns": [
-        "vuln.nonreentrant_guard"
+        "vuln.nonreentrant_guard",
+        "vuln.explicit_overflow_check"
        ],
        "mode": "CONDITIONAL",
        "verdict": "refuted",
@@ -1063,7 +1175,7 @@
      },
      "broken": true,
      "runtime_delta": 0,
-     "deploy_delta": 83494,
+     "deploy_delta": 86494,
      "refused": [
       "deal"
      ],
@@ -1072,7 +1184,7 @@
     }
    },
    "error": null,
-   "seconds": 136.5
+   "seconds": 317.1
   },
   {
    "path": "corpus/smartbugs/bad_randomness/etheraffle.sol",
@@ -1080,7 +1192,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.4
+   "seconds": 18.7
   },
   {
    "path": "corpus/smartbugs/bad_randomness/guess_the_random_number.sol",
@@ -1088,7 +1200,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 13.6
+   "seconds": 16.1
   },
   {
    "path": "corpus/smartbugs/bad_randomness/lottery.sol",
@@ -1096,7 +1208,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 10.3
+   "seconds": 17.9
   },
   {
    "path": "corpus/smartbugs/bad_randomness/lucky_doubler.sol",
@@ -1104,7 +1216,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.7
+   "seconds": 18.2
   },
   {
    "path": "corpus/smartbugs/bad_randomness/old_blockhash.sol",
@@ -1112,7 +1224,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.7
+   "seconds": 14.2
   },
   {
    "path": "corpus/smartbugs/bad_randomness/random_number_generator.sol",
@@ -1120,7 +1232,7 @@
    "opportunity": [],
    "arms": {},
    "error": "RuntimeError: forge inspect src/random_number_generator.sol:random_number_generator failed: Error: Could not find artifact `random_number_generator` in the compiled artifacts\n",
-   "seconds": 4.6
+   "seconds": 8.1
   },
   {
    "path": "corpus/smartbugs/bad_randomness/smart_billions.sol",
@@ -1151,11 +1263,26 @@
    "arms": {
     "joint": {
      "applied": {
-      "SmartBillions.payWallet()": [
+      "SmartBillions.dividendsBlocks()": [
+       "gas.storage_to_memory_cache"
+      ],
+      "SmartBillions.resetBet()": [
        "vuln.explicit_overflow_check"
       ],
+      "SmartBillions.coldStore(uint256)": [
+       "gas.storage_to_memory_cache"
+      ],
+      "SmartBillions.houseKeeping()": [
+       "vuln.explicit_overflow_check",
+       "gas.storage_to_memory_cache"
+      ],
+      "SmartBillions.payWallet()": [
+       "vuln.explicit_overflow_check",
+       "gas.storage_to_memory_cache"
+      ],
       "SmartBillions.pay(uint256)": [
-       "vuln.explicit_overflow_check"
+       "vuln.explicit_overflow_check",
+       "gas.storage_to_memory_cache"
       ],
       "SmartBillions.invest(address)": [
        "vuln.nonreentrant_guard",
@@ -1170,10 +1297,15 @@
        "gas.storage_to_memory_cache"
       ],
       "SmartBillions.playSystem(uint256,address)": [
-       "vuln.explicit_overflow_check"
+       "vuln.explicit_overflow_check",
+       "gas.storage_to_memory_cache"
       ],
       "SmartBillions.addHashes(uint256)": [
-       "vuln.explicit_overflow_check"
+       "vuln.explicit_overflow_check",
+       "gas.storage_to_memory_cache"
+      ],
+      "SmartBillions.getHash(uint256)": [
+       "gas.storage_to_memory_cache"
       ],
       "SmartBillions.putHash()": [
        "vuln.explicit_overflow_check"
@@ -1187,7 +1319,19 @@
      },
      "compiled": true,
      "functions": {
-      "SmartBillions.payWallet()": {
+      "SmartBillions.dividendsBlocks()": {
+       "patterns": [
+        "gas.storage_to_memory_cache"
+       ],
+       "mode": "STRICT",
+       "verdict": "upheld",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": null,
+       "blind": false,
+       "summary": "mode=STRICT tier=T2_FUZZ benign_equiv=True"
+      },
+      "SmartBillions.resetBet()": {
        "patterns": [
         "vuln.explicit_overflow_check"
        ],
@@ -1199,9 +1343,48 @@
        "blind": false,
        "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
       },
+      "SmartBillions.coldStore(uint256)": {
+       "patterns": [
+        "gas.storage_to_memory_cache"
+       ],
+       "mode": "STRICT",
+       "verdict": "upheld",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": null,
+       "blind": false,
+       "summary": "mode=STRICT tier=T2_FUZZ benign_equiv=True"
+      },
+      "SmartBillions.houseKeeping()": {
+       "patterns": [
+        "vuln.explicit_overflow_check",
+        "gas.storage_to_memory_cache"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      },
+      "SmartBillions.payWallet()": {
+       "patterns": [
+        "vuln.explicit_overflow_check",
+        "gas.storage_to_memory_cache"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      },
       "SmartBillions.pay(uint256)": {
        "patterns": [
-        "vuln.explicit_overflow_check"
+        "vuln.explicit_overflow_check",
+        "gas.storage_to_memory_cache"
        ],
        "mode": "CONDITIONAL",
        "verdict": "refuted",
@@ -1252,7 +1435,8 @@
       },
       "SmartBillions.playSystem(uint256,address)": {
        "patterns": [
-        "vuln.explicit_overflow_check"
+        "vuln.explicit_overflow_check",
+        "gas.storage_to_memory_cache"
        ],
        "mode": "CONDITIONAL",
        "verdict": "refuted",
@@ -1264,7 +1448,8 @@
       },
       "SmartBillions.addHashes(uint256)": {
        "patterns": [
-        "vuln.explicit_overflow_check"
+        "vuln.explicit_overflow_check",
+        "gas.storage_to_memory_cache"
        ],
        "mode": "CONDITIONAL",
        "verdict": "refuted",
@@ -1273,6 +1458,18 @@
        "exploit_closed": false,
        "blind": false,
        "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      },
+      "SmartBillions.getHash(uint256)": {
+       "patterns": [
+        "gas.storage_to_memory_cache"
+       ],
+       "mode": "STRICT",
+       "verdict": "upheld",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": null,
+       "blind": false,
+       "summary": "mode=STRICT tier=T2_FUZZ benign_equiv=True"
       },
       "SmartBillions.putHash()": {
        "patterns": [
@@ -1312,8 +1509,8 @@
       }
      },
      "broken": false,
-     "runtime_delta": 2200,
-     "deploy_delta": 70892,
+     "runtime_delta": 2111,
+     "deploy_delta": 108142,
      "refused": [],
      "resolved": [],
      "introduced": [
@@ -1322,61 +1519,276 @@
     },
     "gas_first": {
      "applied": {
-      "SmartBillions.invest(address)": [
+      "SmartBillions.dividendsBlocks()": [
        "gas.storage_to_memory_cache"
+      ],
+      "SmartBillions.coldStore(uint256)": [
+       "gas.storage_to_memory_cache"
+      ],
+      "SmartBillions.houseKeeping()": [
+       "gas.storage_to_memory_cache",
+       "vuln.explicit_overflow_check"
+      ],
+      "SmartBillions.invest(address)": [
+       "gas.storage_to_memory_cache",
+       "vuln.nonreentrant_guard",
+       "vuln.explicit_overflow_check"
       ],
       "SmartBillions.disinvest()": [
-       "gas.storage_to_memory_cache"
+       "gas.storage_to_memory_cache",
+       "vuln.explicit_overflow_check"
       ],
       "SmartBillions.commitDividend(address)": [
+       "gas.storage_to_memory_cache",
+       "vuln.explicit_overflow_check"
+      ],
+      "SmartBillions.playSystem(uint256,address)": [
+       "gas.storage_to_memory_cache",
+       "vuln.explicit_overflow_check"
+      ],
+      "SmartBillions.addHashes(uint256)": [
+       "gas.storage_to_memory_cache",
+       "vuln.explicit_overflow_check"
+      ],
+      "SmartBillions.getHash(uint256)": [
        "gas.storage_to_memory_cache"
       ],
       "BasicToken.transfer(address,uint256)": [
-       "gas.storage_to_memory_cache"
-      ]
-     },
-     "compiled": false,
-     "functions": {
-      "SmartBillions.invest(address)": {
-       "patterns": [
-        "gas.storage_to_memory_cache"
-       ],
-       "verdict": "does not compile"
-      },
-      "SmartBillions.disinvest()": {
-       "patterns": [
-        "gas.storage_to_memory_cache"
-       ],
-       "verdict": "does not compile"
-      },
-      "SmartBillions.commitDividend(address)": {
-       "patterns": [
-        "gas.storage_to_memory_cache"
-       ],
-       "verdict": "does not compile"
-      },
-      "BasicToken.transfer(address,uint256)": {
-       "patterns": [
-        "gas.storage_to_memory_cache"
-       ],
-       "verdict": "does not compile"
-      }
-     },
-     "broken": true,
-     "runtime_delta": null,
-     "deploy_delta": null,
-     "refused": [],
-     "resolved": [],
-     "introduced": [],
-     "error": "SlitherError: Invalid compilation: \nCompilation failed. Can you run build command?\n/private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-rq2-drcyeffb/project/out/build-info is not a directory."
-    },
-    "vuln_first": {
-     "applied": {
+       "gas.storage_to_memory_cache",
+       "vuln.nonreentrant_guard"
+      ],
+      "SmartBillions.resetBet()": [
+       "vuln.explicit_overflow_check"
+      ],
       "SmartBillions.payWallet()": [
        "vuln.explicit_overflow_check"
       ],
       "SmartBillions.pay(uint256)": [
        "vuln.explicit_overflow_check"
+      ],
+      "SmartBillions.putHash()": [
+       "vuln.explicit_overflow_check"
+      ],
+      "StandardToken.transferFrom(address,address,uint256)": [
+       "vuln.nonreentrant_guard"
+      ]
+     },
+     "compiled": true,
+     "functions": {
+      "SmartBillions.dividendsBlocks()": {
+       "patterns": [
+        "gas.storage_to_memory_cache"
+       ],
+       "mode": "STRICT",
+       "verdict": "upheld",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": null,
+       "blind": false,
+       "summary": "mode=STRICT tier=T2_FUZZ benign_equiv=True"
+      },
+      "SmartBillions.coldStore(uint256)": {
+       "patterns": [
+        "gas.storage_to_memory_cache"
+       ],
+       "mode": "STRICT",
+       "verdict": "upheld",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": null,
+       "blind": false,
+       "summary": "mode=STRICT tier=T2_FUZZ benign_equiv=True"
+      },
+      "SmartBillions.houseKeeping()": {
+       "patterns": [
+        "gas.storage_to_memory_cache",
+        "vuln.explicit_overflow_check"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      },
+      "SmartBillions.invest(address)": {
+       "patterns": [
+        "gas.storage_to_memory_cache",
+        "vuln.nonreentrant_guard",
+        "vuln.explicit_overflow_check"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      },
+      "SmartBillions.disinvest()": {
+       "patterns": [
+        "gas.storage_to_memory_cache",
+        "vuln.explicit_overflow_check"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      },
+      "SmartBillions.commitDividend(address)": {
+       "patterns": [
+        "gas.storage_to_memory_cache",
+        "vuln.explicit_overflow_check"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      },
+      "SmartBillions.playSystem(uint256,address)": {
+       "patterns": [
+        "gas.storage_to_memory_cache",
+        "vuln.explicit_overflow_check"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      },
+      "SmartBillions.addHashes(uint256)": {
+       "patterns": [
+        "gas.storage_to_memory_cache",
+        "vuln.explicit_overflow_check"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      },
+      "SmartBillions.getHash(uint256)": {
+       "patterns": [
+        "gas.storage_to_memory_cache"
+       ],
+       "mode": "STRICT",
+       "verdict": "upheld",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": null,
+       "blind": false,
+       "summary": "mode=STRICT tier=T2_FUZZ benign_equiv=True"
+      },
+      "BasicToken.transfer(address,uint256)": {
+       "patterns": [
+        "gas.storage_to_memory_cache",
+        "vuln.nonreentrant_guard"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      },
+      "SmartBillions.resetBet()": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      },
+      "SmartBillions.payWallet()": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      },
+      "SmartBillions.pay(uint256)": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      },
+      "SmartBillions.putHash()": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      },
+      "StandardToken.transferFrom(address,address,uint256)": {
+       "patterns": [
+        "vuln.nonreentrant_guard"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      }
+     },
+     "broken": false,
+     "runtime_delta": 13,
+     "deploy_delta": 88117,
+     "refused": [],
+     "resolved": [],
+     "introduced": [
+      "divide-before-multiply"
+     ]
+    },
+    "vuln_first": {
+     "applied": {
+      "SmartBillions.resetBet()": [
+       "vuln.explicit_overflow_check"
+      ],
+      "SmartBillions.houseKeeping()": [
+       "vuln.explicit_overflow_check",
+       "gas.storage_to_memory_cache"
+      ],
+      "SmartBillions.payWallet()": [
+       "vuln.explicit_overflow_check",
+       "gas.storage_to_memory_cache"
+      ],
+      "SmartBillions.pay(uint256)": [
+       "vuln.explicit_overflow_check",
+       "gas.storage_to_memory_cache"
       ],
       "SmartBillions.invest(address)": [
        "vuln.nonreentrant_guard",
@@ -1392,10 +1804,12 @@
        "gas.storage_to_memory_cache"
       ],
       "SmartBillions.playSystem(uint256,address)": [
-       "vuln.explicit_overflow_check"
+       "vuln.explicit_overflow_check",
+       "gas.storage_to_memory_cache"
       ],
       "SmartBillions.addHashes(uint256)": [
-       "vuln.explicit_overflow_check"
+       "vuln.explicit_overflow_check",
+       "gas.storage_to_memory_cache"
       ],
       "SmartBillions.putHash()": [
        "vuln.explicit_overflow_check"
@@ -1406,21 +1820,69 @@
       "BasicToken.transfer(address,uint256)": [
        "vuln.nonreentrant_guard",
        "gas.storage_to_memory_cache"
+      ],
+      "SmartBillions.dividendsBlocks()": [
+       "gas.storage_to_memory_cache"
+      ],
+      "SmartBillions.coldStore(uint256)": [
+       "gas.storage_to_memory_cache"
+      ],
+      "SmartBillions.getHash(uint256)": [
+       "gas.storage_to_memory_cache"
       ]
      },
-     "compiled": false,
+     "compiled": true,
      "functions": {
-      "SmartBillions.payWallet()": {
+      "SmartBillions.resetBet()": {
        "patterns": [
         "vuln.explicit_overflow_check"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      },
+      "SmartBillions.houseKeeping()": {
+       "patterns": [
+        "vuln.explicit_overflow_check",
+        "gas.storage_to_memory_cache"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      },
+      "SmartBillions.payWallet()": {
+       "patterns": [
+        "vuln.explicit_overflow_check",
+        "gas.storage_to_memory_cache"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
       },
       "SmartBillions.pay(uint256)": {
        "patterns": [
-        "vuln.explicit_overflow_check"
+        "vuln.explicit_overflow_check",
+        "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
       },
       "SmartBillions.invest(address)": {
        "patterns": [
@@ -1428,64 +1890,152 @@
         "vuln.explicit_overflow_check",
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
       },
       "SmartBillions.disinvest()": {
        "patterns": [
         "vuln.explicit_overflow_check",
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
       },
       "SmartBillions.commitDividend(address)": {
        "patterns": [
         "vuln.explicit_overflow_check",
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
       },
       "SmartBillions.playSystem(uint256,address)": {
        "patterns": [
-        "vuln.explicit_overflow_check"
+        "vuln.explicit_overflow_check",
+        "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
       },
       "SmartBillions.addHashes(uint256)": {
        "patterns": [
-        "vuln.explicit_overflow_check"
+        "vuln.explicit_overflow_check",
+        "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
       },
       "SmartBillions.putHash()": {
        "patterns": [
         "vuln.explicit_overflow_check"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
       },
       "StandardToken.transferFrom(address,address,uint256)": {
        "patterns": [
         "vuln.nonreentrant_guard"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
       },
       "BasicToken.transfer(address,uint256)": {
        "patterns": [
         "vuln.nonreentrant_guard",
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False"
+      },
+      "SmartBillions.dividendsBlocks()": {
+       "patterns": [
+        "gas.storage_to_memory_cache"
+       ],
+       "mode": "STRICT",
+       "verdict": "upheld",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": null,
+       "blind": false,
+       "summary": "mode=STRICT tier=T2_FUZZ benign_equiv=True"
+      },
+      "SmartBillions.coldStore(uint256)": {
+       "patterns": [
+        "gas.storage_to_memory_cache"
+       ],
+       "mode": "STRICT",
+       "verdict": "upheld",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": null,
+       "blind": false,
+       "summary": "mode=STRICT tier=T2_FUZZ benign_equiv=True"
+      },
+      "SmartBillions.getHash(uint256)": {
+       "patterns": [
+        "gas.storage_to_memory_cache"
+       ],
+       "mode": "STRICT",
+       "verdict": "upheld",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": null,
+       "blind": false,
+       "summary": "mode=STRICT tier=T2_FUZZ benign_equiv=True"
       }
      },
-     "broken": true,
-     "runtime_delta": null,
-     "deploy_delta": null,
+     "broken": false,
+     "runtime_delta": 2112,
+     "deploy_delta": 88517,
      "refused": [],
      "resolved": [],
-     "introduced": []
+     "introduced": [
+      "divide-before-multiply"
+     ]
     }
    },
    "error": null,
-   "seconds": 106.8
+   "seconds": 938.0
   },
   {
    "path": "corpus/smartbugs/denial_of_service/auction.sol",
@@ -1493,7 +2043,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.6
+   "seconds": 15.8
   },
   {
    "path": "corpus/smartbugs/denial_of_service/dos_address.sol",
@@ -1501,7 +2051,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.3
+   "seconds": 21.1
   },
   {
    "path": "corpus/smartbugs/denial_of_service/dos_number.sol",
@@ -1509,7 +2059,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.9
+   "seconds": 30.1
   },
   {
    "path": "corpus/smartbugs/denial_of_service/dos_simple.sol",
@@ -1517,7 +2067,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.1
+   "seconds": 22.8
   },
   {
    "path": "corpus/smartbugs/denial_of_service/list_dos.sol",
@@ -1525,7 +2075,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.5
+   "seconds": 17.9
   },
   {
    "path": "corpus/smartbugs/denial_of_service/send_loop.sol",
@@ -1533,7 +2083,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.1
+   "seconds": 17.2
   },
   {
    "path": "corpus/smartbugs/front_running/ERC20.sol",
@@ -1694,7 +2244,7 @@
     }
    },
    "error": null,
-   "seconds": 81.7
+   "seconds": 194.3
   },
   {
    "path": "corpus/smartbugs/front_running/FindThisHash.sol",
@@ -1702,7 +2252,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.4
+   "seconds": 18.7
   },
   {
    "path": "corpus/smartbugs/front_running/eth_tx_order_dependence_minimal.sol",
@@ -1710,7 +2260,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.2
+   "seconds": 16.3
   },
   {
    "path": "corpus/smartbugs/front_running/odds_and_evens.sol",
@@ -1718,7 +2268,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.6
+   "seconds": 16.9
   },
   {
    "path": "corpus/smartbugs/other/crypto_roulette.sol",
@@ -1726,7 +2276,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.4
+   "seconds": 15.7
   },
   {
    "path": "corpus/smartbugs/other/name_registrar.sol",
@@ -1734,7 +2284,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.3
+   "seconds": 22.9
   },
   {
    "path": "corpus/smartbugs/other/open_address_lottery.sol",
@@ -1742,7 +2292,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.6
+   "seconds": 23.9
   },
   {
    "path": "corpus/smartbugs/reentrancy/0x01f8c4e3fa3edeb29e514cba738d87ce8c091d3f.sol",
@@ -1903,7 +2453,7 @@
     }
    },
    "error": null,
-   "seconds": 81.7
+   "seconds": 168.3
   },
   {
    "path": "corpus/smartbugs/reentrancy/0x23a91059fdc9579a9fbd0edc5f2ea0bfdb70deb4.sol",
@@ -2062,7 +2612,7 @@
     }
    },
    "error": null,
-   "seconds": 70.7
+   "seconds": 143.3
   },
   {
    "path": "corpus/smartbugs/reentrancy/0x4320e6f8c05b27ab4707cd1f6d5ce6f3e4b3a5a1.sol",
@@ -2223,7 +2773,7 @@
     }
    },
    "error": null,
-   "seconds": 81.8
+   "seconds": 159.4
   },
   {
    "path": "corpus/smartbugs/reentrancy/0x4e73b32ed6c35f570686b89848e5f39f20ecc106.sol",
@@ -2384,7 +2934,7 @@
     }
    },
    "error": null,
-   "seconds": 81.9
+   "seconds": 137.3
   },
   {
    "path": "corpus/smartbugs/reentrancy/0x561eac93c92360949ab1f1403323e6db345cbf31.sol",
@@ -2545,7 +3095,7 @@
     }
    },
    "error": null,
-   "seconds": 82.7
+   "seconds": 131.4
   },
   {
    "path": "corpus/smartbugs/reentrancy/0x627fa62ccbb1c1b04ffaecd72a53e37fc0e17839.sol",
@@ -2565,6 +3115,9 @@
    "arms": {
     "joint": {
      "applied": {
+      "TokenBank.initTokenBank()": [
+       "vuln.access_control_modifier"
+      ],
       "TokenBank.Deposit()": [
        "vuln.explicit_overflow_check"
       ],
@@ -2578,6 +3131,18 @@
      },
      "compiled": true,
      "functions": {
+      "TokenBank.initTokenBank()": {
+       "patterns": [
+        "vuln.access_control_modifier"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "upheld",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": true,
+       "blind": true,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=True adversarial_blind=True"
+      },
       "TokenBank.Deposit()": {
        "patterns": [
         "vuln.explicit_overflow_check"
@@ -2618,13 +3183,15 @@
      },
      "broken": false,
      "runtime_delta": 415,
-     "deploy_delta": 60256,
-     "refused": [],
+     "deploy_delta": 78675,
+     "refused": [
+      "initTokenBank"
+     ],
      "resolved": [
-      "unchecked-lowlevel",
       "missing-zero-check",
       "missing-zero-check",
-      "deprecated-standards"
+      "deprecated-standards",
+      "unchecked-lowlevel"
      ],
      "introduced": [
       "deprecated-standards"
@@ -2632,6 +3199,9 @@
     },
     "gas_first": {
      "applied": {
+      "TokenBank.initTokenBank()": [
+       "vuln.access_control_modifier"
+      ],
       "TokenBank.Deposit()": [
        "vuln.explicit_overflow_check"
       ],
@@ -2645,6 +3215,18 @@
      },
      "compiled": true,
      "functions": {
+      "TokenBank.initTokenBank()": {
+       "patterns": [
+        "vuln.access_control_modifier"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "upheld",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": true,
+       "blind": true,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=True adversarial_blind=True"
+      },
       "TokenBank.Deposit()": {
        "patterns": [
         "vuln.explicit_overflow_check"
@@ -2685,13 +3267,15 @@
      },
      "broken": false,
      "runtime_delta": 415,
-     "deploy_delta": 60256,
-     "refused": [],
+     "deploy_delta": 78675,
+     "refused": [
+      "initTokenBank"
+     ],
      "resolved": [
-      "unchecked-lowlevel",
       "missing-zero-check",
       "missing-zero-check",
-      "deprecated-standards"
+      "deprecated-standards",
+      "unchecked-lowlevel"
      ],
      "introduced": [
       "deprecated-standards"
@@ -2699,6 +3283,9 @@
     },
     "vuln_first": {
      "applied": {
+      "TokenBank.initTokenBank()": [
+       "vuln.access_control_modifier"
+      ],
       "TokenBank.Deposit()": [
        "vuln.explicit_overflow_check",
        "gas.storage_to_memory_cache"
@@ -2714,6 +3301,18 @@
      },
      "compiled": true,
      "functions": {
+      "TokenBank.initTokenBank()": {
+       "patterns": [
+        "vuln.access_control_modifier"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "upheld",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": true,
+       "blind": true,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=True adversarial_blind=True"
+      },
       "TokenBank.Deposit()": {
        "patterns": [
         "vuln.explicit_overflow_check",
@@ -2756,13 +3355,15 @@
      },
      "broken": false,
      "runtime_delta": 122,
-     "deploy_delta": 37437,
-     "refused": [],
+     "deploy_delta": 55856,
+     "refused": [
+      "initTokenBank"
+     ],
      "resolved": [
-      "unchecked-lowlevel",
       "missing-zero-check",
       "missing-zero-check",
-      "deprecated-standards"
+      "deprecated-standards",
+      "unchecked-lowlevel"
      ],
      "introduced": [
       "deprecated-standards"
@@ -2770,7 +3371,7 @@
     }
    },
    "error": null,
-   "seconds": 110.2
+   "seconds": 203.6
   },
   {
    "path": "corpus/smartbugs/reentrancy/0x7541b76cb60f4c60af330c208b0623b7f54bf615.sol",
@@ -2932,7 +3533,7 @@
     }
    },
    "error": null,
-   "seconds": 75.4
+   "seconds": 111.5
   },
   {
    "path": "corpus/smartbugs/reentrancy/0x7a8721a9d64c74da899424c1b52acbf58ddc9782.sol",
@@ -3091,7 +3692,7 @@
     }
    },
    "error": null,
-   "seconds": 73.7
+   "seconds": 107.0
   },
   {
    "path": "corpus/smartbugs/reentrancy/0x7b368c4e805c3870b6c49a3f1f49f69af8662cf3.sol",
@@ -3253,7 +3854,7 @@
     }
    },
    "error": null,
-   "seconds": 75.8
+   "seconds": 105.0
   },
   {
    "path": "corpus/smartbugs/reentrancy/0x8c7777c45481dba411450c228cb692ac3d550344.sol",
@@ -3412,7 +4013,7 @@
     }
    },
    "error": null,
-   "seconds": 71.2
+   "seconds": 98.7
   },
   {
    "path": "corpus/smartbugs/reentrancy/0x93c32845fae42c83a70e5f06214c8433665c2ab5.sol",
@@ -3574,7 +4175,7 @@
     }
    },
    "error": null,
-   "seconds": 76.4
+   "seconds": 104.5
   },
   {
    "path": "corpus/smartbugs/reentrancy/0x941d225236464a25eb18076df7da6a91d0f95e9e.sol",
@@ -3727,7 +4328,7 @@
     }
    },
    "error": null,
-   "seconds": 71.4
+   "seconds": 98.5
   },
   {
    "path": "corpus/smartbugs/reentrancy/0x96edbe868531bd23a6c05e9d0c424ea64fb1b78b.sol",
@@ -3889,7 +4490,7 @@
     }
    },
    "error": null,
-   "seconds": 86.3
+   "seconds": 120.0
   },
   {
    "path": "corpus/smartbugs/reentrancy/0xaae1f51cf3339f18b6d3f3bdc75a5facd744b0b8.sol",
@@ -4050,7 +4651,7 @@
     }
    },
    "error": null,
-   "seconds": 83.8
+   "seconds": 116.1
   },
   {
    "path": "corpus/smartbugs/reentrancy/0xb5e1b1ee15c6fa0e48fce100125569d430f1bd12.sol",
@@ -4209,7 +4810,7 @@
     }
    },
    "error": null,
-   "seconds": 72.1
+   "seconds": 99.2
   },
   {
    "path": "corpus/smartbugs/reentrancy/0xb93430ce38ac4a6bb47fb1fc085ea669353fd89e.sol",
@@ -4368,7 +4969,7 @@
     }
    },
    "error": null,
-   "seconds": 71.6
+   "seconds": 98.2
   },
   {
    "path": "corpus/smartbugs/reentrancy/0xbaf51e761510c1a11bf48dd87c0307ac8a8c8a4f.sol",
@@ -4527,7 +5128,7 @@
     }
    },
    "error": null,
-   "seconds": 72.3
+   "seconds": 98.1
   },
   {
    "path": "corpus/smartbugs/reentrancy/0xbe4041d55db380c5ae9d4a9b9703f1ed4e7e3888.sol",
@@ -4689,7 +5290,7 @@
     }
    },
    "error": null,
-   "seconds": 86.4
+   "seconds": 116.8
   },
   {
    "path": "corpus/smartbugs/reentrancy/0xcead721ef5b11f1a7b530171aab69b16c5e66b6e.sol",
@@ -4851,7 +5452,7 @@
     }
    },
    "error": null,
-   "seconds": 77.2
+   "seconds": 103.8
   },
   {
    "path": "corpus/smartbugs/reentrancy/0xf015c35649c82f5467c9c74b7f28ee67665aad68.sol",
@@ -5013,7 +5614,7 @@
     }
    },
    "error": null,
-   "seconds": 76.9
+   "seconds": 102.8
   },
   {
    "path": "corpus/smartbugs/reentrancy/etherbank.sol",
@@ -5021,7 +5622,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.5
+   "seconds": 10.0
   },
   {
    "path": "corpus/smartbugs/reentrancy/etherstore.sol",
@@ -5178,7 +5779,7 @@
     }
    },
    "error": null,
-   "seconds": 70.1
+   "seconds": 92.7
   },
   {
    "path": "corpus/smartbugs/reentrancy/modifier_reentrancy.sol",
@@ -5186,7 +5787,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.5
+   "seconds": 9.9
   },
   {
    "path": "corpus/smartbugs/reentrancy/reentrance.sol",
@@ -5351,7 +5952,7 @@
     }
    },
    "error": null,
-   "seconds": 82.3
+   "seconds": 108.3
   },
   {
    "path": "corpus/smartbugs/reentrancy/reentrancy_bonus.sol",
@@ -5359,7 +5960,7 @@
    "opportunity": [],
    "arms": {},
    "error": "SlitherUnavailable: slither produced no JSON for reentrancy_bonus.sol: (no output)",
-   "seconds": 1.6
+   "seconds": 2.1
   },
   {
    "path": "corpus/smartbugs/reentrancy/reentrancy_cross_function.sol",
@@ -5367,7 +5968,7 @@
    "opportunity": [],
    "arms": {},
    "error": "SlitherUnavailable: slither produced no JSON for reentrancy_cross_function.sol: (no output)",
-   "seconds": 1.6
+   "seconds": 2.1
   },
   {
    "path": "corpus/smartbugs/reentrancy/reentrancy_dao.sol",
@@ -5375,7 +5976,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.3
+   "seconds": 9.7
   },
   {
    "path": "corpus/smartbugs/reentrancy/reentrancy_insecure.sol",
@@ -5383,7 +5984,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.2
+   "seconds": 9.5
   },
   {
    "path": "corpus/smartbugs/reentrancy/reentrancy_simple.sol",
@@ -5391,7 +5992,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.5
+   "seconds": 9.8
   },
   {
    "path": "corpus/smartbugs/reentrancy/simple_dao.sol",
@@ -5556,7 +6157,7 @@
     }
    },
    "error": null,
-   "seconds": 83.7
+   "seconds": 108.2
   },
   {
    "path": "corpus/smartbugs/reentrancy/spank_chain_payment.sol",
@@ -5655,20 +6256,30 @@
    "arms": {
     "joint": {
      "applied": {
+      "LedgerChannel.createChannel(bytes32,address,uint256,address,uint256[2])": [
+       "vuln.explicit_overflow_check"
+      ],
       "LedgerChannel.joinChannel(bytes32,uint256[2])": [
        "vuln.explicit_overflow_check"
       ],
       "LedgerChannel.deposit(bytes32,address,uint256,bool)": [
        "vuln.explicit_overflow_check"
       ],
+      "LedgerChannel.consensusCloseChannel(bytes32,uint256,uint256[4],string,string)": [
+       "vuln.explicit_overflow_check",
+       "vuln.access_control_modifier"
+      ],
       "LedgerChannel.updateLCstate(bytes32,uint256[6],bytes32,string,string)": [
-       "vuln.nonreentrant_guard"
+       "vuln.nonreentrant_guard",
+       "vuln.explicit_overflow_check"
       ],
       "LedgerChannel.initVCstate(bytes32,bytes32,bytes,address,address,uint256[2],uint256[4],string)": [
-       "vuln.nonreentrant_guard"
+       "vuln.nonreentrant_guard",
+       "vuln.explicit_overflow_check"
       ],
       "LedgerChannel.settleVC(bytes32,bytes32,uint256,address,address,uint256[4],string)": [
-       "vuln.nonreentrant_guard"
+       "vuln.nonreentrant_guard",
+       "vuln.explicit_overflow_check"
       ],
       "LedgerChannel.closeVirtualChannel(bytes32,bytes32)": [
        "vuln.explicit_overflow_check"
@@ -5680,6 +6291,12 @@
      },
      "compiled": false,
      "functions": {
+      "LedgerChannel.createChannel(bytes32,address,uint256,address,uint256[2])": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
+       ],
+       "verdict": "does not compile"
+      },
       "LedgerChannel.joinChannel(bytes32,uint256[2])": {
        "patterns": [
         "vuln.explicit_overflow_check"
@@ -5692,21 +6309,31 @@
        ],
        "verdict": "does not compile"
       },
+      "LedgerChannel.consensusCloseChannel(bytes32,uint256,uint256[4],string,string)": {
+       "patterns": [
+        "vuln.explicit_overflow_check",
+        "vuln.access_control_modifier"
+       ],
+       "verdict": "does not compile"
+      },
       "LedgerChannel.updateLCstate(bytes32,uint256[6],bytes32,string,string)": {
        "patterns": [
-        "vuln.nonreentrant_guard"
+        "vuln.nonreentrant_guard",
+        "vuln.explicit_overflow_check"
        ],
        "verdict": "does not compile"
       },
       "LedgerChannel.initVCstate(bytes32,bytes32,bytes,address,address,uint256[2],uint256[4],string)": {
        "patterns": [
-        "vuln.nonreentrant_guard"
+        "vuln.nonreentrant_guard",
+        "vuln.explicit_overflow_check"
        ],
        "verdict": "does not compile"
       },
       "LedgerChannel.settleVC(bytes32,bytes32,uint256,address,address,uint256[4],string)": {
        "patterns": [
-        "vuln.nonreentrant_guard"
+        "vuln.nonreentrant_guard",
+        "vuln.explicit_overflow_check"
        ],
        "verdict": "does not compile"
       },
@@ -5733,20 +6360,30 @@
     },
     "gas_first": {
      "applied": {
+      "LedgerChannel.createChannel(bytes32,address,uint256,address,uint256[2])": [
+       "vuln.explicit_overflow_check"
+      ],
       "LedgerChannel.joinChannel(bytes32,uint256[2])": [
        "vuln.explicit_overflow_check"
       ],
       "LedgerChannel.deposit(bytes32,address,uint256,bool)": [
        "vuln.explicit_overflow_check"
       ],
+      "LedgerChannel.consensusCloseChannel(bytes32,uint256,uint256[4],string,string)": [
+       "vuln.explicit_overflow_check",
+       "vuln.access_control_modifier"
+      ],
       "LedgerChannel.updateLCstate(bytes32,uint256[6],bytes32,string,string)": [
-       "vuln.nonreentrant_guard"
+       "vuln.nonreentrant_guard",
+       "vuln.explicit_overflow_check"
       ],
       "LedgerChannel.initVCstate(bytes32,bytes32,bytes,address,address,uint256[2],uint256[4],string)": [
-       "vuln.nonreentrant_guard"
+       "vuln.nonreentrant_guard",
+       "vuln.explicit_overflow_check"
       ],
       "LedgerChannel.settleVC(bytes32,bytes32,uint256,address,address,uint256[4],string)": [
-       "vuln.nonreentrant_guard"
+       "vuln.nonreentrant_guard",
+       "vuln.explicit_overflow_check"
       ],
       "LedgerChannel.closeVirtualChannel(bytes32,bytes32)": [
        "vuln.explicit_overflow_check"
@@ -5758,6 +6395,12 @@
      },
      "compiled": false,
      "functions": {
+      "LedgerChannel.createChannel(bytes32,address,uint256,address,uint256[2])": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
+       ],
+       "verdict": "does not compile"
+      },
       "LedgerChannel.joinChannel(bytes32,uint256[2])": {
        "patterns": [
         "vuln.explicit_overflow_check"
@@ -5770,21 +6413,31 @@
        ],
        "verdict": "does not compile"
       },
+      "LedgerChannel.consensusCloseChannel(bytes32,uint256,uint256[4],string,string)": {
+       "patterns": [
+        "vuln.explicit_overflow_check",
+        "vuln.access_control_modifier"
+       ],
+       "verdict": "does not compile"
+      },
       "LedgerChannel.updateLCstate(bytes32,uint256[6],bytes32,string,string)": {
        "patterns": [
-        "vuln.nonreentrant_guard"
+        "vuln.nonreentrant_guard",
+        "vuln.explicit_overflow_check"
        ],
        "verdict": "does not compile"
       },
       "LedgerChannel.initVCstate(bytes32,bytes32,bytes,address,address,uint256[2],uint256[4],string)": {
        "patterns": [
-        "vuln.nonreentrant_guard"
+        "vuln.nonreentrant_guard",
+        "vuln.explicit_overflow_check"
        ],
        "verdict": "does not compile"
       },
       "LedgerChannel.settleVC(bytes32,bytes32,uint256,address,address,uint256[4],string)": {
        "patterns": [
-        "vuln.nonreentrant_guard"
+        "vuln.nonreentrant_guard",
+        "vuln.explicit_overflow_check"
        ],
        "verdict": "does not compile"
       },
@@ -5811,20 +6464,30 @@
     },
     "vuln_first": {
      "applied": {
+      "LedgerChannel.createChannel(bytes32,address,uint256,address,uint256[2])": [
+       "vuln.explicit_overflow_check"
+      ],
       "LedgerChannel.joinChannel(bytes32,uint256[2])": [
        "vuln.explicit_overflow_check"
       ],
       "LedgerChannel.deposit(bytes32,address,uint256,bool)": [
        "vuln.explicit_overflow_check"
       ],
+      "LedgerChannel.consensusCloseChannel(bytes32,uint256,uint256[4],string,string)": [
+       "vuln.explicit_overflow_check",
+       "vuln.access_control_modifier"
+      ],
       "LedgerChannel.updateLCstate(bytes32,uint256[6],bytes32,string,string)": [
-       "vuln.nonreentrant_guard"
+       "vuln.nonreentrant_guard",
+       "vuln.explicit_overflow_check"
       ],
       "LedgerChannel.initVCstate(bytes32,bytes32,bytes,address,address,uint256[2],uint256[4],string)": [
-       "vuln.nonreentrant_guard"
+       "vuln.nonreentrant_guard",
+       "vuln.explicit_overflow_check"
       ],
       "LedgerChannel.settleVC(bytes32,bytes32,uint256,address,address,uint256[4],string)": [
-       "vuln.nonreentrant_guard"
+       "vuln.nonreentrant_guard",
+       "vuln.explicit_overflow_check"
       ],
       "LedgerChannel.closeVirtualChannel(bytes32,bytes32)": [
        "vuln.explicit_overflow_check"
@@ -5836,6 +6499,12 @@
      },
      "compiled": false,
      "functions": {
+      "LedgerChannel.createChannel(bytes32,address,uint256,address,uint256[2])": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
+       ],
+       "verdict": "does not compile"
+      },
       "LedgerChannel.joinChannel(bytes32,uint256[2])": {
        "patterns": [
         "vuln.explicit_overflow_check"
@@ -5848,21 +6517,31 @@
        ],
        "verdict": "does not compile"
       },
+      "LedgerChannel.consensusCloseChannel(bytes32,uint256,uint256[4],string,string)": {
+       "patterns": [
+        "vuln.explicit_overflow_check",
+        "vuln.access_control_modifier"
+       ],
+       "verdict": "does not compile"
+      },
       "LedgerChannel.updateLCstate(bytes32,uint256[6],bytes32,string,string)": {
        "patterns": [
-        "vuln.nonreentrant_guard"
+        "vuln.nonreentrant_guard",
+        "vuln.explicit_overflow_check"
        ],
        "verdict": "does not compile"
       },
       "LedgerChannel.initVCstate(bytes32,bytes32,bytes,address,address,uint256[2],uint256[4],string)": {
        "patterns": [
-        "vuln.nonreentrant_guard"
+        "vuln.nonreentrant_guard",
+        "vuln.explicit_overflow_check"
        ],
        "verdict": "does not compile"
       },
       "LedgerChannel.settleVC(bytes32,bytes32,uint256,address,address,uint256[4],string)": {
        "patterns": [
-        "vuln.nonreentrant_guard"
+        "vuln.nonreentrant_guard",
+        "vuln.explicit_overflow_check"
        ],
        "verdict": "does not compile"
       },
@@ -5886,11 +6565,11 @@
      "refused": [],
      "resolved": [],
      "introduced": [],
-     "error": "SlitherError: Invalid compilation: \nCompilation failed. Can you run build command?\n/private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-rq2-maun6xxf/project/out/build-info is not a directory."
+     "error": "SlitherError: Invalid compilation: \nCompilation failed. Can you run build command?\n/private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-rq2-1kwt2s68/project/out/build-info is not a directory."
     }
    },
    "error": null,
-   "seconds": 32.8
+   "seconds": 43.5
   },
   {
    "path": "corpus/smartbugs/short_addresses/short_address_example.sol",
@@ -5898,7 +6577,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.9
+   "seconds": 9.9
   },
   {
    "path": "corpus/smartbugs/time_manipulation/ether_lotto.sol",
@@ -5906,15 +6585,15 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.9
+   "seconds": 10.1
   },
   {
    "path": "corpus/smartbugs/time_manipulation/governmental_survey.sol",
    "contract": "Governmental",
    "opportunity": [],
    "arms": {},
-   "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-rq2-lq9wip9q/project/.gas-snapshot: eploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 3.10ms (0.00ns CPU time)\n\nRan 1 test suite in 26.00ms (3",
-   "seconds": 6.3
+   "error": "RuntimeError: forge snapshot wrote no file at /private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-rq2-jr6jsg0s/project/.gas-snapshot: eploy failed] setUp() (gas: 0)\nSuite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 2.81ms (0.00ns CPU time)\n\nRan 1 test suite in 31.06ms (2",
+   "seconds": 8.0
   },
   {
    "path": "corpus/smartbugs/time_manipulation/lottopollo.sol",
@@ -5922,7 +6601,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.9
+   "seconds": 10.1
   },
   {
    "path": "corpus/smartbugs/time_manipulation/roulette.sol",
@@ -5930,7 +6609,7 @@
    "opportunity": [],
    "arms": {},
    "error": "RuntimeError: forge inspect src/roulette.sol:roulette failed: Error: Could not find artifact `roulette` in the compiled artifacts\n",
-   "seconds": 4.6
+   "seconds": 5.9
   },
   {
    "path": "corpus/smartbugs/time_manipulation/timed_crowdsale.sol",
@@ -5938,7 +6617,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 7.7
+   "seconds": 9.6
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x07f7ecb66d788ab01dc93b9b71a88401de7d0f2e.sol",
@@ -6039,12 +6718,12 @@
      "deploy_delta": 63265,
      "refused": [],
      "resolved": [
-      "reentrancy-benign",
+      "arbitrary-send-eth",
       "arbitrary-send-eth",
       "reentrancy-benign",
-      "arbitrary-send-eth",
       "unchecked-lowlevel",
-      "unchecked-lowlevel"
+      "unchecked-lowlevel",
+      "reentrancy-benign"
      ],
      "introduced": []
     },
@@ -6129,12 +6808,12 @@
      "deploy_delta": 63265,
      "refused": [],
      "resolved": [
-      "reentrancy-benign",
+      "arbitrary-send-eth",
       "arbitrary-send-eth",
       "reentrancy-benign",
-      "arbitrary-send-eth",
       "unchecked-lowlevel",
-      "unchecked-lowlevel"
+      "unchecked-lowlevel",
+      "reentrancy-benign"
      ],
      "introduced": []
     },
@@ -6219,18 +6898,18 @@
      "deploy_delta": 63265,
      "refused": [],
      "resolved": [
-      "reentrancy-benign",
+      "arbitrary-send-eth",
       "arbitrary-send-eth",
       "reentrancy-benign",
-      "arbitrary-send-eth",
       "unchecked-lowlevel",
-      "unchecked-lowlevel"
+      "unchecked-lowlevel",
+      "reentrancy-benign"
      ],
      "introduced": []
     }
    },
    "error": null,
-   "seconds": 130.6
+   "seconds": 160.4
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x0cbe050f75bc8f8c2d6c0d249fea125fd6e1acc9.sol",
@@ -6238,7 +6917,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.0
+   "seconds": 9.8
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x19cf8481ea15427a98ba3cdd6d9e14690011ab10.sol",
@@ -6278,9 +6957,15 @@
       "daoPOLSKAtokens.burnFrom(address,uint256)": [
        "gas.storage_to_memory_cache"
       ],
+      "daoPOLSKAtokens.sendTokenAw(address,address,uint256)": [
+       "vuln.explicit_overflow_check"
+      ],
       "daoPOLSKAtokens.createDaoPOLSKAtokens(address)": [
        "vuln.explicit_overflow_check",
        "gas.storage_to_memory_cache"
+      ],
+      "daoPOLSKAtokens.setBonusCreationRate(uint256)": [
+       "vuln.explicit_overflow_check"
       ],
       "daoPOLSKAtokens.FundsTransfer()": [
        "vuln.access_control_modifier"
@@ -6300,65 +6985,141 @@
        "vuln.explicit_overflow_check"
       ]
      },
-     "compiled": false,
+     "compiled": true,
      "functions": {
       "daoPOLSKAtokens.burn(uint256)": {
        "patterns": [
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "STRICT",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": null,
+       "blind": false,
+       "summary": "mode=STRICT tier=T2_FUZZ benign_equiv=False"
       },
       "daoPOLSKAtokens.burnFrom(address,uint256)": {
        "patterns": [
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "STRICT",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": null,
+       "blind": false,
+       "summary": "mode=STRICT tier=T2_FUZZ benign_equiv=False"
+      },
+      "daoPOLSKAtokens.sendTokenAw(address,address,uint256)": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "undecided",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": true,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
       },
       "daoPOLSKAtokens.createDaoPOLSKAtokens(address)": {
        "patterns": [
         "vuln.explicit_overflow_check",
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
+      },
+      "daoPOLSKAtokens.setBonusCreationRate(uint256)": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "undecided",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": true,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
       },
       "daoPOLSKAtokens.FundsTransfer()": {
        "patterns": [
         "vuln.access_control_modifier"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
       },
       "daoPOLSKAtokens.PartialFundsTransfer(uint256)": {
        "patterns": [
         "vuln.check_return_value",
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
       },
       "daoPOLSKAtokens.finalize()": {
        "patterns": [
         "vuln.check_return_value",
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
       },
       "daoPOLSKAtokens.migrate(uint256)": {
        "patterns": [
         "vuln.explicit_overflow_check"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
       },
       "daoPOLSKAtokens.refundTRA()": {
        "patterns": [
         "vuln.explicit_overflow_check"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
       }
      },
      "broken": true,
-     "runtime_delta": null,
+     "runtime_delta": 1081,
      "deploy_delta": null,
      "refused": [],
-     "resolved": [],
+     "resolved": [
+      "arbitrary-send-eth",
+      "unchecked-send",
+      "unchecked-send"
+     ],
      "introduced": []
     },
     "gas_first": {
@@ -6370,68 +7131,182 @@
        "gas.storage_to_memory_cache"
       ],
       "daoPOLSKAtokens.createDaoPOLSKAtokens(address)": [
-       "gas.storage_to_memory_cache"
+       "gas.storage_to_memory_cache",
+       "vuln.explicit_overflow_check"
       ],
       "daoPOLSKAtokens.PartialFundsTransfer(uint256)": [
-       "gas.storage_to_memory_cache"
+       "gas.storage_to_memory_cache",
+       "vuln.check_return_value"
       ],
       "daoPOLSKAtokens.finalize()": [
-       "gas.storage_to_memory_cache"
+       "gas.storage_to_memory_cache",
+       "vuln.check_return_value"
       ],
       "daoPOLSKAtokens.migrate(uint256)": [
-       "gas.storage_to_memory_cache"
+       "gas.storage_to_memory_cache",
+       "vuln.explicit_overflow_check"
+      ],
+      "daoPOLSKAtokens.sendTokenAw(address,address,uint256)": [
+       "vuln.explicit_overflow_check"
+      ],
+      "daoPOLSKAtokens.setBonusCreationRate(uint256)": [
+       "vuln.explicit_overflow_check"
+      ],
+      "daoPOLSKAtokens.FundsTransfer()": [
+       "vuln.access_control_modifier"
+      ],
+      "daoPOLSKAtokens.refundTRA()": [
+       "vuln.explicit_overflow_check"
       ]
      },
-     "compiled": false,
+     "compiled": true,
      "functions": {
       "daoPOLSKAtokens.burn(uint256)": {
        "patterns": [
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "STRICT",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": null,
+       "blind": false,
+       "summary": "mode=STRICT tier=T2_FUZZ benign_equiv=False"
       },
       "daoPOLSKAtokens.burnFrom(address,uint256)": {
        "patterns": [
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "STRICT",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": null,
+       "blind": false,
+       "summary": "mode=STRICT tier=T2_FUZZ benign_equiv=False"
       },
       "daoPOLSKAtokens.createDaoPOLSKAtokens(address)": {
        "patterns": [
-        "gas.storage_to_memory_cache"
+        "gas.storage_to_memory_cache",
+        "vuln.explicit_overflow_check"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "undecided",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": true,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
       },
       "daoPOLSKAtokens.PartialFundsTransfer(uint256)": {
        "patterns": [
-        "gas.storage_to_memory_cache"
+        "gas.storage_to_memory_cache",
+        "vuln.check_return_value"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
       },
       "daoPOLSKAtokens.finalize()": {
        "patterns": [
-        "gas.storage_to_memory_cache"
+        "gas.storage_to_memory_cache",
+        "vuln.check_return_value"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
       },
       "daoPOLSKAtokens.migrate(uint256)": {
        "patterns": [
-        "gas.storage_to_memory_cache"
+        "gas.storage_to_memory_cache",
+        "vuln.explicit_overflow_check"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
+      },
+      "daoPOLSKAtokens.sendTokenAw(address,address,uint256)": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "undecided",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": true,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+      },
+      "daoPOLSKAtokens.setBonusCreationRate(uint256)": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "undecided",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": true,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+      },
+      "daoPOLSKAtokens.FundsTransfer()": {
+       "patterns": [
+        "vuln.access_control_modifier"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
+      },
+      "daoPOLSKAtokens.refundTRA()": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "undecided",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": true,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
       }
      },
      "broken": true,
-     "runtime_delta": null,
+     "runtime_delta": 2111,
      "deploy_delta": null,
      "refused": [],
-     "resolved": [],
-     "introduced": [],
-     "error": "SlitherError: Invalid compilation: \nCompilation failed. Can you run build command?\n/private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-rq2-dnmiumvb/project/out/build-info is not a directory."
+     "resolved": [
+      "arbitrary-send-eth",
+      "unchecked-send",
+      "unchecked-send"
+     ],
+     "introduced": []
     },
     "vuln_first": {
      "applied": {
+      "daoPOLSKAtokens.sendTokenAw(address,address,uint256)": [
+       "vuln.explicit_overflow_check"
+      ],
       "daoPOLSKAtokens.createDaoPOLSKAtokens(address)": [
+       "vuln.explicit_overflow_check",
+       "gas.storage_to_memory_cache"
+      ],
+      "daoPOLSKAtokens.setBonusCreationRate(uint256)": [
        "vuln.explicit_overflow_check",
        "gas.storage_to_memory_cache"
       ],
@@ -6462,73 +7337,150 @@
        "gas.storage_to_memory_cache"
       ]
      },
-     "compiled": false,
+     "compiled": true,
      "functions": {
+      "daoPOLSKAtokens.sendTokenAw(address,address,uint256)": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
+      },
       "daoPOLSKAtokens.createDaoPOLSKAtokens(address)": {
        "patterns": [
         "vuln.explicit_overflow_check",
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
+      },
+      "daoPOLSKAtokens.setBonusCreationRate(uint256)": {
+       "patterns": [
+        "vuln.explicit_overflow_check",
+        "gas.storage_to_memory_cache"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
       },
       "daoPOLSKAtokens.FundsTransfer()": {
        "patterns": [
         "vuln.access_control_modifier",
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
       },
       "daoPOLSKAtokens.PartialFundsTransfer(uint256)": {
        "patterns": [
         "vuln.check_return_value",
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
       },
       "daoPOLSKAtokens.finalize()": {
        "patterns": [
         "vuln.check_return_value",
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
       },
       "daoPOLSKAtokens.migrate(uint256)": {
        "patterns": [
         "vuln.explicit_overflow_check",
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
       },
       "daoPOLSKAtokens.refundTRA()": {
        "patterns": [
         "vuln.explicit_overflow_check",
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "refuted",
+       "benign_equiv": false,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": false,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
       },
       "daoPOLSKAtokens.burn(uint256)": {
        "patterns": [
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "STRICT",
+       "verdict": "upheld",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": null,
+       "blind": false,
+       "summary": "mode=STRICT tier=T2_FUZZ benign_equiv=True"
       },
       "daoPOLSKAtokens.burnFrom(address,uint256)": {
        "patterns": [
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "STRICT",
+       "verdict": "upheld",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": null,
+       "blind": false,
+       "summary": "mode=STRICT tier=T2_FUZZ benign_equiv=True"
       }
      },
      "broken": true,
-     "runtime_delta": null,
+     "runtime_delta": 2111,
      "deploy_delta": null,
      "refused": [],
-     "resolved": [],
+     "resolved": [
+      "arbitrary-send-eth",
+      "unchecked-send",
+      "unchecked-send"
+     ],
      "introduced": []
     }
    },
    "error": null,
-   "seconds": 29.3
+   "seconds": 639.6
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x2972d548497286d18e92b5fa1f8f9139e5653fd2.sol",
@@ -6536,7 +7488,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.5
+   "seconds": 10.6
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x39cfd754c85023648bf003bea2dd498c5612abfa.sol",
@@ -6544,7 +7496,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.3
+   "seconds": 10.3
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x3a0e9acd953ffc0dd18d63603488846a6b8b2b01.sol",
@@ -6552,7 +7504,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.4
+   "seconds": 10.6
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x3e013fc32a54c4c5b6991ba539dcd0ec4355c859.sol",
@@ -6560,7 +7512,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.0
+   "seconds": 10.0
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x3f2ef511aa6e75231e4deafc7a3d2ecab3741de2.sol",
@@ -6568,7 +7520,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.1
+   "seconds": 10.2
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x4051334adc52057aca763453820cb0e045076ef3.sol",
@@ -6576,7 +7528,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.7
+   "seconds": 10.4
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x4a66ad0bca2d700f11e1f2fc2c106f7d3264504c.sol",
@@ -6584,7 +7536,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.8
+   "seconds": 10.3
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x4b71ad9c1a84b9b643aa54fdd66e2dec96e8b152.sol",
@@ -6592,7 +7544,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.7
+   "seconds": 10.3
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x524960d55174d912768678d8c606b4d50b79d7b1.sol",
@@ -6600,7 +7552,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.3
+   "seconds": 10.0
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x52d2e0f9b01101a59b38a3d05c80b7618aeed984.sol",
@@ -6608,7 +7560,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 60.0
+   "seconds": 73.1
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x5aa88d2901c68fda244f1d0584400368d2c8e739.sol",
@@ -6616,7 +7568,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.2
+   "seconds": 10.3
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x610495793564aed0f9c7fc48dc4c7c9151d34fd6.sol",
@@ -6624,7 +7576,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.4
+   "seconds": 10.3
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x627fa62ccbb1c1b04ffaecd72a53e37fc0e17839.sol",
@@ -6644,6 +7596,9 @@
    "arms": {
     "joint": {
      "applied": {
+      "TokenBank.initTokenBank()": [
+       "vuln.access_control_modifier"
+      ],
       "TokenBank.Deposit()": [
        "vuln.explicit_overflow_check"
       ],
@@ -6657,6 +7612,18 @@
      },
      "compiled": true,
      "functions": {
+      "TokenBank.initTokenBank()": {
+       "patterns": [
+        "vuln.access_control_modifier"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "upheld",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": true,
+       "blind": true,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=True adversarial_blind=True"
+      },
       "TokenBank.Deposit()": {
        "patterns": [
         "vuln.explicit_overflow_check"
@@ -6697,12 +7664,14 @@
      },
      "broken": false,
      "runtime_delta": 415,
-     "deploy_delta": 60256,
-     "refused": [],
+     "deploy_delta": 78675,
+     "refused": [
+      "initTokenBank"
+     ],
      "resolved": [
-      "deprecated-standards",
       "missing-zero-check",
       "unchecked-lowlevel",
+      "deprecated-standards",
       "missing-zero-check"
      ],
      "introduced": [
@@ -6711,6 +7680,9 @@
     },
     "gas_first": {
      "applied": {
+      "TokenBank.initTokenBank()": [
+       "vuln.access_control_modifier"
+      ],
       "TokenBank.Deposit()": [
        "vuln.explicit_overflow_check"
       ],
@@ -6724,6 +7696,18 @@
      },
      "compiled": true,
      "functions": {
+      "TokenBank.initTokenBank()": {
+       "patterns": [
+        "vuln.access_control_modifier"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "upheld",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": true,
+       "blind": true,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=True adversarial_blind=True"
+      },
       "TokenBank.Deposit()": {
        "patterns": [
         "vuln.explicit_overflow_check"
@@ -6764,12 +7748,14 @@
      },
      "broken": false,
      "runtime_delta": 415,
-     "deploy_delta": 60256,
-     "refused": [],
+     "deploy_delta": 78675,
+     "refused": [
+      "initTokenBank"
+     ],
      "resolved": [
-      "deprecated-standards",
       "missing-zero-check",
       "unchecked-lowlevel",
+      "deprecated-standards",
       "missing-zero-check"
      ],
      "introduced": [
@@ -6778,6 +7764,9 @@
     },
     "vuln_first": {
      "applied": {
+      "TokenBank.initTokenBank()": [
+       "vuln.access_control_modifier"
+      ],
       "TokenBank.Deposit()": [
        "vuln.explicit_overflow_check",
        "gas.storage_to_memory_cache"
@@ -6793,6 +7782,18 @@
      },
      "compiled": true,
      "functions": {
+      "TokenBank.initTokenBank()": {
+       "patterns": [
+        "vuln.access_control_modifier"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "upheld",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": true,
+       "blind": true,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=True adversarial_blind=True"
+      },
       "TokenBank.Deposit()": {
        "patterns": [
         "vuln.explicit_overflow_check",
@@ -6835,12 +7836,14 @@
      },
      "broken": false,
      "runtime_delta": 122,
-     "deploy_delta": 37437,
-     "refused": [],
+     "deploy_delta": 55856,
+     "refused": [
+      "initTokenBank"
+     ],
      "resolved": [
-      "deprecated-standards",
       "missing-zero-check",
       "unchecked-lowlevel",
+      "deprecated-standards",
       "missing-zero-check"
      ],
      "introduced": [
@@ -6849,7 +7852,7 @@
     }
    },
    "error": null,
-   "seconds": 128.2
+   "seconds": 185.5
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x663e4229142a27f00bafb5d087e1e730648314c3.sol",
@@ -7026,14 +8029,27 @@
       "PandaBreeding._triggerCooldown(PandaBase.Panda)": [
        "vuln.explicit_overflow_check"
       ],
+      "PandaBreeding._breedWith(uint256,uint256,address)": [
+       "vuln.explicit_overflow_check"
+      ],
       "PandaBreeding.giveBirth(uint256,uint256[2],uint256[2])": [
+       "vuln.explicit_overflow_check",
        "vuln.check_return_value"
+      ],
+      "PandaOwnership.tokensOfOwner(address)": [
+       "vuln.explicit_overflow_check"
       ],
       "PandaOwnership._memcpy(uint256,uint256,uint256)": [
        "vuln.explicit_overflow_check"
       ],
       "PandaBase.getWizzTypeOf(uint256)": [
        "vuln.nonreentrant_guard"
+      ],
+      "PandaBase._transfer(address,address,uint256)": [
+       "vuln.explicit_overflow_check"
+      ],
+      "PandaBase._createPanda(uint256,uint256,uint256,uint256[2],address)": [
+       "vuln.explicit_overflow_check"
       ]
      },
      "compiled": false,
@@ -7104,9 +8120,22 @@
        ],
        "verdict": "does not compile"
       },
+      "PandaBreeding._breedWith(uint256,uint256,address)": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
+       ],
+       "verdict": "does not compile"
+      },
       "PandaBreeding.giveBirth(uint256,uint256[2],uint256[2])": {
        "patterns": [
+        "vuln.explicit_overflow_check",
         "vuln.check_return_value"
+       ],
+       "verdict": "does not compile"
+      },
+      "PandaOwnership.tokensOfOwner(address)": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
        ],
        "verdict": "does not compile"
       },
@@ -7119,6 +8148,18 @@
       "PandaBase.getWizzTypeOf(uint256)": {
        "patterns": [
         "vuln.nonreentrant_guard"
+       ],
+       "verdict": "does not compile"
+      },
+      "PandaBase._transfer(address,address,uint256)": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
+       ],
+       "verdict": "does not compile"
+      },
+      "PandaBase._createPanda(uint256,uint256,uint256,uint256[2],address)": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
        ],
        "verdict": "does not compile"
       }
@@ -7196,7 +8237,7 @@
      "refused": [],
      "resolved": [],
      "introduced": [],
-     "error": "SlitherError: Invalid compilation: \nCompilation failed. Can you run build command?\n/private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-rq2-hk4zie0s/project/out/build-info is not a directory."
+     "error": "SlitherError: Invalid compilation: \nCompilation failed. Can you run build command?\n/private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-rq2-qlj2b6xf/project/out/build-info is not a directory."
     },
     "vuln_first": {
      "applied": {
@@ -7230,15 +8271,31 @@
       "PandaBreeding._triggerCooldown(PandaBase.Panda)": [
        "vuln.explicit_overflow_check"
       ],
+      "PandaBreeding._breedWith(uint256,uint256,address)": [
+       "vuln.explicit_overflow_check",
+       "gas.storage_to_memory_cache"
+      ],
       "PandaBreeding.giveBirth(uint256,uint256[2],uint256[2])": [
+       "vuln.explicit_overflow_check",
        "vuln.check_return_value",
        "gas.storage_to_memory_cache"
+      ],
+      "PandaOwnership.tokensOfOwner(address)": [
+       "vuln.explicit_overflow_check"
       ],
       "PandaOwnership._memcpy(uint256,uint256,uint256)": [
        "vuln.explicit_overflow_check"
       ],
       "PandaBase.getWizzTypeOf(uint256)": [
        "vuln.nonreentrant_guard"
+      ],
+      "PandaBase._transfer(address,address,uint256)": [
+       "vuln.explicit_overflow_check",
+       "gas.storage_to_memory_cache"
+      ],
+      "PandaBase._createPanda(uint256,uint256,uint256,uint256[2],address)": [
+       "vuln.explicit_overflow_check",
+       "gas.storage_to_memory_cache"
       ],
       "PandaMinting.createGen0Auction(uint256)": [
        "gas.storage_to_memory_cache"
@@ -7250,9 +8307,6 @@
        "gas.storage_to_memory_cache"
       ],
       "PandaBreeding.breedWithAuto(uint256,uint256)": [
-       "gas.storage_to_memory_cache"
-      ],
-      "PandaBase._createPanda(uint256,uint256,uint256,uint256[2],address)": [
        "gas.storage_to_memory_cache"
       ]
      },
@@ -7318,10 +8372,24 @@
        ],
        "verdict": "does not compile"
       },
+      "PandaBreeding._breedWith(uint256,uint256,address)": {
+       "patterns": [
+        "vuln.explicit_overflow_check",
+        "gas.storage_to_memory_cache"
+       ],
+       "verdict": "does not compile"
+      },
       "PandaBreeding.giveBirth(uint256,uint256[2],uint256[2])": {
        "patterns": [
+        "vuln.explicit_overflow_check",
         "vuln.check_return_value",
         "gas.storage_to_memory_cache"
+       ],
+       "verdict": "does not compile"
+      },
+      "PandaOwnership.tokensOfOwner(address)": {
+       "patterns": [
+        "vuln.explicit_overflow_check"
        ],
        "verdict": "does not compile"
       },
@@ -7334,6 +8402,20 @@
       "PandaBase.getWizzTypeOf(uint256)": {
        "patterns": [
         "vuln.nonreentrant_guard"
+       ],
+       "verdict": "does not compile"
+      },
+      "PandaBase._transfer(address,address,uint256)": {
+       "patterns": [
+        "vuln.explicit_overflow_check",
+        "gas.storage_to_memory_cache"
+       ],
+       "verdict": "does not compile"
+      },
+      "PandaBase._createPanda(uint256,uint256,uint256,uint256[2],address)": {
+       "patterns": [
+        "vuln.explicit_overflow_check",
+        "gas.storage_to_memory_cache"
        ],
        "verdict": "does not compile"
       },
@@ -7360,12 +8442,6 @@
         "gas.storage_to_memory_cache"
        ],
        "verdict": "does not compile"
-      },
-      "PandaBase._createPanda(uint256,uint256,uint256,uint256[2],address)": {
-       "patterns": [
-        "gas.storage_to_memory_cache"
-       ],
-       "verdict": "does not compile"
       }
      },
      "broken": true,
@@ -7377,7 +8453,7 @@
     }
    },
    "error": null,
-   "seconds": 65.7
+   "seconds": 78.2
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x70f9eddb3931491aab1aeafbc1e7f1ca2a012db4.sol",
@@ -7385,7 +8461,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.6
+   "seconds": 10.0
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x78c2a1e91b52bca4130b6ed9edd9fbcfd4671c37.sol",
@@ -7393,7 +8469,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.5
+   "seconds": 10.2
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x7a4349a749e59a5736efb7826ee3496a2dfd5489.sol",
@@ -7401,7 +8477,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.6
+   "seconds": 10.0
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x7d09edb07d23acb532a82be3da5c17d9d85806b4.sol",
@@ -7502,11 +8578,11 @@
      "deploy_delta": 63265,
      "refused": [],
      "resolved": [
+      "arbitrary-send-eth",
+      "arbitrary-send-eth",
       "reentrancy-benign",
       "unchecked-lowlevel",
-      "arbitrary-send-eth",
       "unchecked-lowlevel",
-      "arbitrary-send-eth",
       "reentrancy-benign"
      ],
      "introduced": []
@@ -7592,11 +8668,11 @@
      "deploy_delta": 63265,
      "refused": [],
      "resolved": [
+      "arbitrary-send-eth",
+      "arbitrary-send-eth",
       "reentrancy-benign",
       "unchecked-lowlevel",
-      "arbitrary-send-eth",
       "unchecked-lowlevel",
-      "arbitrary-send-eth",
       "reentrancy-benign"
      ],
      "introduced": []
@@ -7682,18 +8758,18 @@
      "deploy_delta": 63265,
      "refused": [],
      "resolved": [
+      "arbitrary-send-eth",
+      "arbitrary-send-eth",
       "reentrancy-benign",
       "unchecked-lowlevel",
-      "arbitrary-send-eth",
       "unchecked-lowlevel",
-      "arbitrary-send-eth",
       "reentrancy-benign"
      ],
      "introduced": []
     }
    },
    "error": null,
-   "seconds": 136.6
+   "seconds": 158.4
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x806a6bd219f162442d992bdc4ee6eba1f2c5a707.sol",
@@ -7701,7 +8777,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.6
+   "seconds": 10.1
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x84d9ec85c9c568eb332b7226a8f826d897e0a4a8.sol",
@@ -7709,7 +8785,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.9
+   "seconds": 10.2
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x89c1b3807d4c67df034fffb62f3509561218d30b.sol",
@@ -7717,7 +8793,7 @@
    "opportunity": [],
    "arms": {},
    "error": "SlitherUnavailable: slither produced no JSON for 0x89c1b3807d4c67df034fffb62f3509561218d30b.sol: (no output)",
-   "seconds": 1.9
+   "seconds": 2.3
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x8fd1e427396ddb511533cf9abdbebd0a7e08da35.sol",
@@ -7725,7 +8801,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.9
+   "seconds": 10.9
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x958a8f594101d2c0485a52319f29b2647f2ebc06.sol",
@@ -7733,7 +8809,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.4
+   "seconds": 11.1
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0x9d06cbafa865037a01d322d3f4222fa3e04e5488.sol",
@@ -7799,6 +8875,7 @@
     "gas_first": {
      "applied": {
       "Delta.tokens_buy()": [
+       "gas.storage_to_memory_cache",
        "vuln.nonreentrant_guard",
        "vuln.check_return_value"
       ],
@@ -7810,6 +8887,7 @@
      "functions": {
       "Delta.tokens_buy()": {
        "patterns": [
+        "gas.storage_to_memory_cache",
         "vuln.nonreentrant_guard",
         "vuln.check_return_value"
        ],
@@ -7835,8 +8913,8 @@
       }
      },
      "broken": false,
-     "runtime_delta": 5864,
-     "deploy_delta": 18212,
+     "runtime_delta": 5794,
+     "deploy_delta": 18812,
      "refused": [],
      "resolved": [
       "unchecked-send",
@@ -7848,7 +8926,8 @@
      "applied": {
       "Delta.tokens_buy()": [
        "vuln.nonreentrant_guard",
-       "vuln.check_return_value"
+       "vuln.check_return_value",
+       "gas.storage_to_memory_cache"
       ],
       "Delta.withdraw(uint256)": [
        "vuln.check_return_value"
@@ -7859,7 +8938,8 @@
       "Delta.tokens_buy()": {
        "patterns": [
         "vuln.nonreentrant_guard",
-        "vuln.check_return_value"
+        "vuln.check_return_value",
+        "gas.storage_to_memory_cache"
        ],
        "mode": "CONDITIONAL",
        "verdict": "undecided",
@@ -7883,8 +8963,8 @@
       }
      },
      "broken": false,
-     "runtime_delta": 5864,
-     "deploy_delta": 18212,
+     "runtime_delta": 5794,
+     "deploy_delta": 18812,
      "refused": [],
      "resolved": [
       "unchecked-send",
@@ -7894,7 +8974,7 @@
     }
    },
    "error": null,
-   "seconds": 81.3
+   "seconds": 96.3
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0xa1fceeff3acc57d257b917e30c4df661401d6431.sol",
@@ -7902,7 +8982,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.9
+   "seconds": 10.4
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0xa46edd6a9a93feec36576ee5048146870ea2c3ae.sol",
@@ -7910,7 +8990,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.1
+   "seconds": 10.5
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0xb0510d68f210b7db66e8c7c814f22680f2b8d1d6.sol",
@@ -7935,51 +9015,89 @@
        "vuln.check_return_value"
       ]
      },
-     "compiled": false,
+     "compiled": true,
      "functions": {
       "Splitter.withdraw()": {
        "patterns": [
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "STRICT",
+       "verdict": "upheld",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": null,
+       "blind": false,
+       "summary": "mode=STRICT tier=T2_FUZZ benign_equiv=True"
       },
       "Splitter.fundPuppets()": {
        "patterns": [
         "vuln.nonreentrant_guard",
         "vuln.check_return_value"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "undecided",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": true,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
       }
      },
-     "broken": true,
-     "runtime_delta": null,
+     "broken": false,
+     "runtime_delta": 11088,
      "deploy_delta": null,
      "refused": [],
-     "resolved": [],
+     "resolved": [
+      "unchecked-lowlevel"
+     ],
      "introduced": []
     },
     "gas_first": {
      "applied": {
       "Splitter.withdraw()": [
        "gas.storage_to_memory_cache"
+      ],
+      "Splitter.fundPuppets()": [
+       "vuln.nonreentrant_guard",
+       "vuln.check_return_value"
       ]
      },
-     "compiled": false,
+     "compiled": true,
      "functions": {
       "Splitter.withdraw()": {
        "patterns": [
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "STRICT",
+       "verdict": "upheld",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": null,
+       "blind": false,
+       "summary": "mode=STRICT tier=T2_FUZZ benign_equiv=True"
+      },
+      "Splitter.fundPuppets()": {
+       "patterns": [
+        "vuln.nonreentrant_guard",
+        "vuln.check_return_value"
+       ],
+       "mode": "CONDITIONAL",
+       "verdict": "undecided",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": true,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
       }
      },
-     "broken": true,
-     "runtime_delta": null,
+     "broken": false,
+     "runtime_delta": 11088,
      "deploy_delta": null,
      "refused": [],
-     "resolved": [],
-     "introduced": [],
-     "error": "SlitherError: Invalid compilation: \nCompilation failed. Can you run build command?\n/private/var/folders/p_/mh8dt9c56b9_2gq0d_dsbk5w0000gn/T/solsmith-rq2-tmq6g5i4/project/out/build-info is not a directory."
+     "resolved": [
+      "unchecked-lowlevel"
+     ],
+     "introduced": []
     },
     "vuln_first": {
      "applied": {
@@ -7991,32 +9109,46 @@
        "gas.storage_to_memory_cache"
       ]
      },
-     "compiled": false,
+     "compiled": true,
      "functions": {
       "Splitter.fundPuppets()": {
        "patterns": [
         "vuln.nonreentrant_guard",
         "vuln.check_return_value"
        ],
-       "verdict": "does not compile"
+       "mode": "CONDITIONAL",
+       "verdict": "undecided",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": false,
+       "blind": true,
+       "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
       },
       "Splitter.withdraw()": {
        "patterns": [
         "gas.storage_to_memory_cache"
        ],
-       "verdict": "does not compile"
+       "mode": "STRICT",
+       "verdict": "upheld",
+       "benign_equiv": true,
+       "locked_out": false,
+       "exploit_closed": null,
+       "blind": false,
+       "summary": "mode=STRICT tier=T2_FUZZ benign_equiv=True"
       }
      },
-     "broken": true,
-     "runtime_delta": null,
+     "broken": false,
+     "runtime_delta": 11088,
      "deploy_delta": null,
      "refused": [],
-     "resolved": [],
+     "resolved": [
+      "unchecked-lowlevel"
+     ],
      "introduced": []
     }
    },
    "error": null,
-   "seconds": 26.2
+   "seconds": 98.1
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0xb11b2fed6c9354f7aa2f658d3b4d7b31d8a13b77.sol",
@@ -8024,7 +9156,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.8
+   "seconds": 10.0
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0xb37f18af15bafb869a065b61fc83cfc44ed9cc27.sol",
@@ -8032,7 +9164,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.7
+   "seconds": 9.8
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0xb620cee6b52f96f3c6b253e6eea556aa2d214a99.sol",
@@ -8040,7 +9172,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.3
+   "seconds": 10.7
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0xb7c5c5aa4d42967efe906e1b66cb8df9cebf04f7.sol",
@@ -8048,7 +9180,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.5
+   "seconds": 9.6
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0xbaa3de6504690efb064420d89e871c27065cdd52.sol",
@@ -8056,7 +9188,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.8
+   "seconds": 10.0
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0xbebbfe5b549f5db6e6c78ca97cac19d1fb03082c.sol",
@@ -8064,7 +9196,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.7
+   "seconds": 10.6
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0xd2018bfaa266a9ec0a1a84b061640faa009def76.sol",
@@ -8072,7 +9204,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.8
+   "seconds": 10.4
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0xd5967fed03e85d1cce44cab284695b41bc675b5c.sol",
@@ -8080,7 +9212,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.3
+   "seconds": 10.3
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0xdb1c55f6926e7d847ddf8678905ad871a68199d2.sol",
@@ -8088,7 +9220,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.9
+   "seconds": 9.9
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0xe09b1ab8111c2729a76f16de96bc86a7af837928.sol",
@@ -8283,10 +9415,10 @@
       "withdrawDonation"
      ],
      "resolved": [
-      "unchecked-lowlevel",
-      "arbitrary-send-eth",
       "reentrancy-benign",
-      "reentrancy-eth"
+      "reentrancy-eth",
+      "arbitrary-send-eth",
+      "unchecked-lowlevel"
      ],
      "introduced": []
     },
@@ -8463,10 +9595,10 @@
       "withdrawDonation"
      ],
      "resolved": [
-      "unchecked-lowlevel",
-      "arbitrary-send-eth",
       "reentrancy-benign",
-      "reentrancy-eth"
+      "reentrancy-eth",
+      "arbitrary-send-eth",
+      "unchecked-lowlevel"
      ],
      "introduced": []
     },
@@ -8651,16 +9783,16 @@
       "withdrawDonation"
      ],
      "resolved": [
-      "unchecked-lowlevel",
-      "arbitrary-send-eth",
       "reentrancy-benign",
-      "reentrancy-eth"
+      "reentrancy-eth",
+      "arbitrary-send-eth",
+      "unchecked-lowlevel"
      ],
      "introduced": []
     }
    },
    "error": null,
-   "seconds": 351.0
+   "seconds": 409.5
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0xe4eabdca81e31d9acbc4af76b30f532b6ed7f3bf.sol",
@@ -8668,7 +9800,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.7
+   "seconds": 10.2
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0xe82f0742a71a02b9e9ffc142fdcb6eb1ed06fb87.sol",
@@ -8676,7 +9808,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.7
+   "seconds": 10.5
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0xe894d54dca59cb53fe9cbc5155093605c7068220.sol",
@@ -8684,7 +9816,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.0
+   "seconds": 10.8
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0xec329ffc97d75fe03428ae155fc7793431487f63.sol",
@@ -8710,7 +9842,8 @@
        "vuln.explicit_overflow_check"
       ],
       "TokenSender.run()": [
-       "vuln.cei_reorder"
+       "vuln.cei_reorder",
+       "vuln.explicit_overflow_check"
       ],
       "Owned.execute(address,uint256,bytes)": [
        "vuln.nonreentrant_guard",
@@ -8733,7 +9866,8 @@
       },
       "TokenSender.run()": {
        "patterns": [
-        "vuln.cei_reorder"
+        "vuln.cei_reorder",
+        "vuln.explicit_overflow_check"
        ],
        "mode": "CONDITIONAL",
        "verdict": "undecided",
@@ -8759,7 +9893,7 @@
      },
      "broken": false,
      "runtime_delta": 0,
-     "deploy_delta": 19419,
+     "deploy_delta": 25026,
      "refused": [],
      "resolved": [
       "missing-zero-check",
@@ -8771,11 +9905,13 @@
     },
     "gas_first": {
      "applied": {
-      "TokenSender.fill(uint256[])": [
+      "TokenSender.run()": [
+       "gas.storage_to_memory_cache",
+       "vuln.cei_reorder",
        "vuln.explicit_overflow_check"
       ],
-      "TokenSender.run()": [
-       "vuln.cei_reorder"
+      "TokenSender.fill(uint256[])": [
+       "vuln.explicit_overflow_check"
       ],
       "Owned.execute(address,uint256,bytes)": [
        "vuln.nonreentrant_guard",
@@ -8784,8 +9920,10 @@
      },
      "compiled": true,
      "functions": {
-      "TokenSender.fill(uint256[])": {
+      "TokenSender.run()": {
        "patterns": [
+        "gas.storage_to_memory_cache",
+        "vuln.cei_reorder",
         "vuln.explicit_overflow_check"
        ],
        "mode": "CONDITIONAL",
@@ -8796,9 +9934,9 @@
        "blind": true,
        "summary": "mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
       },
-      "TokenSender.run()": {
+      "TokenSender.fill(uint256[])": {
        "patterns": [
-        "vuln.cei_reorder"
+        "vuln.explicit_overflow_check"
        ],
        "mode": "CONDITIONAL",
        "verdict": "undecided",
@@ -8823,8 +9961,8 @@
       }
      },
      "broken": false,
-     "runtime_delta": 0,
-     "deploy_delta": 19419,
+     "runtime_delta": 5,
+     "deploy_delta": 26026,
      "refused": [],
      "resolved": [
       "missing-zero-check",
@@ -8840,7 +9978,9 @@
        "vuln.explicit_overflow_check"
       ],
       "TokenSender.run()": [
-       "vuln.cei_reorder"
+       "vuln.cei_reorder",
+       "vuln.explicit_overflow_check",
+       "gas.storage_to_memory_cache"
       ],
       "Owned.execute(address,uint256,bytes)": [
        "vuln.nonreentrant_guard",
@@ -8863,7 +10003,9 @@
       },
       "TokenSender.run()": {
        "patterns": [
-        "vuln.cei_reorder"
+        "vuln.cei_reorder",
+        "vuln.explicit_overflow_check",
+        "gas.storage_to_memory_cache"
        ],
        "mode": "CONDITIONAL",
        "verdict": "undecided",
@@ -8888,8 +10030,8 @@
       }
      },
      "broken": false,
-     "runtime_delta": 0,
-     "deploy_delta": 19419,
+     "runtime_delta": 5,
+     "deploy_delta": 26026,
      "refused": [],
      "resolved": [
       "missing-zero-check",
@@ -8901,7 +10043,7 @@
     }
    },
    "error": null,
-   "seconds": 122.3
+   "seconds": 163.2
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0xf2570186500a46986f3139f65afedc2afe4f445d.sol",
@@ -8909,7 +10051,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 42.9
+   "seconds": 53.0
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0xf29ebe930a539a60279ace72c707cba851a57707.sol",
@@ -8917,7 +10059,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.8
+   "seconds": 10.1
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/0xf70d589d76eebdd7c12cc5eec99f8f6fa4233b9e.sol",
@@ -8925,7 +10067,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.0
+   "seconds": 9.9
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/etherpot_lotto.sol",
@@ -8933,7 +10075,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.9
+   "seconds": 11.4
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/king_of_the_ether_throne.sol",
@@ -8941,7 +10083,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 9.6
+   "seconds": 10.6
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/lotto.sol",
@@ -8949,7 +10091,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.8
+   "seconds": 9.9
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/mishandled.sol",
@@ -8957,7 +10099,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.6
+   "seconds": 9.9
   },
   {
    "path": "corpus/smartbugs/unchecked_low_level_calls/unchecked_return_value.sol",
@@ -8965,7 +10107,7 @@
    "opportunity": [],
    "arms": {},
    "error": null,
-   "seconds": 8.5
+   "seconds": 9.8
   }
  ]
 }

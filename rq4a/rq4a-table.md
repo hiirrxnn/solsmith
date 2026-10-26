@@ -7,17 +7,17 @@
 
 | arm | planned | patched | verified | rounds | no-op | refuted | undecided |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `llm` | 29 | 25 | **25** | 112 | 21 | 3 | 39 |
-| `raw_llm` | 29 | 25 | **25** | 112 | 2 | 5 | 45 |
-| `self_refine` | 29 | 25 | **25** | 112 | 5 | 5 | 47 |
+| `llm` | 29 | 25 | **25** | 114 | 24 | 2 | 38 |
+| `raw_llm` | 29 | 25 | **25** | 113 | 3 | 5 | 43 |
+| `self_refine` | 29 | 25 | **25** | 113 | 2 | 7 | 45 |
 
 **What it cost.** Tokens are the whole spend of the arm, including `self_refine`'s critique and revision calls.
 
 | arm | prompt | completion | USD | tokens / verified | USD / verified |
 |---|---:|---:|---:|---:|---:|
-| `llm` | 301,543 | 102,229 | n/a | 16,151 | n/a |
-| `raw_llm` | 197,543 | 156,435 | n/a | 14,159 | n/a |
-| `self_refine` | 970,717 | 338,376 | n/a | 52,364 | n/a |
+| `llm` | 314,230 | 117,481 | n/a | 17,268 | n/a |
+| `raw_llm` | 198,138 | 159,729 | n/a | 14,315 | n/a |
+| `self_refine` | 1,005,516 | 363,641 | n/a | 54,766 | n/a |
 
 - `raw_llm` verifies **exactly as many** as the full system. Read the cost row before calling that a tie, and the rounds column before calling it a wash -- two arms can agree on outcomes and disagree entirely on what they spent reaching them.
 - `self_refine` verifies **exactly as many** as the full system. Read the cost row before calling that a tie, and the rounds column before calling it a wash -- two arms can agree on outcomes and disagree entirely on what they spent reaching them.
