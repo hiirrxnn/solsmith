@@ -636,3 +636,44 @@ lock-out, because statically "pays the whole balance to the caller" cannot tell 
 from a drain. The lock-out probe refuses every one of them; the cost is rounds, not wrong
 results. Four classes still have no pattern at all -- denial of service, front-running, time
 manipulation, bad randomness -- which the plan schedules for the final evaluation.
+
+### 13. New patterns for the classes the library had nothing for  *(late Oct 2026)*
+
+Branch `eval3-patterns`. Two patterns, each with a fact, precondition, security property,
+rule and actor, and each with a first repair in a class that had none:
+
+- **`vuln.blockhash_window`** (bad randomness). `blockhash(n)` is zero more than 256 blocks
+  back; a stored guess of zero wins by waiting. Rule: require the block inside the window
+  before reading its hash. Actor: lock in zero, roll 300 blocks, settle.
+  `PredictTheBlockHashChallenge.settle()` verifies. Where the read sits in a public getter
+  (`Lotto.getHashOfBlock`) the guard refuses honest callers and the lock-out probe refutes
+  it; guarding the payout that consumes it (`cash` -> `calculateWinner`) is not a guard
+  but a redraw, since after 256 blocks no honest player could cash either.
+- **`vuln.pull_over_push`** (denial of service). A payment whose failure reverts the
+  function lets its payee freeze it. Rule: credit a ledger and add a withdrawal. Actor:
+  join as a payee that refuses payment, then try what that freezes -- an honest outbid, an
+  honest call of the function, the operator calling it -- and count an exploit only by
+  contrast (served while accepting, refused while refusing). `DosAuction.bid()` and
+  `Ethraffle.endRaffle()` verify.
+
+Two general changes this required: differential tests take their entrypoints from the
+*original* (a function a repair adds is out of scope; one a patch removes is still called),
+and an address variable is a role only if something authorises against it (an auction's
+`currentFrontrunner` is not one).
+
+**Not attempted, and why.**
+- *Gas-limit denial of service* (`dos_address`, `dos_simple`, `dos_number`, `list_dos`): the
+  vulnerable state needs more gas to reach than one test transaction has (five growth
+  calls of ~7.7M against a 30M limit), and fabricating it with storage cheats either costs
+  as much or leaves zero-valued slots that are cheap to clear. A sound demonstration needs
+  a multi-transaction runner or gas-metered extrapolation.
+- *Front-running* (`FindThisHash`, `odds_and_evens`, ERC-20 `approve`): the fixes are
+  commit-reveal or an interface change, multi-transaction by nature. One contract
+  (`EthTxOrderDependenceMinimal`, an owner lowering a reward under a pending claim) has a
+  local fix, too few to justify a pattern yet.
+- *Weak randomness proper* (`roulette`, `guess_the_random_number`): needs entropy the
+  attacker does not control -- a VRF or an oracle -- which no local rewrite provides.
+
+**Pending before merge:** a class-level regression run of the role refinement (the
+access-control class) once the running campaign frees the CPU, and a reload of the Neo4j
+pattern layer (`scripts/build_kg.py`, no flags).
