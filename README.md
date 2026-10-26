@@ -425,12 +425,12 @@ code-layer nodes  211,893      code-layer edges  428,904
     Contract       21,562          OWNS           81,506     GUARDED_BY  29,539
     Modifier       11,812                                    INHERITS    25,092
 
-pattern-layer nodes  44        pattern-layer edges  41
-    Precondition 21, Pattern 16,   REQUIRES 20 | ESTABLISHES 8 | CONFLICTS_WITH 5
-    SecurityProperty 6, Instance 1 MAY_VIOLATE 3 | ENABLES 2 | SUBSUMES 1
-                                   FAILED_IN 1 | EVIDENCE_FOR 1
+pattern-layer nodes  77        pattern-layer edges  76
+    Precondition 23, Pattern 18,   REQUIRES 22 | ESTABLISHES 10 | CONFLICTS_WITH 6
+    SecurityProperty 8,            MAY_VIOLATE 3 | ENABLES 2 | SUBSUMES 1
+    Instance 28                    FAILED_IN 4 | EVIDENCE_FOR 28
 
-TOTAL  211,937 nodes   428,945 edges
+TOTAL  211,970 nodes   428,980 edges
 ```
 
 The headline figure elsewhere in this README is the **code layer** (211,893 / 428,904),
