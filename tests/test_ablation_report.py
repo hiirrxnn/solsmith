@@ -126,13 +126,15 @@ def test_the_dropped_contracts_are_named_in_the_table():
     assert "slow" in text
 
 
-def test_no_symbolic_says_the_corpus_cannot_exercise_it_when_t3_never_fired():
-    """An empty row would read as "tier 3 contributes nothing"."""
+def test_no_symbolic_says_why_it_cannot_differ_when_t3_never_fired():
+    """An empty row would read as "tier 3 contributes nothing". The reason given used to
+    be the admission gate, which admits most gas-only rounds; it was the harness."""
     text = report({
         "full": _arm([_row("a", tiers=["T2_FUZZ"])], "full"),
         "no_symbolic": _arm([_row("a", tiers=["T2_FUZZ"])], "no_symbolic"),
     }, "deterministic")
-    assert "cannot differ on this corpus" in text
+    assert "cannot differ in this artefact" in text
+    assert "no symbolic twins" in text and "because `symbolic_eligible`" not in text
 
 
 # ------------------------------------------------------------------ the headline split
