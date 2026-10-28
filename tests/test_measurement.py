@@ -1110,7 +1110,9 @@ def test_one_actors_blindness_is_not_the_rounds():
     from solsmith.verify import equivalence
 
     src = inspect.getsource(equivalence)
-    assert "adv_blind and not adv_reached" in src
+    # Undecided only when no actor reached a verdict: a blind actor does not outvote one
+    # that robbed both contracts. Behaviour pinned in test_harness_ran.py.
+    assert "not (adv_seen or adv_reached)" in src
     assert "adv_reached = True" in src
 
 

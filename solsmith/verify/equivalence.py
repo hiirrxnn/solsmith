@@ -174,7 +174,11 @@ class EquivalenceReport:
             # the tier's `detail`, which this line used to drop. "tier=NONE" alone turns
             # a one-line fixable error into an unexplained rejection, and the point of a
             # tiered verifier is to say which tier declined and on what grounds.
-            for r in self.tiers:
+            # The last tier is the one that declined. Tier 1 is recorded first and always
+            # has a detail, so the first one was always tier 1: PandaCore's 17 rounds
+            # read `t1_static='introduced=0 ...'` and never said that the harness had
+            # run out of gas deploying itself.
+            for r in reversed(self.tiers):
                 if r.detail:
                     bits.append(f"{r.tier.value.lower()}={_terse(r.detail)}")
                     break
@@ -346,10 +350,16 @@ class EquivalenceVerifier:
             name, r = broken[0]
             reason = r.get("reason") or ""
             if "seed divergence" in reason:
+                # `assertEq(sa, sb)`, so "true != false" is the original serving a benign
+                # caller the patch turned away: a lock-out. On `WhaleGiveaway2` the rule
+                # library put an owner check on `redeem()`, the seed's own call.
+                locked = "true != false" in reason
                 return TierResult(Tier.T2_FUZZ, Outcome.VIOLATED,
-                                  detail="benign-domain divergence in the seeded workload",
+                                  detail=("honest caller locked out in the seeded workload"
+                                          if locked else
+                                          "benign-domain divergence in the seeded workload"),
                                   counterexample={"test": name, "reason": reason,
-                                                  "locked_out": False},
+                                                  "locked_out": locked},
                                   elapsed_s=elapsed)
             return TierResult(Tier.T2_FUZZ, Outcome.INCONCLUSIVE,
                               detail=f"harness did not run: {name} {reason}".strip(),
@@ -359,7 +369,7 @@ class EquivalenceVerifier:
                               detail="no differential test ran", elapsed_s=elapsed)
 
         benign_ok, adv_seen, ce = True, False, None
-        adv_blind = adv_reached = locked_out = False
+        adv_reached = locked_out = False
         for payload in results.values():
             for name, r in payload.get("test_results", {}).items():
                 ok = r.get("status") == "Success"
@@ -380,12 +390,13 @@ class EquivalenceVerifier:
                     # did reach it and the repair failed to close it. Reporting both as
                     # "exploit not closed" attributes actor blindness to repairs, and on
                     # this corpus that is 116 rejections wearing the wrong label.
-                    elif "not exploitable" in (r.get("reason") or ""):
-                        adv_blind = True
-                    else:
-                        # "patched contract remains exploitable" -- this actor got past
-                        # the first assertion, so the original *was* robbed. That is a
-                        # refutation of the repair, not silence about it.
+                    #
+                    # Only the second is evidence about the repair. Anything else --
+                    # `EvmError: OutOfGas` in the timestamp sweep, a revert inside the
+                    # attempt -- is an actor that never reached either assertion, and it
+                    # used to be read as the second: three of `EtherLotto.play`'s four
+                    # actors ran out of gas and filed the round as a vacuous repair.
+                    elif "remains exploitable" in (r.get("reason") or ""):
                         adv_reached = True
 
         if not benign_ok:
@@ -402,8 +413,13 @@ class EquivalenceVerifier:
             # and reporting the round undecided because *some* actor was blind buries a
             # real refutation: on `Reentrancy_insecure` actor 1 robbed the original and
             # the patch failed to stop it, which is a verdict about the repair.
+            #
+            # So the round is undecided unless some actor reached a verdict. With no
+            # actor at all, or every actor out of gas, this used to be False -- and
+            # `exploit not closed` is "neither divergent nor blind", so silence was filed
+            # as a refutation of the repair.
             counterexample={"adversarial_divergence": adv_seen,
-                            "adversarial_blind": adv_blind and not adv_reached}
+                            "adversarial_blind": not (adv_seen or adv_reached)}
             if mode is EquivalenceMode.CONDITIONAL else None,
             elapsed_s=elapsed,
         )
@@ -453,8 +469,8 @@ class EquivalenceVerifier:
         out = re.sub(r"\x1b\[[0-9;]*m", "", proc.stdout + proc.stderr)
         results = halmos_results(out)
         outcome, detail = judge_symbolic(results, target)
-        ce = next((r.counterexample for r in results
-                   if r.status == "FAIL" and r.name.startswith("check_Diff_")), "")
+        ce = next((r.counterexample for r in symbolic_scope(results, target)
+                   if r.status == "FAIL"), "") if outcome is Outcome.VIOLATED else ""
         return TierResult(Tier.T3_SYMBOLIC, outcome,
                           detail=detail or out[-1000:],
                           counterexample={"halmos": ce} if ce else None,
@@ -539,38 +555,51 @@ def halmos_results(out: str) -> list[SymbolicResult]:
     return results
 
 
+def symbolic_scope(results: list[SymbolicResult],
+                   target: str | None) -> list[SymbolicResult]:
+    """The twins that decide a round: the target's own, or every twin when it has none."""
+    twins = [r for r in results if r.name.startswith("check_Diff_")]
+    return [r for r in twins if target and r.name == f"check_Diff_{target}"] or twins
+
+
 def judge_symbolic(results: list[SymbolicResult],
                    target: str | None) -> tuple[Outcome, str]:
     """Tier 3's outcome from the twins (`check_Diff_*`) and their reachability checks.
 
-    VIOLATED   any twin refuted -- the solver found an input where returndata or revert
-               status differ, which tier 2's sampling missed.
-    HOLDS      the target's twins proved without a loop cut short, *and* the target can
-               succeed in the original. Twins of other functions must not be refuted;
-               one that timed out or hit the loop bound is reported, not counted against
-               the round, because tier 2 already fuzzed them and the round changed the
-               target.
+    VIOLATED   the target's twin refuted -- the solver found an input where returndata
+               or revert status differ, which tier 2's sampling missed.
+    HOLDS      the target's twin proved without a loop cut short, *and* the target can
+               succeed in the original.
     otherwise  INCONCLUSIVE, including the vacuous case: every twin proved, but the
                target reverts on every path in the original, so the proof compared two
                reverts. That was the state of every proof on this corpus before the
                caller and clock became symbolic.
 
-    With no target, or one with no twin (a contract-scope round), every twin must be a
-    full proof and some function must be reachable.
+    Twins of other functions are reported, not counted -- refuted, timed out or cut at
+    the loop bound alike. The round did not change their code, so the two contracts run
+    the same bytes there and what can still differ is where each was deployed:
+    `Splitter.newPuppet()` returns the contract it creates, whose address follows its
+    creator's, and that twin refuted a `withdraw()` rewrite which caches `owner` and is
+    proved equivalent. Tier 2 fuzzes every function, so a real divergence elsewhere
+    still refutes the round there.
+
+    With no target, or one with no twin (a contract-scope round), every twin is in scope:
+    each must be a full proof, any refuted one refutes the round, and some function must
+    be reachable.
     """
     twins = [r for r in results if r.name.startswith("check_Diff_")]
     reach = [r for r in results if r.name.startswith("check_Unreachable_")]
     if not twins:
         return Outcome.INCONCLUSIVE, "no symbolic obligations found"
-    refuted = [r.name for r in twins if r.status == "FAIL"]
+    scope = symbolic_scope(results, target)
+    mine = any(r.name == f"check_Diff_{target}" for r in scope)
+    refuted = [r.name for r in scope if r.status == "FAIL"]
     if refuted:
         return Outcome.VIOLATED, (f"{len(refuted)} symbolic obligation(s) refuted: "
                                   + ", ".join(sorted(set(refuted))))
 
-    mine = [r for r in twins if target and r.name == f"check_Diff_{target}"]
-    scope = mine or twins
     def why(r: SymbolicResult) -> str:
-        return "loop bound" if r.status == "PASS" else r.status.lower()
+        return {"PASS": "loop bound", "FAIL": "refuted"}.get(r.status, r.status.lower())
 
     unproved = sorted({f"{r.name} ({why(r)})" for r in scope
                        if r.status != "PASS" or r.bounded})
@@ -584,7 +613,7 @@ def judge_symbolic(results: list[SymbolicResult],
         return Outcome.INCONCLUSIVE, (f"vacuous: {what} never succeeds in the original "
                                       f"over the symbolic domain")
 
-    others = sorted({r.name for r in twins if r not in scope
+    others = sorted({f"{r.name} ({why(r)})" for r in twins if r not in scope
                      and (r.status != "PASS" or r.bounded)})
     note = f"; not proved elsewhere: {', '.join(others)}" if others else ""
     proved = sum(r.status == "PASS" and not r.bounded for r in twins)

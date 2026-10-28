@@ -241,6 +241,23 @@ def test_no_twins_is_inconclusive():
     assert judge_symbolic([], "f") == (Outcome.INCONCLUSIVE, "no symbolic obligations found")
 
 
+def test_another_functions_refuted_twin_is_reported_not_counted():
+    """`Splitter.newPuppet()` returns the contract it creates, whose address follows its
+    creator's, so its twin fails for the owner whatever the round changed. It refuted a
+    `withdraw()` rewrite caching `owner`, whose own twin halmos proves."""
+    outcome, detail = judge_symbolic([_r("check_Diff_withdraw", "PASS"),
+                                      _r("check_Unreachable_withdraw", "FAIL"),
+                                      _r("check_Diff_newPuppet", "FAIL"),
+                                      _r("check_Unreachable_newPuppet", "FAIL")], "withdraw")
+    assert outcome is Outcome.HOLDS and "check_Diff_newPuppet (refuted)" in detail
+
+
+def test_a_contract_scope_round_is_refuted_by_any_twin():
+    rs = [_r("check_Diff_f", "PASS"), _r("check_Unreachable_f", "FAIL"),
+          _r("check_Diff_g", "FAIL")]
+    assert judge_symbolic(rs, None)[0] is Outcome.VIOLATED
+
+
 # ------------------------------------------------------------------ the verdict
 
 def _verify(monkeypatch, tmp_path, mode, t2, t3):
@@ -303,3 +320,22 @@ def test_halmos_output_is_judged_per_function_end_to_end(monkeypatch, tmp_path):
                                                         returncode=1))
     r = EquivalenceVerifier(tmp_path)._symbolic_halmos(tmp_path / "H.t.sol", "withdraw")
     assert r.outcome is Outcome.HOLDS
+
+
+SPLITTER = """Counterexample: \n    p_sx_caller_address_91866b3_00 = 0x7fa9385be102ac3eac297483dd6233d62b3e1496
+[FAIL] check_Diff_newPuppet(address,uint256,uint256) (paths: 4, time: 0.30s, bounds: [])
+[PASS] check_Diff_withdraw(address,uint256,uint256) (paths: 3, time: 0.21s, bounds: [])
+Counterexample: \n    p_sx_caller_address_4a84936_00 = 0x7fa9385be102ac3eac297483dd6233d62b3e1496
+[FAIL] check_Unreachable_withdraw(address,uint256,uint256) (paths: 4, time: 0.28s, bounds: [])
+"""
+
+
+def test_a_counterexample_outside_the_rounds_scope_is_not_attached(monkeypatch, tmp_path):
+    import subprocess
+
+    monkeypatch.setattr(subprocess, "run",
+                        lambda *a, **k: SimpleNamespace(stdout=SPLITTER, stderr="",
+                                                        returncode=1))
+    r = EquivalenceVerifier(tmp_path)._symbolic_halmos(tmp_path / "H.t.sol", "withdraw")
+    assert r.outcome is Outcome.HOLDS and r.counterexample is None
+    assert "check_Diff_newPuppet (refuted)" in r.detail

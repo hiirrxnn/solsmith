@@ -1105,7 +1105,7 @@ def render_check_tests(eps: list[Entrypoint],
         out.append(_CHECK_TEST.format(
             fn=e.name, sig=e.sig, args=e.call_args, comparisons=comparisons,
             sym_decl=", ".join(env + ([e.decl] if e.decl else [])),
-            sym_env=_CHECK_ENV + (_CHECK_VALUE if e.is_payable else ""),
+            sym_env=_CHECK_ENV + (_CHECK_VALUE if e.is_payable else "") + _not_the_pair(e),
             # Dealt again before the patch's call, so both see the same caller balance.
             redeal=_CHECK_VALUE.splitlines(keepends=True)[1] if e.is_payable else "",
             value="{value: sx_value}" if e.is_payable else ""))
@@ -1233,12 +1233,38 @@ def render_diff_tests(eps: list[Entrypoint], mode: EquivalenceMode | None = None
                    else _strict_comparisons(policy))
     tests = "\n".join(
         template.format(fn=e.name, sig=e.sig, args=e.call_args, comparisons=comparisons,
-                        **_value_fuzzing(e))
+                        **_test_slots(e))
         for e in eps
     )
     # Only CONDITIONAL narrows, so only CONDITIONAL can lock a caller out unseen: STRICT
     # already demands identical revert status on every fuzzed input.
     return tests + render_lockout_tests(eps) if conditional else tests
+
+
+def _test_slots(e: Entrypoint) -> dict:
+    """One entrypoint's slots in a differential test: its value, then its arguments."""
+    slots = _value_fuzzing(e)
+    slots["value_setup"] = _not_the_pair(e) + slots["value_setup"]
+    return slots
+
+
+def _not_the_pair(e: Entrypoint) -> str:
+    """Assumptions keeping each address argument off the two contracts under test.
+
+    The fuzzer draws addresses from the state it can see, the deployed pair included. On
+    `daoPOLSKAtokens.approveAndCall` it passed the *original's* address as `_spender`, so
+    the original called itself while the patch called the original -- whose fallback then
+    logged a different `msg.sender` -- and the two calls compared were not the same input
+    at all. `SmartBillions.transfer` pays the owner when `_to == address(this)`, so the
+    same draw took that branch in the original and not in the patch. Either read as an
+    event-topic divergence in whichever rounds' fuzz campaigns happened to draw it.
+
+    Excluded rather than mirrored (`address(b)` in the patch's call): mirroring keeps the
+    input class, but every comparison would then have to equate the two addresses
+    wherever they surface, as `_sameChild` does for the contracts each one creates.
+    """
+    return "".join(f"        vm.assume({_local(n)} != address(a) && {_local(n)} != address(b));\n"
+                   for t, n in e.params if t in ("address", "address payable"))
 
 
 # The most a differential test sends with a payable call, and what the caller holds before
@@ -1537,19 +1563,28 @@ def render_seed_calls(eps: list[Entrypoint], amount: str = "20 ether") -> str:
 
     Seeding through the contract's own entrypoint keeps its internal accounting
     consistent, which `vm.deal` -- which moves balance without touching state -- does not.
+
+    The caller is handed exactly the seed before each call and its 100 ether afterwards.
+    It used to pay every seed out of the 100, two calls per entrypoint, so a contract
+    with three or more payable entrypoints ran it dry: on `DrainMe`, with eight, the
+    patched contract's `manipulateSecret` call failed `OutOfFunds` whatever the patch
+    was, and every round of the contract read as a divergence in the seeded workload.
     """
     payable_noarg = [e for e in eps if e.is_payable and not e.params]
     if not payable_noarg:
         return "        vm.deal(address(a), 10 ether);\n        vm.deal(address(b), 10 ether);\n"
     lines = []
     for e in payable_noarg:
-        lines.append(f'        vm.prank(BENIGN);\n'
+        lines.append(f'        vm.deal(BENIGN, {amount});\n'
+                     f'        vm.prank(BENIGN);\n'
                      f'        (bool sa{e.name}, ) = address(a).call{{value: {amount}, gas: CALL_GAS}}(\n'
                      f'            abi.encodeWithSignature("{e.sig}"));\n'
+                     f'        vm.deal(BENIGN, {amount});\n'
                      f'        vm.prank(BENIGN);\n'
                      f'        (bool sb{e.name}, ) = address(b).call{{value: {amount}, gas: CALL_GAS}}(\n'
                      f'            abi.encodeWithSignature("{e.sig}"));\n'
-                     f'        assertEq(sa{e.name}, sb{e.name}, "seed divergence");\n')
+                     f'        assertEq(sa{e.name}, sb{e.name}, "seed divergence: {e.sig}");\n')
+    lines.append("        vm.deal(BENIGN, 100 ether);\n")
     return "".join(lines)
 
 
