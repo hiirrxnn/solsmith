@@ -253,7 +253,8 @@ class EquivalenceVerifier:
                original_bytecode: str | None = None,
                patched_bytecode: str | None = None,
                symbolic_eligible: bool = False,
-               static: TierResult | None = None) -> EquivalenceReport:
+               static: TierResult | None = None,
+               target: str | None = None) -> EquivalenceReport:
         report = EquivalenceReport(mode=mode)
         # Tier 1 ran before this was called -- it gates whether a patch is worth fuzzing
         # at all -- so it is handed in rather than recomputed.
@@ -276,16 +277,20 @@ class EquivalenceVerifier:
             )
 
         # ---- T3: symbolic, only when the function is inside the budget -------------
-        if symbolic_eligible:
+        # STRICT only, and only on top of a tier 2 that held. A CONDITIONAL harness
+        # carries no `check_*` function, so halmos rebuilt the project to report "no
+        # tests". And T3's obligation is weaker than T2's -- no storage or event
+        # comparison -- so it may refute T2 or strengthen it, never stand in for it: it
+        # used to set `benign_equivalent` itself, which would have accepted a rewrite on
+        # a proof that never looked at storage whenever T2 came back unreadable.
+        if (symbolic_eligible and mode is EquivalenceMode.STRICT
+                and t2.outcome is Outcome.HOLDS):
             t3 = (self._symbolic(original_bytecode, patched_bytecode)
                   if original_bytecode and patched_bytecode
-                  else self._symbolic_halmos(harness_path))
+                  else self._symbolic_halmos(harness_path, target))
             report.tiers.append(t3)
             if t3.outcome is Outcome.VIOLATED:
                 report.benign_equivalent = False
-            elif t3.outcome is Outcome.HOLDS and mode is EquivalenceMode.STRICT:
-                # Proof over the whole domain supersedes the sampled result.
-                report.benign_equivalent = True
         return report
 
     # ------------------------------------------------------------------ tiers
@@ -375,7 +380,7 @@ class EquivalenceVerifier:
             elapsed_s=elapsed,
         )
 
-    def _symbolic_halmos(self, harness_path: Path) -> TierResult:
+    def _symbolic_halmos(self, harness_path: Path, target: str | None = None) -> TierResult:
         """Tier 3 via halmos, running the harness's `check_*` functions symbolically.
 
         This replaces the bytecode-equivalence framing the module was first written
@@ -388,10 +393,12 @@ class EquivalenceVerifier:
             layout, immutables and storage packing with the behaviour under test, and
             times out on almost anything with storage.
 
-        A halmos PASS is a proof over the whole input domain of that function, not a
-        sample of it. Failure to *conclude* stays INCONCLUSIVE: unsupported opcodes and
-        solver timeouts are routine, and treating them as counterexamples would silently
-        reject correct patches.
+        A halmos PASS is a proof over the whole symbolic domain of that function -- its
+        arguments, caller, clock and block, from the seeded state -- not a sample of it.
+        Failure to *conclude* stays INCONCLUSIVE: unsupported opcodes and solver timeouts
+        are routine, and treating them as counterexamples would silently reject correct
+        patches. `target` is the function the round changed; see `judge_symbolic` for
+        what it takes to conclude.
         """
         import time
         t0 = time.time()
@@ -409,27 +416,15 @@ class EquivalenceVerifier:
             return TierResult(Tier.T3_SYMBOLIC, Outcome.INCONCLUSIVE,
                               detail=f"{type(exc).__name__}", elapsed_s=time.time() - t0)
 
-        out = proc.stdout + proc.stderr
-        elapsed = time.time() - t0
-        # halmos prints a per-function verdict and a trailing summary line:
-        #   Symbolic test result: N passed; M failed; time: ...
-        m = re.search(r"Symbolic test result:\s*(\d+)\s*passed;\s*(\d+)\s*failed", out)
-        if not m:
-            return TierResult(Tier.T3_SYMBOLIC, Outcome.INCONCLUSIVE,
-                              detail=out[-1000:], elapsed_s=elapsed)
-        passed, failed = int(m.group(1)), int(m.group(2))
-        if failed:
-            ce = re.search(r"Counterexample:\s*\n(.*?)\n", out, re.DOTALL)
-            return TierResult(Tier.T3_SYMBOLIC, Outcome.VIOLATED,
-                              detail=f"{failed} symbolic obligation(s) refuted",
-                              counterexample={"halmos": ce.group(1).strip()} if ce else None,
-                              elapsed_s=elapsed)
-        if passed:
-            return TierResult(Tier.T3_SYMBOLIC, Outcome.HOLDS,
-                              detail=f"{passed} obligation(s) proved over the whole domain",
-                              elapsed_s=elapsed)
-        return TierResult(Tier.T3_SYMBOLIC, Outcome.INCONCLUSIVE,
-                          detail="no symbolic obligations found", elapsed_s=elapsed)
+        out = re.sub(r"\x1b\[[0-9;]*m", "", proc.stdout + proc.stderr)
+        results = halmos_results(out)
+        outcome, detail = judge_symbolic(results, target)
+        ce = next((r.counterexample for r in results
+                   if r.status == "FAIL" and r.name.startswith("check_Diff_")), "")
+        return TierResult(Tier.T3_SYMBOLIC, outcome,
+                          detail=detail or out[-1000:],
+                          counterexample={"halmos": ce} if ce else None,
+                          elapsed_s=time.time() - t0)
 
     def _symbolic(self, code_a: str, code_b: str) -> TierResult:
         """Bounded symbolic equivalence of two runtime bytecode blobs.
@@ -468,3 +463,97 @@ def symbolic_eligible(facts) -> bool:
     return (not facts.has_loop
             and facts.n_external_calls == 0
             and len(facts.repeated_state_reads) <= 4)
+
+
+@dataclass
+class SymbolicResult:
+    """One `check_*` function's verdict from a halmos run."""
+    name: str                  # `check_Diff_withdraw`
+    status: str                # PASS, FAIL, TIMEOUT, ERROR, ...
+    bounded: bool = False      # a loop was cut at halmos's unrolling bound
+    counterexample: str = ""
+
+
+_HALMOS_VERDICT = re.compile(r"^\[(\w+)\]\s+(check_\w+)\(([^)]*)\)(.*)$")
+
+
+def halmos_results(out: str) -> list[SymbolicResult]:
+    """Per-function verdicts from halmos's output, colour codes already stripped.
+
+    Read per function rather than from the summary line ("N passed; M failed"), which
+    cannot tell a refuted twin from a reachability check that failed -- and a
+    reachability check failing is the outcome wanted. halmos prints a counterexample
+    *before* the verdict line it belongs to.
+    """
+    results: list[SymbolicResult] = []
+    pending: list[str] | None = None
+    for line in out.splitlines():
+        s = line.strip()
+        if s.startswith("Counterexample:"):
+            pending = [s[len("Counterexample:"):].strip()]
+            continue
+        m = _HALMOS_VERDICT.match(s)
+        if m:
+            bounds = re.search(r"bounds:\s*\[(.*?)\]", m.group(4))
+            results.append(SymbolicResult(
+                name=m.group(2), status=m.group(1),
+                bounded=bool(bounds and bounds.group(1).strip()),
+                counterexample=" ".join(p for p in pending or [] if p and p != "∅")))
+            pending = None
+        elif pending is not None and s:
+            pending.append(s)
+    return results
+
+
+def judge_symbolic(results: list[SymbolicResult],
+                   target: str | None) -> tuple[Outcome, str]:
+    """Tier 3's outcome from the twins (`check_Diff_*`) and their reachability checks.
+
+    VIOLATED   any twin refuted -- the solver found an input where returndata or revert
+               status differ, which tier 2's sampling missed.
+    HOLDS      the target's twins proved without a loop cut short, *and* the target can
+               succeed in the original. Twins of other functions must not be refuted;
+               one that timed out or hit the loop bound is reported, not counted against
+               the round, because tier 2 already fuzzed them and the round changed the
+               target.
+    otherwise  INCONCLUSIVE, including the vacuous case: every twin proved, but the
+               target reverts on every path in the original, so the proof compared two
+               reverts. That was the state of every proof on this corpus before the
+               caller and clock became symbolic.
+
+    With no target, or one with no twin (a contract-scope round), every twin must be a
+    full proof and some function must be reachable.
+    """
+    twins = [r for r in results if r.name.startswith("check_Diff_")]
+    reach = [r for r in results if r.name.startswith("check_Unreachable_")]
+    if not twins:
+        return Outcome.INCONCLUSIVE, "no symbolic obligations found"
+    refuted = [r.name for r in twins if r.status == "FAIL"]
+    if refuted:
+        return Outcome.VIOLATED, (f"{len(refuted)} symbolic obligation(s) refuted: "
+                                  + ", ".join(sorted(set(refuted))))
+
+    mine = [r for r in twins if target and r.name == f"check_Diff_{target}"]
+    scope = mine or twins
+    def why(r: SymbolicResult) -> str:
+        return "loop bound" if r.status == "PASS" else r.status.lower()
+
+    unproved = sorted({f"{r.name} ({why(r)})" for r in scope
+                       if r.status != "PASS" or r.bounded})
+    if unproved:
+        return Outcome.INCONCLUSIVE, "not proved: " + ", ".join(unproved)
+
+    witnesses = [r for r in reach if r.status == "FAIL"
+                 and (not mine or r.name == f"check_Unreachable_{target}")]
+    if not witnesses:
+        what = f"{target}()" if mine else "no function"
+        return Outcome.INCONCLUSIVE, (f"vacuous: {what} never succeeds in the original "
+                                      f"over the symbolic domain")
+
+    others = sorted({r.name for r in twins if r not in scope
+                     and (r.status != "PASS" or r.bounded)})
+    note = f"; not proved elsewhere: {', '.join(others)}" if others else ""
+    proved = sum(r.status == "PASS" and not r.bounded for r in twins)
+    return Outcome.HOLDS, (f"{proved} of {len(twins)} obligation(s) proved over symbolic "
+                           f"arguments, caller, time and block; "
+                           f"{f'{target}()' if mine else 'a function'} reachable{note}")

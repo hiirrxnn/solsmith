@@ -166,6 +166,8 @@ def run_one(project: Path, contract: str, solc: str | None, alpha: float, beta: 
                         harness_path=harness.relative_to(work),
                         policy=ComparisonPolicy.for_plan(s["plan"].pattern_ids),
                         symbolic_eligible=symbolic_eligible(_facts),
+                        target=(_facts.signature.split(".")[-1].split("(")[0]
+                                if "(" in _facts.signature else None),
                     )
                 finally:
                     shutil.rmtree(harness_dir, ignore_errors=True)

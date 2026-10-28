@@ -884,6 +884,10 @@ def _verify(verifier, work: Path, contract: str, plan, before: str, after: str,
             policy=ComparisonPolicy.for_plan(plan.pattern_ids),
             symbolic_eligible=symbolic and symbolic_eligible(facts),
             static=static,
+            # The function the round changed, whose twin tier 3 must prove and whose
+            # success path it must reach. A contract-scope round has none.
+            target=(facts.signature.split(".")[-1].split("(")[0]
+                    if "(" in facts.signature else None),
         )
     finally:
         if not keep:
