@@ -376,10 +376,13 @@ def _bucket(reason: str) -> str:
             return "equivalence: exploit not closed"
         return "equivalence: other"
     for needle, label in (
+        # Before "unchanged": tier 1's own reason ends `..., unchanged=19`, so every
+        # finding a patch introduced was filed as a patcher no-op -- 19 of the LLM arm's
+        # rounds where the static tier caught a regression, invisible in the funnel.
+        ("introduced a finding", "new finding"),
         ("unchanged", "patcher no-op"),
         ("does not compile", "compile"),
         ("tests regressed", "tests"),
-        ("introduced a finding", "new finding"),
         ("no gas improvement", "no gas win"),
         # Its own bucket, not "other". This is the toolchain declining to measure a
         # patch -- `forge inspect` exiting non-zero on the patched source -- which is

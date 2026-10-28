@@ -209,12 +209,24 @@ def test_address_arguments_never_name_the_contracts_under_test():
     ep = Entrypoint(name="approveAndCall", sig="approveAndCall(address,uint256,bytes)",
                     params=[("address", "_spender"), ("uint256", "_value"),
                             ("bytes", "_extraData")])
-    want = "vm.assume(p__spender != address(a) && p__spender != address(b));"
+    want = "vm.assume(!_mirrored(p__spender));"
     for mode in (S, C):
         assert hg.render_diff_tests([ep], mode).count(want) == 1
     assert hg.render_check_tests([ep]).count(want) == 2       # the twin and its witness
     plain = Entrypoint(name="f", sig="f(uint256)", params=[("uint256", "n")])
     assert "vm.assume(p_n" not in hg.render_diff_tests([plain], S)
+
+
+def test_the_attackers_are_mirrored_too():
+    """`atkA0` is credited in the original's balances and `atkB0` in the patch's, so
+    `EtherBank.getBalance(atkB0)` answered 0 from one and 10 ether from the other."""
+    from solsmith.verify import harness_gen as hg
+
+    helper = hg.render_actor_fields(2)
+    for x in ("a", "b", "atkA0", "atkB0", "atkA1", "atkB1"):
+        assert f"p == address({x})" in helper
+    for template in (hg._STRICT_TEMPLATE, hg._BYTECODE_STRICT):   # no actors, nor in twins
+        assert "function _mirrored(address p)" in template
 
 
 POKE = """// SPDX-License-Identifier: UNLICENSED
@@ -250,3 +262,57 @@ def test_an_unchanged_contract_that_calls_its_argument_holds(tmp_path):
     r = EquivalenceVerifier(root, fuzz_runs=4096)._fuzz(
         harness.relative_to(root), S, ComparisonPolicy())
     assert r.outcome is Outcome.HOLDS, r.detail
+
+
+BANK = """// SPDX-License-Identifier: UNLICENSED
+pragma solidity ^0.8.20;
+contract Bank {
+    mapping(address => uint256) public balances;
+    function credit(uint256 v) external { balances[msg.sender] += v; }
+    function getBalance(address u) external view returns (uint256) { return balances[u]; }
+}
+"""
+
+
+def test_an_attacker_is_never_a_differential_input(tmp_path):
+    """With no payable way in, the harness credits `atkA0` in the original's `balances`
+    and `atkB0` in the patch's, so `getBalance(atkB0)` answers differently on each side.
+
+    Asked concretely, not left to the fuzzer: whether a campaign draws `atkB0` depends on
+    the seed and the harness, and on this fixture 4096 runs never did -- on `EtherBank`
+    they did, once the pair's own exclusion had shifted the sequence."""
+    import shutil
+    import subprocess as sp
+
+    import pytest
+
+    if shutil.which("forge") is None:
+        pytest.skip("forge not installed")
+    from slither import Slither
+
+    from solsmith.scaffold import make_project
+    from solsmith.verify import harness_gen as hg
+
+    root = make_project(tmp_path / "p", BANK, "Bank.sol")
+    try:
+        bank = next(c for c in Slither(str(root / "src" / "Bank.sol")).contracts
+                    if c.name == "Bank")
+    except Exception as exc:                                     # noqa: BLE001
+        pytest.skip(f"slither could not compile the fixture: {exc}")
+    harness = hg.synthesise(root / "test" / "solsmith", "Bank", C, BANK, BANK, bank, [],
+                            pattern_ids=["vuln.explicit_overflow_check"])
+    source = harness.read_text()
+    assert "abi.encode(address(atkB0), uint256(0))" in source       # credited in `b` only
+    end = source.rindex("}")
+    harness.write_text(source[:end] + """    function testProbe_attackerAsArgument() public {
+        (bool ok, bytes memory err) = address(this).call(
+            abi.encodeWithSignature("testDiff_getBalance(address)", address(atkB0)));
+        assertTrue(ok || keccak256(err) == keccak256("FOUNDRY::ASSUME"), "compared");
+    }
+}
+""")
+    out = sp.run(["forge", "test", "--match-test", "testProbe_", "--json"], cwd=root,
+                 capture_output=True, text=True)
+    results = {n: r for suite in json.loads(out.stdout).values()
+               for n, r in suite["test_results"].items()}
+    assert results["testProbe_attackerAsArgument()"]["status"] == "Success", results

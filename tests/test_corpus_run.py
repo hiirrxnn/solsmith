@@ -30,7 +30,9 @@ def test_rejection_reasons_collapse_to_comparable_causes():
     assert _bucket("patcher returned the source unchanged") == "patcher no-op"
     assert _bucket("patched contract does not compile: ['x']") == "compile"
     assert _bucket("tests regressed: test_foo") == "tests"
-    assert _bucket("introduced a finding: reentrancy-eth") == "new finding"
+    # The real summary, which ends in a count named `unchanged`.
+    assert _bucket("introduced a finding: introduced=1 (high/med=1), resolved=1, "
+                   "unchanged=19") == "new finding"
     assert _bucket("equivalence not established: mode=STRICT") == "equivalence: other"
 
 

@@ -444,6 +444,11 @@ contract {name} is Test {{
     /// three proxy contracts whose patches changed nothing on that path.
     uint256 internal constant CALL_GAS = 12_000_000;
 
+    /// The deployed pair (`_not_the_pair`): an argument naming one is not the same input
+    /// to both calls.
+    function _mirrored(address p) internal view returns (bool) {{
+        return p == address(a) || p == address(b);
+    }}
     bytes internal constant ORIG_CODE = hex"{orig_code}";
     bytes internal constant PATCHED_CODE = hex"{patched_code}";
 
@@ -711,6 +716,11 @@ contract {name} is Test {{
     /// three proxy contracts whose patches changed nothing on that path.
     uint256 internal constant CALL_GAS = 12_000_000;
 
+    /// The deployed pair (`_not_the_pair`): an argument naming one is not the same input
+    /// to both calls.
+    function _mirrored(address p) internal view returns (bool) {{
+        return p == address(a) || p == address(b);
+    }}
     function setUp() public {{
         // Start on a plausible date, not at timestamp 1.
         //
@@ -1168,8 +1178,20 @@ def join_actors(sources: list[str]) -> str:
 
 
 def render_actor_fields(n: int) -> str:
-    return "\n".join(f"    Attacker{i} internal atkA{i};\n"
-                     f"    Attacker{i} internal atkB{i};" for i in range(n))
+    fields = "".join(f"    Attacker{i} internal atkA{i};\n"
+                     f"    Attacker{i} internal atkB{i};\n" for i in range(n))
+    return fields + "\n" + render_mirrored(n)
+
+
+def render_mirrored(n_actors: int) -> str:
+    """`_mirrored`, over the pair and each side's attackers (`_not_the_pair`)."""
+    sides = ["a", "b"] + [f"atk{s}{i}" for i in range(n_actors) for s in "AB"]
+    return ("    /// Addresses that are a different thing on each side: the original, the patch,\n"
+            "    /// and each one's attacker. An argument naming one is not the same input to\n"
+            "    /// both calls.\n"
+            "    function _mirrored(address p) internal view returns (bool) {\n"
+            "        return " + "\n            || ".join(f"p == address({x})" for x in sides)
+            + ";\n    }\n")
 
 
 def render_actor_init(n: int) -> str:
@@ -1249,7 +1271,7 @@ def _test_slots(e: Entrypoint) -> dict:
 
 
 def _not_the_pair(e: Entrypoint) -> str:
-    """Assumptions keeping each address argument off the two contracts under test.
+    """Assumptions keeping each address argument off the pair under test and its actors.
 
     The fuzzer draws addresses from the state it can see, the deployed pair included. On
     `daoPOLSKAtokens.approveAndCall` it passed the *original's* address as `_spender`, so
@@ -1259,11 +1281,16 @@ def _not_the_pair(e: Entrypoint) -> str:
     same draw took that branch in the original and not in the patch. Either read as an
     event-topic divergence in whichever rounds' fuzz campaigns happened to draw it.
 
+    The attackers are mirrored the same way -- `atkA0` is credited in the original's
+    balance mapping, `atkB0` in the patch's -- so `EtherBank.getBalance(atkB0)` returned
+    0 from one and 10 ether from the other. Excluding the pair alone shifted the fuzz
+    sequence onto that draw: two rounds that had held became benign divergences.
+
     Excluded rather than mirrored (`address(b)` in the patch's call): mirroring keeps the
     input class, but every comparison would then have to equate the two addresses
     wherever they surface, as `_sameChild` does for the contracts each one creates.
     """
-    return "".join(f"        vm.assume({_local(n)} != address(a) && {_local(n)} != address(b));\n"
+    return "".join(f"        vm.assume(!_mirrored({_local(n)}));\n"
                    for t, n in e.params if t in ("address", "address payable"))
 
 
