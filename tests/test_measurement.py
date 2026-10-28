@@ -406,7 +406,11 @@ def test_the_harness_can_receive_ether():
     for mode in (EquivalenceMode.STRICT, EquivalenceMode.CONDITIONAL):
         src = generate("H", mode, "V", "V", "./o/V.sol", "./p/V.sol", _eps(),
                        findings=[{"detector": "timestamp", "fn": "x"}])
-        assert src.count("receive() external payable") == 1, mode
+        # Once per contract: a STRICT harness also carries the symbolic twins' contract,
+        # which deploys the pair in its own setUp and needs the same `receive`.
+        contracts = src.split("\ncontract ")[1:]
+        assert contracts and all(c.count("receive() external payable") == 1
+                                 for c in contracts), mode
 
 
 def test_adversarial_attempts_sweep_a_window_of_timestamps():

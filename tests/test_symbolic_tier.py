@@ -70,13 +70,47 @@ def test_the_legacy_strict_harness_carries_the_twins(tmp_path):
 
     strict = hg.synthesise(tmp_path / "s", "Bank", S, legacy, legacy, bank, []).read_text()
     assert "ORIG_CODE" in strict                       # the legacy path, not the typed one
+    diff, check = strict.split("\ncontract SolSmithBankDiffCheck is Test")
     for fn in ("deposit", "take"):
-        assert f"function check_Diff_{fn}(" in strict
-        assert f"function check_Unreachable_{fn}(" in strict
+        assert f"function check_Diff_{fn}(" in check
+        assert f"function check_Unreachable_{fn}(" in check
+        assert f"function testDiff_{fn}(" in diff
+    _assert_twins_stand_apart(diff, check)
 
     cond = hg.synthesise(tmp_path / "c", "Bank", C, legacy, legacy, bank,
                          [{"detector": "reentrancy-eth", "fn": "take"}]).read_text()
     assert "check_" not in cond
+
+
+def _assert_twins_stand_apart(diff: str, check: str):
+    """forge deploys every contract with a `test*` function. The twins in the differential
+    contract doubled it -- `smart_billions` to 231,835 bytes, past the 30M deployment limit
+    -- and a harness that cannot be deployed runs no test at all."""
+    assert "function check_" not in diff
+    assert "function test" not in check
+    assert "function setUp() public" in check          # the same state as the fuzzer's
+
+
+def test_the_typed_strict_harness_keeps_its_twins_in_their_own_contract():
+    from solsmith.verify.harness_gen import generate
+
+    src = generate("H", S, "V", "V", "./o/V.sol", "./p/V.sol",
+                   [_ep("deposit", payable=True), _ep("withdraw")])
+    diff, check = src.split("\ncontract HCheck is Test")
+    assert src.count("import ") == 4                   # one header, not two
+    _assert_twins_stand_apart(diff, check)
+    assert "_assertStorageEq" not in check            # the twins compare no storage
+
+
+def test_halmos_is_pointed_at_the_twins_by_exact_name(monkeypatch, tmp_path):
+    import subprocess
+
+    seen = {}
+    monkeypatch.setattr(subprocess, "run", lambda argv, **k: seen.update(argv=argv)
+                        or SimpleNamespace(stdout="", stderr="", returncode=0))
+    EquivalenceVerifier(tmp_path)._symbolic_halmos(tmp_path / "SolSmithXDiff.t.sol", "f")
+    argv = seen["argv"]
+    assert argv[argv.index("--match-contract") + 1] == "^SolSmithXDiffCheck$"
 
 
 def test_the_twin_runs_from_a_symbolic_caller_clock_and_block():

@@ -1070,6 +1070,29 @@ def _check_comparisons(policy: ComparisonPolicy) -> str:
     return "\n".join(out)
 
 
+def check_contract(template: str, header: str, fields: dict, twins: str) -> str:
+    """The symbolic twins, in a contract of their own beside the differential one.
+
+    They used to sit in the differential contract, and doubled it: on `smart_billions`
+    from 115,663 bytes of runtime code to 231,835, about 46M gas to deploy under a 30M
+    limit. forge then failed the harness's constructor, no `testDiff_*` ran, and tier 2
+    read the silence as equivalence. Rendered from the same template, this contract has
+    the same `setUp`; it has no `test*` function, so forge never deploys it, and halmos
+    is pointed at it by name (`check_contract_name`).
+    """
+    if not twins:
+        return ""
+    full = template.format(**{**fields, "name": check_contract_name(fields["name"]),
+                              "diff_tests": "", "check_tests": twins,
+                              "storage_helper": _RECEIVE_HELPER + _LOG_HELPER})
+    assert full.startswith(header), "template does not begin with its header"
+    return "\n" + full[len(header):]
+
+
+def check_contract_name(harness: str) -> str:
+    return f"{harness}Check"
+
+
 def render_check_tests(eps: list[Entrypoint],
                        policy: ComparisonPolicy | None = None) -> str:
     """Symbolic obligations, two per fuzzable entrypoint: the twin and its reachability."""
@@ -1582,8 +1605,9 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
         # Only STRICT carries symbolic twins. CONDITIONAL's obligation is existential
         # ("some adversarial input diverges"), and a symbolic engine proving a universal
         # says nothing about it.
-        return _STRICT_TEMPLATE.format(
-            **common, check_tests=render_check_tests(eps, policy))
+        return (_STRICT_TEMPLATE.format(**common, check_tests="")
+                + check_contract(_STRICT_TEMPLATE, _HEADER.format(**common), common,
+                                 render_check_tests(eps, policy)))
 
     # CONDITIONAL only: a STRICT harness has no adversarial actor to hand slots to.
     common["storage_helper"] += (_SLOTS_HELPER.format(n_hint_slots=n_slots)
@@ -2783,12 +2807,8 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
             # `gas.bitmap_role_packing`, which the policy exists to switch off.
             diff_tests=render_diff_tests(eps, mode,
                                          ComparisonPolicy.for_plan(pattern_ids or [])),
-            # The symbolic twins, which this branch never rendered: `_BYTECODE_STRICT`
-            # had no slot for them, so halmos found no `check_*` function on 142 of the
-            # 143 corpus files and tier 3 was inconclusive on every round that reached
-            # it. The typed path has carried them all along.
-            check_tests=(render_check_tests(eps, ComparisonPolicy.for_plan(pattern_ids or []))
-                         if mode is EquivalenceMode.STRICT else ""),
+            # Filled only in the check contract rendered below.
+            check_tests="",
             seed_calls=(render_etch_calls(original_source)
                         + render_balance_seeds(slither_contract, len(actors),
                                                eps=eps, bytecode=True)
@@ -2820,8 +2840,15 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
             return write_harness(
                 out_dir, f"SolSmith{contract}Diff", source, include_attacker=True,
                 attacker_source=join_actors([src for _, src in actors]))
+        # The symbolic twins, which this branch never rendered: `_BYTECODE_STRICT` had no
+        # slot for them, so halmos found no `check_*` function on 142 of the 143 corpus
+        # files and tier 3 was inconclusive on every round that reached it. The typed
+        # path has carried them all along.
+        twins = check_contract(
+            template, _BYTECODE_HEADER.format(pragma=body["pragma"]), body,
+            render_check_tests(eps, ComparisonPolicy.for_plan(pattern_ids or [])))
         return write_harness(out_dir, f"SolSmith{contract}Diff",
-                             laid_out(template.format(**body)))
+                             laid_out(template.format(**body)) + twins)
 
     return write_harness(
         out_dir, f"SolSmith{contract}Diff", laid_out(source),

@@ -330,6 +330,34 @@ class EquivalenceVerifier:
             return TierResult(Tier.T2_FUZZ, Outcome.INCONCLUSIVE,
                               detail=(proc.stderr or proc.stdout)[-2000:], elapsed_s=elapsed)
 
+        # A harness that never ran is not a harness that passed. forge reports a failed
+        # `setUp()` or `constructor()` as a result of its own and runs no test, and the
+        # loop below looks only at `testDiff*` and `testAdv*` -- so a harness that could
+        # not be deployed came back "4096 runs, no benign divergence". Found on
+        # `smart_billions`, whose harness grew past the 30M deployment limit. The one
+        # setUp failure that *is* a verdict is the seeded workload diverging: that
+        # assertion exists to refuse a patch that turns ordinary traffic away, and read
+        # as silence it accepted exactly that patch under STRICT.
+        ran = [(n, r) for payload in results.values()
+               for n, r in payload.get("test_results", {}).items()]
+        broken = [(n, r) for n, r in ran
+                  if not n.startswith("test") and r.get("status") != "Success"]
+        if broken:
+            name, r = broken[0]
+            reason = r.get("reason") or ""
+            if "seed divergence" in reason:
+                return TierResult(Tier.T2_FUZZ, Outcome.VIOLATED,
+                                  detail="benign-domain divergence in the seeded workload",
+                                  counterexample={"test": name, "reason": reason,
+                                                  "locked_out": False},
+                                  elapsed_s=elapsed)
+            return TierResult(Tier.T2_FUZZ, Outcome.INCONCLUSIVE,
+                              detail=f"harness did not run: {name} {reason}".strip(),
+                              elapsed_s=elapsed)
+        if not any(n.startswith("testDiff") for n, _ in ran):
+            return TierResult(Tier.T2_FUZZ, Outcome.INCONCLUSIVE,
+                              detail="no differential test ran", elapsed_s=elapsed)
+
         benign_ok, adv_seen, ce = True, False, None
         adv_blind = adv_reached = locked_out = False
         for payload in results.values():
@@ -401,13 +429,19 @@ class EquivalenceVerifier:
         what it takes to conclude.
         """
         import time
+
+        from .harness_gen import check_contract_name   # harness_gen imports this module
         t0 = time.time()
         try:
             proc = subprocess.run(
                 # `.stem` leaves the `.t` of `Foo.t.sol`, and halmos matches on the
-                # *contract* name -- so it would silently find no tests to run.
+                # *contract* name -- so it would silently find no tests to run. The
+                # twins live in their own contract beside the differential one
+                # (`harness_gen.check_contract`); anchored, because the pattern is a regex
+                # and the differential contract's name is a prefix of it.
                 [CONFIG.tools.halmos,
-                 "--match-contract", harness_path.name.split(".")[0],
+                 "--match-contract",
+                 f"^{check_contract_name(harness_path.name.split('.')[0])}$",
                  "--solver-timeout-assertion", str(self.symbolic_timeout_s * 1000)],
                 cwd=self.root, capture_output=True, check=False, text=True,
                 timeout=self.symbolic_timeout_s * 4,
