@@ -292,8 +292,9 @@ def test_every_differential_call_gets_the_same_gas_and_not_all_of_it():
     malformed input; under a 30M block the test then ran out of gas and was read as a
     benign divergence. Each call now gets `CALL_GAS`, identically for both contracts.
     """
-    for tmpl in (hg._DIFF_TEST, hg._DIFF_TEST_NARROWING):
-        assert tmpl.count("call{{gas: CALL_GAS}}(") == 2
+    for mode in (S, C):
+        out = hg.render_diff_tests(VAULT, mode).split("function testDiffLockout_")[0]
+        assert out.count("gas: CALL_GAS}(") == 2 * len(VAULT)
     assert hg.render_lockout_tests(VAULT).count("gas: CALL_GAS}") == 2 * len(VAULT)
 
 

@@ -797,13 +797,13 @@ contract {name} is Test {{
 _DIFF_TEST = """    function testDiff_{fn}({decl}) public {{
         vm.startPrank(BENIGN);
 
-        vm.recordLogs();
-        (bool okA, bytes memory retA) = address(a).call{{gas: CALL_GAS}}(
+{value_setup}        vm.recordLogs();
+        (bool okA, bytes memory retA) = address(a).call{{{call_opts}}}(
             abi.encodeWithSignature("{sig}"{args}));
         Vm.Log[] memory logsA = vm.getRecordedLogs();
 
-        vm.recordLogs();
-        (bool okB, bytes memory retB) = address(b).call{{gas: CALL_GAS}}(
+{value_redeal}        vm.recordLogs();
+        (bool okB, bytes memory retB) = address(b).call{{{call_opts}}}(
             abi.encodeWithSignature("{sig}"{args}));
         Vm.Log[] memory logsB = vm.getRecordedLogs();
 
@@ -835,13 +835,13 @@ _DIFF_TEST_NARROWING = """    /// Benign equivalence under a repair that *adds a
     function testDiff_{fn}({decl}) public {{
         vm.startPrank(BENIGN);
 
-        vm.recordLogs();
-        (bool okA, bytes memory retA) = address(a).call{{gas: CALL_GAS}}(
+{value_setup}        vm.recordLogs();
+        (bool okA, bytes memory retA) = address(a).call{{{call_opts}}}(
             abi.encodeWithSignature("{sig}"{args}));
         Vm.Log[] memory logsA = vm.getRecordedLogs();
 
-        vm.recordLogs();
-        (bool okB, bytes memory retB) = address(b).call{{gas: CALL_GAS}}(
+{value_redeal}        vm.recordLogs();
+        (bool okB, bytes memory retB) = address(b).call{{{call_opts}}}(
             abi.encodeWithSignature("{sig}"{args}));
         Vm.Log[] memory logsB = vm.getRecordedLogs();
 
@@ -1209,13 +1209,41 @@ def render_diff_tests(eps: list[Entrypoint], mode: EquivalenceMode | None = None
     comparisons = (_narrowing_comparisons(policy) if conditional
                    else _strict_comparisons(policy))
     tests = "\n".join(
-        template.format(fn=e.name, decl=e.decl, sig=e.sig, args=e.call_args,
-                        comparisons=comparisons)
+        template.format(fn=e.name, sig=e.sig, args=e.call_args, comparisons=comparisons,
+                        **_value_fuzzing(e))
         for e in eps
     )
     # Only CONDITIONAL narrows, so only CONDITIONAL can lock a caller out unseen: STRICT
     # already demands identical revert status on every fuzzed input.
     return tests + render_lockout_tests(eps) if conditional else tests
+
+
+# The most a differential test sends with a payable call, and what the caller holds before
+# each of the two calls -- re-dealt, so the patch's call does not see a balance the
+# original's call already spent.
+DIFF_VALUE_MAX_ETHER = 50
+_VALUE_SETUP = ("        sx_value = bound(sx_value, 0, {max} ether);\n"
+                "        vm.deal(BENIGN, 100 ether);\n").format(max=DIFF_VALUE_MAX_ETHER)
+
+
+def _value_fuzzing(e: Entrypoint) -> dict:
+    """What a payable entrypoint's differential test adds: a fuzzed `msg.value`.
+
+    Every differential call used to send nothing, so for a payable function only its
+    `msg.value == 0` behaviour was ever compared. `smart_billions`'s gas-only rewrite of
+    `playSystem` cached `hashNext` above the branch that advances it; every paying bet then
+    recorded and returned the stale value (103 against 0, replayed on forge), and tier 2
+    accepted it because that branch opens only when `msg.value > 0`. Tier 3, whose twin
+    already took a symbolic value, refuted it. 37 of the rule library's accepted rounds
+    and 45 of the model's targeted a payable function.
+    """
+    if not e.is_payable:
+        return dict(decl=e.decl, call_opts="gas: CALL_GAS", value_setup="",
+                    value_redeal="")
+    return dict(decl=", ".join(d for d in (e.decl, "uint256 sx_value") if d),
+                call_opts="value: sx_value, gas: CALL_GAS",
+                value_setup=_VALUE_SETUP,
+                value_redeal=_VALUE_SETUP.splitlines(keepends=True)[1])
 
 
 # The ether each payable no-argument entrypoint is seeded with by `render_seed_calls`, on
