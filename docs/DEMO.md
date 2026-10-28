@@ -48,7 +48,7 @@ cache so the live run is the same length rather than a cold one, and it confirms
 has quota. You are looking for two things:
 
 ```
-knowledge graph connected — 211,893 code-layer nodes of 211,960     <- first line
+knowledge graph connected — 211,893 code-layer nodes of 211,970     <- first line
   (the code layer is fixed; the total grows by a few nodes as runs add evidence)
 done — 2/4 rounds accepted, ... findings 5->3                       <- last line
 ```
@@ -124,7 +124,7 @@ fumbling a login live is the one avoidable stumble here. Then:
 MATCH p=(:Pattern)-[]->() RETURN p
 ```
 
-Sixteen patterns and 43 edges. Point at one edge in particular:
+Eighteen patterns and 48 edges. Point at one edge in particular:
 
 > `vuln.cei_reorder` —CONFLICTS_WITH→ `gas.storage_to_memory_cache`
 
@@ -140,7 +140,7 @@ maximum-weight independent set over exactly these edges. Also visible: `ENABLES`
 MATCH p=(:Pattern)-[:CONFLICTS_WITH|ENABLES|MAY_VIOLATE|SUBSUMES]->() RETURN p
 ```
 
-Eleven edges; the `cei_reorder` ↔ `storage_to_memory_cache` conflict is easy to find.
+Twelve edges; the `cei_reorder` ↔ `storage_to_memory_cache` conflict is easy to find.
 
 *The code layer — then this:*
 
@@ -208,17 +208,27 @@ not* — say the shape out loud, never a specific saving:
 | `Vault <contract scope>` | rejected — `benign_equiv=False`, the model changed honest behaviour |
 | summary | `2/4 rounds accepted, findings 5->3` |
 
-Runtime gas comes back either −5731 or −188, and the reason is not a caching strategy.
-The −5731 runs are the ones where the model also locks `withdraw()` to the deployer (see
-point 5 below): the gas probe calls as an ordinary user and counts a reverted call's gas,
-so a `withdraw()` refused on its first line looks ~5,500 gas "cheaper". The real, proven
-saving is `ratio()`'s **−188** (STRICT, symbolic tier), present in every run. **Never quote
-−5731.** If asked about gas, point at `ratio()`.
+Runtime gas used to come back either −5731 or −188, and the reason was not a caching
+strategy. The −5731 runs were the ones where the model also locked `withdraw()` to the
+deployer (see point 5 below): the gas probe calls as an ordinary user and counted a
+reverted call's gas, so a `withdraw()` refused on its first line looked ~5,500 gas
+"cheaper". Both halves of that are closed: the lock-out probe refuses the patch
+(075c3de, 2026-10-04), and a function the patch refuses an ordinary user is left out of
+the saving and listed as `refused` (20f313f, 2026-10-12). The real, proven saving is
+`ratio()`'s **−188** (STRICT, symbolic tier), present in every run. If asked about gas,
+point at `ratio()`.
 
 Last verified 2026-09-27 on the final pipeline: 64s, all four verdicts as above; again
 2026-09-28 twice -- 71s with the lock-out (−5731), ~80s with a clean reorder (−188),
 same four verdicts both times. One further run that morning hung for over three minutes
 on a single model call; see the recovery table.
+
+**Not yet re-rehearsed since the lock-out probe landed.** Each Act 1 run spends model
+quota, and the October campaigns needed all of it. On a run where the model adds the
+deployer check, expect `withdraw()` **rejected — honest caller locked out** where the
+table says accepted, and possibly a different summary line; on a clean reorder, the table
+as it stands. The refusal was checked on forge when the probe landed, not through the web
+panel. Run Act 1 twice before the next demo and rewrite this table from what it prints.
 
 Point at, in order:
 
@@ -235,20 +245,22 @@ Point at, in order:
 
    **Read the diff before she does.** On some runs the model's `withdraw()` patch reorders
    the call *and* adds `require(msg.sender == factory, ...)` (on others it is a clean
-   reorder -- check which you got) -- only the deployer can withdraw, so
-   ordinary depositors are locked out, and the oracle accepted it. Say it first:
+   reorder -- check which you got) -- only the deployer can withdraw, so ordinary
+   depositors are locked out. Until 2026-10-04 the oracle accepted that. It now refuses
+   it, and if your run got that patch, it is worth more than the clean one:
 
-   > *"Besides the reorder, the model restricted withdraw to the deployer, and the
-   > oracle let it through. That's a real gap. For a conditional repair the honest-user
-   > check allows the patch to refuse inputs the original accepted, because that is what
-   > a guard does, and the only thing stopping a patch refusing everything is a seeded
-   > workload that covers deposits but not withdrawals. The attack half is unaffected.
-   > The fix is to put every state-changing function in that workload -- first on the
-   > list for December."*
+   > *"The model also restricted withdraw to the deployer. That closes the exploit -- the
+   > attacker can't withdraw either -- so the attack half alone would accept it. The
+   > honest-user half refuses it: one ordinary call to every entrypoint, as an ordinary
+   > user, and if the original served it the patch must too. We found this gap rehearsing
+   > the first demo; Act 2 has how many of the model's patches it now refuses."*
 
-   Found 2026-09-28 while rehearsing; code at `verify/harness_gen.py`
-   (`_narrowing_comparisons`, `render_seed_calls`). Not fixed before the demo on purpose: it
-   changes the oracle, so every result would need re-measuring.
+   Code at `verify/harness_gen.py` (`render_lockout_tests`). The one exception is read off
+   the original's behaviour, never off the plan: a call that destroyed or emptied the
+   contract, paid the caller more than it put in, or wrote the caller into a role slot
+   *was* the vulnerability, and refusing it is the repair. What the probe still allows is
+   a guard that serves the small call it makes and refuses a large one: that is what a
+   guard does, and the conditional relation permits it by design.
 6. **The contract-scope rejection.** This is the one to linger on: the model wrote a patch
    that compiles and satisfies Slither, and the oracle refused it because honest users
    would have seen a difference. A scanner-based tool ships that patch. Act 2 is why.
@@ -271,7 +283,8 @@ The argument, in order:
   - *forall benign inputs*, the patch never accepts anything the original would
     refuse, and wherever both accept they agree — same outputs, same balances, same
     events, over thousands of fuzzed inputs. It may refuse more, because that is what a
-    guard does; that allowance is the gap the `withdraw()` diff shows;
+    guard does -- but not an ordinary user's ordinary call that the original served,
+    which is the `withdraw()` lock-out;
   - *exists an adversarial input* where they differ — an attacker contract that
     **actually robs the original and actually fails against the patch**.
 - The second half is the contribution. Without it, a patch that silences the scanner
@@ -302,19 +315,26 @@ blocked.** No repair is claimed on a scanner's say-so.
 If she asks what is *not* done, answer straight -- it is the strongest thing you can
 say:
 
-- `front_running` and `denial_of_service` have **no repair pattern defined**. Declared
-  scope, not a silent gap.
-- **The honest-user half is one-directional for repairs.** A conditional repair may
-  refuse inputs the original accepted, and only payable no-argument functions are in
-  the workload that stops a patch refusing everything. Act 1's `withdraw()` is the
-  example. The fix is to seed every state-changing entrypoint and re-measure; how many
-  of the corpus's verified repairs it would reverse is not yet counted.
+- Three kinds of bug are **declared out of scope**, not silently missed
+  (`docs/BUILD_ORDER.md` §13). *Gas-limit denial of service* (four contracts): reaching
+  the vulnerable state takes more gas than one test transaction holds. *Front-running*:
+  the fixes are commit-reveal, two transactions by nature. *Weak randomness proper*: it
+  needs entropy the attacker does not control, which no local rewrite provides. The first
+  two are the same missing piece -- an attack that spans several transactions -- and that
+  is the next thing being built. The two classes that had no pattern at all before late
+  October now have one each, `pull_over_push` (denial of service, `DosAuction`) and
+  `blockhash_window` (bad randomness), and each repairs a contract the library could not.
+- **A repair may refuse more than the original, within limits.** Under conditional
+  equivalence a guard is allowed to refuse inputs the original accepted; since 2026-10-04
+  it may not refuse an ordinary user's ordinary call that the original served (Act 1's
+  `withdraw()`). A guard that serves small calls and refuses large ones still passes, by
+  design.
 - The binding constraint is **getting the attacker to the bug**, not the patcher. When
-  the actor cannot rob the original we record *undecided*, never *fixed*. Most recent
-  work has been teaching it to get in, which took reentrancy from 19% to 77% repaired
-  and the actors' own reach to 72% across the five classes that have one — measured by
-  comparing each contract against itself, where exactly one of two contradictory
-  assertions must fail and which one is the measurement.
+  the actor cannot rob the original we record *undecided*, never *fixed*. Much of
+  October's work went into teaching it to get in, which took reentrancy from 19% to 77%
+  repaired and the actors' own reach to 72% across the five classes that measurement
+  covers — measured by comparing each contract against itself, where exactly one of two
+  contradictory assertions must fail and which one is the measurement.
 - The LLM arm needs a paid key to iterate: the free tier's 500 requests a day cover about
   half of one corpus arm, so each LLM measurement takes two days.
 
@@ -355,14 +375,16 @@ posture and the one to lead with.
 
 `scripts/e2e.sh` reports `priors: mirror in sync` as **failed**, and that is correct rather
 than broken. The graph has learned from its own verified runs and now holds more evidence
-than the portable `.ess-priors.json` — `gas.storage_to_memory_cache` at 9 measured
-instances against the file's 3. That is drift through ordinary use, which is exactly what
-the check is for.
+than the portable `.ess-priors.json` — `gas.storage_to_memory_cache` at 12 measured
+instances against the file's 9, and `cei_reorder` and `access_control_modifier` behind by
+two each (`python scripts/sync_priors.py --check`, 2026-10-28). That is drift through
+ordinary use, which is exactly what the check is for. The file was last synced on
+2026-09-21, from 3 instances to 9, and the graph has kept learning since.
 
-It was not synced before the demo on purpose. `.ess-priors.json` feeds pattern ranking, so
-changing it is changing a measurement input, and the Vault run was verified against the
-current values. Sync it *after* the demo, with `python scripts/sync_priors.py`, and
-re-measure the arms alongside.
+It is not synced on purpose. `.ess-priors.json` feeds pattern ranking, so changing it is
+changing a measurement input, and every committed artefact and the Vault run were
+measured against the current values. Sync it only as the first step of a re-measurement,
+with `python scripts/sync_priors.py`, never between a campaign and its write-up.
 
 `scripts/demo_preflight.sh` does not check this, so the demo pre-flight stays clean.
 
@@ -376,7 +398,7 @@ couple of minutes.
 
 | symptom | cause | fix |
 |---|---|---|
-| Optimise stuck on one function for 2+ minutes, CPU idle | a model call hung; the client has no request timeout (SDK default: 10 min), and the server runs one job at a time, so reload + click only gets "already running" | in a terminal: `pkill -f "solsmith.cli serve"; nohup .venv/bin/python -m solsmith.cli serve > workdir/demo-server.log 2>&1 &` — back in ~2s; reload the page and press Optimise again. Not `demo_up.sh`: its pre-flight took 4½ minutes that morning |
+| Optimise stuck on one function for 2+ minutes, CPU idle | a model call hung. Since 075c3de a request is abandoned after 90 s and retried (`SOLSMITH_LLM_TIMEOUT_S`), so a single hang clears itself in about a minute and a half; past that, the server runs one job at a time, so reload + click only gets "already running" | in a terminal: `pkill -f "solsmith.cli serve"; nohup .venv/bin/python -m solsmith.cli serve > workdir/demo-server.log 2>&1 &` — back in ~2s; reload the page and press Optimise again. Not `demo_up.sh`: its pre-flight took 4½ minutes that morning |
 | nothing loads at all after the laptop restarted | Neo4j and the server do not start at login | `bash scripts/demo_up.sh` — about a minute, ending in the pre-flight |
 | Act 1 takes minutes instead of ~59s | machine load, almost always | `uptime`; Spotlight is the usual culprit. Do not start Docker — it costs ~3 cores at idle |
 | "no knowledge graph reachable" in the panel | native Neo4j is not running | `/opt/homebrew/opt/neo4j/bin/neo4j start`, wait ~35s |
@@ -384,7 +406,7 @@ couple of minutes.
 | the page is blank | the tab loaded before uvicorn was listening | reload it; `curl -s -o /dev/null -w '%{http_code}' 127.0.0.1:8000` should say 200 |
 | Optimise takes far longer than ~100s | something else is using the CPU — usually a corpus run | if it is `scripts/reproduce.py` (see `workdir/reproduce/campaign.log`), **leave it**: Act 1 takes about two minutes instead of one, which is fine to talk over, and killing an LLM step wastes that day's quota. A stray `run_corpus` from a terminal can be `pkill`ed |
 | the panel says a feedback experiment "is measuring the graph" | `run_ablation --graph` is running a feedback sweep | intended: the demo runs on the local index so it cannot contaminate that measurement. The rest of Act 1 is unchanged; say so and move on |
-| LLM patcher errors | free-tier quota spent, and it resets at **Pacific** midnight (12:30 IST), not local | switch the dropdown to `deterministic`; it needs no key. Same summary line on Vault, a *different story* — read the paragraph below the table first |
+| LLM patcher errors | free-tier quota spent, and it resets at **Pacific** midnight, not local: 12:30 IST while the US is on daylight time, **13:30 IST from 1 November** to mid-March | switch the dropdown to `deterministic`; it needs no key. Same summary line on Vault, a *different story* — read the paragraph below the table first |
 | `ServiceUnavailable` from a `--neo4j` CLI command | Neo4j is not running; Act 0 needs it, Act 1 falls back to the local index and says so | `bash scripts/demo_up.sh` |
 | `graph_report.py` says `code-layer nodes 0` | the database was emptied or replaced | restore the backup (the row above). Do not start Docker |
 | a shell script dies on an arm64 wheel | Intel Homebrew bash under Rosetta | scripts re-exec themselves; see `scripts/e2e.sh` |
