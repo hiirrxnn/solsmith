@@ -82,7 +82,13 @@ def make_project(dest: Path, contract_source: str, contract_file: str) -> Path:
     ensure_cache()
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(CACHE / "lib", dest / "lib", dirs_exist_ok=True)
+    # Copied without timestamps. `copytree` copies them by default, so every project's
+    # forge-std carried the cache's own (August) dates -- and macOS purges files in
+    # `$TMPDIR` that look days unused. A corpus run crossing the overnight cleanup lost
+    # forge-std from each project in flight, and their rounds read "patched contract
+    # does not compile" (2026-10-29: 19 rounds on three contracts).
+    shutil.copytree(CACHE / "lib", dest / "lib", dirs_exist_ok=True,
+                    copy_function=shutil.copy)
     (dest / "foundry.toml").write_text(FOUNDRY_TOML)
     (dest / "src").mkdir(exist_ok=True)
     (dest / "test").mkdir(exist_ok=True)
