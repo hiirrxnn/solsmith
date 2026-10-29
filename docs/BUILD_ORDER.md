@@ -699,3 +699,70 @@ anything lost: three vacuous `blockhash_window` rounds on `smart_billions`, the
 `getHashOfBlock` lock-out described above, and a lock-out on `0x52d2e0f9` now that it runs
 to the end. The per-contract limit is raised to 2700 s for the next campaign
 (`reproduce.LIMIT`), so that last contract stops depending on machine load.
+
+### 14. The oracle checked against itself  *(late Oct 2026)*
+
+Branch `eval3-symbolic`. It began as wiring tier 3 into the corpus and became an audit of
+the oracle: every verdict that moved was replayed on forge, and each defect below has a
+test that fails without its fix.
+
+- *Tier 3 never ran on legacy code.* The bytecode-deployed STRICT template -- 142 of the
+  143 files -- had no slot for the symbolic twins, so halmos found nothing to prove and
+  every round reaching tier 3 was inconclusive. The explanation on record, the
+  `symbolic_eligible` gate, admits 10 of the rule library's 12 accepted gas-only rounds.
+  Wired, a twin run from the harness's one concrete state "proved" that timelock's
+  `withdraw()` never succeeds; the twins now take a symbolic caller, timestamp, block and
+  value, carry reachability witnesses, and decide a round only through the target's own
+  twin, proved and reachable. Tier 3 runs on STRICT rounds tier 2 passed, and only
+  refutes or strengthens: it settles 11 accepted rounds, and refutes `EtherLotto.play`,
+  whose cached pot pays a winner 9 wei in the original and underflows in the patch.
+- *Tier 2 never sent ether.* Payable functions were compared at `msg.value == 0` only
+  (37 rule-library and 45 LLM accepted rounds target one); the value is now fuzzed.
+- *A harness that never ran passed.* forge reports a failed `setUp()` or constructor as a
+  result of its own, and `_fuzz` read only `testDiff*`/`testAdv*`: a harness that could
+  not deploy came back HOLDS, and under CONDITIONAL "exploit not closed". The twins moved
+  to their own contract (they had doubled `smart_billions`' harness past the deploy
+  limit), and a harness over 16 entrypoints is split into chunks that each deploy -- the
+  same `setUp`, seeds and actors, a share of the tests each. Not a higher gas limit: the
+  actors spend what a test is given, 96.9M of 100M on `smart_billions`.
+- *The seeded workload* drew every payable call from one 100-ether purse, which DrainMe's
+  eight ran dry (`OutOfFunds`). Each call is funded and named, and a seed call the patch
+  refuses is filed as the lock-out it is.
+- *The adversarial half* read any actor failure as "the patch did not stop it"; only
+  "patched contract remains exploitable" is, and an actor out of gas is undecided.
+- *Inputs that were not the same input.* A fuzzed address naming the original, the patch
+  or either side's attacker is a different thing on each side (`approveAndCall` to the
+  original itself; `getBalance(atkB0)`, credited only in the patch). Excluded.
+- *Scope.* Tier 3 refuted Splitter's `withdraw` through `newPuppet`'s twin, whose return
+  value is a CREATE address; a round is decided by its own target's twin.
+- *Reporting.* Rejection summaries printed tier 1's detail whatever declined; a tier-1
+  regression ("introduced a finding: ..., unchanged=19") was bucketed a patcher no-op --
+  4 rule-library and 19 LLM rounds in the Evaluation 3 artefacts.
+- *Environment.* Projects copied forge-std with the cache's August timestamps, and macOS
+  purges `$TMPDIR` files that look days unused: a run crossing the night lost it from
+  every project in flight (19 rounds, in a validation run only).
+
+**What it changes.** The Evaluation 3 artefact's 52 rule-library "exploit not closed"
+rounds -- the vacuous repairs the existential half was credited with catching -- were 34
+harnesses that never deployed, 10 owner checks on honeypot giveaways (lock-outs), 5 the
+drained seed, 1 an actor out of gas, and 2 genuine: parity `kill` and U_BANK `Collect`.
+§13's three vacuous `blockhash_window` rounds on `smart_billions` were the undeployable
+harness. Validated on the full corpus (`workdir/dev/rq1-det-v6.json`, 7fa5a04, against
+the Evaluation 3 snapshot): verified 93, repairs 81 -> **82** (DrainMe's `winPrize`, a
+checked send the drained seed had blocked), none lost; exploits closed 83; tier 3 settles
+11 of 105 acceptances. Refusals: exploit not closed 52 -> 3 (the two above, and DrainMe's
+`becomePlayer`, whose owner check anyone passes through the misnamed constructor
+`DranMe()`); lock-outs 11 -> 22; benign divergence 15 -> 6; actor blind 139 -> 182, most
+of the rounds that now run at all.
+
+**Open.**
+- The seed's equality check has no privileged-effect licence and the lock-out probe does,
+  so seeding `DranMe()` performs the exploit. Kept that way: licensing it would accept
+  owner checks on honeypot giveaways as repairs.
+- Two PandaCore rounds still fail to deploy in chunks of 16: each chunk embeds both
+  contracts' creation code, which is large there.
+- Slither disagrees with itself on one file of the 139 it analyses (six runs each):
+  `controlled-array-length` on `lucky_doubler` reports 20 or 21 findings, through its
+  taint analysis, with the hash seed fixed. Tier 1's occurrence-indexed key turns that into
+  a spurious "introduced" or "resolved"; `lucky_doubler`'s rounds move between runs.
+- The LLM arm needs the same re-measurement, which needs quota.
