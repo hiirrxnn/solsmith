@@ -491,3 +491,35 @@ def test_an_immutable_getter_is_measured_as_cheaper(tmp_path):
     gas = measure_delta(before, after)
     assert gas.improved and gas.runtime_delta < -1000, gas.summary()
 
+
+# ------------------------------------------------------------------ what a pasted contract gets
+
+def test_a_low_level_call_is_checked_in_the_form_its_compiler_takes():
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    src = ("pragma solidity {v};\ncontract C {{\n    function f(address t) public {{\n"
+           "        {call};\n    }}\n}}\n")
+    old = D._check_return_value(src.format(v="^0.4.24", call='t.call.value(1)("")'), "f", "C")
+    assert 'require(t.call.value(1)(""));' in old
+    new = D._check_return_value(src.format(v="^0.5.0", call='t.call.value(1)("")'), "f", "C")
+    assert '(bool solsmithOk, ) = t.call.value(1)("");' in new and "require(solsmithOk);" in new
+    now = D._check_return_value(src.format(v="^0.8.20", call='t.call{value: 1}("")'), "f", "C")
+    assert '(bool solsmithOk, ) = t.call{value: 1}("");' in now
+    sent = D._check_return_value(src.format(v="^0.5.0", call="t.send(1)"), "f", "C")
+    assert "require(t.send(1));" in sent
+
+
+def test_a_source_with_nothing_to_deploy_says_so(tmp_path):
+    import shutil
+
+    import pytest
+
+    if shutil.which("forge") is None:
+        pytest.skip("forge not installed")
+    from solsmith.optimise import optimise
+
+    path = tmp_path / "Input.sol"
+    path.write_text("pragma solidity ^0.8.20;\ninterface I { function f() external; }\n")
+    with pytest.raises(RuntimeError, match="nothing to optimise"):
+        optimise(path, patcher_kind="deterministic")
+

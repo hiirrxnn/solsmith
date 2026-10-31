@@ -427,6 +427,11 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
             contract = select_target(analysis, file_stem, baseline_findings)
         except Exception as exc:                                  # noqa: BLE001
             report.notes.append(f"target selection fell back to {file_stem}: {exc}")
+        # Said here, or it surfaces as `forge inspect` failing to find an artefact.
+        if analysis is not None and not any(c.name == contract and not c.is_interface
+                                            for c in analysis.contracts):
+            raise RuntimeError("nothing to optimise: the source declares no contract "
+                               "with code")
         report.contract = contract
         emit(stage="target", contract=contract, file=file_stem)
 

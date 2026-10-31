@@ -848,6 +848,7 @@ class DeterministicPatcher:
             r"^(\s*)("
             r"[A-Za-z_][\w\.\[\]]*"
             r"\.(?:send|call|callcode|delegatecall)"
+            r"(?:\s*\{[^{}]*\})?"          # `call{value: x}`, the spelling from 0.6
             r"(?:\s*\.\s*(?:value|gas)\s*\([^()]*\))*"
             r"\s*\([^;]*\)"
             r")\s*;", inner, re.MULTILINE)
@@ -857,6 +858,14 @@ class DeterministicPatcher:
         if re.search(r"\b(require|assert|if)\b", inner[:m.start()].rsplit("\n", 1)[-1]):
             return source
         replacement = f"{indent}require({expr});"
+        # From 0.5 a low-level call returns `(bool, bytes)`, which `require` will not take,
+        # so the rule's patch did not compile on anything newer than the corpus. `send`
+        # still returns a bool. In its own block so a second call in the function can
+        # take the same name.
+        version = re.search(r"pragma\s+solidity\s*[\^>=~]*\s*0\.(\d+)", source)
+        if version and int(version.group(1)) >= 5 and ".send" not in expr:
+            replacement = (f"{indent}{{ (bool solsmithOk, ) = {expr}; "
+                           "require(solsmithOk); }")
         return body.splice(source, inner[:m.start()] + replacement + inner[m.end():])
 
     _OWNER = "solsmithOwner"

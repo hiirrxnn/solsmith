@@ -1,5 +1,10 @@
 # Results
 
+> **Re-measurement in progress.** The artefacts these tables read are the Evaluation 3
+> snapshot. `docs/BUILD_ORDER.md` §14 found that most of the rule library's "vacuous"
+> refutations were harnesses that never ran and that tier 3 was unwired on legacy code, so
+> read the blindness table and the `no_symbolic` row with that section beside them.
+
 Draft chapter. Every table between `<!-- BEGIN GENERATED -->` markers is written by
 `scripts/results_table.py --write` from the committed artefacts, and
 `scripts/results_table.py --check` -- which `tests/test_results_doc.py` runs -- fails if

@@ -269,6 +269,12 @@ taken has to be explicit.
 
 ## Status
 
+> **Figures below are the Evaluation 3 snapshot, and some are being re-measured.**
+> `docs/BUILD_ORDER.md` §14 audited the oracle and retires two claims in this section: most
+> of the rule library's "vacuous" refutations were harnesses that never ran, and tier 3 not
+> firing was a wiring defect, not `no_symbolic` being structural. Numbers here regenerate
+> from the campaign in progress; §14 has the validated ones until then.
+
 **Working end to end on real Solidity**, gated by ruff, mypy and the test suite
 (`bash scripts/check.sh`; `.github/workflows/ci.yml` runs the same three):
 
@@ -1055,4 +1061,6 @@ Ideas taken deliberately, and cited in the code where used:
 - **GasAgent** (Zheng et al., 2025) — the gas task, the seed pattern taxonomy, and the
   head-to-head baseline. Their `bitmap_role_packing` is in our library, credited.
 - **Heimdallr** (Hu et al., 2026) — function-dependency-graph clustering for
-  context-preserving batching on large projects.
+  context-preserving batching on large projects. Not built: `kg/extract.py` has the graph
+  (`function_dependency_graph`), nothing calls it and nothing clusters. The cost precedent
+  it sets for open-weight models (RQ6) is not measured either.
