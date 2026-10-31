@@ -28,7 +28,7 @@ patch:
 
 * **deterministic** — a rule library. Explicitly not a contribution; it exists to
   separate what the *pipeline* achieves from what the *model* achieves. It registers
-  rules for **10 of the pattern library's 18 patterns** (`cei_reorder`,
+  rules for **11 of the pattern library's 19 patterns** (`memory_for_local`, `cei_reorder`,
   `nonreentrant_guard`, `check_return_value`, `explicit_overflow_check`,
   `access_control_modifier`, `blockhash_window`, `pull_over_push`, `storage_to_memory_cache`,
   `cached_array_length`, `immutable_or_constant`), so a round that selects any of the other eight can only

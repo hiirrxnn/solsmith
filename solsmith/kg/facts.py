@@ -469,6 +469,7 @@ class FactExtractor:
             unchecked_lowlevel=False,                 # set from the unchecked-* detectors
             timestamp_in_branch=False,                # set from timestamp / weak-prng
             stale_blockhash=self._stale_blockhash(fn),
+            uninitialised_pointer=self._uninitialised_pointer(fn),
             blocking_payment=self._blocking_payment(fn),
             revert_string_count=revert_strings,
             unguarded_initializer=self._is_unguarded_initializer(fn, unprotected),
@@ -651,6 +652,17 @@ class FactExtractor:
             if recipient and recipient.group(1) in params:
                 return True
         return False
+
+    @staticmethod
+    def _uninitialised_pointer(fn) -> bool:
+        """Whether a local struct or array is a storage pointer with nothing to point at.
+
+        All three of SmartBugs' `other` contracts are this. `NameRecord newRecord;` in
+        `name_registrar` points at slot 0, so `newRecord.name = _name` writes the
+        `unlocked` flag the function then checks: the caller sets its own permission.
+        """
+        return any(getattr(v, "is_storage", False) and not getattr(v, "initialized", True)
+                   for v in getattr(fn, "local_variables", []) or [])
 
     @staticmethod
     def _stale_blockhash(fn) -> bool:

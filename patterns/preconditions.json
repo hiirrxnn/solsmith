@@ -17,6 +17,7 @@
   {"id": "write_after_external_call","description": "A state write occurs after an external call (CEI violation)", "evaluator": "state_write_after_call"},
   {"id": "unprotected_state_mutation","description": "Public/external function with no authorisation modifier or msg.sender check whose effect is privileged: it writes a role (an address state variable or an address=>bool registry), can self-destruct, sends the whole balance, or sends ether to a caller-chosen address", "evaluator": "unprotected_mutation"},
   {"id": "unchecked_lowlevel_call",  "description": "Return value of call/send/delegatecall is discarded", "evaluator": "unchecked_lowlevel"},
+  {"id": "uninitialised_storage_pointer", "description": "A local struct or array is declared with no location and no value, so before solc 0.5 it points at slot 0 and writing to it overwrites the contract's first state variables", "evaluator": "uninitialised_pointer"},
   {"id": "blockhash_of_stored_block", "description": "blockhash(n) is read for an n that can be more than 256 blocks back or the current block, where it is zero", "evaluator": "stale_blockhash"},
   {"id": "payment_can_block_progress", "description": "A payment whose failure reverts the function goes to a payee an attacker can become -- the holder the caller replaces, or one of a loop's", "evaluator": "blocking_payment"},
   {"id": "timestamp_in_branch",      "description": "block.timestamp or blockhash influences a branch or value assignment", "evaluator": "timestamp_dependence"},

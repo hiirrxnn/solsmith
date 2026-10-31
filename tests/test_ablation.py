@@ -387,3 +387,27 @@ def test_a_follow_up_is_never_followed_up():
 
     src = inspect.getsource(optimise.optimise)
     assert "if forced is None and not outcome.accepted:" in src
+
+
+def test_a_lockout_is_followed_by_the_plan_without_the_owner_check():
+    from types import SimpleNamespace
+
+    from solsmith.kg.schema import PatternFamily
+    from solsmith.optimise import _without_owner_check
+    from solsmith.retrieval.planner import Plan
+
+    def patch(pid, family=PatternFamily.VULN):
+        return SimpleNamespace(pattern=SimpleNamespace(id=pid, family=family))
+
+    check, memory = patch("vuln.access_control_modifier"), patch("vuln.memory_for_local")
+    plan = Plan(patches=[check, memory])
+    locked = "equivalence not established: mode=CONDITIONAL benign_equiv=False locked_out=True"
+    follow = _without_owner_check(plan, locked, ["vuln.access_control_modifier"])
+    assert [p.pattern.id for p in follow.patches] == ["vuln.memory_for_local"]
+    assert "without the owner check" in follow.notes
+    # Any other refusal, a check that was never applied, or nothing left: no follow-up.
+    assert _without_owner_check(plan, "equivalence not established: benign_equiv=False") is None
+    assert _without_owner_check(plan, locked, ["vuln.memory_for_local"]) is None
+    assert _without_owner_check(Plan(patches=[check]), locked) is None
+    assert _without_owner_check(Plan(patches=[memory]), locked) is None
+

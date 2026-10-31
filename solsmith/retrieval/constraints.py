@@ -44,6 +44,7 @@ class FunctionFacts:
     # `blockhash(n)` on an `n` that can be more than 256 blocks back (or the current block),
     # where the EVM returns zero rather than a hash.
     stale_blockhash: bool = False
+    uninitialised_pointer: bool = False
     # A payment to someone other than the caller whose failure reverts the function, to a
     # payee an attacker can become: the holder the caller replaces, or one of a loop's.
     blocking_payment: bool = False
@@ -161,6 +162,11 @@ def _unchecked_ll(f: FunctionFacts, p: dict) -> bool:
 @evaluator("timestamp_dependence")
 def _timestamp(f: FunctionFacts, p: dict) -> bool:
     return f.timestamp_in_branch
+
+
+@evaluator("uninitialised_pointer")
+def _uninitialised_pointer(f: FunctionFacts, p: dict) -> bool:
+    return f.uninitialised_pointer
 
 
 @evaluator("stale_blockhash")

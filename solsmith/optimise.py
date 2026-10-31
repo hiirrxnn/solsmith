@@ -710,7 +710,8 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                 mark = "accept" if outcome.accepted else "reject"
                 print(f"  [{mark}] {key} {outcome.patterns} {outcome.mode} :: {outcome.reason}")
             if forced is None and not outcome.accepted:
-                follow_up = _gas_only(plan, outcome.reason, blamed)
+                follow_up = (_without_owner_check(plan, outcome.reason, blamed)
+                             or _gas_only(plan, outcome.reason, blamed))
                 if follow_up is not None:
                     queue.insert(0, (key, facts, retrieval, follow_up))
 
@@ -786,6 +787,28 @@ def _gas_only(plan, reason: str, applied: list[str] | None = None):
     if applied is not None and not {p.pattern.id for p in gas} & set(applied):
         return None
     follow = replace(plan, patches=gas, notes=[*plan.notes, "gas-only follow-up"])
+    follow.equivalence_mode = follow.required_mode()
+    return follow
+
+
+def _without_owner_check(plan, reason: str, applied: list[str] | None = None):
+    """A plan the lock-out probe refused, without the owner check it refused -- or None.
+
+    An owner check is proposed for a function that pays out and is refused by the probe
+    when honest callers need it, and every other repair in the round went down with it:
+    `CryptoRoulette.play` planned one beside the `memory` fix for its uninitialised
+    pointer, and the pointer stayed. Only a lock-out is followed up, and only when the
+    check was applied, since it is then the check the verdict was about.
+    """
+    from dataclasses import replace
+
+    check = "vuln.access_control_modifier"
+    if "locked_out=True" not in reason or (applied is not None and check not in applied):
+        return None
+    rest = [p for p in plan.patches if p.pattern.id != check]
+    if not rest or len(rest) == len(plan.patches):
+        return None
+    follow = replace(plan, patches=rest, notes=[*plan.notes, "without the owner check"])
     follow.equivalence_mode = follow.required_mode()
     return follow
 

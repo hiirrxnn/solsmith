@@ -169,6 +169,25 @@
     ]
   },
   {
+    "id": "vuln.memory_for_local",
+    "family": "VULN",
+    "name": "Give an uninitialised local a memory location",
+    "description": "A struct or array declared in a function with no location defaults to storage on solc <0.5, and with no value it points at slot 0, so filling in its fields overwrites the contract's first state variables. Declaring it memory removes the alias.",
+    "equivalence_mode": "CONDITIONAL",
+    "severity": "HIGH",
+    "requires": [
+      "uninitialised_storage_pointer"
+    ],
+    "establishes": [
+      "locals_do_not_alias_state"
+    ],
+    "conflicts_with": [],
+    "rewrite_hint": "NameRecord memory newRecord;",
+    "tags": [
+      "storage"
+    ]
+  },
+  {
     "id": "vuln.pull_over_push",
     "family": "VULN",
     "name": "Pull payments instead of pushing them",

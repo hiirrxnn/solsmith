@@ -67,7 +67,7 @@ solsmith/
   eval/        metrics (CPR/ERR/ORR + SEPR/CEPR/JOR); ablation.py  the seven RQ4b
                arms, threaded through `optimise`;  cost.py  per-run USD from split
                prompt/completion tokens, `None` when the model is unpriced
-patterns/      seed library: 9 gas + 9 vuln patterns, 23 preconditions, 8 properties
+patterns/      seed library: 9 gas + 10 vuln patterns, 24 preconditions, 9 properties
 scripts/       build_kg.py, run_pipeline.py, fetch_corpus.sh, eval_retrieval.py
                validate_measurement.py, calibrate_ess.py, run_baseline.py
                run_corpus.py  unattended corpus runs, reported as a funnel
@@ -204,7 +204,7 @@ install an x86_64 JDK that works but runs the server translated):
 /opt/homebrew/bin/brew install neo4j
 /opt/homebrew/opt/neo4j/bin/neo4j-admin dbms set-initial-password solsmith-dev
 /opt/homebrew/opt/neo4j/bin/neo4j start          # bolt on 7687, ~40 s to accept
-python scripts/build_kg.py                       # 18 patterns, 23 preconditions, 8 properties
+python scripts/build_kg.py                       # 19 patterns, 24 preconditions, 9 properties
 python scripts/run_pipeline.py --project ./bench/vault --contract Vault   # the full loop
 ```
 
@@ -292,7 +292,7 @@ taken has to be explicit.
 - ABI-driven differential harness synthesis with four adversarial actor classes
 - the dual loop running end to end on `bench/vault`
 
-- the Neo4j layer, populated and queried: 18 patterns, 23 preconditions, 8 properties,
+- the Neo4j layer, populated and queried: 19 patterns, 24 preconditions, 9 properties,
   a **211,893-node / 428,904-edge** code layer over 97,013 functions, and measured
   `Instance` evidence
 

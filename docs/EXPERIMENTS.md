@@ -978,7 +978,7 @@ same silent-rot failure in slower motion.
 5. **Detector-defined security.** Slither findings are a proxy for vulnerability, the
    same proxy SCPatcher relies on. Manual review of a sample is the mitigation.
 6. **The rule library's coverage confounds every arm that changes *which* pattern is
-   selected.** `DeterministicPatcher` implements 10 of the pattern library's 18 patterns
+   selected.** `DeterministicPatcher` implements 11 of the pattern library's 19 patterns
    (5 of 16 when this was first written), so a round that selects one of the other eight
    can only no-op. An arm that reorders or
    removes candidates therefore has two ways to lose a repair -- the mechanism was wrong,

@@ -1,26 +1,78 @@
 [
-  {"id": "reentrancy_safe",   "name": "Reentrancy safe",
-   "description": "No state-dependent logic can be re-entered through an external call before state is finalised.",
-   "witness_detectors": ["reentrancy-eth", "reentrancy-no-eth", "reentrancy-benign"]},
-  {"id": "cei_compliant",     "name": "Checks-Effects-Interactions",
-   "description": "All state writes precede every external call in the function body.",
-   "witness_detectors": ["reentrancy-eth"]},
-  {"id": "overflow_checked",  "name": "Arithmetic overflow checked",
-   "description": "Every arithmetic operation either reverts on overflow or is provably bounded.",
-   "witness_detectors": ["integer-overflow", "divide-before-multiply"]},
-  {"id": "access_controlled", "name": "Access controlled",
-   "description": "State-mutating privileged entrypoints are gated by an authorisation check.",
-   "witness_detectors": ["suicidal", "arbitrary-send-eth", "unprotected-upgrade"]},
-  {"id": "return_checked",    "name": "Return values checked",
-   "description": "Every low-level call / ERC20 transfer return value is inspected.",
-   "witness_detectors": ["unchecked-lowlevel", "unchecked-transfer", "unchecked-send"]},
-  {"id": "blockhash_fresh",   "name": "Blockhash read in window",
-   "description": "Every blockhash read is of one of the 256 most recent blocks, where the EVM returns the hash rather than zero.",
-   "witness_detectors": []},
-  {"id": "payments_pulled",   "name": "Payments pulled, not pushed",
-   "description": "No function's progress depends on a payment to a third party succeeding; what is owed is recorded and withdrawn by its owner.",
-   "witness_detectors": []},
-  {"id": "no_weak_randomness","name": "No weak randomness",
-   "description": "No control-flow decision depends on miner-influenced block properties.",
-   "witness_detectors": ["weak-prng", "timestamp"]}
+  {
+    "id": "reentrancy_safe",
+    "name": "Reentrancy safe",
+    "description": "No state-dependent logic can be re-entered through an external call before state is finalised.",
+    "witness_detectors": [
+      "reentrancy-eth",
+      "reentrancy-no-eth",
+      "reentrancy-benign"
+    ]
+  },
+  {
+    "id": "cei_compliant",
+    "name": "Checks-Effects-Interactions",
+    "description": "All state writes precede every external call in the function body.",
+    "witness_detectors": [
+      "reentrancy-eth"
+    ]
+  },
+  {
+    "id": "overflow_checked",
+    "name": "Arithmetic overflow checked",
+    "description": "Every arithmetic operation either reverts on overflow or is provably bounded.",
+    "witness_detectors": [
+      "integer-overflow",
+      "divide-before-multiply"
+    ]
+  },
+  {
+    "id": "access_controlled",
+    "name": "Access controlled",
+    "description": "State-mutating privileged entrypoints are gated by an authorisation check.",
+    "witness_detectors": [
+      "suicidal",
+      "arbitrary-send-eth",
+      "unprotected-upgrade"
+    ]
+  },
+  {
+    "id": "return_checked",
+    "name": "Return values checked",
+    "description": "Every low-level call / ERC20 transfer return value is inspected.",
+    "witness_detectors": [
+      "unchecked-lowlevel",
+      "unchecked-transfer",
+      "unchecked-send"
+    ]
+  },
+  {
+    "id": "blockhash_fresh",
+    "name": "Blockhash read in window",
+    "description": "Every blockhash read is of one of the 256 most recent blocks, where the EVM returns the hash rather than zero.",
+    "witness_detectors": []
+  },
+  {
+    "id": "payments_pulled",
+    "name": "Payments pulled, not pushed",
+    "description": "No function's progress depends on a payment to a third party succeeding; what is owed is recorded and withdrawn by its owner.",
+    "witness_detectors": []
+  },
+  {
+    "id": "no_weak_randomness",
+    "name": "No weak randomness",
+    "description": "No control-flow decision depends on miner-influenced block properties.",
+    "witness_detectors": [
+      "weak-prng",
+      "timestamp"
+    ]
+  },
+  {
+    "id": "locals_do_not_alias_state",
+    "name": "Locals do not alias state",
+    "description": "No local variable is an uninitialised storage pointer, so writing to one cannot overwrite a state variable.",
+    "witness_detectors": [
+      "uninitialized-storage"
+    ]
+  }
 ]

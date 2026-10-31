@@ -634,6 +634,7 @@ class DeterministicPatcher:
             "gas.cached_array_length": self._cache_array_length,
             "gas.immutable_or_constant": self._make_constant,
             "vuln.blockhash_window": self._guard_blockhash_window,
+            "vuln.memory_for_local": self._memory_for_local,
             "vuln.pull_over_push": self._pull_over_push,
         }
 
@@ -830,6 +831,57 @@ class DeterministicPatcher:
             if guard not in inner:
                 return body.splice(source, inner[:at] + f"{indent}{guard}\n" + inner[at:])
         return source
+
+    @staticmethod
+    def _memory_for_local(source: str, fn_name: str, contract: str | None = None) -> str:
+        """Declare an uninitialised struct or array local `memory`.
+
+        Only a type the file declares as a struct, or an array: `uint x;` is a value and
+        has no location to give it. With a value as well as a location: `T memory x;`
+        exchanges Slither's `uninitialized-storage` for its `uninitialized-local`, and
+        tier 1 reads that as a new finding, because the local still has nothing in it.
+        """
+        body = DeterministicPatcher._body(source, fn_name, contract)
+        if not body:
+            return source
+        inner = body.inner
+        for m in re.finditer(r"^(\s*)([A-Za-z_]\w*)((?:\s*\[\s*\d*\s*\])*)\s+(\w+)\s*;",
+                             inner, re.MULTILINE):
+            indent, kind, dims, name = m.groups()
+            if kind in ("return", "delete", "throw", "emit", "var"):
+                continue
+            if dims.strip():
+                empty = f"new {kind}{dims.strip()}(0)" if dims.strip() == "[]" else None
+            else:
+                empty = DeterministicPatcher._empty_struct(source, kind)
+            if empty is None:
+                continue
+            decl = f"{indent}{kind}{dims} memory {name} = {empty};"
+            return body.splice(source, inner[:m.start()] + decl + inner[m.end():])
+        return source
+
+    @staticmethod
+    def _empty_struct(source: str, kind: str) -> str | None:
+        """`Kind(0, address(0), ...)`, or None for anything without a plain zero."""
+        m = re.search(rf"\bstruct\s+{kind}\s*\{{([^{{}}]*)\}}", source)
+        if not m:
+            return None
+        zero = []
+        for field in filter(None, (f.strip() for f in re.sub(r"//[^\n]*", "", m.group(1)).split(";"))):
+            t = field.split()[0]
+            if t.startswith(("uint", "int")):
+                zero.append("0")
+            elif t == "bool":
+                zero.append("false")
+            elif t == "address":
+                zero.append("address(0)")
+            elif re.fullmatch(r"bytes\d+", t):
+                zero.append(f"{t}(0)")
+            elif t == "string":
+                zero.append('""')
+            else:
+                return None                 # a mapping has no memory form at all
+        return f"{kind}({', '.join(zero)})"
 
     @staticmethod
     def _check_return_value(source: str, fn_name: str, contract: str | None = None) -> str:

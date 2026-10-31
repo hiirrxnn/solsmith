@@ -276,6 +276,11 @@ class ComparisonPolicy:
             # public getter ABI changes; the harness compares role semantics via an
             # adapter rather than raw getter returndata.
             p.compare_returndata = False
+        if "vuln.memory_for_local" in pattern_ids:
+            # The repair is that those writes stop, so the words they landed in differ
+            # on every call that reaches them. Returndata, events and revert status are
+            # all still compared.
+            p.compare_storage = False
         return p
 
 

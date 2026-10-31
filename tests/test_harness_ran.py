@@ -743,3 +743,134 @@ def test_the_overflow_rule_guards_a_declared_difference():
            "    }\n}\n")
     assert "require(count >= input);" in D._guard_overflow(src, "run", "C")
 
+
+# ------------------------------------------------------------------ a local that points at slot 0
+
+REGISTRAR = """pragma solidity ^0.4.24;
+contract Registrar {
+    bool public unlocked = false;
+    struct Record { bytes32 name; address mapped; }
+    mapping(bytes32 => address) public resolve;
+    function register(bytes32 _name, address _mapped) public {
+        Record newRecord;
+        newRecord.name = _name;
+        newRecord.mapped = _mapped;
+        resolve[_name] = _mapped;
+        require(unlocked);
+    }
+}
+"""
+
+
+def _storage_round(tmp_path, patched):
+    import shutil
+
+    import pytest
+
+    if shutil.which("forge") is None:
+        pytest.skip("forge not installed")
+    from slither import Slither
+
+    from solsmith.scaffold import make_project
+    from solsmith.verify import harness_gen as hg
+    from solsmith.verify.equivalence import ComparisonPolicy
+
+    root = make_project(tmp_path / "p", REGISTRAR, "Registrar.sol")
+    try:
+        target = next(c for c in Slither(str(root / "src" / "Registrar.sol")).contracts
+                      if c.name == "Registrar")
+    except Exception as exc:                                     # noqa: BLE001
+        pytest.skip(f"slither could not compile the fixture: {exc}")
+    ids = ["vuln.memory_for_local"]
+    harness = hg.synthesise(root / "test" / "solsmith", "Registrar", C, REGISTRAR, patched,
+                            target, [], drain_hint="register(bytes32,address)", pattern_ids=ids)
+    return EquivalenceVerifier(root, fuzz_runs=64)._fuzz(
+        harness.relative_to(root), C, ComparisonPolicy.for_plan(ids))
+
+
+def test_the_rule_gives_a_struct_local_a_location_and_leaves_values_alone():
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    out = D._memory_for_local(REGISTRAR, "register", "Registrar")
+    assert "Record memory newRecord = Record(bytes32(0), address(0));" in out
+    plain = "pragma solidity ^0.4.24;\ncontract C {\n    function f() public {\n        uint x;\n    }\n}\n"
+    assert D._memory_for_local(plain, "f", "C") == plain
+
+
+def test_the_fact_sees_the_pointer_and_not_a_named_one():
+    from types import SimpleNamespace as NS
+
+    from solsmith.kg.facts import FactExtractor
+
+    fact = FactExtractor._uninitialised_pointer
+    assert fact(NS(local_variables=[NS(is_storage=True, initialized=False)]))
+    assert not fact(NS(local_variables=[NS(is_storage=True, initialized=True)]))
+    assert not fact(NS(local_variables=[NS(is_storage=False, initialized=False)]))
+
+
+def test_a_local_that_sets_its_own_permission_is_shown_and_closed(tmp_path):
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    r = _storage_round(tmp_path, D._memory_for_local(REGISTRAR, "register", "Registrar"))
+    assert r.outcome is Outcome.HOLDS, r.detail
+    assert r.counterexample == {"adversarial_divergence": True, "adversarial_blind": False}
+
+
+def test_the_alias_robs_an_unpatched_contract_on_both_sides(tmp_path):
+    r = _storage_round(tmp_path, REGISTRAR)
+    assert r.counterexample == {"adversarial_divergence": False, "adversarial_blind": False}
+
+
+def test_a_low_slot_written_legitimately_is_not_the_exploit(tmp_path):
+    """`stamp` writes slot 1 on every call, and not with anything the caller chose."""
+    import shutil
+
+    import pytest
+
+    if shutil.which("forge") is None:
+        pytest.skip("forge not installed")
+    from slither import Slither
+
+    from solsmith.scaffold import make_project
+    from solsmith.verify import harness_gen as hg
+    from solsmith.verify.equivalence import ComparisonPolicy
+
+    src = ("pragma solidity ^0.4.24;\ncontract Log {\n    uint public a = 1;\n"
+           "    uint public stamped;\n    function stamp(uint v) public {\n"
+           "        require(v > 0);\n        stamped = now;\n    }\n}\n")
+    root = make_project(tmp_path / "p", src, "Log.sol")
+    try:
+        target = next(c for c in Slither(str(root / "src" / "Log.sol")).contracts
+                      if c.name == "Log")
+    except Exception as exc:                                     # noqa: BLE001
+        pytest.skip(f"slither could not compile the fixture: {exc}")
+    ids = ["vuln.memory_for_local"]
+    harness = hg.synthesise(root / "test" / "solsmith", "Log", C, src, src, target, [],
+                            drain_hint="stamp(uint256)", pattern_ids=ids)
+    r = EquivalenceVerifier(root, fuzz_runs=32)._fuzz(
+        harness.relative_to(root), C, ComparisonPolicy.for_plan(ids))
+    assert r.counterexample == {"adversarial_divergence": False, "adversarial_blind": True}
+
+
+def test_a_struct_with_no_plain_zero_is_left_alone():
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    src = ("pragma solidity ^0.4.24;\ncontract C {\n    struct S { mapping(address => uint) m; }\n"
+           "    function f() public {\n        S s;\n    }\n}\n")
+    assert D._memory_for_local(src, "f", "C") == src
+
+
+def test_a_product_that_falls_as_its_input_grows_is_a_wrap(tmp_path):
+    """No bound to slip past: `count *= input` is served at every size, and 2^255 takes
+    it to 0 where 2^128 had raised it."""
+    mul = """// SPDX-License-Identifier: UNLICENSED
+pragma solidity ^0.8.20;
+contract Token {
+    uint256 public count = 2;
+    function run(uint256 input) external { unchecked { count *= input; } }
+}
+"""
+    fixed = mul.replace("unchecked { count *= input; }", "count *= input;")
+    r = _overflow(tmp_path, mul, fixed, "run(uint256)")
+    assert r.counterexample == {"adversarial_divergence": True, "adversarial_blind": False}
+
