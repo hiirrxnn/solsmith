@@ -552,3 +552,89 @@ def test_a_strict_harness_credits_no_actor_it_does_not_have(tmp_path):
         harness.relative_to(root), S, ComparisonPolicy())
     assert r.outcome is Outcome.HOLDS, r.detail
 
+
+# ------------------------------------------------------------------ a payee that is not the actor
+
+STORED_PAYEE = """// SPDX-License-Identifier: UNLICENSED
+pragma solidity ^0.8.20;
+contract Fund {
+    address public beneficiary;
+    uint256 public released;
+    constructor() { beneficiary = msg.sender; }
+    function release() external {
+        require(msg.sender == beneficiary);
+        (bool ok, ) = beneficiary.call{value: 1 ether}("");
+        ok;
+        released += 1 ether;
+    }
+}
+"""
+
+LITERAL_PAYEE = """// SPDX-License-Identifier: UNLICENSED
+pragma solidity ^0.8.20;
+contract Tip {
+    uint256 public tips;
+    function tip() external payable {
+        address house = 0xC8A60C51967F4022BF9424C337e9c6F0bD220E1C;
+        (bool ok, ) = house.call{value: msg.value}("");
+        ok;
+        tips += 1;
+    }
+}
+"""
+
+
+def _adversarial(tmp_path, name, src, patched):
+    import shutil
+
+    import pytest
+
+    if shutil.which("forge") is None:
+        pytest.skip("forge not installed")
+    from slither import Slither
+
+    from solsmith.scaffold import make_project
+    from solsmith.verify import harness_gen as hg
+    from solsmith.verify.equivalence import ComparisonPolicy
+
+    root = make_project(tmp_path / "p", src, f"{name}.sol")
+    try:
+        target = next(c for c in Slither(str(root / "src" / f"{name}.sol")).contracts
+                      if c.name == name)
+    except Exception as exc:                                     # noqa: BLE001
+        pytest.skip(f"slither could not compile the fixture: {exc}")
+    fn = "release()" if name == "Fund" else "tip()"
+    harness = hg.synthesise(root / "test" / "solsmith", name, C, src, patched, target, [],
+                            drain_hint=fn, pattern_ids=["vuln.check_return_value"])
+    return EquivalenceVerifier(root, fuzz_runs=32)._fuzz(
+        harness.relative_to(root), C, ComparisonPolicy())
+
+
+CHECKED = ("        ok;\n", "        require(ok);\n")
+
+
+def test_a_stored_payee_that_refuses_is_noticed_only_by_the_checked_patch(tmp_path):
+    r = _adversarial(tmp_path, "Fund", STORED_PAYEE, STORED_PAYEE.replace(*CHECKED))
+    assert r.outcome is Outcome.HOLDS, r.detail
+    assert r.counterexample == {"adversarial_divergence": True, "adversarial_blind": False}
+
+
+def test_a_stored_payee_robs_an_unpatched_contract_on_both_sides(tmp_path):
+    r = _adversarial(tmp_path, "Fund", STORED_PAYEE, STORED_PAYEE)
+    assert r.counterexample == {"adversarial_divergence": False, "adversarial_blind": False}
+
+
+def test_a_literal_payee_that_refuses_is_noticed_only_by_the_checked_patch(tmp_path):
+    r = _adversarial(tmp_path, "Tip", LITERAL_PAYEE, LITERAL_PAYEE.replace(*CHECKED))
+    assert r.outcome is Outcome.HOLDS, r.detail
+    assert r.counterexample == {"adversarial_divergence": True, "adversarial_blind": False}
+
+
+def test_a_contract_that_never_pays_its_stored_party_shows_nothing(tmp_path):
+    """No attempt established, so `reported` alone proves nothing: undecided, not robbed."""
+    idle = STORED_PAYEE.replace("""        (bool ok, ) = beneficiary.call{value: 1 ether}("");
+        ok;
+""", "")
+    r = _adversarial(tmp_path, "Fund", idle, idle)
+    assert r.counterexample == {"adversarial_divergence": False, "adversarial_blind": True}
+

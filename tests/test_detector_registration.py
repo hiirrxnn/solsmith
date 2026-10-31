@@ -96,7 +96,11 @@ def test_the_graph_tour_runs_against_a_live_graph():
     try:
         from solsmith.kg.store import GraphStore
 
-        GraphStore().close()
+        # A query, not just a constructor: the driver connects lazily, so `GraphStore()`
+        # succeeds with nothing listening and this never skipped where it said it would.
+        store = GraphStore()
+        store.counts()
+        store.close()
     except Exception:            # noqa: BLE001  # pragma: no cover
         # Broad on purpose: any failure to reach Neo4j -- driver, auth, socket -- means
         # the same thing here, that there is no graph to tour.

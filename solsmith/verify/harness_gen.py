@@ -2011,7 +2011,104 @@ contract Attacker {
             if (!_isUsableActor(who)) continue;
             if (_tryDrain(t, who)) return true;
         }
+        return _refusedElsewhere(t, hint) || _refusedAtLiteral(t);
+    }
+
+    /// The payee is somebody else, so be somebody else.
+    ///
+    /// Everything above needs the contract to pay this actor, and most of this class
+    /// pays a party it stores or names: `whale.call.value(amount)(...)`, `owner.send(x)`,
+    /// `cfoAddress.send(x)`. Nothing ever asked whether that call could fail unnoticed,
+    /// which left 13 contracts undecided on the very line SmartBugs labels. Writing this
+    /// actor into each slot that holds an address makes it that party, as caller and as
+    /// payee, and the question is then the same one, with the same evidence.
+    function _refusedElsewhere(address t, uint256[] memory hint) internal returns (bool) {
+        for (uint256 i = 0; i < hint.length; ++i) {
+            if (!_holdsAddress(hint[i], t)) continue;
+            uint256 kept = hint[i] >> 160 << 160;      // a bool may share the slot
+            _store(t, i, kept | uint160(address(this)));
+            bool found = _silentFailure(t, 0) || _silentFailure(t, __DRAIN_VALUE__);
+            _store(t, i, hint[i]);
+            if (found) return true;
+        }
         return false;
+    }
+
+    /// A payee named in the source cannot be re-pointed, so its code is replaced.
+    function _refusedAtLiteral(address t) internal returns (bool) {
+__LITERAL_CALLEES__
+        for (uint256 i = 0; i < callees.length; ++i) {
+            for (uint256 m = 0; m < 2; ++m) {
+                uint256 value = m == 0 ? 0 : __DRAIN_VALUE__;
+                (, bytes memory ret) = address(this).call(abi.encodeWithSelector(
+                    this.probeLiteral.selector, t, callees[i], value));
+                if (ret.length != 32 || !abi.decode(ret, (bool))) continue;
+                uint256 held = callees[i].balance;
+                _etch(callees[i], hex"60006000fd");    // reverts whatever it is sent
+                (bool reported, ) = t.call{value: value}(__DRAIN_CALL__);
+                if (reported && callees[i].balance == held) return true;
+            }
+        }
+        return false;
+    }
+
+    /// Whether the drain reaches a literal payee that accepts: by the value it holds
+    /// afterwards, or, for a call carrying none, by a stub that records being called.
+    function probeLiteral(address t, address c, uint256 value) external {
+        require(msg.sender == address(this));
+        uint256 held = c.balance;
+        _etch(c, hex"6001600055" hex"00");             // sstore(0, 1); stop
+        (bool ok, ) = t.call{value: value}(__DRAIN_CALL__);
+        bytes32 word = _load(c);
+        // `send` carries too little gas for the stub, so it is asked again with no code.
+        if (!(ok && word != 0)) {
+            _etch(c, hex"");
+            (ok, ) = t.call{value: value}(__DRAIN_CALL__);
+            word = bytes32(c.balance > held ? uint256(1) : 0);
+        }
+        bytes memory out = abi.encode(ok && word != 0);
+        assembly { revert(add(out, 32), mload(out)) }
+    }
+
+    function _silentFailure(address t, uint256 value) internal returns (bool) {
+        (, bytes memory ret) = address(this).call(
+            abi.encodeWithSelector(this.probeValued.selector, t, value));
+        if (ret.length != 32 || !abi.decode(ret, (bool))) return false;
+        uint256 before = address(this).balance;
+        (bool reported, ) = t.call{value: value}(__DRAIN_CALL__);
+        return reported && address(this).balance + value == before;
+    }
+
+    function probeValued(address t, uint256 value) external {
+        require(msg.sender == address(this));
+        reject = false;
+        _called = 0;
+        uint256 before = address(this).balance;
+        (bool ok, ) = t.call{value: value}(__DRAIN_CALL__);
+        bytes memory out = abi.encode(ok && (_called > 0
+                                             || address(this).balance + value > before));
+        assembly { revert(add(out, 32), mload(out)) }
+    }
+
+    /// An address, by what no count of wei reaches: 2^96 wei is 79 billion ether.
+    function _holdsAddress(uint256 word, address t) internal view returns (bool) {
+        address a = address(uint160(word));
+        return uint256(uint160(word)) >> 96 != 0 && a != t && a != address(this);
+    }
+
+    function _store(address t, uint256 slot, uint256 word) internal {
+        _vmAddr().call(abi.encodeWithSignature(
+            "store(address,bytes32,bytes32)", t, bytes32(slot), bytes32(word)));
+    }
+
+    function _etch(address at, bytes memory code) internal {
+        _vmAddr().call(abi.encodeWithSignature("etch(address,bytes)", at, code));
+    }
+
+    function _load(address at) internal returns (bytes32) {
+        (, bytes memory ret) = _vmAddr().call(abi.encodeWithSignature(
+            "load(address,bytes32)", at, bytes32(0)));
+        return abi.decode(ret, (bytes32));
     }
 
     /// The bug is a *silent* failure: the target reports success while delivering
@@ -2507,7 +2604,8 @@ def select_attacker(findings: list[dict] | None,
                     lock_sig: str = "lockInGuess(bytes32)",
                     probe_payloads: str = "        payloads = new bytes[](0);\n",
                     pattern_ids: list[str] | None = None,
-                    acc_sig: str = "", _preselected: str = "") -> str:
+                    acc_sig: str = "", _preselected: str = "", drain_value: str = "0",
+                    literal_callees: tuple[str, ...] = ()) -> str:
     """Choose the adversarial actor, bound to this contract's actual entrypoints.
 
     The signatures used to be literal `deposit()` / `withdraw()`. That works on a fixture
@@ -2554,7 +2652,22 @@ def select_attacker(findings: list[dict] | None,
                .replace("__GUESS_SIG__", f'"{guess_sig}"')
                .replace("__LOCK_SIG__", f'"{lock_sig}"')
                .replace("__ACC_SIG__", f'"{acc_sig or "add(uint256)"}"')
+               .replace("__DRAIN_VALUE__", drain_value)
+               .replace("__LITERAL_CALLEES__", render_literal_callees(literal_callees))
                .replace("__STAKE__", stake))
+
+
+def render_literal_callees(addresses: tuple[str, ...], limit: int = 4) -> str:
+    """The addresses a contract names in its source, as a Solidity array.
+
+    Padded to a full word: forty hex digits is an address literal to solc, which then
+    demands a checksum these were never written with.
+    """
+    chosen = addresses[:limit]
+    lines = [f"        address[] memory callees = new address[]({len(chosen)});\n"]
+    lines += [f"        callees[{i}] = address(uint160(uint256(0x{a[2:].rjust(64, '0')})));\n"
+              for i, a in enumerate(chosen)]
+    return "".join(lines)
 
 
 # How an adversarial actor fills a parameter it was not given a value for. An attacker
@@ -2919,6 +3032,8 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
         lock_sig=(k.sig if (k := discover_lock(eps)) else "lockInGuess(bytes32)"),
         acc_sig=(a.sig if (a := discover_accumulator(eps)) else ""),
         probe_payloads=render_probe_payloads(eps),
+        drain_value="1 ether" if drain_ep is not None and drain_ep.is_payable else "0",
+        literal_callees=tuple(external_addresses(original_source)),
     )
     actors = (select_attackers(findings, pattern_ids, **actor_kw)
               if mode is EquivalenceMode.CONDITIONAL else [])
