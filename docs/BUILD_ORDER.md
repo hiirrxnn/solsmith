@@ -783,6 +783,46 @@ the command printed rather than against its exit code.
   frontier; `Staking.claim()` does, across the `CONFLICTS_WITH` edge itself. A refusal now
   says what differed and on which input, in the panel and the CLI.
 
+**Reach, once the oracle could be trusted.** "Actor blind" was the largest bucket, and read
+against SmartBugs' own `<yes> <report>` labels it was mostly one thing: a labelled line
+reached, and an actor that could not pose the question there.
+
+- *A payee that is not the actor.* The unchecked-call actor proved a silent failure by
+  being the callee, so it could only question a payment to itself, and most of the class
+  pays a party the contract stores or names (`whale.call.value(x)`, `owner.send(x)`). It now
+  writes itself into each slot holding an address, which makes it that party, as caller
+  and as payee, and puts a refusing stub at an address named in the source. The evidence
+  is the same three parts: the payment attempted, success reported, nothing delivered.
+- *A bound that is not monotonic.* What a correct check refuses at 2^128 it refuses at
+  2^255, and a function that takes anything serves both, so refused at the first and served
+  at the second can only be a wrap. So can a bigger input leaving a smaller word. That
+  needs no knowledge of the contract, and it is `BECToken.batchTransfer`, whose overflow
+  was exploited in 2018: two receivers and 2^255 make the amount 0.
+- *Patches for them.* The overflow rule had no product, so the actor robbed BEC's patch
+  too, correctly. It now guards `x = a * b`, `x *= y` and a product inside a check, and
+  moves past a statement already guarded (`insecure_transfer`). A lock-out now follows up
+  without the owner check, which had been taking the round's other repairs with it.
+- *`vuln.memory_for_local`.* All three of the `other` class are an uninitialised local
+  pointing at slot 0; on `name_registrar` the caller sets the flag the function checks.
+  Nineteenth pattern, built as §13's were. The actor counts a low word only if it took
+  the attacker's own value, since many functions write low slots legitimately, and the
+  rule gives the local a value as well as a location, or tier 1 reads Slither's
+  `uninitialized-local` as a new finding.
+
+Reading what these accepted found two holes in them. A patch that made an owner-only
+function always revert read as closing the exploit, and the ordinary-user lock-out probe is
+refused on both sides there, so the actor now says whether the patch still pays a payee that
+accepts. And `if (!c.call(...)) { return false; }` read as hiding the failure, when it is
+reporting it: a false refutation of `Delta.tokens_buy`.
+
+Measured (`workdir/dev/rq1-det-v8.json`, rule library, against validation 6): repairs 82 ->
+**92**, none lost; verified 93 -> 103; exploits closed 83 -> 94; tier 3 settles 13 of 118
+acceptances; exploit not closed stays 3. Gained: `BECToken`, `integer_overflow_mul`,
+`tokensalechallenge`, `name_registrar`, `etherbank`, `reentrancy_insecure`, `daoPOLSKA`, `Delta`,
+`B` and `KingOfTheEtherThrone`. `Centra4` was gained and given back by the stricter reading,
+correctly: its next line reports the failure, and a stub cannot refuse only the first call,
+because a revert erases its memory of having refused.
+
 **Open.**
 - The seed's equality check has no privileged-effect licence and the lock-out probe does,
   so seeding `DranMe()` performs the exploit. Kept that way: licensing it would accept
@@ -792,7 +832,10 @@ the command printed rather than against its exit code.
   fixture `initialize` and `sweep` each hold the other's repair back. It refuses rather
   than accepts, and "exploit not closed" is 3 rounds of the corpus.
 - `deploy=n/a` on a patch with an `immutable`: solc's estimate is infinite, so only the
-  runtime saving is measured.
+  runtime saving is measured. `name_registrar`'s −46,534 is not a saving: fuzzed inputs that
+  took the exploit path now revert, and the ordinary-argument probe cannot see that.
+- No modern corpus: the 5,000 Etherscan files are all 0.4 and 0.5, so the gas half has
+  never been measured on current Solidity.
 - `random_number_generator` stays inconclusive, correctly: its one function is `private`,
   so no differential test can call it.
 - The LLM arm needs the same re-measurement, which needs quota.

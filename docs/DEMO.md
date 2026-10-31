@@ -252,13 +252,13 @@ what a guard does.
 
 Set the patcher to **deterministic (no API key)**. Each takes under a minute.
 
-**Load `WhaleGiveaway1`, press Optimise.** A real honeypot from SmartBugs. `1/3 rounds
+**Load `WhaleGiveaway1`, press Optimise.** A real honeypot from SmartBugs. `1/4 rounds
 accepted`, and the red line under the first round is the point:
 
 > an honest caller was locked out: the original served GetFreebie() and the patch refused it
 
 The rule library put an owner check on the giveaway. It compiles, Slither likes it, and the
-exploit is gone, because nobody can call it. A scanner-based tool ships that. The third
+exploit is gone, because nobody can call it. A scanner-based tool ships that. Another
 round on the same contract, checking an unchecked call, is accepted: one contract, one
 patch refused and one kept.
 
