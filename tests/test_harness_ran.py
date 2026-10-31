@@ -720,3 +720,26 @@ def test_the_overflow_rule_guards_a_product():
     power = src.format(body="n = cnt ** v;")
     assert D._guard_overflow(power, "f", "C") == power
 
+
+def test_the_overflow_rule_moves_past_a_statement_already_guarded():
+    """`insecure_transfer`: its `-=` is checked, and the labelled `+=` is the next line."""
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    src = ("pragma solidity ^0.4.24;\ncontract C {\n    mapping(address => uint) b;\n"
+           "    function t(address to, uint v) public {\n"
+           "        require(b[msg.sender] >= v);\n        b[msg.sender] -= v;\n"
+           "        b[to] += v;\n    }\n}\n")
+    out = D._guard_overflow(src, "t", "C")
+    assert "require(b[to] + v >= b[to]);" in out
+    assert out.count("require(b[msg.sender] >= v);") == 1
+    assert D._guard_overflow(out, "t", "C") == out                # nothing left to guard
+
+
+def test_the_overflow_rule_guards_a_declared_difference():
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    src = ("pragma solidity ^0.4.24;\ncontract C {\n    uint public count = 1;\n"
+           "    function run(uint input) public {\n        uint res = count - input;\n"
+           "    }\n}\n")
+    assert "require(count >= input);" in D._guard_overflow(src, "run", "C")
+

@@ -805,12 +805,13 @@ class DeterministicPatcher:
         # `+` not followed by `+`, and a right operand that is an operand: `ret = x.length++;`
         # read as `x.length + +` and emitted a guard that does not parse -- which, in one
         # contract, turns every other change in the arm into "does not compile".
-        for m in re.finditer(rf"^(\s*)({ident})\s*=\s*({ident})\s*\+(?!\+)\s*([^;+][^;]*);",
-                             inner, re.MULTILINE):
-            a, rest = m.group(3), m.group(4).strip()
+        for m in re.finditer(rf"^(\s*)(?:\w+\s+)?({ident})\s*=\s*({ident})\s*"
+                             r"([-+])(?![-+])\s*([^;+-][^;]*);", inner, re.MULTILINE):
+            a, op, rest = m.group(3), m.group(4), m.group(5).strip()
             if not re.match(r"[\w(]", rest):
                 continue
-            found.append((m.start(), m.group(1), f"require({a} + {rest} >= {a});"))
+            found.append((m.start(), m.group(1), f"require({a} + {rest} >= {a});" if op == "+"
+                          else f"require({a} >= {rest});"))
         # And a product, which is the shape `BECToken.batchTransfer` has: `uint256 amount =
         # uint256(cnt) * _value;`. Left alone, the rule added nothing that mattered and
         # the oracle, rightly, found the exploit still open.
@@ -822,12 +823,13 @@ class DeterministicPatcher:
                              inner, re.MULTILINE):
             a, b = m.group(2), m.group(3)
             found.append((m.start(), m.group(1), f"require({a} == 0 || ({a} * {b}) / {a} == {b});"))
-        if not found:
-            return source
-        at, indent, guard = min(found)
-        if guard in inner:
-            return source
-        return body.splice(source, inner[:at] + f"{indent}{guard}\n" + inner[at:])
+        # The first one not already guarded. Stopping at the first statement left the rest
+        # of the function unchecked whenever it was: `insecure_transfer` checks its `-=`,
+        # and the labelled `+=` on the next line was never reached.
+        for at, indent, guard in sorted(found):
+            if guard not in inner:
+                return body.splice(source, inner[:at] + f"{indent}{guard}\n" + inner[at:])
+        return source
 
     @staticmethod
     def _check_return_value(source: str, fn_name: str, contract: str | None = None) -> str:
