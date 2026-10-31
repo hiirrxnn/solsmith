@@ -1,13 +1,13 @@
 # Demo script
 
-Eighteen minutes, four acts. Each answers one question and ends on a number rather than a
+Twenty minutes, four acts. Each answers one question and ends on a number rather than a
 claim. Act 0 is the one to drop if you are running short — Act 1 demonstrates the graph
 working, so the others still stand without it.
 
 | | question | where | mins |
 |---|---|---|---|
 | Act 0 | "you built a knowledge graph — show me" | terminal + Neo4j Browser | 3 |
-| Act 1 | "what does it do?" | browser, LLM + Vault | 5 |
+| Act 1 | "what does it do?" | browser: Vault on LLM, then two hacked contracts | 7 |
 | Act 2 | "why should I believe the fix is real?" | talking | 5 |
 | Act 3 | "does it work at scale?" | terminal | 5 |
 
@@ -25,10 +25,10 @@ pre-flight, so it is safe to run twice. Neo4j is **not** a login service: a rebo
 it and the server both, and one did, the night before the first demo, an hour after
 everything had passed. Then open <http://127.0.0.1:8000>.
 
-The pre-flight is fourteen checks — the graph and its code layer, the Neo4j browser, the
+The pre-flight is seventeen checks — the graph and its code layer, the Neo4j browser, the
 server, the front end being uncacheable, LLM quota (three probes, because the free tier's
-cap is enforced loosely), the backup dump, every Act 0 and Act 3 command, and the
-machine's load. It prints the failing command's own output, so a red line tells you what
+cap is enforced loosely), the backup dump, every Act 0 and Act 3 command, that the frontier
+still moves and both of Act 1's refusals still fire, and the machine's load. It prints the failing command's own output, so a red line tells you what
 to do rather than only that something is wrong. On its own: `bash scripts/demo_preflight.sh`.
 
 **The demo runs on the real graph and the real model.** The panel's first line names the
@@ -50,7 +50,7 @@ has quota. You are looking for two things:
 ```
 knowledge graph connected — 211,893 code-layer nodes of 211,970     <- first line
   (the code layer is fixed; the total grows by a few nodes as runs add evidence)
-done — 2/4 rounds accepted, ... findings 5->3                       <- last line
+done — 3/4 rounds accepted, -2323 runtime, findings 5->2            <- last line
 ```
 
 If both appear, every part of the demo works. If the first line says *no knowledge graph
@@ -150,8 +150,8 @@ MATCH p=(c:Contract {name:'EtherBank'})-[:DECLARES]->(f:Function)-[:READS|WRITES
 
 A real hacked contract from SmartBugs, small enough to read: three functions and the one
 balance they all touch. `withdrawBalance` reads *and* writes `userBalances` and makes an
-external call -- the reentrancy shape, as a picture. The attacker in the demo robs this
-contract.
+external call -- the reentrancy shape, as a picture. The actor robs this contract, and the
+reorder stops it: `EtherBank.withdrawBalance()` is a verified repair.
 
 Not `CLRSToken ... LIMIT 40`, which this script used to suggest: it has 12 functions and
 83 state variables, and the limit is spent on storage before any function appears. And not
@@ -170,13 +170,25 @@ preconditions are read off the graph, not guessed.
 **4. The optimisation is a real objective, not a rule list.**
 
 ```bash
-.venv/bin/python -m solsmith.cli frontier fixtures/Vault.sol --steps 5
+.venv/bin/python -m solsmith.cli frontier fixtures/Staking.sol --steps 5
 ```
 
-Watch `Vault.withdraw()` as α moves from 0 to 1: at α=1.0 the plan **drops**
-`access_control_modifier` and keeps only `cei_reorder`. The planner is trading security
-against gas under one objective function, and you can see the plan change. GasAgent has no
-security term and SCPatcher has no gas term, so neither can produce that row.
+Watch `Staking.claim()` as α moves from 0 to 1:
+
+```
+  α=0.0-0.8   CONDITIONAL   cei_reorder
+  α=1.0       STRICT        storage_to_memory_cache
+```
+
+That is the `CONFLICTS_WITH` edge from step 3, deciding a real plan. Weighted for security
+the planner keeps the repair; weighted for gas alone it drops the repair for the rewrite it
+conflicts with, and the correctness relation it owes changes with it. Both cannot be
+applied, and one objective function picks. GasAgent has no security term and SCPatcher has
+no gas term, so neither can produce that row.
+
+Not `Vault.withdraw()`, which this step used to name: its plan is `cei_reorder` at every α.
+It used to drop `access_control_modifier` at α=1.0, and it no longer proposes one, because
+an address is a role only if something authorises against it (`docs/BUILD_ORDER.md` §13).
 
 **5. Retrieval is graph-weighted, not nearest-neighbour.**
 
@@ -190,45 +202,28 @@ proposes; graph frequency decides.
 
 ---
 
-## Act 1 — "What does it do?"  (5 min, the browser)
+## Act 1 — "What does it do?"  (7 min, the browser)
+
+Three runs: the system working, then the oracle refusing, twice. The refusals are on the
+rule library, on purpose: they need no key and come out the same every time.
+
+### The system working: Vault on LLM
 
 Set the patcher to **LLM**, load **Vault**, press **Optimise**. **About a minute** on a
-quiet machine with the cache warm — 61s measured 2026-09-21, 59s the day before. The
-"~2.5 minutes" this line used to claim came from a run competing with a corpus sweep;
-see the load row in the recovery table if it runs long.
-
-Measured over five runs at temperature 0, the *verdicts* are stable and the *gas number is
-not* — say the shape out loud, never a specific saving:
+quiet machine with the cache warm: 56-69s across five runs on 2026-10-31.
 
 | | |
 |---|---|
 | `Vault.withdraw()` | **ACCEPTED**, CONDITIONAL, `T2_FUZZ`, exploit closed |
-| `Vault.ratio(uint256)` | **ACCEPTED**, STRICT, `T3_SYMBOLIC` |
-| `Vault.deposit()` | rejected — no actor could rob the original, so *undecided*, never *fixed* |
-| `Vault <contract scope>` | rejected — `benign_equiv=False`, the model changed honest behaviour |
-| summary | `2/4 rounds accepted, findings 5->3` |
+| `Vault.ratio(uint256)` | **ACCEPTED**, STRICT, `T3_SYMBOLIC`, −188 runtime |
+| `Vault <contract scope>` | **ACCEPTED**, STRICT, `T3_SYMBOLIC`: `factory` made `immutable` |
+| `Vault.deposit()` | rejected — the patcher returned the source unchanged |
+| summary | `3/4 rounds accepted, -2323 runtime, findings 5->2` |
 
-Runtime gas used to come back either −5731 or −188, and the reason was not a caching
-strategy. The −5731 runs were the ones where the model also locked `withdraw()` to the
-deployer (see point 5 below): the gas probe calls as an ordinary user and counted a
-reverted call's gas, so a `withdraw()` refused on its first line looked ~5,500 gas
-"cheaper". Both halves of that are closed: the lock-out probe refuses the patch
-(075c3de, 2026-10-04), and a function the patch refuses an ordinary user is left out of
-the saving and listed as `refused` (20f313f, 2026-10-12). The real, proven saving is
-`ratio()`'s **−188** (STRICT, symbolic tier), present in every run. If asked about gas,
-point at `ratio()`.
-
-Last verified 2026-09-27 on the final pipeline: 64s, all four verdicts as above; again
-2026-09-28 twice -- 71s with the lock-out (−5731), ~80s with a clean reorder (−188),
-same four verdicts both times. One further run that morning hung for over three minutes
-on a single model call; see the recovery table.
-
-**Not yet re-rehearsed since the lock-out probe landed.** Each Act 1 run spends model
-quota, and the October campaigns needed all of it. On a run where the model adds the
-deployer check, expect `withdraw()` **rejected — honest caller locked out** where the
-table says accepted, and possibly a different summary line; on a clean reorder, the table
-as it stands. The refusal was checked on forge when the probe landed, not through the web
-panel. Run Act 1 twice before the next demo and rewrite this table from what it prints.
+Measured over three runs on the final harness, 2026-10-31: the same four verdicts each
+time. The model is an alias, `gemini-flash-lite-latest`, so what it writes can change
+underneath you. **Read the diff before she does**, and if the numbers differ, say what you
+see rather than this table: every other row of the demo stands without them.
 
 Point at, in order:
 
@@ -243,33 +238,41 @@ Point at, in order:
 5. **`withdraw()` accepted with exploit closed**, and **`ratio()` accepted at the symbolic
    tier**. Those two are the thesis's two objectives, met on one contract in one run.
 
-   **Read the diff before she does.** On some runs the model's `withdraw()` patch reorders
-   the call *and* adds `require(msg.sender == factory, ...)` (on others it is a clean
-   reorder -- check which you got) -- only the deployer can withdraw, so ordinary
-   depositors are locked out. Until 2026-10-04 the oracle accepted that. It now refuses
-   it, and if your run got that patch, it is worth more than the clean one:
+If the model also adds `require(msg.sender == factory, ...)` to `withdraw()`, as it did in
+September, the round comes back **rejected — honest caller locked out**, and that run is
+worth more than the clean one. The attacker can't withdraw either, so the attack half
+alone would accept it; one ordinary call to every entrypoint refuses it
+(`verify/harness_gen.py`, `render_lockout_tests`). A call that destroyed or emptied the
+contract, paid the caller more than it put in, or wrote the caller into a role slot *was*
+the vulnerability, and is excluded from that probe by what the original did, never by the
+plan. A guard that serves the small call and refuses a large one still passes: that is
+what a guard does.
 
-   > *"The model also restricted withdraw to the deployer. That closes the exploit -- the
-   > attacker can't withdraw either -- so the attack half alone would accept it. The
-   > honest-user half refuses it: one ordinary call to every entrypoint, as an ordinary
-   > user, and if the original served it the patch must too. We found this gap rehearsing
-   > the first demo; Act 2 has how many of the model's patches it now refuses."*
+### The oracle refusing: two hacked contracts
 
-   Code at `verify/harness_gen.py` (`render_lockout_tests`). The one exception is read off
-   the original's behaviour, never off the plan: a call that destroyed or emptied the
-   contract, paid the caller more than it put in, or wrote the caller into a role slot
-   *was* the vulnerability, and refusing it is the repair. What the probe still allows is
-   a guard that serves the small call it makes and refuses a large one: that is what a
-   guard does, and the conditional relation permits it by design.
-6. **The contract-scope rejection.** This is the one to linger on: the model wrote a patch
-   that compiles and satisfies Slither, and the oracle refused it because honest users
-   would have seen a difference. A scanner-based tool ships that patch. Act 2 is why.
+Set the patcher to **deterministic (no API key)**. Each takes under a minute.
 
-**If you have two minutes spare, run Staking on LLM afterwards.** It rejects `claim()` for
-the same reason — `benign_equiv=False`, five runs out of five — and lands on
-`1/3 accepted, findings 4->4`. Two different contracts, same refusal, is a stronger claim
-than one. Do not lead with it: on its own it looks like a tool that repaired nothing.
-Re-verified 2026-09-27 on the final pipeline: 56s, same verdicts.
+**Load `WhaleGiveaway1`, press Optimise.** A real honeypot from SmartBugs. `1/3 rounds
+accepted`, and the red line under the first round is the point:
+
+> an honest caller was locked out: the original served GetFreebie() and the patch refused it
+
+The rule library put an owner check on the giveaway. It compiles, Slither likes it, and the
+exploit is gone, because nobody can call it. A scanner-based tool ships that. The third
+round on the same contract, checking an unchecked call, is accepted: one contract, one
+patch refused and one kept.
+
+**Load `EtherLotto`, press Optimise.** `0/3 rounds accepted`, and this is the proof tier
+earning its place:
+
+> tier 3 proved the two differ, on an input fuzzing did not find: block=..., caller=...,
+> time=..., value=0x0a
+
+The storage cache on `play()` compiles, passes the tests, satisfies Slither and survived
+4096 fuzz runs. `value=0x0a` is the 10-wei ticket: halmos found the path where the cached
+`pot` is stale, the original pays the winner 9 wei, and the patch underflows and reverts.
+A tool that stops at its tests ships that patch. Ending on a run that accepted nothing is
+fine here; it is what the verifier is for.
 
 ## Act 2 — "Why should I believe the fix is real?"  (5 min)
 
@@ -289,8 +292,11 @@ The argument, in order:
     **actually robs the original and actually fails against the patch**.
 - The second half is the contribution. Without it, a patch that silences the scanner
   and leaves the hole open is a "fix": nothing honest users see changes, every check
-  passes, and the attacker still drains the contract. Across the corpus, 50 of the rule
-  library's 74 refutable patches are exactly that.
+  passes, and the attacker still drains the contract. Parity's `kill()` and `U_BANK.Collect`
+  are that, on the rule library. More often the actor cannot reach the bug on the original
+  at all, and then the honest answer is *undecided*: the system says it does not know
+  rather than calling the repair good, and no repair is counted without a demonstrated
+  exploit.
 
 Then the number that makes the case:
 
@@ -320,8 +326,8 @@ say:
   the vulnerable state takes more gas than one test transaction holds. *Front-running*:
   the fixes are commit-reveal, two transactions by nature. *Weak randomness proper*: it
   needs entropy the attacker does not control, which no local rewrite provides. The first
-  two are the same missing piece -- an attack that spans several transactions -- and that
-  is the next thing being built. The two classes that had no pattern at all before late
+  two are the same missing piece -- an attack that spans several transactions -- which is
+  not built. The two classes that had no pattern at all before late
   October now have one each, `pull_over_push` (denial of service, `DosAuction`) and
   `blockhash_window` (bad randomness), and each repairs a contract the library could not.
 - **A repair may refuse more than the original, within limits.** Under conditional
@@ -352,22 +358,20 @@ other ablations use, it ships 2: the rule library now gets little wrong there.)
 
 For *which way* they fail, go to the whole corpus rather than this table (once the arm
 accepts a bad patch its later rounds start from different code, so they cannot be matched
-round for round with the full system's):
+round for round with the full system's). `docs/RESULTS.md` has the blindness table.
 
-> Across all 143 contracts a detector-only verifier would ship 314 of the rule library's
-> patches. **74 are refutable, and 50 of those are vacuous** -- behaviour-preserving,
-> detector silent, the attacker still draining the contract.
+**Do not quote the old split.** "74 refutable, 50 of them vacuous" came from the Evaluation
+3 artefacts and overstated the vacuous half: of the 52 rule-library rounds that bucket held
+on the post-patterns campaign, 34 were harnesses too large to deploy, 10 lock-outs, 5 a
+seed that ran dry, 1 an actor out of gas, and only 2 real (`docs/BUILD_ORDER.md` §14).
+Finding that is itself a fair answer to "how do you know your verifier is right": every
+verdict that moved was replayed on forge, and each defect has a test that fails without
+its fix.
 
-That is the thesis in one number. Everything except running the attack passes those 50,
-so only the existential half of the obligation refuses them, and no prior repair system
-asserts it. Of the other 24, 15 changed what honest users see, which the universal half
-catches, and 9 locked an honest caller out, which needs the ordinary-user probe.
-
-If she pushes on the other six arms, the honest answer is that three are null and two of
-those nulls are *structural* -- `no_code_rag` removes an input the rule library never
-reads, `no_symbolic` removes a proof tier that cannot fire on legacy code with external
-calls. The table says so rather than scoring them zero, which is the more defensible
-posture and the one to lead with.
+If she pushes on the other six arms, the honest answer is that two are not measured yet in
+their new form: tier 3 only reached legacy code in §14, so `no_symbolic` changes meaning at
+the next campaign, and `no_code_rag` removes an input the rule library never reads. The
+table says so rather than scoring them zero.
 
 ---
 
@@ -375,16 +379,15 @@ posture and the one to lead with.
 
 `scripts/e2e.sh` reports `priors: mirror in sync` as **failed**, and that is correct rather
 than broken. The graph has learned from its own verified runs and now holds more evidence
-than the portable `.ess-priors.json` — `gas.storage_to_memory_cache` at 12 measured
-instances against the file's 9, and `cei_reorder` and `access_control_modifier` behind by
-two each (`python scripts/sync_priors.py --check`, 2026-10-28). That is drift through
-ordinary use, which is exactly what the check is for. The file was last synced on
-2026-09-21, from 3 instances to 9, and the graph has kept learning since.
+than the portable `.ess-priors.json`: see `python scripts/sync_priors.py --check`. That is
+drift through ordinary use, which is exactly what the check is for, and rehearsing this
+demo adds to it: every Act 1 run that verifies something writes evidence to the graph.
 
 It is not synced on purpose. `.ess-priors.json` feeds pattern ranking, so changing it is
-changing a measurement input, and every committed artefact and the Vault run were
-measured against the current values. Sync it only as the first step of a re-measurement,
-with `python scripts/sync_priors.py`, never between a campaign and its write-up.
+changing a measurement input, and a rehearsal's evidence is not a measurement. The
+§14 re-measurement deliberately kept it, so that it differs from Evaluation 3 by the
+verifier alone. Sync it only as the first step of a re-measurement that means to, with
+`python scripts/sync_priors.py`, never between a campaign and its write-up.
 
 `scripts/demo_preflight.sh` does not check this, so the demo pre-flight stays clean.
 
@@ -406,19 +409,16 @@ couple of minutes.
 | the page is blank | the tab loaded before uvicorn was listening | reload it; `curl -s -o /dev/null -w '%{http_code}' 127.0.0.1:8000` should say 200 |
 | Optimise takes far longer than ~100s | something else is using the CPU — usually a corpus run | if it is `scripts/reproduce.py` (see `workdir/reproduce/campaign.log`), **leave it**: Act 1 takes about two minutes instead of one, which is fine to talk over, and killing an LLM step wastes that day's quota. A stray `run_corpus` from a terminal can be `pkill`ed |
 | the panel says a feedback experiment "is measuring the graph" | `run_ablation --graph` is running a feedback sweep | intended: the demo runs on the local index so it cannot contaminate that measurement. The rest of Act 1 is unchanged; say so and move on |
-| LLM patcher errors | free-tier quota spent, and it resets at **Pacific** midnight, not local: 12:30 IST while the US is on daylight time, **13:30 IST from 1 November** to mid-March | switch the dropdown to `deterministic`; it needs no key. Same summary line on Vault, a *different story* — read the paragraph below the table first |
+| LLM patcher errors | free-tier quota spent, and it resets at **Pacific** midnight, not local: 12:30 IST while the US is on daylight time, **13:30 IST from 1 November** to mid-March | switch the dropdown to `deterministic`; it needs no key. See the paragraph below the table |
 | `ServiceUnavailable` from a `--neo4j` CLI command | Neo4j is not running; Act 0 needs it, Act 1 falls back to the local index and says so | `bash scripts/demo_up.sh` |
 | `graph_report.py` says `code-layer nodes 0` | the database was emptied or replaced | restore the backup (the row above). Do not start Docker |
 | a shell script dies on an arm64 wheel | Intel Homebrew bash under Rosetta | scripts re-exec themselves; see `scripts/e2e.sh` |
 
-**Fall back to `deterministic` only if the key dies mid-demo.** It needs no API key and
-no network. Be aware it tells a *different* story on the same contracts: the rule library
-writes a correct CEI reorder, so `Staking.claim()` is accepted with the exploit closed and
-the summary reads `2/3 accepted, findings 4->3`. On Vault the summary is the same as the
-LLM's, `2/4 accepted, findings 5->3`, but the contract-scope round is a no-op instead of a
-refusal. That is a better funnel and a weaker argument — nothing gets refused, so the
-oracle never visibly does its job. Both re-verified 2026-09-27 on the final pipeline. Use it to keep
-the demo alive, not as the version you would rather show.
+**Fall back to `deterministic` if the key dies mid-demo.** It needs no API key and no
+network, and the second half of Act 1 uses it anyway. On Vault the summary is `2/4 rounds
+accepted, -188 runtime, +400 deploy, findings 5->3`: the rule library has no `immutable`
+rewrite, so the contract-scope round is a no-op. Staking is `2/3 accepted, -88 runtime,
++800 deploy, findings 4->3` on both patchers. All re-verified 2026-10-31.
 
 ## One-liner if she asks for the thesis in a sentence
 

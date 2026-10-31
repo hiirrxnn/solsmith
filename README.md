@@ -14,7 +14,7 @@ Running end to end on 143 historically vulnerable contracts from SmartBugs, agai
 **Every repair it accepts has had its exploit demonstrated against the original and then
 demonstrably blocked by the patch** — no repair is claimed on a static analyser's
 say-so. `docs/EXPERIMENTS.md` carries the funnel, the per-class table and the caveats;
-`docs/DEMO.md` is a fifteen-minute walkthrough.
+`docs/DEMO.md` is a twenty-minute walkthrough.
 
 ## Why this is not just "GasAgent + SCPatcher"
 
@@ -142,7 +142,7 @@ scripts/e2e.sh                                  # unit, patterns, doc/artefact d
 python -m solsmith.cli serve                    # http://127.0.0.1:8000
 ```
 
-`docs/DEMO.md` is a fifteen-minute walkthrough built on the second one.
+`docs/DEMO.md` is a twenty-minute walkthrough built on the second one.
 
 The measured loop needs Foundry (`brew install foundry`):
 

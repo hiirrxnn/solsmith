@@ -755,14 +755,38 @@ checked send the drained seed had blocked), none lost; exploits closed 83; tier 
 `DranMe()`); lock-outs 11 -> 22; benign divergence 15 -> 6; actor blind 139 -> 182, most
 of the rounds that now run at all.
 
+**Found running the demo end to end,** 2026-10-31, each script claim checked against what
+the command printed rather than against its exit code.
+
+- *EtherBank was unrobbable.* The reentrancy actor gave up when its deposit was refused,
+  so an actor credited a balance on a contract with no payable way in never withdrew it.
+  Credit is now less than the contract holds, and a nested call counts only if it paid:
+  after a correct reorder it sends 0 and succeeds, which read as the patch remaining
+  exploitable.
+- *A correct `immutable` was refused.* The gas probe called functions only, and reading
+  `factory()` is what `immutable` makes cheaper. It now reads public value-typed state.
+- *Harnesses and tier 1.* A harness that cannot deploy is re-rendered in smaller chunks,
+  which closes PandaCore's last two rounds. Tier 1 samples Slither (four runs of the
+  baseline, four of a patch that appears to move a finding) and counts only what the
+  runs agree on, because `controlled-array-length` flickers on `lucky_doubler`.
+- *The gate.* `scripts/check.sh` had stopped passing: ruff 21 errors, mypy 5. It passes.
+- *The script itself.* Both of Act 1's refusals had gone: the model now writes correct
+  patches for Vault and Staking, so the moment the demo turned on no longer happened. It
+  now uses two SmartBugs contracts on the rule library, a lock-out and a tier 3 refutation,
+  neither of which depends on the model. `Vault.withdraw()` no longer moves on the
+  frontier; `Staking.claim()` does, across the `CONFLICTS_WITH` edge itself. A refusal now
+  says what differed and on which input, in the panel and the CLI.
+
 **Open.**
 - The seed's equality check has no privileged-effect licence and the lock-out probe does,
   so seeding `DranMe()` performs the exploit. Kept that way: licensing it would accept
   owner checks on honeypot giveaways as repairs.
-- Two PandaCore rounds still fail to deploy in chunks of 16: each chunk embeds both
-  contracts' creation code, which is large there.
-- Slither disagrees with itself on one file of the 139 it analyses (six runs each):
-  `controlled-array-length` on `lucky_doubler` reports 20 or 21 findings, through its
-  taint analysis, with the hash seed fixed. Tier 1's occurrence-indexed key turns that into
-  a spurious "introduced" or "resolved"; `lucky_doubler`'s rounds move between runs.
+- A repair is judged against the whole contract, not its own function. The actor probes
+  everything, so while another bug is open the round reads as robbed: on the `Roles`
+  fixture `initialize` and `sweep` each hold the other's repair back. It refuses rather
+  than accepts, and "exploit not closed" is 3 rounds of the corpus.
+- `deploy=n/a` on a patch with an `immutable`: solc's estimate is infinite, so only the
+  runtime saving is measured.
+- `list_dos` has one harness that does not compile, and `random_number_generator` one
+  round where no differential test ran. Both are inconclusive, not wrong.
 - The LLM arm needs the same re-measurement, which needs quota.

@@ -57,10 +57,18 @@ chk "graph_tour.py"           "$PY scripts/graph_tour.py"
 chk "tour shows the conflict" "$PY scripts/graph_tour.py 2>/dev/null | grep -q vuln.cei_reorder"
 chk "frontier"                "$PY -m solsmith.cli frontier fixtures/Vault.sol --steps 5"
 chk "retrieve --neo4j"        "$PY -m solsmith.cli retrieve fixtures/Vault.sol --index .kgindex --neo4j"
+# What the script tells you to say, not only that the command exits 0. Every check above
+# passed on the morning the frontier step's claim had been false for two weeks.
+chk "frontier moves"          "$PY -m solsmith.cli frontier fixtures/Staking.sol --steps 5 2>/dev/null | grep -A6 'Staking.claim' | grep -q storage_to_memory_cache"
+
+echo "── act 1 refusals ──"
+# Neither needs the model, so a dead key cannot excuse a missing one.
+chk "lock-out refused"        "$PY -m solsmith.cli optimise fixtures/hacked/WhaleGiveaway1.sol --patcher deterministic --out workdir/preflight.sol 2>/dev/null | grep -q 'honest caller was locked out'"
+chk "tier 3 refuses"          "$PY -m solsmith.cli optimise fixtures/hacked/EtherLotto.sol --patcher deterministic --out workdir/preflight.sol 2>/dev/null | grep -q 'tier 3 proved'"
 
 echo "── act 3 commands ──"
 chk "funnel"                  "$PY -c \"import json;json.load(open('rq1-smartbugs-deterministic.json'))['summary']['funnel']\""
-chk "rq4 table"               "grep -A2 shipped rq4/rq4-table.md"
+chk "rq4 table"               "grep -A2 shipped rq4-unchecked/rq4-table.md"
 
 echo "── machine ──"
 if awk "BEGIN{exit !($load < 5)}"; then
