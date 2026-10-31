@@ -92,12 +92,10 @@ Full SmartBugs, 143 contracts, deterministic patcher:
 
 <!-- BEGIN GENERATED: funnel -->
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 136 -> patched 90 -> verified 90
+discovered 143 -> parsed 140 -> compiled 139 -> planned 137 -> patched 93 -> verified 93
 ```
 
-Of the 90 verified, **77 are repairs** -- an exploit demonstrated on the original and closed by the patch -- and 13 verified on a gas optimisation alone.
-
-1 of the 3 contracts that compiled but never reached a plan were stopped by the 1800s per-contract wall-clock limit rather than by anything the pipeline decided.
+Of the 93 verified, **81 are repairs** -- an exploit demonstrated on the original and closed by the patch -- and 12 verified on a gas optimisation alone.
 <!-- END GENERATED: funnel -->
 
 83 exploits demonstrably closed, 115 findings resolved, all at T2_FUZZ.
@@ -105,12 +103,12 @@ Of the 90 verified, **77 are repairs** -- an exploit demonstrated on the origina
 <!-- BEGIN GENERATED: per_class -->
 | class | n | planned | repaired | rate | optimised only |
 |---|---:|---:|---:|---:|---:|
-| `unchecked_low_level_calls` | 52 | 50 | 36 | **69%** | 3 |
+| `unchecked_low_level_calls` | 52 | 51 | 37 | **71%** | 3 |
 | `reentrancy` | 31 | 29 | 24 | **77%** | 0 |
 | `access_control` | 18 | 17 | 11 | **61%** | 3 |
 | `arithmetic` | 15 | 15 | 6 | **40%** | 2 |
-| `bad_randomness` | 8 | 8 | 0 | 0% | 3 |
-| `denial_of_service` | 6 | 6 | 0 | 0% | 0 |
+| `bad_randomness` | 8 | 8 | 2 | **25%** | 2 |
+| `denial_of_service` | 6 | 6 | 1 | **17%** | 0 |
 | `front_running` | 4 | 4 | 0 | 0% | 1 |
 | `other` | 3 | 3 | 0 | 0% | 1 |
 | `short_addresses` | 1 | 1 | 0 | 0% | 0 |
@@ -181,23 +179,23 @@ ran every contract with no quota failures, at temperature 0.
 <!-- BEGIN GENERATED: arms -->
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 335 | 389 | 106 | **31.6%** | 83 |
-| LLM | 541 | 154 | **117** | 21.6% | 60 |
+| deterministic | 337 | 389 | 105 | **31.2%** | 82 |
+| LLM | 598 | 170 | **120** | 20.1% | 65 |
 <!-- END GENERATED: arms -->
 
 <!-- BEGIN GENERATED: rejections -->
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
-| no rule / no change | 389 | 154 |
-| undecided (actor could not exploit the original) | 133 | 208 |
-| refuted -- patch left the exploit open | 50 | 30 |
-| refuted -- behaviour changed on honest input | 15 | 24 |
-| refuted -- locked an honest caller out | 9 | 8 |
-| rejected -- the patched contract does not compile | 5 | 114 |
+| no rule / no change | 389 | 170 |
+| undecided (actor could not exploit the original) | 139 | 218 |
+| refuted -- patch left the exploit open | 52 | 42 |
+| refuted -- behaviour changed on honest input | 15 | 31 |
+| refuted -- locked an honest caller out | 11 | 13 |
+| rejected -- the patched contract does not compile | 0 | 134 |
 <!-- END GENERATED: rejections -->
 
 <!-- BEGIN GENERATED: overlap -->
-Verified sets: **77 in common**, 13 only the rule library, 9 only the model (`0x7541b76c`, `auction`, `crypto_roulette`, `etherpot_lotto`, `lottery`, `odds_and_evens`, `old_blockhash`, `spank_chain_payment`, `tokensalechallenge`).
+Verified sets: **81 in common**, 12 only the rule library, 8 only the model (`0x19cf8481`, `0x7541b76c`, `crypto_roulette`, `etherpot_lotto`, `lottery`, `lucky_doubler`, `odds_and_evens`, `tokensalechallenge`).
 <!-- END GENERATED: overlap -->
 
 **The model's breadth is real.** No-ops fall from 389 to 154: a rule library cannot
@@ -564,9 +562,9 @@ since, intersecting the two per contract rather than comparing counts:
 | contracts with a blind round *and* a firing standalone actor | 40 |
 | of those, verified anyway — the blind rounds cost nothing | 39 |
 | of those, not verified | 1 |
-| verified while the class's actor is blind to them | 6 |
+| verified while the class's actor is blind to them | 8 |
 | of those, on a gas rewrite alone — no exploit claimed | 4 |
-| of those, repaired — by an actor of another class | 2 |
+| of those, repaired — by an actor of another class | 4 |
 | **repaired while no actor can exploit them** | **0** |
 <!-- END GENERATED: actor_gap -->
 

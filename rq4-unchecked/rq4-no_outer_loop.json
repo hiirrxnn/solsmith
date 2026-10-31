@@ -15,10 +15,10 @@
     "gas_win_share": 0.038461538461538464,
     "security_win_share": 0.9807692307692307,
     "joint_share": 0.038461538461538464,
-    "total_runtime_saved": -93971,
-    "exploits_closed": 41,
-    "unsound_accepted": 38,
-    "unchecked_accepted": 56,
+    "total_runtime_saved": -102854,
+    "exploits_closed": 37,
+    "unsound_accepted": 39,
+    "unchecked_accepted": 58,
     "conflicts_ignored": 0,
     "spliced": 0,
     "blacklisted": 0,
@@ -28,16 +28,15 @@
     "on_trial_patterns": {},
     "findings_resolved": 138,
     "tiers": {
-      "T2_FUZZ": 137
+      "T2_FUZZ": 136
     },
     "rejections": {
-      "patcher no-op": 179,
-      "compile": 1
+      "patcher no-op": 181
     },
     "errors": {
       "slither could not parse this contract (SlitherUnavailable)": 1
     },
-    "wall_clock_s": 5957.129660582927,
+    "wall_clock_s": 4683.61835962336,
     "notes": [],
     "prompt_tokens": 0,
     "completion_tokens": 0,
@@ -59,8 +58,8 @@
       "findings_before": 5,
       "findings_after": 3,
       "resolved": [
-        "unchecked-lowlevel",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -71,7 +70,7 @@
       "exploits_closed": 1,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 29.77935320895631,
+      "seconds": 23.00440900004469,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -96,7 +95,7 @@
       "rounds": 1,
       "accepted": 1,
       "runtime_delta": 0,
-      "deploy_delta": 16218,
+      "deploy_delta": 2000,
       "findings_before": 10,
       "findings_after": 7,
       "resolved": [
@@ -113,10 +112,67 @@
       "exploits_closed": 1,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 39.0520617919974,
+      "seconds": 29.895089707919396,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0x39cfd754c85023648bf003bea2dd498c5612abfa.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "TokenBank",
+      "rounds": 7,
+      "accepted": 3,
+      "runtime_delta": 420,
+      "deploy_delta": 48844,
+      "findings_before": 22,
+      "findings_after": 19,
+      "resolved": [
+        "deprecated-standards",
+        "unchecked-lowlevel",
+        "missing-zero-check",
+        "missing-zero-check"
+      ],
+      "tiers": [
+        "T2_FUZZ",
+        "T2_FUZZ",
+        "T2_FUZZ"
+      ],
+      "accepted_patterns": [
+        "TokenBank.Deposit(): vuln.explicit_overflow_check",
+        "TokenBank.WithdrawToHolder(address,uint256): vuln.explicit_overflow_check, gas.storage_to_memory_cache",
+        "Token.WithdrawToken(address,uint256,address): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.check_return_value"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "TokenBank.initTokenBank(): patcher returned the source unchanged",
+        "TokenBank.WitdrawTokenToHolder(address,address,uint256): patcher returned the source unchanged",
+        "Ownable.changeOwner(address): patcher returned the source unchanged",
+        "Ownable.confirmOwner(): patcher returned the source unchanged"
+      ],
+      "seconds": 73.41099429200403,
+      "ablation": "no_outer_loop",
+      "unsound": 0,
+      "unchecked": 2,
       "notes": [],
       "prompt_tokens": 0,
       "completion_tokens": 0,
@@ -136,26 +192,28 @@
       "error": "",
       "contract": "PoCGame",
       "rounds": 16,
-      "accepted": 4,
+      "accepted": 5,
       "runtime_delta": 0,
-      "deploy_delta": 63265,
+      "deploy_delta": 69272,
       "findings_before": 24,
       "findings_after": 18,
       "resolved": [
-        "unchecked-lowlevel",
         "reentrancy-benign",
         "arbitrary-send-eth",
-        "unchecked-lowlevel",
+        "arbitrary-send-eth",
         "reentrancy-benign",
-        "arbitrary-send-eth"
+        "unchecked-lowlevel",
+        "unchecked-lowlevel"
       ],
       "tiers": [
+        "T2_FUZZ",
         "T2_FUZZ",
         "T2_FUZZ",
         "T2_FUZZ",
         "T2_FUZZ"
       ],
       "accepted_patterns": [
+        "PoCGame.play(): vuln.explicit_overflow_check, vuln.blockhash_window, vuln.replace_weak_randomness, gas.storage_to_memory_cache",
         "PoCGame.payout(address): vuln.explicit_overflow_check, vuln.access_control_modifier",
         "PoCGame.donateToWhale(uint256): vuln.cei_reorder, vuln.explicit_overflow_check, vuln.check_return_value",
         "PoCGame.loseWager(uint256): vuln.cei_reorder, vuln.explicit_overflow_check, vuln.access_control_modifier, vuln.check_return_value",
@@ -173,7 +231,6 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "patcher no-op",
         "patcher no-op"
       ],
       "reject_details": [
@@ -181,7 +238,6 @@
         "PoCGame.AdjustBetAmounts(uint256): patcher returned the source unchanged",
         "PoCGame.AdjustDifficulty(uint256): patcher returned the source unchanged",
         "PoCGame.wager(): patcher returned the source unchanged",
-        "PoCGame.play(): patcher returned the source unchanged",
         "PoCGame.donate(): patcher returned the source unchanged",
         "PoCGame.ethBalance(): patcher returned the source unchanged",
         "PoCGame.currentDifficulty(): patcher returned the source unchanged",
@@ -190,10 +246,69 @@
         "PoCGame.winnersPot(): patcher returned the source unchanged",
         "PoCGame <contract scope>: patcher returned the source unchanged"
       ],
-      "seconds": 99.866820833995,
+      "seconds": 96.71079733397346,
       "ablation": "no_outer_loop",
       "unsound": 0,
-      "unchecked": 4,
+      "unchecked": 5,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0x3a0e9acd953ffc0dd18d63603488846a6b8b2b01.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "TokenBank",
+      "rounds": 8,
+      "accepted": 3,
+      "runtime_delta": 420,
+      "deploy_delta": 48850,
+      "findings_before": 23,
+      "findings_after": 20,
+      "resolved": [
+        "deprecated-standards",
+        "unchecked-lowlevel",
+        "missing-zero-check",
+        "missing-zero-check"
+      ],
+      "tiers": [
+        "T2_FUZZ",
+        "T2_FUZZ",
+        "T2_FUZZ"
+      ],
+      "accepted_patterns": [
+        "TokenBank.Deposit(): vuln.explicit_overflow_check",
+        "TokenBank.WithdrawToHolder(address,uint256): vuln.explicit_overflow_check, gas.storage_to_memory_cache",
+        "Token.WithdrawToken(address,uint256,address): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.check_return_value"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "TokenBank.initTokenBank(): patcher returned the source unchanged",
+        "TokenBank.WitdrawTokenToHolder(address,address,uint256): patcher returned the source unchanged",
+        "TokenBank.Bal(): patcher returned the source unchanged",
+        "Ownable.changeOwner(address): patcher returned the source unchanged",
+        "Ownable.confirmOwner(): patcher returned the source unchanged"
+      ],
+      "seconds": 73.98402525007259,
+      "ablation": "no_outer_loop",
+      "unsound": 0,
+      "unchecked": 2,
       "notes": [],
       "prompt_tokens": 0,
       "completion_tokens": 0,
@@ -237,7 +352,7 @@
         "MultiplicatorX4.withdraw(): patcher returned the source unchanged",
         "MultiplicatorX4.multiplicate(address): patcher returned the source unchanged"
       ],
-      "seconds": 34.01190520799719,
+      "seconds": 24.611514042015187,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -254,109 +369,35 @@
       "on_trial_patterns": {}
     },
     {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0x39cfd754c85023648bf003bea2dd498c5612abfa.sol",
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0x4051334adc52057aca763453820cb0e045076ef3.sol",
       "label": "unchecked_low_level_calls",
       "stage": "verified",
       "error": "",
-      "contract": "TokenBank",
-      "rounds": 7,
-      "accepted": 4,
-      "runtime_delta": 420,
-      "deploy_delta": 67263,
-      "findings_before": 22,
-      "findings_after": 19,
-      "resolved": [
-        "missing-zero-check",
-        "deprecated-standards",
-        "unchecked-lowlevel",
-        "missing-zero-check"
-      ],
-      "tiers": [
-        "T2_FUZZ",
-        "T2_FUZZ",
-        "T2_FUZZ",
-        "T2_FUZZ"
-      ],
-      "accepted_patterns": [
-        "TokenBank.initTokenBank(): vuln.explicit_overflow_check, vuln.access_control_modifier, vuln.unguarded_initializer",
-        "TokenBank.Deposit(): vuln.explicit_overflow_check",
-        "TokenBank.WithdrawToHolder(address,uint256): vuln.explicit_overflow_check, gas.storage_to_memory_cache",
-        "Token.WithdrawToken(address,uint256,address): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.check_return_value"
-      ],
-      "exploits_closed": 2,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "reject_details": [
-        "TokenBank.WitdrawTokenToHolder(address,address,uint256): patcher returned the source unchanged",
-        "Ownable.changeOwner(address): patcher returned the source unchanged",
-        "Ownable.confirmOwner(): patcher returned the source unchanged"
-      ],
-      "seconds": 134.19829154200852,
-      "ablation": "no_outer_loop",
-      "unsound": 0,
-      "unchecked": 2,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0x3a0e9acd953ffc0dd18d63603488846a6b8b2b01.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "TokenBank",
-      "rounds": 8,
-      "accepted": 4,
-      "runtime_delta": 420,
-      "deploy_delta": 67269,
-      "findings_before": 23,
-      "findings_after": 20,
+      "contract": "airdrop",
+      "rounds": 1,
+      "accepted": 1,
+      "runtime_delta": 2250,
+      "deploy_delta": 2000,
+      "findings_before": 10,
+      "findings_after": 7,
       "resolved": [
         "unchecked-lowlevel",
         "missing-zero-check",
-        "deprecated-standards",
         "missing-zero-check"
       ],
       "tiers": [
-        "T2_FUZZ",
-        "T2_FUZZ",
-        "T2_FUZZ",
         "T2_FUZZ"
       ],
       "accepted_patterns": [
-        "TokenBank.initTokenBank(): vuln.explicit_overflow_check, vuln.access_control_modifier, vuln.unguarded_initializer",
-        "TokenBank.Deposit(): vuln.explicit_overflow_check",
-        "TokenBank.WithdrawToHolder(address,uint256): vuln.explicit_overflow_check, gas.storage_to_memory_cache",
-        "Token.WithdrawToken(address,uint256,address): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.check_return_value"
+        "airdrop.transfer(address,address,address[],uint256): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.check_return_value"
       ],
-      "exploits_closed": 2,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "reject_details": [
-        "TokenBank.WitdrawTokenToHolder(address,address,uint256): patcher returned the source unchanged",
-        "TokenBank.Bal(): patcher returned the source unchanged",
-        "Ownable.changeOwner(address): patcher returned the source unchanged",
-        "Ownable.confirmOwner(): patcher returned the source unchanged"
-      ],
-      "seconds": 135.07276925002225,
+      "exploits_closed": 1,
+      "reject_reasons": [],
+      "reject_details": [],
+      "seconds": 29.02181920793373,
       "ablation": "no_outer_loop",
       "unsound": 0,
-      "unchecked": 2,
+      "unchecked": 0,
       "notes": [],
       "prompt_tokens": 0,
       "completion_tokens": 0,
@@ -401,51 +442,9 @@
       "reject_details": [
         "WhaleGiveaway2.withdraw(): patcher returned the source unchanged"
       ],
-      "seconds": 59.02093733299989,
+      "seconds": 43.85172516701277,
       "ablation": "no_outer_loop",
       "unsound": 1,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0x4051334adc52057aca763453820cb0e045076ef3.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "airdrop",
-      "rounds": 1,
-      "accepted": 1,
-      "runtime_delta": 4625,
-      "deploy_delta": 16213,
-      "findings_before": 10,
-      "findings_after": 7,
-      "resolved": [
-        "unchecked-lowlevel",
-        "missing-zero-check",
-        "missing-zero-check"
-      ],
-      "tiers": [
-        "T2_FUZZ"
-      ],
-      "accepted_patterns": [
-        "airdrop.transfer(address,address,address[],uint256): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.check_return_value"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [],
-      "reject_details": [],
-      "seconds": 37.88550050003687,
-      "ablation": "no_outer_loop",
-      "unsound": 0,
       "unchecked": 0,
       "notes": [],
       "prompt_tokens": 0,
@@ -467,8 +466,8 @@
       "contract": "airPort",
       "rounds": 1,
       "accepted": 1,
-      "runtime_delta": 5656,
-      "deploy_delta": 16213,
+      "runtime_delta": 2250,
+      "deploy_delta": 2000,
       "findings_before": 10,
       "findings_after": 7,
       "resolved": [
@@ -485,7 +484,7 @@
       "exploits_closed": 1,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 37.48080308298813,
+      "seconds": 29.3859610829968,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -525,7 +524,7 @@
       "exploits_closed": 0,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 28.943927333049942,
+      "seconds": 22.625395000097342,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -554,8 +553,8 @@
       "findings_before": 10,
       "findings_after": 8,
       "resolved": [
-        "unchecked-lowlevel",
-        "constable-states"
+        "constable-states",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ",
@@ -568,10 +567,57 @@
       "exploits_closed": 0,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 57.43374087504344,
+      "seconds": 45.1205353330588,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0x5aa88d2901c68fda244f1d0584400368d2c8e739.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "MultiplicatorX3",
+      "rounds": 3,
+      "accepted": 1,
+      "runtime_delta": 22165,
+      "deploy_delta": 16018,
+      "findings_before": 9,
+      "findings_after": 7,
+      "resolved": [
+        "unchecked-lowlevel",
+        "missing-zero-check"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "accepted_patterns": [
+        "MultiplicatorX3.Command(address,bytes): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.check_return_value"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "MultiplicatorX3.withdraw(): patcher returned the source unchanged",
+        "MultiplicatorX3.multiplicate(address): patcher returned the source unchanged"
+      ],
+      "seconds": 25.07383424998261,
+      "ablation": "no_outer_loop",
+      "unsound": 0,
+      "unchecked": 0,
       "notes": [],
       "prompt_tokens": 0,
       "completion_tokens": 0,
@@ -615,54 +661,7 @@
         "SimpleWallet.withdrawAll(): patcher returned the source unchanged",
         "SimpleWallet.withdraw(uint256): patcher returned the source unchanged"
       ],
-      "seconds": 29.8394596670405,
-      "ablation": "no_outer_loop",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0x5aa88d2901c68fda244f1d0584400368d2c8e739.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "MultiplicatorX3",
-      "rounds": 3,
-      "accepted": 1,
-      "runtime_delta": 22165,
-      "deploy_delta": 16018,
-      "findings_before": 9,
-      "findings_after": 7,
-      "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
-      ],
-      "tiers": [
-        "T2_FUZZ"
-      ],
-      "accepted_patterns": [
-        "MultiplicatorX3.Command(address,bytes): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.check_return_value"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "reject_details": [
-        "MultiplicatorX3.withdraw(): patcher returned the source unchanged",
-        "MultiplicatorX3.multiplicate(address): patcher returned the source unchanged"
-      ],
-      "seconds": 30.968259916000534,
+      "seconds": 23.73461737507023,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -685,41 +684,41 @@
       "error": "",
       "contract": "TokenBank",
       "rounds": 7,
-      "accepted": 4,
+      "accepted": 3,
       "runtime_delta": 415,
-      "deploy_delta": 78675,
+      "deploy_delta": 60256,
       "findings_before": 23,
       "findings_after": 20,
       "resolved": [
-        "unchecked-lowlevel",
         "missing-zero-check",
         "deprecated-standards",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
-        "T2_FUZZ",
         "T2_FUZZ",
         "T2_FUZZ",
         "T2_FUZZ"
       ],
       "accepted_patterns": [
-        "TokenBank.initTokenBank(): vuln.explicit_overflow_check, vuln.access_control_modifier, vuln.unguarded_initializer",
         "TokenBank.Deposit(): vuln.explicit_overflow_check",
         "TokenBank.WithdrawToHolder(address,uint256): vuln.cei_reorder, vuln.explicit_overflow_check",
         "Token.WithdrawToken(address,uint256,address): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.check_return_value"
       ],
-      "exploits_closed": 2,
+      "exploits_closed": 1,
       "reject_reasons": [
+        "patcher no-op",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op"
       ],
       "reject_details": [
+        "TokenBank.initTokenBank(): patcher returned the source unchanged",
         "TokenBank.WitdrawTokenToHolder(address,address,uint256): patcher returned the source unchanged",
         "Ownable.changeOwner(address): patcher returned the source unchanged",
         "Ownable.confirmOwner(): patcher returned the source unchanged"
       ],
-      "seconds": 118.12137879198417,
+      "seconds": 68.6797492079204,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 2,
@@ -748,8 +747,8 @@
       "findings_before": 100,
       "findings_after": 97,
       "resolved": [
-        "arbitrary-send-eth",
         "unchecked-send",
+        "arbitrary-send-eth",
         "unchecked-send"
       ],
       "tiers": [
@@ -813,7 +812,7 @@
         "daoPOLSKAtokens.preICOregulations(): patcher returned the source unchanged",
         "daoPOLSKAtokens <contract scope>: patcher returned the source unchanged"
       ],
-      "seconds": 383.1613715829444,
+      "seconds": 291.2019221660448,
       "ablation": "no_outer_loop",
       "unsound": 5,
       "unchecked": 5,
@@ -842,8 +841,8 @@
       "findings_before": 10,
       "findings_after": 7,
       "resolved": [
-        "arbitrary-send-eth",
         "unchecked-lowlevel",
+        "arbitrary-send-eth",
         "missing-zero-check"
       ],
       "tiers": [
@@ -861,7 +860,7 @@
       "reject_details": [
         "HomeyJar.withdraw(): patcher returned the source unchanged"
       ],
-      "seconds": 56.36494879203383,
+      "seconds": 44.094573833979666,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
@@ -891,8 +890,8 @@
       "findings_after": 6,
       "resolved": [
         "missing-zero-check",
-        "arbitrary-send-eth",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "arbitrary-send-eth"
       ],
       "tiers": [
         "T2_FUZZ",
@@ -909,7 +908,7 @@
       "reject_details": [
         "WhaleGiveaway1.withdraw(): patcher returned the source unchanged"
       ],
-      "seconds": 56.2540653750184,
+      "seconds": 43.159811667050235,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
@@ -938,8 +937,8 @@
       "findings_before": 10,
       "findings_after": 7,
       "resolved": [
-        "arbitrary-send-eth",
         "unchecked-lowlevel",
+        "arbitrary-send-eth",
         "missing-zero-check"
       ],
       "tiers": [
@@ -957,87 +956,10 @@
       "reject_details": [
         "WhaleGiveaway1.withdraw(): patcher returned the source unchanged"
       ],
-      "seconds": 56.07716033299221,
+      "seconds": 43.036790167097934,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0x7d09edb07d23acb532a82be3da5c17d9d85806b4.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "PoCGame",
-      "rounds": 16,
-      "accepted": 4,
-      "runtime_delta": 0,
-      "deploy_delta": 63265,
-      "findings_before": 24,
-      "findings_after": 18,
-      "resolved": [
-        "unchecked-lowlevel",
-        "arbitrary-send-eth",
-        "unchecked-lowlevel",
-        "reentrancy-benign",
-        "reentrancy-benign",
-        "arbitrary-send-eth"
-      ],
-      "tiers": [
-        "T2_FUZZ",
-        "T2_FUZZ",
-        "T2_FUZZ",
-        "T2_FUZZ"
-      ],
-      "accepted_patterns": [
-        "PoCGame.payout(address): vuln.explicit_overflow_check, vuln.access_control_modifier",
-        "PoCGame.donateToWhale(uint256): vuln.cei_reorder, vuln.explicit_overflow_check, vuln.check_return_value",
-        "PoCGame.loseWager(uint256): vuln.cei_reorder, vuln.explicit_overflow_check, vuln.access_control_modifier, vuln.check_return_value",
-        "PoCGame.transferAnyERC20Token(address,address,uint256): vuln.nonreentrant_guard, vuln.explicit_overflow_check"
-      ],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "reject_details": [
-        "PoCGame.OpenToThePublic(): patcher returned the source unchanged",
-        "PoCGame.AdjustBetAmounts(uint256): patcher returned the source unchanged",
-        "PoCGame.AdjustDifficulty(uint256): patcher returned the source unchanged",
-        "PoCGame.wager(): patcher returned the source unchanged",
-        "PoCGame.play(): patcher returned the source unchanged",
-        "PoCGame.donate(): patcher returned the source unchanged",
-        "PoCGame.ethBalance(): patcher returned the source unchanged",
-        "PoCGame.currentDifficulty(): patcher returned the source unchanged",
-        "PoCGame.currentBetLimit(): patcher returned the source unchanged",
-        "PoCGame.hasPlayerWagered(address): patcher returned the source unchanged",
-        "PoCGame.winnersPot(): patcher returned the source unchanged",
-        "PoCGame <contract scope>: patcher returned the source unchanged"
-      ],
-      "seconds": 98.3726062499918,
-      "ablation": "no_outer_loop",
-      "unsound": 0,
-      "unchecked": 4,
       "notes": [],
       "prompt_tokens": 0,
       "completion_tokens": 0,
@@ -1063,8 +985,8 @@
       "findings_before": 10,
       "findings_after": 7,
       "resolved": [
-        "arbitrary-send-eth",
         "unchecked-lowlevel",
+        "arbitrary-send-eth",
         "missing-zero-check"
       ],
       "tiers": [
@@ -1082,10 +1004,136 @@
       "reject_details": [
         "Pie.withdraw(): patcher returned the source unchanged"
       ],
-      "seconds": 55.309098290978,
+      "seconds": 43.532936333096586,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0x84d9ec85c9c568eb332b7226a8f826d897e0a4a8.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "Owned",
+      "rounds": 4,
+      "accepted": 2,
+      "runtime_delta": 13,
+      "deploy_delta": 10406,
+      "findings_before": 23,
+      "findings_after": 21,
+      "resolved": [
+        "missing-zero-check",
+        "unchecked-lowlevel"
+      ],
+      "tiers": [
+        "T2_FUZZ",
+        "T2_FUZZ"
+      ],
+      "accepted_patterns": [
+        "Owned.acceptOwnership(): vuln.explicit_overflow_check, gas.storage_to_memory_cache",
+        "Owned.execute(address,uint256,bytes): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.check_return_value"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "Owned.changeOwner(address): patcher returned the source unchanged",
+        "Owned <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 45.413754333974794,
+      "ablation": "no_outer_loop",
+      "unsound": 0,
+      "unchecked": 1,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0x7d09edb07d23acb532a82be3da5c17d9d85806b4.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "PoCGame",
+      "rounds": 16,
+      "accepted": 5,
+      "runtime_delta": 0,
+      "deploy_delta": 69265,
+      "findings_before": 24,
+      "findings_after": 18,
+      "resolved": [
+        "reentrancy-benign",
+        "reentrancy-benign",
+        "unchecked-lowlevel",
+        "arbitrary-send-eth",
+        "unchecked-lowlevel",
+        "arbitrary-send-eth"
+      ],
+      "tiers": [
+        "T2_FUZZ",
+        "T2_FUZZ",
+        "T2_FUZZ",
+        "T2_FUZZ",
+        "T2_FUZZ"
+      ],
+      "accepted_patterns": [
+        "PoCGame.play(): vuln.explicit_overflow_check, vuln.blockhash_window, vuln.replace_weak_randomness, gas.storage_to_memory_cache",
+        "PoCGame.payout(address): vuln.explicit_overflow_check, vuln.access_control_modifier",
+        "PoCGame.donateToWhale(uint256): vuln.cei_reorder, vuln.explicit_overflow_check, vuln.check_return_value",
+        "PoCGame.loseWager(uint256): vuln.cei_reorder, vuln.explicit_overflow_check, vuln.access_control_modifier, vuln.check_return_value",
+        "PoCGame.transferAnyERC20Token(address,address,uint256): vuln.nonreentrant_guard, vuln.explicit_overflow_check"
+      ],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "PoCGame.OpenToThePublic(): patcher returned the source unchanged",
+        "PoCGame.AdjustBetAmounts(uint256): patcher returned the source unchanged",
+        "PoCGame.AdjustDifficulty(uint256): patcher returned the source unchanged",
+        "PoCGame.wager(): patcher returned the source unchanged",
+        "PoCGame.donate(): patcher returned the source unchanged",
+        "PoCGame.ethBalance(): patcher returned the source unchanged",
+        "PoCGame.currentDifficulty(): patcher returned the source unchanged",
+        "PoCGame.currentBetLimit(): patcher returned the source unchanged",
+        "PoCGame.hasPlayerWagered(address): patcher returned the source unchanged",
+        "PoCGame.winnersPot(): patcher returned the source unchanged",
+        "PoCGame <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 100.13570841599721,
+      "ablation": "no_outer_loop",
+      "unsound": 0,
+      "unchecked": 5,
       "notes": [],
       "prompt_tokens": 0,
       "completion_tokens": 0,
@@ -1116,7 +1164,7 @@
       "exploits_closed": 0,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 5.232695874990895,
+      "seconds": 4.387371040997095,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -1133,98 +1181,49 @@
       "on_trial_patterns": {}
     },
     {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0x84d9ec85c9c568eb332b7226a8f826d897e0a4a8.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "Owned",
-      "rounds": 4,
-      "accepted": 2,
-      "runtime_delta": 13,
-      "deploy_delta": 10406,
-      "findings_before": 23,
-      "findings_after": 21,
-      "resolved": [
-        "unchecked-lowlevel",
-        "missing-zero-check"
-      ],
-      "tiers": [
-        "T2_FUZZ",
-        "T2_FUZZ"
-      ],
-      "accepted_patterns": [
-        "Owned.acceptOwnership(): vuln.explicit_overflow_check, gas.storage_to_memory_cache",
-        "Owned.execute(address,uint256,bytes): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.check_return_value"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "reject_details": [
-        "Owned.changeOwner(address): patcher returned the source unchanged",
-        "Owned <contract scope>: patcher returned the source unchanged"
-      ],
-      "seconds": 58.269128916959744,
-      "ablation": "no_outer_loop",
-      "unsound": 0,
-      "unchecked": 1,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
       "path": "corpus/smartbugs/unchecked_low_level_calls/0x8fd1e427396ddb511533cf9abdbebd0a7e08da35.sol",
       "label": "unchecked_low_level_calls",
       "stage": "verified",
       "error": "",
       "contract": "TokenBank",
       "rounds": 8,
-      "accepted": 4,
+      "accepted": 3,
       "runtime_delta": 420,
-      "deploy_delta": 67269,
+      "deploy_delta": 48850,
       "findings_before": 23,
       "findings_after": 20,
       "resolved": [
-        "unchecked-lowlevel",
         "missing-zero-check",
         "deprecated-standards",
+        "unchecked-lowlevel",
         "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ",
         "T2_FUZZ",
-        "T2_FUZZ",
         "T2_FUZZ"
       ],
       "accepted_patterns": [
-        "TokenBank.initTokenBank(): vuln.explicit_overflow_check, vuln.access_control_modifier, vuln.unguarded_initializer",
         "TokenBank.Deposit(): vuln.explicit_overflow_check",
         "TokenBank.WithdrawToHolder(address,uint256): vuln.explicit_overflow_check, gas.storage_to_memory_cache",
         "Token.WithdrawToken(address,uint256,address): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.check_return_value"
       ],
-      "exploits_closed": 2,
+      "exploits_closed": 1,
       "reject_reasons": [
+        "patcher no-op",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op"
       ],
       "reject_details": [
+        "TokenBank.initTokenBank(): patcher returned the source unchanged",
         "TokenBank.WitdrawTokenToHolder(address,address,uint256): patcher returned the source unchanged",
         "TokenBank.Bal(): patcher returned the source unchanged",
         "Ownable.changeOwner(address): patcher returned the source unchanged",
         "Ownable.confirmOwner(): patcher returned the source unchanged"
       ],
-      "seconds": 128.93803862499772,
+      "seconds": 78.17311724997126,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 2,
@@ -1253,9 +1252,9 @@
       "findings_before": 22,
       "findings_after": 19,
       "resolved": [
+        "missing-zero-check",
         "unchecked-lowlevel",
-        "arbitrary-send-eth",
-        "missing-zero-check"
+        "arbitrary-send-eth"
       ],
       "tiers": [
         "T2_FUZZ",
@@ -1284,7 +1283,7 @@
         "Marriage.setMajorEvent(string,string,string): patcher returned the source unchanged",
         "Owned.changeOwner(address): patcher returned the source unchanged"
       ],
-      "seconds": 97.00376508303452,
+      "seconds": 77.08733529096935,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 2,
@@ -1324,7 +1323,7 @@
       "exploits_closed": 1,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 35.334743416984566,
+      "seconds": 29.140936915995553,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -1354,8 +1353,8 @@
       "findings_after": 17,
       "resolved": [
         "unchecked-send",
-        "unchecked-send",
-        "constable-states"
+        "constable-states",
+        "unchecked-send"
       ],
       "tiers": [
         "T2_FUZZ",
@@ -1376,7 +1375,7 @@
         "Delta.change_token_price(uint256): patcher returned the source unchanged",
         "Delta.change_active(uint256): patcher returned the source unchanged"
       ],
-      "seconds": 73.87661908299197,
+      "seconds": 58.45513474999461,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 2,
@@ -1401,12 +1400,12 @@
       "rounds": 1,
       "accepted": 1,
       "runtime_delta": 0,
-      "deploy_delta": 16218,
+      "deploy_delta": 2000,
       "findings_before": 9,
       "findings_after": 6,
       "resolved": [
-        "unchecked-lowlevel",
         "missing-zero-check",
+        "unchecked-lowlevel",
         "missing-zero-check"
       ],
       "tiers": [
@@ -1418,7 +1417,7 @@
       "exploits_closed": 1,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 37.65667141601443,
+      "seconds": 31.056757083977573,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -1470,7 +1469,7 @@
         "Splitter.setExtra(uint256,address): patcher returned the source unchanged",
         "Splitter <contract scope>: patcher returned the source unchanged"
       ],
-      "seconds": 60.28074499999639,
+      "seconds": 47.2798722499283,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 2,
@@ -1499,8 +1498,8 @@
       "findings_before": 15,
       "findings_after": 13,
       "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel"
+        "unchecked-lowlevel",
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ",
@@ -1521,7 +1520,7 @@
         "DepositProxy.withdraw(uint256): patcher returned the source unchanged",
         "Proxy.transferOwner(address): patcher returned the source unchanged"
       ],
-      "seconds": 62.10180683300132,
+      "seconds": 49.190919667016715,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -1550,8 +1549,8 @@
       "findings_before": 8,
       "findings_after": 6,
       "resolved": [
-        "unchecked-lowlevel",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -1568,7 +1567,7 @@
         "SimpleWallet.withdrawAll(): patcher returned the source unchanged",
         "SimpleWallet.withdraw(uint256): patcher returned the source unchanged"
       ],
-      "seconds": 29.506135583040304,
+      "seconds": 23.93336712499149,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -1597,8 +1596,8 @@
       "findings_before": 6,
       "findings_after": 4,
       "resolved": [
-        "unchecked-lowlevel",
-        "reentrancy-eth"
+        "reentrancy-eth",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -1609,7 +1608,7 @@
       "exploits_closed": 1,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 28.56925679196138,
+      "seconds": 23.174784041941166,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -1638,8 +1637,8 @@
       "findings_before": 15,
       "findings_after": 13,
       "resolved": [
-        "unchecked-lowlevel",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ",
@@ -1660,7 +1659,7 @@
         "VaultProxy.withdraw(uint256): patcher returned the source unchanged",
         "Proxy.transferOwner(address): patcher returned the source unchanged"
       ],
-      "seconds": 66.63785116700456,
+      "seconds": 50.09069962508511,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -1736,7 +1735,7 @@
         "DrainMe.claimPrize(): patcher returned the source unchanged",
         "DrainMe <contract scope>: patcher returned the source unchanged"
       ],
-      "seconds": 127.93647045799298,
+      "seconds": 96.01839404099155,
       "ablation": "no_outer_loop",
       "unsound": 2,
       "unchecked": 3,
@@ -1820,7 +1819,7 @@
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
-        "compile",
+        "patcher no-op",
         "patcher no-op",
         "patcher no-op",
         "patcher no-op",
@@ -1865,7 +1864,7 @@
         "PandaAuction.bidOnSiringAuction(uint256,uint256): patcher returned the source unchanged",
         "PandaBreeding.setGeneScienceAddress(address): patcher returned the source unchanged",
         "PandaBreeding._isReadyToBreed(PandaBase.Panda): patcher returned the source unchanged",
-        "PandaBreeding._isSiringPermitted(uint256,uint256): patched contract does not compile: ['src/ERC20.sol:839:26: DeclarationError: Undeclared identifier. Did you mean \"_owner\"?\\n        address _owner = owner;\\n                         ^---^\\n']",
+        "PandaBreeding._isSiringPermitted(uint256,uint256): patcher returned the source unchanged",
         "PandaBreeding.approveSiring(address,uint256): patcher returned the source unchanged",
         "PandaBreeding.setAutoBirthFee(uint256): patcher returned the source unchanged",
         "PandaBreeding._isReadyToGiveBirth(PandaBase.Panda): patcher returned the source unchanged",
@@ -1897,9 +1896,57 @@
         "PandaAccessControl.pause(): patcher returned the source unchanged",
         "PandaCore <contract scope>: patcher returned the source unchanged"
       ],
-      "seconds": 716.8134796250379,
+      "seconds": 546.0832251249813,
       "ablation": "no_outer_loop",
       "unsound": 17,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0xd2018bfaa266a9ec0a1a84b061640faa009def76.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "Pie",
+      "rounds": 3,
+      "accepted": 2,
+      "runtime_delta": 22165,
+      "deploy_delta": 34231,
+      "findings_before": 10,
+      "findings_after": 7,
+      "resolved": [
+        "unchecked-lowlevel",
+        "arbitrary-send-eth",
+        "missing-zero-check"
+      ],
+      "tiers": [
+        "T2_FUZZ",
+        "T2_FUZZ"
+      ],
+      "accepted_patterns": [
+        "Pie.Get(): vuln.explicit_overflow_check, vuln.access_control_modifier",
+        "Pie.Command(address,bytes): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.check_return_value"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "Pie.withdraw(): patcher returned the source unchanged"
+      ],
+      "seconds": 43.68677179107908,
+      "ablation": "no_outer_loop",
+      "unsound": 1,
       "unchecked": 0,
       "notes": [],
       "prompt_tokens": 0,
@@ -1926,8 +1973,8 @@
       "findings_before": 15,
       "findings_after": 13,
       "resolved": [
-        "unchecked-lowlevel",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ",
@@ -1948,58 +1995,10 @@
         "VaultProxy.withdraw(uint256): patcher returned the source unchanged",
         "Proxy.transferOwner(address): patcher returned the source unchanged"
       ],
-      "seconds": 65.70607870799722,
+      "seconds": 50.96351454092655,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0xd2018bfaa266a9ec0a1a84b061640faa009def76.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "Pie",
-      "rounds": 3,
-      "accepted": 2,
-      "runtime_delta": 22165,
-      "deploy_delta": 34231,
-      "findings_before": 10,
-      "findings_after": 7,
-      "resolved": [
-        "missing-zero-check",
-        "unchecked-lowlevel",
-        "arbitrary-send-eth"
-      ],
-      "tiers": [
-        "T2_FUZZ",
-        "T2_FUZZ"
-      ],
-      "accepted_patterns": [
-        "Pie.Get(): vuln.explicit_overflow_check, vuln.access_control_modifier",
-        "Pie.Command(address,bytes): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.check_return_value"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "patcher no-op"
-      ],
-      "reject_details": [
-        "Pie.withdraw(): patcher returned the source unchanged"
-      ],
-      "seconds": 59.163454750028905,
-      "ablation": "no_outer_loop",
-      "unsound": 1,
-      "unchecked": 0,
       "notes": [],
       "prompt_tokens": 0,
       "completion_tokens": 0,
@@ -2020,8 +2019,8 @@
       "contract": "demo",
       "rounds": 1,
       "accepted": 1,
-      "runtime_delta": 4625,
-      "deploy_delta": 16213,
+      "runtime_delta": 2250,
+      "deploy_delta": 2000,
       "findings_before": 10,
       "findings_after": 7,
       "resolved": [
@@ -2038,7 +2037,7 @@
       "exploits_closed": 1,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 39.786385542014614,
+      "seconds": 30.671919082989916,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -2067,8 +2066,8 @@
       "findings_before": 10,
       "findings_after": 7,
       "resolved": [
-        "arbitrary-send-eth",
         "unchecked-lowlevel",
+        "arbitrary-send-eth",
         "missing-zero-check"
       ],
       "tiers": [
@@ -2086,7 +2085,7 @@
       "reject_details": [
         "FreeEth.withdraw(): patcher returned the source unchanged"
       ],
-      "seconds": 58.8900191669818,
+      "seconds": 43.4931652500527,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
@@ -2115,9 +2114,9 @@
       "findings_before": 10,
       "findings_after": 7,
       "resolved": [
-        "missing-zero-check",
+        "unchecked-lowlevel",
         "arbitrary-send-eth",
-        "unchecked-lowlevel"
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ",
@@ -2134,7 +2133,7 @@
       "reject_details": [
         "Honey.withdraw(): patcher returned the source unchanged"
       ],
-      "seconds": 57.729641249985434,
+      "seconds": 42.88471120898612,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
@@ -2158,14 +2157,14 @@
       "contract": "airDrop",
       "rounds": 1,
       "accepted": 1,
-      "runtime_delta": 2225,
-      "deploy_delta": 16019,
+      "runtime_delta": -150,
+      "deploy_delta": 2006,
       "findings_before": 11,
       "findings_after": 8,
       "resolved": [
         "missing-zero-check",
-        "unchecked-lowlevel",
-        "missing-zero-check"
+        "missing-zero-check",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ"
@@ -2176,7 +2175,7 @@
       "exploits_closed": 1,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 37.666734874947,
+      "seconds": 28.938741374993697,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -2205,8 +2204,8 @@
       "findings_before": 10,
       "findings_after": 7,
       "resolved": [
-        "arbitrary-send-eth",
         "unchecked-lowlevel",
+        "arbitrary-send-eth",
         "missing-zero-check"
       ],
       "tiers": [
@@ -2224,7 +2223,7 @@
       "reject_details": [
         "Freebie.withdraw(): patcher returned the source unchanged"
       ],
-      "seconds": 56.921210124972276,
+      "seconds": 42.456455625011586,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
@@ -2281,7 +2280,7 @@
         "Owned.changeOwner(address): patcher returned the source unchanged",
         "TokenSender <contract scope>: patcher returned the source unchanged"
       ],
-      "seconds": 78.24100308300694,
+      "seconds": 61.64594291592948,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 2,
@@ -2321,7 +2320,7 @@
       "exploits_closed": 0,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 27.111839499964844,
+      "seconds": 21.697430042084306,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 1,
@@ -2350,9 +2349,9 @@
       "findings_before": 10,
       "findings_after": 7,
       "resolved": [
-        "missing-zero-check",
+        "unchecked-lowlevel",
         "arbitrary-send-eth",
-        "unchecked-lowlevel"
+        "missing-zero-check"
       ],
       "tiers": [
         "T2_FUZZ",
@@ -2369,76 +2368,10 @@
       "reject_details": [
         "WhaleGiveaway2.withdraw(): patcher returned the source unchanged"
       ],
-      "seconds": 53.20217350003077,
+      "seconds": 41.77824054192752,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/etherpot_lotto.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "Lotto",
-      "rounds": 13,
-      "accepted": 3,
-      "runtime_delta": 38,
-      "deploy_delta": 25225,
-      "findings_before": 11,
-      "findings_after": 10,
-      "resolved": [
-        "unchecked-send"
-      ],
-      "tiers": [
-        "T2_FUZZ",
-        "T2_FUZZ",
-        "T2_FUZZ"
-      ],
-      "accepted_patterns": [
-        "Lotto.calculateWinner(uint256,uint256): vuln.explicit_overflow_check, vuln.replace_weak_randomness, gas.storage_to_memory_cache",
-        "Lotto.getSubpotsCount(uint256): vuln.explicit_overflow_check, gas.storage_to_memory_cache",
-        "Lotto.cash(uint256,uint256): vuln.explicit_overflow_check, vuln.check_return_value, gas.storage_to_memory_cache"
-      ],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op"
-      ],
-      "reject_details": [
-        "Lotto.getBlocksPerRound(): patcher returned the source unchanged",
-        "Lotto.getTicketPrice(): patcher returned the source unchanged",
-        "Lotto.getRoundIndex(): patcher returned the source unchanged",
-        "Lotto.getIsCashed(uint256,uint256): patcher returned the source unchanged",
-        "Lotto.getDecisionBlockNumber(uint256,uint256): patcher returned the source unchanged",
-        "Lotto.getSubpot(uint256): patcher returned the source unchanged",
-        "Lotto.getHashOfBlock(uint256): patcher returned the source unchanged",
-        "Lotto.getBuyers(uint256,address): patcher returned the source unchanged",
-        "Lotto.getTicketsCountByBuyer(uint256,address): patcher returned the source unchanged",
-        "Lotto.getPot(uint256): patcher returned the source unchanged"
-      ],
-      "seconds": 98.80003941699397,
-      "ablation": "no_outer_loop",
-      "unsound": 1,
-      "unchecked": 2,
       "notes": [],
       "prompt_tokens": 0,
       "completion_tokens": 0,
@@ -2459,15 +2392,15 @@
       "contract": "FiftyFlip",
       "rounds": 21,
       "accepted": 10,
-      "runtime_delta": -590,
-      "deploy_delta": 91711,
+      "runtime_delta": 1058,
+      "deploy_delta": 96711,
       "findings_before": 34,
       "findings_after": 30,
       "resolved": [
-        "reentrancy-benign",
+        "arbitrary-send-eth",
         "unchecked-lowlevel",
         "reentrancy-eth",
-        "arbitrary-send-eth"
+        "reentrancy-benign"
       ],
       "tiers": [
         "T2_FUZZ",
@@ -2483,7 +2416,7 @@
       ],
       "accepted_patterns": [
         "FiftyFlip.wager(bool,uint256,uint256,uint8,bytes32,bytes32): vuln.cei_reorder, vuln.explicit_overflow_check, vuln.check_return_value",
-        "FiftyFlip.play(uint256): vuln.explicit_overflow_check, vuln.replace_weak_randomness, gas.storage_to_memory_cache",
+        "FiftyFlip.play(uint256): vuln.explicit_overflow_check, vuln.blockhash_window, vuln.replace_weak_randomness, gas.storage_to_memory_cache",
         "FiftyFlip.donateForContractHealth(): vuln.explicit_overflow_check",
         "FiftyFlip.withdrawDonation(uint256): vuln.explicit_overflow_check, gas.storage_to_memory_cache",
         "FiftyFlip.withdrawDevFee(address,uint256): vuln.explicit_overflow_check, gas.storage_to_memory_cache",
@@ -2520,10 +2453,124 @@
         "FiftyFlip.clearProcessedBet(uint256): patcher returned the source unchanged",
         "FiftyFlip <contract scope>: patcher returned the source unchanged"
       ],
-      "seconds": 381.64160633296706,
+      "seconds": 295.71418866701424,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 9,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/etherpot_lotto.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "Lotto",
+      "rounds": 13,
+      "accepted": 4,
+      "runtime_delta": 38,
+      "deploy_delta": 31232,
+      "findings_before": 11,
+      "findings_after": 10,
+      "resolved": [
+        "unchecked-send"
+      ],
+      "tiers": [
+        "T2_FUZZ",
+        "T2_FUZZ",
+        "T2_FUZZ",
+        "T2_FUZZ"
+      ],
+      "accepted_patterns": [
+        "Lotto.calculateWinner(uint256,uint256): vuln.explicit_overflow_check, vuln.replace_weak_randomness, gas.storage_to_memory_cache",
+        "Lotto.getSubpotsCount(uint256): vuln.explicit_overflow_check, gas.storage_to_memory_cache",
+        "Lotto.cash(uint256,uint256): vuln.explicit_overflow_check, vuln.check_return_value, gas.storage_to_memory_cache",
+        "Lotto.getHashOfBlock(uint256): vuln.explicit_overflow_check, vuln.blockhash_window"
+      ],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "Lotto.getBlocksPerRound(): patcher returned the source unchanged",
+        "Lotto.getTicketPrice(): patcher returned the source unchanged",
+        "Lotto.getRoundIndex(): patcher returned the source unchanged",
+        "Lotto.getIsCashed(uint256,uint256): patcher returned the source unchanged",
+        "Lotto.getDecisionBlockNumber(uint256,uint256): patcher returned the source unchanged",
+        "Lotto.getSubpot(uint256): patcher returned the source unchanged",
+        "Lotto.getBuyers(uint256,address): patcher returned the source unchanged",
+        "Lotto.getTicketsCountByBuyer(uint256,address): patcher returned the source unchanged",
+        "Lotto.getPot(uint256): patcher returned the source unchanged"
+      ],
+      "seconds": 103.30368154204916,
+      "ablation": "no_outer_loop",
+      "unsound": 2,
+      "unchecked": 2,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/lotto.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "Lotto",
+      "rounds": 3,
+      "accepted": 2,
+      "runtime_delta": 35,
+      "deploy_delta": 42691,
+      "findings_before": 10,
+      "findings_after": 7,
+      "resolved": [
+        "arbitrary-send-eth",
+        "unchecked-send",
+        "unchecked-send"
+      ],
+      "tiers": [
+        "T2_FUZZ",
+        "T2_FUZZ"
+      ],
+      "accepted_patterns": [
+        "Lotto.sendToWinner(): vuln.explicit_overflow_check, vuln.check_return_value",
+        "Lotto.withdrawLeftOver(): vuln.explicit_overflow_check, vuln.access_control_modifier, vuln.check_return_value"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "Lotto <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 48.50043620809447,
+      "ablation": "no_outer_loop",
+      "unsound": 0,
+      "unchecked": 1,
       "notes": [],
       "prompt_tokens": 0,
       "completion_tokens": 0,
@@ -2569,109 +2616,10 @@
         "KingOfTheEtherThrone.numberOfMonarchs(): patcher returned the source unchanged",
         "KingOfTheEtherThrone.transferOwnership(address): patcher returned the source unchanged"
       ],
-      "seconds": 71.23655554198194,
+      "seconds": 57.31510429200716,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 2,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/0x52d2e0f9b01101a59b38a3d05c80b7618aeed984.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "EtherGet",
-      "rounds": 4,
-      "accepted": 3,
-      "runtime_delta": 21820,
-      "deploy_delta": 66661,
-      "findings_before": 9,
-      "findings_after": 5,
-      "resolved": [
-        "unchecked-lowlevel",
-        "arbitrary-send-eth",
-        "arbitrary-send-eth",
-        "missing-zero-check"
-      ],
-      "tiers": [
-        "T2_FUZZ",
-        "T2_FUZZ",
-        "T2_FUZZ"
-      ],
-      "accepted_patterns": [
-        "EtherGet.withdrawTokens(address): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.check_return_value",
-        "EtherGet.withdrawEther(): vuln.explicit_overflow_check, vuln.access_control_modifier",
-        "EtherGet.getTokens(uint256,address): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.access_control_modifier, vuln.check_return_value"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "patcher no-op"
-      ],
-      "reject_details": [
-        "EtherGet <contract scope>: patcher returned the source unchanged"
-      ],
-      "seconds": 1222.5782212499762,
-      "ablation": "no_outer_loop",
-      "unsound": 1,
-      "unchecked": 1,
-      "notes": [],
-      "prompt_tokens": 0,
-      "completion_tokens": 0,
-      "usd_cost": 0.0,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/unchecked_low_level_calls/lotto.sol",
-      "label": "unchecked_low_level_calls",
-      "stage": "verified",
-      "error": "",
-      "contract": "Lotto",
-      "rounds": 3,
-      "accepted": 2,
-      "runtime_delta": 35,
-      "deploy_delta": 42691,
-      "findings_before": 10,
-      "findings_after": 7,
-      "resolved": [
-        "unchecked-send",
-        "arbitrary-send-eth",
-        "unchecked-send"
-      ],
-      "tiers": [
-        "T2_FUZZ",
-        "T2_FUZZ"
-      ],
-      "accepted_patterns": [
-        "Lotto.sendToWinner(): vuln.explicit_overflow_check, vuln.check_return_value",
-        "Lotto.withdrawLeftOver(): vuln.explicit_overflow_check, vuln.access_control_modifier, vuln.check_return_value"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "patcher no-op"
-      ],
-      "reject_details": [
-        "Lotto <contract scope>: patcher returned the source unchanged"
-      ],
-      "seconds": 62.31783966702642,
-      "ablation": "no_outer_loop",
-      "unsound": 0,
-      "unchecked": 1,
       "notes": [],
       "prompt_tokens": 0,
       "completion_tokens": 0,
@@ -2708,7 +2656,7 @@
       "exploits_closed": 1,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 33.116808541992214,
+      "seconds": 30.20047425001394,
       "ablation": "no_outer_loop",
       "unsound": 0,
       "unchecked": 0,
@@ -2751,9 +2699,60 @@
       "exploits_closed": 1,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 35.66002245800337,
+      "seconds": 36.06692012504209,
       "ablation": "no_outer_loop",
       "unsound": 0,
+      "unchecked": 1,
+      "notes": [],
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "usd_cost": 0.0,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/unchecked_low_level_calls/0x52d2e0f9b01101a59b38a3d05c80b7618aeed984.sol",
+      "label": "unchecked_low_level_calls",
+      "stage": "verified",
+      "error": "",
+      "contract": "EtherGet",
+      "rounds": 4,
+      "accepted": 3,
+      "runtime_delta": 21820,
+      "deploy_delta": 66661,
+      "findings_before": 9,
+      "findings_after": 5,
+      "resolved": [
+        "unchecked-lowlevel",
+        "missing-zero-check",
+        "arbitrary-send-eth",
+        "arbitrary-send-eth"
+      ],
+      "tiers": [
+        "T2_FUZZ",
+        "T2_FUZZ",
+        "T2_FUZZ"
+      ],
+      "accepted_patterns": [
+        "EtherGet.withdrawTokens(address): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.check_return_value",
+        "EtherGet.withdrawEther(): vuln.explicit_overflow_check, vuln.access_control_modifier",
+        "EtherGet.getTokens(uint256,address): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.access_control_modifier, vuln.check_return_value"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op"
+      ],
+      "reject_details": [
+        "EtherGet <contract scope>: patcher returned the source unchanged"
+      ],
+      "seconds": 1007.5148874999722,
+      "ablation": "no_outer_loop",
+      "unsound": 1,
       "unchecked": 1,
       "notes": [],
       "prompt_tokens": 0,
@@ -2780,9 +2779,9 @@
       "findings_before": 7,
       "findings_after": 6,
       "resolved": [
-        "unchecked-lowlevel",
         "constable-states",
-        "deprecated-standards"
+        "deprecated-standards",
+        "unchecked-lowlevel"
       ],
       "tiers": [
         "T2_FUZZ",
@@ -2795,7 +2794,7 @@
       "exploits_closed": 0,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 411.9881590419682,
+      "seconds": 363.02789729100186,
       "ablation": "no_outer_loop",
       "unsound": 1,
       "unchecked": 1,
@@ -2815,9 +2814,9 @@
   "aborted_quota": false,
   "run": {
     "script": "run_ablation.py",
-    "finished_utc": "2026-10-23T13:11:22+00:00",
-    "git_commit": "4972f7e",
-    "pipeline_digest": "8222b178dd691152",
+    "finished_utc": "2026-10-27T00:26:57+00:00",
+    "git_commit": "2aa3be9",
+    "pipeline_digest": "5c77c1d4cefc8d3f",
     "driver_digest": "e5c392601808d63e",
     "config": {
       "llm": {
@@ -2859,7 +2858,7 @@
     "patcher": "deterministic",
     "jobs": 4,
     "limit": 0,
-    "timeout": 1800.0,
+    "timeout": 2700.0,
     "graph": false,
     "passes": 1
   }

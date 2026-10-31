@@ -303,12 +303,10 @@ taken has to be explicit.
 
 <!-- BEGIN GENERATED: funnel -->
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 136 -> patched 90 -> verified 90
+discovered 143 -> parsed 140 -> compiled 139 -> planned 137 -> patched 93 -> verified 93
 ```
 
-Of the 90 verified, **77 are repairs** -- an exploit demonstrated on the original and closed by the patch -- and 13 verified on a gas optimisation alone.
-
-1 of the 3 contracts that compiled but never reached a plan were stopped by the 1800s per-contract wall-clock limit rather than by anything the pipeline decided.
+Of the 93 verified, **81 are repairs** -- an exploit demonstrated on the original and closed by the patch -- and 12 verified on a gas optimisation alone.
 <!-- END GENERATED: funnel -->
 
 83 exploits demonstrably closed, 115 findings resolved.
@@ -316,12 +314,12 @@ Of the 90 verified, **77 are repairs** -- an exploit demonstrated on the origina
 <!-- BEGIN GENERATED: per_class -->
 | class | n | planned | repaired | rate | optimised only |
 |---|---:|---:|---:|---:|---:|
-| `unchecked_low_level_calls` | 52 | 50 | 36 | **69%** | 3 |
+| `unchecked_low_level_calls` | 52 | 51 | 37 | **71%** | 3 |
 | `reentrancy` | 31 | 29 | 24 | **77%** | 0 |
 | `access_control` | 18 | 17 | 11 | **61%** | 3 |
 | `arithmetic` | 15 | 15 | 6 | **40%** | 2 |
-| `bad_randomness` | 8 | 8 | 0 | 0% | 3 |
-| `denial_of_service` | 6 | 6 | 0 | 0% | 0 |
+| `bad_randomness` | 8 | 8 | 2 | **25%** | 2 |
+| `denial_of_service` | 6 | 6 | 1 | **17%** | 0 |
 | `front_running` | 4 | 4 | 0 | 0% | 1 |
 | `other` | 3 | 3 | 0 | 0% | 1 |
 | `short_addresses` | 1 | 1 | 0 | 0% | 0 |

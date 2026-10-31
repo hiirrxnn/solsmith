@@ -56,12 +56,10 @@ figure here is a rate over a population it was not measured on.
 
 <!-- BEGIN GENERATED: funnel -->
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 136 -> patched 90 -> verified 90
+discovered 143 -> parsed 140 -> compiled 139 -> planned 137 -> patched 93 -> verified 93
 ```
 
-Of the 90 verified, **77 are repairs** -- an exploit demonstrated on the original and closed by the patch -- and 13 verified on a gas optimisation alone.
-
-1 of the 3 contracts that compiled but never reached a plan were stopped by the 1800s per-contract wall-clock limit rather than by anything the pipeline decided.
+Of the 93 verified, **81 are repairs** -- an exploit demonstrated on the original and closed by the patch -- and 12 verified on a gas optimisation alone.
 <!-- END GENERATED: funnel -->
 
 **77 repairs, every one with its exploit demonstrated against the original and then
@@ -80,12 +78,12 @@ failing before any patch was tried, fixed in 2f8173b.
 <!-- BEGIN GENERATED: per_class -->
 | class | n | planned | repaired | rate | optimised only |
 |---|---:|---:|---:|---:|---:|
-| `unchecked_low_level_calls` | 52 | 50 | 36 | **69%** | 3 |
+| `unchecked_low_level_calls` | 52 | 51 | 37 | **71%** | 3 |
 | `reentrancy` | 31 | 29 | 24 | **77%** | 0 |
 | `access_control` | 18 | 17 | 11 | **61%** | 3 |
 | `arithmetic` | 15 | 15 | 6 | **40%** | 2 |
-| `bad_randomness` | 8 | 8 | 0 | 0% | 3 |
-| `denial_of_service` | 6 | 6 | 0 | 0% | 0 |
+| `bad_randomness` | 8 | 8 | 2 | **25%** | 2 |
+| `denial_of_service` | 6 | 6 | 1 | **17%** | 0 |
 | `front_running` | 4 | 4 | 0 | 0% | 1 |
 | `other` | 3 | 3 | 0 | 0% | 1 |
 | `short_addresses` | 1 | 1 | 0 | 0% | 0 |
@@ -104,8 +102,8 @@ limit, not the patch, and is counted as *exhausted*.
 <!-- BEGIN GENERATED: gas -->
 | arm | verified | runtime saved | median saving | runtime cost | median cost | unchanged | exhausted |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| deterministic | 90 | 21 | -2,100 | 34 | +4,625 | 35 | 0 |
-| LLM | 86 | 21 | -2,100 | 39 | +18 | 26 | 0 |
+| deterministic | 93 | 23 | -2,100 | 34 | +3,023 | 36 | 0 |
+| LLM | 89 | 21 | -2,094 | 39 | +18 | 29 | 0 |
 <!-- END GENERATED: gas -->
 
 The zeros divide into three kinds, and only one is a limitation:
@@ -154,16 +152,15 @@ cross-family edges are read; every arm is judged by the same actors.
 
 | arm | contracts changed | functions judged | upheld | vacuous | benign divergence | lock-out | undecided | does not compile | contracts broken |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `joint` | 39 | 146 | 30 | 13 | 11 | 15 | 42 | 35 | 8 |
-| `gas_first` | 39 | 134 | 30 | 13 | 10 | 15 | 43 | 23 | 9 |
-| `vuln_first` | 39 | 148 | 20 | 25 | 12 | 15 | 39 | 37 | 9 |
+| `joint` | 39 | 148 | 29 | 34 | 11 | 15 | 59 | 0 | 5 |
+| `gas_first` | 39 | 150 | 31 | 34 | 9 | 15 | 61 | 0 | 5 |
+| `vuln_first` | 39 | 150 | 21 | 46 | 12 | 15 | 47 | 9 | 7 |
 
 Functions where the arms disagree:
 
 | function | `joint` | `gas_first` | `vuln_first` |
 |---|---|---|---|
-| `WalletLibrary.reorganizeOwners()` | does not compile | does not compile | unchanged |
-| `PausableToken.batchTransfer(address[],uint256)` | undecided | benign divergence | benign divergence |
+| `PausableToken.batchTransfer(address[],uint256)` | undecided | undecided | benign divergence |
 | `PERSONAL_BANK.Collect(uint256)` | upheld | upheld | vacuous |
 | `PrivateBank.CashOut(uint256)` | upheld | upheld | vacuous |
 | `ACCURAL_DEPOSIT.Collect(uint256)` | upheld | upheld | vacuous |
@@ -176,30 +173,23 @@ Functions where the arms disagree:
 | `Private_Bank.CashOut(uint256)` | upheld | upheld | vacuous |
 | `PrivateBank.CashOut(uint256)` | upheld | upheld | vacuous |
 | `ETH_VAULT.CashOut(uint256)` | upheld | upheld | vacuous |
+| `LedgerChannel.byzantineCloseChannel(bytes32)` | undecided | undecided | does not compile |
+| `LedgerChannel.closeVirtualChannel(bytes32,bytes32)` | undecided | undecided | does not compile |
+| `LedgerChannel.consensusCloseChannel(bytes32,uint256,uint256[4],string,string)` | undecided | undecided | does not compile |
+| `LedgerChannel.createChannel(bytes32,address,uint256,address,uint256[2])` | undecided | undecided | does not compile |
+| `LedgerChannel.deposit(bytes32,address,uint256,bool)` | undecided | undecided | does not compile |
+| `LedgerChannel.initVCstate(bytes32,bytes32,bytes,address,address,uint256[2],uint256[4],string)` | undecided | undecided | does not compile |
+| `LedgerChannel.joinChannel(bytes32,uint256[2])` | undecided | undecided | does not compile |
+| `LedgerChannel.settleVC(bytes32,bytes32,uint256,address,address,uint256[4],string)` | undecided | undecided | does not compile |
+| `LedgerChannel.updateLCstate(bytes32,uint256[6],bytes32,string,string)` | undecided | undecided | does not compile |
 | `daoPOLSKAtokens.burn(uint256)` | benign divergence | benign divergence | upheld |
 | `daoPOLSKAtokens.burnFrom(address,uint256)` | benign divergence | benign divergence | upheld |
 | `daoPOLSKAtokens.createDaoPOLSKAtokens(address)` | benign divergence | undecided | benign divergence |
 | `daoPOLSKAtokens.refundTRA()` | benign divergence | undecided | benign divergence |
 | `daoPOLSKAtokens.sendTokenAw(address,address,uint256)` | undecided | undecided | benign divergence |
 | `daoPOLSKAtokens.setBonusCreationRate(uint256)` | undecided | undecided | benign divergence |
-| `PandaAuction.bidOnSiringAuction(uint256,uint256)` | unchanged | does not compile | does not compile |
-| `PandaAuction.createSaleAuction(uint256,uint256,uint256,uint256)` | does not compile | unchanged | does not compile |
-| `PandaAuction.createSaleAuctionERC20(uint256,address,uint256,uint256,uint256)` | does not compile | unchanged | does not compile |
-| `PandaAuction.createSiringAuction(uint256,uint256,uint256,uint256)` | does not compile | unchanged | does not compile |
-| `PandaAuction.switchSaleAuctionERC20For(address,uint256)` | does not compile | unchanged | does not compile |
-| `PandaAuction.withdrawAuctionBalances()` | does not compile | unchanged | does not compile |
-| `PandaAuction.withdrawERC20Balance(address,address)` | does not compile | unchanged | does not compile |
-| `PandaBase._transfer(address,address,uint256)` | does not compile | unchanged | does not compile |
-| `PandaBase.getWizzTypeOf(uint256)` | does not compile | unchanged | does not compile |
-| `PandaBreeding._breedWith(uint256,uint256,address)` | does not compile | unchanged | does not compile |
-| `PandaBreeding._triggerCooldown(PandaBase.Panda)` | does not compile | unchanged | does not compile |
-| `PandaBreeding.breedWithAuto(uint256,uint256)` | unchanged | does not compile | does not compile |
-| `PandaCore.withdrawBalance()` | does not compile | unchanged | does not compile |
-| `PandaMinting._computeNextGen0Price()` | does not compile | unchanged | does not compile |
-| `PandaMinting.createGen0Auction(uint256)` | unchanged | does not compile | does not compile |
-| `PandaMinting.createPanda(uint256[2],uint256,uint256)` | does not compile | unchanged | does not compile |
-| `PandaOwnership._memcpy(uint256,uint256,uint256)` | does not compile | unchanged | does not compile |
-| `PandaOwnership.tokensOfOwner(address)` | does not compile | unchanged | does not compile |
+| `PandaAuction.bidOnSiringAuction(uint256,uint256)` | unchanged | upheld | upheld |
+| `PandaMinting.createGen0Auction(uint256)` | unchanged | upheld | upheld |
 <!-- END GENERATED: rq2_corpus -->
 
 **One confound first.** About a quarter of the judged functions in every arm do not
@@ -240,8 +230,8 @@ work checks. It is a patch such a system ships.
 <!-- BEGIN GENERATED: blindness -->
 | arm | patches a detector-only verifier ships | of those, refuted | vacuous | benign divergence | lock-out |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 314 | **74** (24%) | 50 | 15 | 9 |
-| LLM | 395 | **62** (16%) | 30 | 24 | 8 |
+| deterministic | 323 | **78** (24%) | 52 | 15 | 11 |
+| LLM | 432 | **86** (20%) | 42 | 31 | 13 |
 <!-- END GENERATED: blindness -->
 
 **The two patchers fail differently, and only one failure is catchable by anything short
@@ -295,12 +285,12 @@ with no quota failures.
 <!-- BEGIN GENERATED: arms -->
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 335 | 389 | 106 | **31.6%** | 83 |
-| LLM | 541 | 154 | **117** | 21.6% | 60 |
+| deterministic | 337 | 389 | 105 | **31.2%** | 82 |
+| LLM | 598 | 170 | **120** | 20.1% | 65 |
 <!-- END GENERATED: arms -->
 
 <!-- BEGIN GENERATED: overlap -->
-Verified sets: **77 in common**, 13 only the rule library, 9 only the model (`0x7541b76c`, `auction`, `crypto_roulette`, `etherpot_lotto`, `lottery`, `odds_and_evens`, `old_blockhash`, `spank_chain_payment`, `tokensalechallenge`).
+Verified sets: **81 in common**, 12 only the rule library, 8 only the model (`0x19cf8481`, `0x7541b76c`, `crypto_roulette`, `etherpot_lotto`, `lottery`, `lucky_doubler`, `odds_and_evens`, `tokensalechallenge`).
 <!-- END GENERATED: overlap -->
 
 **Read the LLM column as approximate.** Two runs of one class on identical code at
@@ -316,23 +306,23 @@ identical code.
 <!-- BEGIN GENERATED: llm_variance -->
 | run | repaired | verified rounds | refuted | undecided | no-op | tokens |
 |---|---:|---:|---:|---:|---:|---:|
-| `rq4a/llm.json` | 23 | 28 | 2 | 38 | 24 | 431,711 |
-| `llm-variance/llm-rep1.json` | 25 | 29 | 4 | 40 | 25 | 433,662 |
-| `llm-variance/llm-rep2.json` | 24 | 30 | 4 | 36 | 22 | 447,352 |
-| `llm-variance/llm-rep3.json` | 24 | 32 | 2 | 41 | 23 | 433,221 |
+| `rq4a/llm.json` | 24 | 27 | 2 | 40 | 24 | 418,187 |
+| `llm-variance/llm-rep1.json` | 25 | 29 | 3 | 38 | 26 | 413,115 |
+| `llm-variance/llm-rep2.json` | 25 | 28 | 3 | 38 | 25 | 419,587 |
+| `llm-variance/llm-rep3.json` | 24 | 26 | 3 | 36 | 27 | 420,122 |
 
-Across 4 runs the arm repairs **23–25** contracts; **23** are repaired in every run and 25 in at least one.
+Across 4 runs the arm repairs **24–25** contracts; **24** are repaired in every run and 25 in at least one.
 <!-- END GENERATED: llm_variance -->
 
 <!-- BEGIN GENERATED: rejections -->
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
-| no rule / no change | 389 | 154 |
-| undecided (actor could not exploit the original) | 133 | 208 |
-| refuted -- patch left the exploit open | 50 | 30 |
-| refuted -- behaviour changed on honest input | 15 | 24 |
-| refuted -- locked an honest caller out | 9 | 8 |
-| rejected -- the patched contract does not compile | 5 | 114 |
+| no rule / no change | 389 | 170 |
+| undecided (actor could not exploit the original) | 139 | 218 |
+| refuted -- patch left the exploit open | 52 | 42 |
+| refuted -- behaviour changed on honest input | 15 | 31 |
+| refuted -- locked an honest caller out | 11 | 13 |
+| rejected -- the patched contract does not compile | 0 | 134 |
 <!-- END GENERATED: rejections -->
 
 **The model's breadth is real.** No-ops fall from 389 to 154: a rule library cannot
@@ -479,19 +469,19 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 
 | arm | planned | attempts | verified | vs full | unsound | undecided | conflicts | disabled |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| `full` | 29 | 71 | 24 | -- | -- | -- | -- | (nothing) |
-| `no_code_rag` | 29 | 71 | 24 | ±0 | -- | -- | -- | code_rag |
-| `no_constraints` | 29 | 104 | 15 | -9 | -- | -- | -- | constraints |
-| `no_outer_loop` | 29 | 71 | 29 | n/c | 2 | 35 | -- | outer_loop |
-| `no_planner` | 29 | 70 | 17 | -7 | -- | -- | 38 | planner |
-| `no_safety_edges` | 29 | 71 | 24 | ±0 | -- | -- | -- | safety_edges |
-| `no_symbolic` | 29 | 71 | 24 | n/c | -- | -- | -- | symbolic |
+| `full` | 29 | 70 | 24 | -- | -- | -- | -- | (nothing) |
+| `no_code_rag` | 29 | 70 | 24 | ±0 | -- | -- | -- | code_rag |
+| `no_constraints` | 29 | 103 | 15 | -9 | -- | -- | -- | constraints |
+| `no_outer_loop` | 29 | 70 | 29 | n/c | 2 | 38 | -- | outer_loop |
+| `no_planner` | 29 | 69 | 17 | -7 | -- | -- | 38 | planner |
+| `no_safety_edges` | 29 | 70 | 24 | ±0 | -- | -- | -- | safety_edges |
+| `no_symbolic` | 29 | 70 | 24 | n/c | -- | -- | -- | symbolic |
 
 `vs full` is the change in verified repairs against the complete system. `n/c` means **not comparable**: that arm checks less, so its `verified` column counts a weaker claim and the honest number is `unsound` instead -- patches it accepted that the full oracle **refutes**. `undecided` is held apart from that and never folded into it: those are patches the oracle could not judge, usually because no actor could exploit the original, and calling them refutations would let infrastructure failure inflate the finding.
 
 * `no_code_rag`: **cannot differ under this patcher.** `DeterministicPatcher` ignores the `references` argument entirely -- it is a rule library, not a reader -- so removing the code layer removes an input nothing consumed. This arm needs `--patcher llm` to measure anything.
-* `no_constraints`: **-9 verified** against the full system -- +33 attempted rounds; equivalence: honest caller locked out +57; equivalence: actor blind (undecided) -23; patcher no-op -18; equivalence: exploit not closed +17.
-* `no_outer_loop`: shipped **2 patches the oracle refutes**. Every one compiles, passes the author's tests and satisfies Slither. A further 35 it accepted are undecided rather than wrong.
+* `no_constraints`: **-9 verified** against the full system -- +33 attempted rounds; equivalence: honest caller locked out +57; equivalence: actor blind (undecided) -27; patcher no-op -18; equivalence: exploit not closed +17.
+* `no_outer_loop`: shipped **2 patches the oracle refutes**. Every one compiles, passes the author's tests and satisfies Slither. A further 38 it accepted are undecided rather than wrong.
   * **1 are vacuous repairs** -- behaviour-preserving, detector silent, adversary still winning. Only the existential half of CONDITIONAL equivalence refuses these, and no prior repair system asserts it.
   * 1 changed observable behaviour on honest input, which the universal half catches.
 * `no_planner`: selected **38 antagonistic plans** -- pattern pairs the graph joins with CONFLICTS_WITH. RQ2 shows one such pair ships a broken contract that every detector calls repaired.
@@ -579,8 +569,8 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 
 | arm | planned | attempts | verified | vs full | unsound | undecided | conflicts | blacklisted | on trial | disabled |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| `full` | 29 | 64 | 23 | -- | -- | -- | -- | 74 | 26 | (nothing) |
-| `no_feedback` | 29 | 71 | 24 | +1 | -- | -- | -- | -- | -- | feedback |
+| `full` | 29 | 63 | 23 | -- | -- | -- | -- | 74 | 26 | (nothing) |
+| `no_feedback` | 29 | 70 | 24 | +1 | -- | -- | -- | -- | -- | feedback |
 
 **What `full` excluded**, most often first:
 
@@ -611,8 +601,8 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 
 | arm | planned | attempts | verified | vs full | unsound | undecided | conflicts | blacklisted | on trial | disabled |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| `full` | 29 | 68 | 23 | -- | -- | -- | -- | 51 | 18 | (nothing) |
-| `no_feedback` | 29 | 71 | 24 | +1 | -- | -- | -- | -- | -- | feedback |
+| `full` | 29 | 67 | 23 | -- | -- | -- | -- | 51 | 18 | (nothing) |
+| `no_feedback` | 29 | 70 | 24 | +1 | -- | -- | -- | -- | -- | feedback |
 
 **What `full` excluded**, most often first:
 
@@ -666,8 +656,8 @@ The second is a statement about the *patcher*, not about the contracts, and it i
 <!-- BEGIN GENERATED: cost -->
 | arm | rounds (median) | s/contract median | mean | elapsed | s per repair | tokens | tokens per repair | USD | USD per repair |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| deterministic | 3 | 92 | 147 | 5.9 h | **254** | 0 | 0 | $0.0000 | **$0.0000** |
-| LLM | 3 | 127 | 233 | 9.2 h | **555** | 4,299,368 | 71,656 | $0.5927 | **$0.0099** |
+| deterministic | 3 | 45 | 77 | 3.1 h | **135** | 0 | 0 | $0.0000 | **$0.0000** |
+| LLM | 3 | 51 | 111 | 4.4 h | **244** | 5,139,802 | 79,074 | $0.7239 | **$0.0111** |
 <!-- END GENERATED: cost -->
 
 **The model costs 2.2x more wall clock per closed exploit** — 555 s against 254 — and that
@@ -741,13 +731,13 @@ sample moves them is measured rather than assumed:
 <!-- BEGIN GENERATED: seeds -->
 | fuzz seed | verified | refuted: exploit left open | refuted: honest behaviour changed | undecided |
 |---|---:|---:|---:|---:|
-| `0x1` | 31 | 1 | 1 | 35 |
-| `0x2` | 31 | 1 | 1 | 35 |
-| `0x2a` | 31 | 1 | 1 | 35 |
-| `0x3` | 31 | 1 | 2 | 34 |
-| `0x4` | 31 | 1 | 1 | 35 |
+| `0x1` | 30 | 1 | 1 | 38 |
+| `0x2` | 30 | 1 | 1 | 38 |
+| `0x2a` | 30 | 1 | 1 | 38 |
+| `0x3` | 30 | 1 | 2 | 37 |
+| `0x4` | 30 | 1 | 1 | 38 |
 
-Across 5 seeds `verified` ranges **31–31** and refutations **2–3**.
+Across 5 seeds `verified` ranges **30–30** and refutations **2–3**.
 <!-- END GENERATED: seeds -->
 
 Claims worth making are the ones that survive that range.
