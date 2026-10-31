@@ -165,16 +165,23 @@ def test_the_committed_figures_are_what_the_chapter_quotes():
     owner introduced where there was none, and guards on `--`, `++` and assigned sums, are
     proposed in many more places, and the oracle refuses the ones that lock an honest
     caller out or that a fuzzer cannot drive to the edge. Undecided 119 -> 134.
+
+    Tenth, 2026-10-31: re-measured after the audit of the oracle (docs/BUILD_ORDER.md §14),
+    119 rounds over 103 verified contracts, 92 of them repairs. Refuted 74 -> 30 and vacuous
+    50 -> 3, because most of those were the oracle's own defects: harnesses too large to
+    deploy, seeds that ran dry, an actor out of gas. Lock-out 9 -> 22, because a seed call
+    the patch refused is now filed as one. Undecided 134 -> 188, the rounds that used to
+    read as refutations and the ones that now run at all.
     """
     import json
 
     b = blindness(json.loads(ARTEFACT.read_text()))
-    assert b["verified"] == 106
-    assert b["refuted"] == 74
-    assert b["vacuous"] == 50
-    assert b["benign divergence"] == 15
-    assert b["lock-out"] == 9
-    assert b["shipped"] == 314
+    assert b["verified"] == 119
+    assert b["refuted"] == 30
+    assert b["vacuous"] == 3
+    assert b["benign divergence"] == 5
+    assert b["lock-out"] == 22
+    assert b["shipped"] == 338
     # The invariant behind the split, which is what actually needs guarding: every
     # refutation is exactly one of the three, and nothing is counted twice.
     assert b["refuted"] == b["vacuous"] + b["benign divergence"] + b["lock-out"]

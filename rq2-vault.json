@@ -1,9 +1,9 @@
 {
   "run": {
     "script": "run_baseline.py",
-    "finished_utc": "2026-10-23T10:23:34+00:00",
-    "git_commit": "4972f7e",
-    "pipeline_digest": "8222b178dd691152",
+    "finished_utc": "2026-10-31T09:40:09+00:00",
+    "git_commit": "3345240",
+    "pipeline_digest": "0a9061b45a13544b",
     "driver_digest": "48f7f5d860515e70",
     "config": {
       "llm": {
@@ -68,11 +68,11 @@
       "high_med_before": 1,
       "high_med_after": 0,
       "resolved": [
-        "reentrancy-benign",
-        "reentrancy-eth"
+        "reentrancy-eth",
+        "reentrancy-benign"
       ],
       "introduced": [],
-      "wall_clock_s": 9.5
+      "wall_clock_s": 8.2
     },
     {
       "arm": "gas_first",
@@ -90,11 +90,11 @@
       "high_med_before": 1,
       "high_med_after": 0,
       "resolved": [
-        "reentrancy-benign",
-        "reentrancy-eth"
+        "reentrancy-eth",
+        "reentrancy-benign"
       ],
       "introduced": [],
-      "wall_clock_s": 10.6
+      "wall_clock_s": 8.6
     },
     {
       "arm": "vuln_first",
@@ -112,11 +112,11 @@
       "high_med_before": 1,
       "high_med_after": 0,
       "resolved": [
-        "reentrancy-benign",
-        "reentrancy-eth"
+        "reentrancy-eth",
+        "reentrancy-benign"
       ],
       "introduced": [],
-      "wall_clock_s": 11.8
+      "wall_clock_s": 8.6
     },
     {
       "arm": "gas_first_guarded",
@@ -134,11 +134,11 @@
       "high_med_before": 1,
       "high_med_after": 0,
       "resolved": [
-        "reentrancy-benign",
-        "reentrancy-eth"
+        "reentrancy-eth",
+        "reentrancy-benign"
       ],
       "introduced": [],
-      "wall_clock_s": 12.0
+      "wall_clock_s": 8.7
     },
     {
       "arm": "vuln_first_guarded",
@@ -156,11 +156,11 @@
       "high_med_before": 1,
       "high_med_after": 0,
       "resolved": [
-        "reentrancy-benign",
-        "reentrancy-eth"
+        "reentrancy-eth",
+        "reentrancy-benign"
       ],
       "introduced": [],
-      "wall_clock_s": 9.5
+      "wall_clock_s": 8.7
     }
   ]
 }

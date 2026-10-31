@@ -127,14 +127,14 @@ def test_the_dropped_contracts_are_named_in_the_table():
 
 
 def test_no_symbolic_says_why_it_cannot_differ_when_t3_never_fired():
-    """An empty row would read as "tier 3 contributes nothing". The reason given used to
-    be the admission gate, which admits most gas-only rounds; it was the harness."""
+    """An empty row would read as "tier 3 contributes nothing", when it means a class
+    whose acceptances are repairs, which tier 3 does not decide."""
     text = report({
         "full": _arm([_row("a", tiers=["T2_FUZZ"])], "full"),
         "no_symbolic": _arm([_row("a", tiers=["T2_FUZZ"])], "no_symbolic"),
     }, "deterministic")
-    assert "cannot differ in this artefact" in text
-    assert "no symbolic twins" in text and "because `symbolic_eligible`" not in text
+    assert "cannot differ on this class" in text
+    assert "STRICT round" in text and "because `symbolic_eligible`" not in text
 
 
 # ------------------------------------------------------------------ the headline split

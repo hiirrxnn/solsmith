@@ -367,27 +367,35 @@ grep -A2 'shipped' rq4-unchecked/rq4-table.md
 ```
 
 `no_outer_loop` is the ablation that accepts on precisely what prior work accepts on: a
-clean compile, the author's tests, no new Slither finding. On the 52-contract
-unchecked-call class it ships **38 patches the full oracle refutes** -- every one
-compiles, passes the tests and satisfies Slither. (On the reentrancy class, which the
-other ablations use, it ships 2: the rule library now gets little wrong there.)
+clean compile, the author's tests, no new Slither finding. On the 52-contract unchecked-call
+class it ships **17 patches the full oracle refutes** and 75 it cannot judge -- every one
+compiles, passes the tests and satisfies Slither.
 
-For *which way* they fail, go to the whole corpus rather than this table (once the arm
-accepts a bad patch its later rounds start from different code, so they cannot be matched
-round for round with the full system's). `docs/RESULTS.md` has the blindness table.
+For the whole corpus, from `docs/RESULTS.md`:
 
-**Do not quote the old split.** "74 refutable, 50 of them vacuous" came from the Evaluation
-3 artefacts and overstated the vacuous half: of the 52 rule-library rounds that bucket held
-on the post-patterns campaign, 34 were harnesses too large to deploy, 10 lock-outs, 5 a
+> A detector-only verifier would ship 338 of the rule library's patches. This system accepts
+> **119**, each with its exploit demonstrated and closed. 30 are refuted: 22 lock an honest
+> caller out, 5 change what honest users see, 3 leave the attacker winning. The other 188
+> are rounds where no actor could show an exploit at all, so we say *undecided*, and a
+> detector-based tool says *fixed*.
+
+That is the thesis in one number: 338 against 119. Everything except running the attack
+passes those 3 vacuous repairs and calls those 188 repairs.
+
+**If asked why the number moved.** Earlier reports said "74 refutable, 50 of them vacuous",
+which overstated the vacuous half: of the 52 rule-library rounds that bucket held on the
+post-patterns campaign, 34 were harnesses too large to deploy, 10 lock-outs, 5 a
 seed that ran dry, 1 an actor out of gas, and only 2 real (`docs/BUILD_ORDER.md` §14).
 Finding that is itself a fair answer to "how do you know your verifier is right": every
 verdict that moved was replayed on forge, and each defect has a test that fails without
 its fix.
 
-If she pushes on the other six arms, the honest answer is that two are not measured yet in
-their new form: tier 3 only reached legacy code in §14, so `no_symbolic` changes meaning at
-the next campaign, and `no_code_rag` removes an input the rule library never reads. The
-table says so rather than scoring them zero.
+If she pushes on the other six arms: `no_planner` loses 12 of 26 repairs, exactly the twelve
+RQ2's security-first composition loses. `no_constraints` loses none now, only work, because a
+lock-out follows up without the owner check. `no_code_rag` removes an input the rule library
+never reads, and `no_symbolic` is null on the reentrancy class because tier 3 runs on STRICT
+rounds and that class's acceptances are repairs. The table says so rather than scoring them
+zero.
 
 ---
 

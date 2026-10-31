@@ -1,6 +1,6 @@
 # Experiment plan
 
-## RQ1 — Effectiveness  **77 repairs, every exploit proven closed**
+## RQ1 — Effectiveness  **92 repairs, every exploit proven closed**
 
 Full SmartBugs, 143 contracts nobody selected, both patchers. The current figures are the
 generated funnel and per-class tables below; everything in this section under a *recorded*
@@ -92,27 +92,26 @@ Full SmartBugs, 143 contracts, deterministic patcher:
 
 <!-- BEGIN GENERATED: funnel -->
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 136 -> patched 90 -> verified 90
+discovered 143 -> parsed 140 -> compiled 139 -> planned 137 -> patched 103 -> verified 103
 ```
 
-Of the 90 verified, **77 are repairs** -- an exploit demonstrated on the original and closed by the patch -- and 13 verified on a gas optimisation alone.
-
-1 of the 3 contracts that compiled but never reached a plan were stopped by the 1800s per-contract wall-clock limit rather than by anything the pipeline decided.
+Of the 103 verified, **92 are repairs** -- an exploit demonstrated on the original and closed by the patch -- and 11 verified on a gas optimisation alone.
 <!-- END GENERATED: funnel -->
 
-83 exploits demonstrably closed, 115 findings resolved, all at T2_FUZZ.
+94 exploits demonstrably closed, 128 findings resolved. Every repair is at T2_FUZZ; tier 3
+settles 13 gas rounds.
 
 <!-- BEGIN GENERATED: per_class -->
 | class | n | planned | repaired | rate | optimised only |
 |---|---:|---:|---:|---:|---:|
-| `unchecked_low_level_calls` | 52 | 50 | 36 | **69%** | 3 |
-| `reentrancy` | 31 | 29 | 24 | **77%** | 0 |
+| `unchecked_low_level_calls` | 52 | 51 | 42 | **81%** | 2 |
+| `reentrancy` | 31 | 29 | 26 | **84%** | 0 |
 | `access_control` | 18 | 17 | 11 | **61%** | 3 |
-| `arithmetic` | 15 | 15 | 6 | **40%** | 2 |
-| `bad_randomness` | 8 | 8 | 0 | 0% | 3 |
-| `denial_of_service` | 6 | 6 | 0 | 0% | 0 |
+| `arithmetic` | 15 | 15 | 9 | **60%** | 2 |
+| `bad_randomness` | 8 | 8 | 2 | **25%** | 2 |
+| `denial_of_service` | 6 | 6 | 1 | **17%** | 0 |
+| `other` | 3 | 3 | 1 | **33%** | 1 |
 | `front_running` | 4 | 4 | 0 | 0% | 1 |
-| `other` | 3 | 3 | 0 | 0% | 1 |
 | `short_addresses` | 1 | 1 | 0 | 0% | 0 |
 | `time_manipulation` | 5 | 3 | 0 | 0% | 0 |
 <!-- END GENERATED: per_class -->
@@ -181,27 +180,30 @@ ran every contract with no quota failures, at temperature 0.
 <!-- BEGIN GENERATED: arms -->
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 335 | 389 | 106 | **31.6%** | 83 |
-| LLM | 541 | 154 | **117** | 21.6% | 60 |
+| deterministic | 354 | 389 | **119** | **33.6%** | 94 |
+| LLM | 541 | 154 | 117 | 21.6% | 60 |
 <!-- END GENERATED: arms -->
 
 <!-- BEGIN GENERATED: rejections -->
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
 | no rule / no change | 389 | 154 |
-| undecided (actor could not exploit the original) | 133 | 208 |
-| refuted -- patch left the exploit open | 50 | 30 |
-| refuted -- behaviour changed on honest input | 15 | 24 |
-| refuted -- locked an honest caller out | 9 | 8 |
-| rejected -- the patched contract does not compile | 5 | 114 |
+| undecided (actor could not exploit the original) | 188 | 208 |
+| refuted -- patch left the exploit open | 3 | 30 |
+| refuted -- behaviour changed on honest input | 5 | 24 |
+| refuted -- locked an honest caller out | 22 | 8 |
+| rejected -- the patched contract does not compile | 0 | 114 |
 <!-- END GENERATED: rejections -->
 
 <!-- BEGIN GENERATED: overlap -->
-Verified sets: **77 in common**, 13 only the rule library, 9 only the model (`0x7541b76c`, `auction`, `crypto_roulette`, `etherpot_lotto`, `lottery`, `odds_and_evens`, `old_blockhash`, `spank_chain_payment`, `tokensalechallenge`).
+> **These arms were measured on different revisions** — `deterministic` at 3345240 (pipeline 0a9061b45a13544b), `llm` at 4972f7e (pipeline 8222b178dd691152).
+> **These arms were measured with different settings** — `timeout` deterministic=2700.0, llm=1800.0. Rows that put two arms side by side are comparisons, and a comparison needs the same code and the same settings on both sides; treat the cross-arm figures as provisional until every arm is re-run to match. This banner disappears on its own when they do.
+
+Verified sets: **80 in common**, 23 only the rule library, 6 only the model (`0x7541b76c`, `crypto_roulette`, `etherpot_lotto`, `lottery`, `odds_and_evens`, `spank_chain_payment`).
 <!-- END GENERATED: overlap -->
 
 **The model's breadth is real.** No-ops fall from 389 to 154: a rule library cannot
-anticipate the shapes real code takes, and its rules leave 389 of 724 rounds with nothing
+anticipate the shapes real code takes, and its rules leave 389 of 743 rounds with nothing
 to apply. What that reach is worth, counted by repairs rather than by verified rounds, is
 one contract: 58 are repaired by both, 19 by the rule library alone, and only `0x7541b76c`
 (U_BANK) by the model alone -- a contract the deterministic CEI rule *declines*, because
@@ -520,12 +522,12 @@ Over all 114 SmartBugs contracts in the five classes with an actor:
 | class | n | fires | blind | undecided | reach (of decided) |
 |---|---:|---:|---:|---:|---:|
 | `access_control` | 18 | **11** | 5 | 2 | 69% |
-| `unchecked_low_level_calls` | 52 | **36** | 13 | 3 | 73% |
-| `reentrancy` | 31 | **24** | 5 | 2 | 83% |
-| `bad_randomness` | 8 | **2** | 4 | 2 | 33% |
+| `unchecked_low_level_calls` | 52 | **41** | 10 | 1 | 80% |
+| `reentrancy` | 31 | **26** | 3 | 2 | 90% |
+| `bad_randomness` | 8 | **2** | 5 | 1 | 29% |
 | `time_manipulation` | 5 | **0** | 2 | 3 | 0% |
 
-**73 exploits demonstrated, 102 of 114 contracts decided.**
+**80 exploits demonstrated, 105 of 114 contracts decided.**
 <!-- END GENERATED: reach -->
 
 **Generated from `attackers.json`, and generating it forced the re-run that produced
@@ -561,12 +563,12 @@ since, intersecting the two per contract rather than comparing counts:
 <!-- BEGIN GENERATED: actor_gap -->
 | | contracts |
 |---|---:|
-| contracts with a blind round *and* a firing standalone actor | 40 |
-| of those, verified anyway — the blind rounds cost nothing | 39 |
+| contracts with a blind round *and* a firing standalone actor | 44 |
+| of those, verified anyway — the blind rounds cost nothing | 43 |
 | of those, not verified | 1 |
-| verified while the class's actor is blind to them | 6 |
+| verified while the class's actor is blind to them | 8 |
 | of those, on a gas rewrite alone — no exploit claimed | 4 |
-| of those, repaired — by an actor of another class | 2 |
+| of those, repaired — by an actor of another class | 4 |
 | **repaired while no actor can exploit them** | **0** |
 <!-- END GENERATED: actor_gap -->
 
@@ -844,7 +846,7 @@ reproduced into docs/RESULTS.md):
 | `no_safety_edges` | 22 | -- | -- | no effect on this class |
 | `no_planner` | 22 | -- | 23 | mechanism fires, no outcome changes |
 | `no_outer_loop` | n/c | **14** | -- | **14 refuted patches shipped** |
-| `no_symbolic` | n/c | -- | -- | nothing: T3 never fires on legacy code |
+| `no_symbolic` | n/c | -- | -- | nothing on this class: T3 runs on STRICT rounds, and these are repairs |
 
 Three of the six are null and two of those nulls are *structural* rather than empirical --
 the arm removes something this patcher or this corpus never exercised. Saying so beats a
@@ -961,15 +963,14 @@ same silent-rot failure in slower motion.
 1. **Test-suite availability** biases the eval set toward well-engineered repos, which
    are already gas-conscious. Expect *lower* headline savings than GasAgent's 9.97% on
    arbitrary Etherscan contracts. Say so, and report the two populations separately.
-2. **Fuzzing is sampling.** T2 passing is evidence, not proof. The T3 share on this
-   corpus is **zero** -- all 87 accepted rounds across both arms are `T2_FUZZ`. That is
-   structural, not a solver budget: `symbolic_eligible` admits a function only with no
-   loop, no external call and at most four repeated state reads, and for reentrancy and
-   unchecked-call -- 83 of the 143 contracts -- the external call *is* the vulnerability.
-   The proof tier reaches `bench/vault` (`t3_share = 1.0` there) and does not reach
-   historically vulnerable legacy code. Every repair claim in this file therefore rests
-   on sampling, and the `no_symbolic` ablation cannot differ from the full system here
-   for the same reason.
+2. **Fuzzing is sampling.** T2 passing is evidence, not proof. Tier 3 settles 13 of the 119
+   accepted rounds on the rule library, every one a STRICT gas rewrite, and refutes one the
+   fuzzer passed (`EtherLotto.play`). It never decides a repair: it runs on STRICT rounds
+   only, because a symbolic engine proving a universal says nothing about an existential
+   obligation. So every repair claim in this file rests on sampling plus a demonstrated
+   exploit, and only the gas half has proofs. Until §14 of `docs/BUILD_ORDER.md` this
+   threat read "the T3 share is zero" and blamed `symbolic_eligible`; the cause was a legacy
+   harness with no symbolic twins.
 3. **Attribution.** Multi-pattern rounds yield a joint delta. Default attribution is
    biased; `--attribution=loo` is the unbiased-but-expensive alternative. Report both on
    a subset.

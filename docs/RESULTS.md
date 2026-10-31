@@ -1,9 +1,9 @@
 # Results
 
-> **Re-measurement in progress.** The artefacts these tables read are the Evaluation 3
-> snapshot. `docs/BUILD_ORDER.md` §14 found that most of the rule library's "vacuous"
-> refutations were harnesses that never ran and that tier 3 was unwired on legacy code, so
-> read the blindness table and the `no_symbolic` row with that section beside them.
+> **The rule-library figures here are final** (pipeline 0a9061b4). The LLM arm is still
+> being re-measured on that pipeline under its daily quota, so every LLM row and every
+> sentence comparing the two arms is the Evaluation 3 snapshot, and the model's vacuous
+> count carries the overstatement `docs/BUILD_ORDER.md` §14 describes.
 
 Draft chapter. Every table between `<!-- BEGIN GENERATED -->` markers is written by
 `scripts/results_table.py --write` from the committed artefacts, and
@@ -61,38 +61,37 @@ figure here is a rate over a population it was not measured on.
 
 <!-- BEGIN GENERATED: funnel -->
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 136 -> patched 90 -> verified 90
+discovered 143 -> parsed 140 -> compiled 139 -> planned 137 -> patched 103 -> verified 103
 ```
 
-Of the 90 verified, **77 are repairs** -- an exploit demonstrated on the original and closed by the patch -- and 13 verified on a gas optimisation alone.
-
-1 of the 3 contracts that compiled but never reached a plan were stopped by the 1800s per-contract wall-clock limit rather than by anything the pipeline decided.
+Of the 103 verified, **92 are repairs** -- an exploit demonstrated on the original and closed by the patch -- and 11 verified on a gas optimisation alone.
 <!-- END GENERATED: funnel -->
 
-**77 repairs, every one with its exploit demonstrated against the original and then
-demonstrably blocked** -- and 13 more contracts verified on a gas optimisation alone, which
-are counted apart because they close nothing. All at tier T2 (differential fuzzing).
+**92 repairs, every one with its exploit demonstrated against the original and then
+demonstrably blocked** -- and 11 more contracts verified on a gas optimisation alone, which
+are counted apart because they close nothing. Every repair is at tier T2 (differential
+fuzzing). Tier 3 settles 13 of the 119 accepted rounds: it runs only on a STRICT round tier
+2 has passed, so a repair, which is CONDITIONAL, does not reach it, and those 13 are gas
+rewrites proved rather than sampled.
 
 The funnel losses before `planned` are worth stating plainly. 3 contracts Slither cannot
 parse and 1 (`parity_wallet_bug_1`, pinned to solc 0.4.9, which forge cannot drive) are
-third-party limits. Of the 3 that compile but never reach a plan, `roulette` has no pattern
-whose preconditions hold, `governmental_survey` cannot be deployed (a non-payable
-constructor that requires ether), and `0x52d2e0f9` ran past the 1800s per-contract limit --
-it verifies in about 1050s on a quiet machine, and has now been lost to the limit under
-campaign load twice, so it is a timing loss, not a verdict. In October this list was ten long: seven were SolSmith's own measurement
+third-party limits. Of the 2 that compile but never reach a plan, `roulette` has no pattern
+whose preconditions hold and `governmental_survey` cannot be deployed (a non-payable
+constructor that requires ether). In October this list was ten long: seven were SolSmith's own measurement
 failing before any patch was tried, fixed in 2f8173b.
 
 <!-- BEGIN GENERATED: per_class -->
 | class | n | planned | repaired | rate | optimised only |
 |---|---:|---:|---:|---:|---:|
-| `unchecked_low_level_calls` | 52 | 50 | 36 | **69%** | 3 |
-| `reentrancy` | 31 | 29 | 24 | **77%** | 0 |
+| `unchecked_low_level_calls` | 52 | 51 | 42 | **81%** | 2 |
+| `reentrancy` | 31 | 29 | 26 | **84%** | 0 |
 | `access_control` | 18 | 17 | 11 | **61%** | 3 |
-| `arithmetic` | 15 | 15 | 6 | **40%** | 2 |
-| `bad_randomness` | 8 | 8 | 0 | 0% | 3 |
-| `denial_of_service` | 6 | 6 | 0 | 0% | 0 |
+| `arithmetic` | 15 | 15 | 9 | **60%** | 2 |
+| `bad_randomness` | 8 | 8 | 2 | **25%** | 2 |
+| `denial_of_service` | 6 | 6 | 1 | **17%** | 0 |
+| `other` | 3 | 3 | 1 | **33%** | 1 |
 | `front_running` | 4 | 4 | 0 | 0% | 1 |
-| `other` | 3 | 3 | 0 | 0% | 1 |
 | `short_addresses` | 1 | 1 | 0 | 0% | 0 |
 | `time_manipulation` | 5 | 3 | 0 | 0% | 0 |
 <!-- END GENERATED: per_class -->
@@ -109,19 +108,21 @@ limit, not the patch, and is counted as *exhausted*.
 <!-- BEGIN GENERATED: gas -->
 | arm | verified | runtime saved | median saving | runtime cost | median cost | unchanged | exhausted |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| deterministic | 90 | 21 | -2,100 | 34 | +4,625 | 35 | 0 |
+| deterministic | 103 | 23 | -2,907 | 40 | +2,638 | 40 | 0 |
 | LLM | 86 | 21 | -2,100 | 39 | +18 | 26 | 0 |
 <!-- END GENERATED: gas -->
 
-The zeros divide into three kinds, and only one is a limitation:
+The low rows divide into three kinds, and only one is a limitation:
 
-* `other` and `short_addresses` are SmartBugs' residual categories, four contracts
-  between them. They are listed because the table is generated from the corpus and
-  omitting a class because it verified nothing is how a funnel becomes a highlight reel.
-* `front_running` and `denial_of_service` have **no repair pattern defined**. Declared
-  scope, not a silent gap.
-* `bad_randomness` and `time_manipulation` have a pattern, an actor, and refutations —
-  the model writes patches and the adversary still wins. Discussed under RQ4.
+* `short_addresses` is one contract in a residual category. It is listed because the table
+  is generated from the corpus, and omitting a class because it verified nothing is how a
+  funnel becomes a highlight reel.
+* `front_running` has **no repair pattern defined**, and the gas-limit half of
+  `denial_of_service` is out of scope (`docs/BUILD_ORDER.md` §13): both need an attack across
+  several transactions, which is not built. Declared scope, not a silent gap.
+* `bad_randomness` and `time_manipulation` have patterns, actors and refutations: no local
+  rewrite supplies entropy an attacker does not control, so the patches are written and the
+  adversary still wins. Discussed under RQ4.
 
 ## RQ2 — is the joint formulation necessary?
 
@@ -159,16 +160,14 @@ cross-family edges are read; every arm is judged by the same actors.
 
 | arm | contracts changed | functions judged | upheld | vacuous | benign divergence | lock-out | undecided | does not compile | contracts broken |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `joint` | 39 | 146 | 30 | 13 | 11 | 15 | 42 | 35 | 8 |
-| `gas_first` | 39 | 134 | 30 | 13 | 10 | 15 | 43 | 23 | 9 |
-| `vuln_first` | 39 | 148 | 20 | 25 | 12 | 15 | 39 | 37 | 9 |
+| `joint` | 39 | 148 | 30 | 2 | 19 | 15 | 82 | 0 | 4 |
+| `gas_first` | 39 | 150 | 32 | 2 | 19 | 15 | 82 | 0 | 4 |
+| `vuln_first` | 39 | 150 | 20 | 14 | 19 | 15 | 82 | 0 | 4 |
 
 Functions where the arms disagree:
 
 | function | `joint` | `gas_first` | `vuln_first` |
 |---|---|---|---|
-| `WalletLibrary.reorganizeOwners()` | does not compile | does not compile | unchanged |
-| `PausableToken.batchTransfer(address[],uint256)` | undecided | benign divergence | benign divergence |
 | `PERSONAL_BANK.Collect(uint256)` | upheld | upheld | vacuous |
 | `PrivateBank.CashOut(uint256)` | upheld | upheld | vacuous |
 | `ACCURAL_DEPOSIT.Collect(uint256)` | upheld | upheld | vacuous |
@@ -181,42 +180,9 @@ Functions where the arms disagree:
 | `Private_Bank.CashOut(uint256)` | upheld | upheld | vacuous |
 | `PrivateBank.CashOut(uint256)` | upheld | upheld | vacuous |
 | `ETH_VAULT.CashOut(uint256)` | upheld | upheld | vacuous |
-| `daoPOLSKAtokens.burn(uint256)` | benign divergence | benign divergence | upheld |
-| `daoPOLSKAtokens.burnFrom(address,uint256)` | benign divergence | benign divergence | upheld |
-| `daoPOLSKAtokens.createDaoPOLSKAtokens(address)` | benign divergence | undecided | benign divergence |
-| `daoPOLSKAtokens.refundTRA()` | benign divergence | undecided | benign divergence |
-| `daoPOLSKAtokens.sendTokenAw(address,address,uint256)` | undecided | undecided | benign divergence |
-| `daoPOLSKAtokens.setBonusCreationRate(uint256)` | undecided | undecided | benign divergence |
-| `PandaAuction.bidOnSiringAuction(uint256,uint256)` | unchanged | does not compile | does not compile |
-| `PandaAuction.createSaleAuction(uint256,uint256,uint256,uint256)` | does not compile | unchanged | does not compile |
-| `PandaAuction.createSaleAuctionERC20(uint256,address,uint256,uint256,uint256)` | does not compile | unchanged | does not compile |
-| `PandaAuction.createSiringAuction(uint256,uint256,uint256,uint256)` | does not compile | unchanged | does not compile |
-| `PandaAuction.switchSaleAuctionERC20For(address,uint256)` | does not compile | unchanged | does not compile |
-| `PandaAuction.withdrawAuctionBalances()` | does not compile | unchanged | does not compile |
-| `PandaAuction.withdrawERC20Balance(address,address)` | does not compile | unchanged | does not compile |
-| `PandaBase._transfer(address,address,uint256)` | does not compile | unchanged | does not compile |
-| `PandaBase.getWizzTypeOf(uint256)` | does not compile | unchanged | does not compile |
-| `PandaBreeding._breedWith(uint256,uint256,address)` | does not compile | unchanged | does not compile |
-| `PandaBreeding._triggerCooldown(PandaBase.Panda)` | does not compile | unchanged | does not compile |
-| `PandaBreeding.breedWithAuto(uint256,uint256)` | unchanged | does not compile | does not compile |
-| `PandaCore.withdrawBalance()` | does not compile | unchanged | does not compile |
-| `PandaMinting._computeNextGen0Price()` | does not compile | unchanged | does not compile |
-| `PandaMinting.createGen0Auction(uint256)` | unchanged | does not compile | does not compile |
-| `PandaMinting.createPanda(uint256[2],uint256,uint256)` | does not compile | unchanged | does not compile |
-| `PandaOwnership._memcpy(uint256,uint256,uint256)` | does not compile | unchanged | does not compile |
-| `PandaOwnership.tokensOfOwner(address)` | does not compile | unchanged | does not compile |
+| `PandaAuction.bidOnSiringAuction(uint256,uint256)` | unchanged | upheld | upheld |
+| `PandaMinting.createGen0Auction(uint256)` | unchanged | upheld | upheld |
 <!-- END GENERATED: rq2_corpus -->
-
-**One confound first.** About a quarter of the judged functions in every arm do not
-compile, and it is three large contracts, not composition: `parity_wallet_bug_2`, PandaCore
-(`0x663e4229`) and `spank_chain_payment`. In a composite one rewrite that does not build
-marks every other change in the arm "does not compile", so three contracts account for all
-of it. The causes are rule bugs, fixed for the next re-measurement (5edcfe1): the `x = a + b`
-overflow shape read `ret = x.length++;` as an addition and emitted a guard that does not
-parse; the storage caches took a declaration in another contract of the same file for the
-function's own; and a local added to a function already near the EVM's stack limit is
-"Stack too deep". They hit the joint arm as much as the sequential ones, so they say nothing
-about planning.
 
 **Composition order decides twelve repairs.** Applied security-first, the storage cache
 lands on top of the overflow guard and rewrites the guard's own read to a value cached
@@ -230,10 +196,11 @@ which order is safe: it reads the `CONFLICTS_WITH` edge and does not apply the c
 it conflicts. Sequential composition is order-dependent on this benchmark; joint planning
 is not. The result is the Evaluation 2 snapshot's, reproduced on the wider rule set.
 
-**Joint planning is not free.** It changes more functions than the gas-first composition
-(146 judged, against 134), and outside the twelve the arms disagree only in small numbers
--- a handful of rounds that end in benign divergence in one arm and undecided or upheld in
-another, which on a single fuzz seed is within what a different sample would move.
+**Joint planning leaves two functions alone.** It judges 148 functions against the
+sequential arms' 150: on two of PandaCore's functions the joint plan keeps a repair and a
+rewrite apart and changes nothing, where each sequential arm applies its half and upholds
+it. That is the one cost in the table, and everything else outside the twelve agrees.
+
 ## RQ3 — what a detector-based verifier would have shipped
 
 The same question RQ4b's `no_outer_loop` arm answers on one class, asked of the whole
@@ -243,46 +210,48 @@ delta, so a round rejected on equivalence grounds had already passed everything 
 work checks. It is a patch such a system ships.
 
 <!-- BEGIN GENERATED: blindness -->
+> **These arms were measured on different revisions** — `deterministic` at 3345240 (pipeline 0a9061b45a13544b), `llm` at 4972f7e (pipeline 8222b178dd691152).
+> **These arms were measured with different settings** — `timeout` deterministic=2700.0, llm=1800.0. Rows that put two arms side by side are comparisons, and a comparison needs the same code and the same settings on both sides; treat the cross-arm figures as provisional until every arm is re-run to match. This banner disappears on its own when they do.
+
 | arm | patches a detector-only verifier ships | of those, refuted | vacuous | benign divergence | lock-out |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 314 | **74** (24%) | 50 | 15 | 9 |
+| deterministic | 338 | **30** (9%) | 3 | 5 | 22 |
 | LLM | 395 | **62** (16%) | 30 | 24 | 8 |
 <!-- END GENERATED: blindness -->
 
-**The two patchers fail differently, and only one failure is catchable by anything short
-of the existential obligation.** The rule library's refutable patches are mostly *vacuous*
-— 50 of 74 — because a line-moving rule writes something syntactically correct that fails
-to close the hole. The model's split nearly evenly: 30 vacuous, and 32 that harm honest
-users (24 benign divergences, 8 lock-outs). A prior system could in principle catch the
-benign divergences with a differential test suite over benign inputs, but not the
-lock-outs, which pass a one-directional benign check by construction; and nothing but
-running the attack catches the vacuous repairs -- which are now the larger share for both
-patchers.
+**What the rule library's refutations are.** 22 of its 30 are lock-outs, 5 change what
+honest users see, and 3 are *vacuous*: Parity's `kill`, `U_BANK.Collect`, and DrainMe's
+`becomePlayer`, whose owner check anyone passes through the misnamed constructor. A prior
+system could in principle catch the benign divergences with a differential test suite over
+benign inputs, but not the lock-outs, which pass a one-directional benign check by
+construction; and nothing but running the attack catches the vacuous repairs.
 
-In the Evaluation 2 snapshot the split was sharper -- the model's refutations were 43 of 71
-honest-user harm -- and it has softened from both sides. The rule library's refutations
-nearly doubled (40 to 74) because its new rules apply far more widely: an owner check
-introduced on a game's payout is a lock-out, an overflow guard on `x--` that a fuzzer
-cannot drive is vacuous. The model's fell (71 to 62), and the oracle refused fewer of its
-patches as harmful. More rounds reaching the oracle is the rule library trying more, and
-the oracle refusing the attempts that are wrong is what it is for; neither number is a
-measure of patch quality on its own.
+This chapter used to report the rule library as mostly vacuous, 50 of 74, and that was the
+oracle's defect rather than the patcher's: of the 52 rounds in that bucket on the campaign
+before the audit, 34 were harnesses too large to deploy, 10 were lock-outs read as silence,
+5 a seed workload that ran dry, 1 an actor out of gas, and 2 genuine (`docs/BUILD_ORDER.md`
+§14). Every verdict that moved was replayed on forge.
 
-**What this table counts, precisely.** Of the rounds this pipeline actually ran, 74 and
+**The larger number is the one the table does not show.** 338 patches pass everything a
+detector-based verifier checks, and 30 are refuted. Another 188 are rounds where no actor
+could show an exploit on the original, so nothing is known about the repair: this system
+records them undecided, and a verifier that stops at the detector ships them as fixed. Only
+119 of the 338 are accepted here, each demonstrated. The existential half's contribution is
+less the 3 patches it proves vacuous than the 188 it declines to call repairs.
+
+**What this table counts, precisely.** Of the rounds this pipeline actually ran, 30 and
 62 respectively were patches a detector-based verifier would have accepted and
 differential execution refutes. That is sound per round: each of them had passed the
 compile, the tests and the Slither delta at the moment it was judged.
 
-It is *not* the claim that a real `no_outer_loop` run ships exactly that many, and the
-difference is worth stating because measuring it exposed the gap. On the 31-contract
-reentrancy class the full system refuted 2 rounds and `no_outer_loop` shipped 2 refuted
-patches; on the 51 comparable contracts of `unchecked_low_level_calls`, 45 against 38.
-The shortfall has the same mechanism it had when first measured (on `etherbank.sol`,
-`DrainMe` and `daoPOLSKAtokens`): both arms run the same rounds, and `no_outer_loop`
-accepts every round the full system refuted -- but once it has
-shipped a patch, its later rounds are judged against code that patch already changed, and
-some of those verdicts come back *undecided* rather than refuted. Shipping a patch changes
-what the next round sees.
+It is *not* the claim that a real `no_outer_loop` run ships exactly that many, though on
+this pipeline it does: on the 31-contract reentrancy class the full system refuted 1 round
+and `no_outer_loop` shipped 1 refuted patch, and on the 52 contracts of
+`unchecked_low_level_calls`, 17 against 17. The two can differ, and earlier snapshots did:
+both arms run the same rounds, and `no_outer_loop` accepts every round the full system
+refuted, but once it has shipped a patch its later rounds are judged against code that
+patch already changed, and some of those verdicts come back *undecided* rather than
+refuted. Shipping a patch changes what the next round sees.
 
 So the counterfactual is not a simple relabelling of the full arm's rejections, and
 `run_ablation.py` refuses to split the refutations when the totals disagree rather than
@@ -300,12 +269,15 @@ with no quota failures.
 <!-- BEGIN GENERATED: arms -->
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 335 | 389 | 106 | **31.6%** | 83 |
-| LLM | 541 | 154 | **117** | 21.6% | 60 |
+| deterministic | 354 | 389 | **119** | **33.6%** | 94 |
+| LLM | 541 | 154 | 117 | 21.6% | 60 |
 <!-- END GENERATED: arms -->
 
 <!-- BEGIN GENERATED: overlap -->
-Verified sets: **77 in common**, 13 only the rule library, 9 only the model (`0x7541b76c`, `auction`, `crypto_roulette`, `etherpot_lotto`, `lottery`, `odds_and_evens`, `old_blockhash`, `spank_chain_payment`, `tokensalechallenge`).
+> **These arms were measured on different revisions** — `deterministic` at 3345240 (pipeline 0a9061b45a13544b), `llm` at 4972f7e (pipeline 8222b178dd691152).
+> **These arms were measured with different settings** — `timeout` deterministic=2700.0, llm=1800.0. Rows that put two arms side by side are comparisons, and a comparison needs the same code and the same settings on both sides; treat the cross-arm figures as provisional until every arm is re-run to match. This banner disappears on its own when they do.
+
+Verified sets: **80 in common**, 23 only the rule library, 6 only the model (`0x7541b76c`, `crypto_roulette`, `etherpot_lotto`, `lottery`, `odds_and_evens`, `spank_chain_payment`).
 <!-- END GENERATED: overlap -->
 
 **Read the LLM column as approximate.** Two runs of one class on identical code at
@@ -333,11 +305,11 @@ Across 4 runs the arm repairs **23–25** contracts; **23** are repaired in ever
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
 | no rule / no change | 389 | 154 |
-| undecided (actor could not exploit the original) | 133 | 208 |
-| refuted -- patch left the exploit open | 50 | 30 |
-| refuted -- behaviour changed on honest input | 15 | 24 |
-| refuted -- locked an honest caller out | 9 | 8 |
-| rejected -- the patched contract does not compile | 5 | 114 |
+| undecided (actor could not exploit the original) | 188 | 208 |
+| refuted -- patch left the exploit open | 3 | 30 |
+| refuted -- behaviour changed on honest input | 5 | 24 |
+| refuted -- locked an honest caller out | 22 | 8 |
+| rejected -- the patched contract does not compile | 0 | 114 |
 <!-- END GENERATED: rejections -->
 
 **The model's breadth is real.** No-ops fall from 389 to 154: a rule library cannot
@@ -428,80 +400,66 @@ compiler fixed. `--patcher deterministic`, so the table reproduces exactly; the 
 run-to-run variance is wider than most of the differences here.
 
 **On the larger class the outer loop decides the result.** The same two arms over the
-52-contract `unchecked_low_level_calls` class (51 comparable; one dropped for a wall-clock
-timeout): `no_outer_loop` ships **38 patches the oracle refutes**, against the full
-system's 40 repairs on that class.
+52-contract `unchecked_low_level_calls` class: `no_outer_loop` ships **17 patches the oracle
+refutes** and 75 it cannot judge, against the full system's 42 repairs on that class.
 
-**Where the outer loop's case now rests, and why it moved.** `no_outer_loop` accepts on
-what prior work accepts on -- a clean compile, the author's tests, no new Slither finding.
-On unchecked calls 38 of those acceptances are refuted by the full oracle, every one of
-them compiling, passing the tests and satisfying the detector, and of the full system's
-own 45 refutations on that class 32 are *vacuous*: behaviour-preserving, detector silent,
-adversary still winning, refused only by the existential half of the obligation,
-`∃x ∈ Adversarial. C(x) ≠ C'(x)`, which no prior repair system asserts.
+**Where the outer loop's case rests.** `no_outer_loop` accepts on what prior work accepts
+on -- a clean compile, the author's tests, no new Slither finding. On unchecked calls 17 of
+those acceptances are refuted by the full oracle, every one of them compiling, passing the
+tests and satisfying the detector: 14 lock-outs, 2 that change honest behaviour and 1
+vacuous. On reentrancy the same arm ships 1 refuted patch and 37 undecided ones. A
+detector-only verifier ships little that is demonstrably wrong on either class; what it
+ships in quantity is what it cannot know, and the existential half, `∃x ∈ Adversarial.
+C(x) ≠ C'(x)`, which no prior repair system asserts, is what keeps those out of the repair
+count.
 
-On reentrancy the same arm ships **2** refuted patches, where October's measurement put it
-at 14, and the full system refutes 2 rounds of its own against 15 then. That fall is the
-oracle, not the patcher: most of October's reentrancy refutations were verdicts on correct
-repairs -- the unchecked-call actor counting a call that paid no one as the exploit
-(392059e), a test frame starved of gas by a precompile, a contract's own helper compared by
-raw address (f7ffe36). With those gone this class mostly yields repairs that verify (24
-contracts) or rounds no actor can judge (35). A detector-only verifier would have shipped
-little that is wrong *here*; it would have shipped 38 wrong patches on the larger class,
-up from 22 in the Evaluation 2 snapshot as the wider rules put more rounds in front of the
-oracle there.
-
-**Two arms cannot say anything under this patcher, and the table says so rather than
-scoring them zero.** `no_code_rag` removes an input the rule library never reads;
-`no_symbolic` removes a tier that never fires on legacy code, because `symbolic_eligible`
-excludes any function with an external call and the external call *is* the vulnerability
-here. Both need a different patcher or a different corpus, not a different number.
+**Two arms cannot say anything here, and the table says so rather than scoring them zero.**
+`no_code_rag` removes an input the rule library never reads. `no_symbolic` is null on this
+class for a reason of its own: tier 3 runs only on a STRICT round tier 2 has passed, and
+this class's accepted rounds are repairs, which are CONDITIONAL. Across the corpus it
+settles 13 accepted rounds and refutes one, `EtherLotto.play`, a storage cache that compiled,
+passed the tests, satisfied Slither and survived 4096 fuzz runs; the input it found is the
+10-wei ticket, on which the cached pot is stale.
 
 **The planner is load-bearing.** `no_planner` selects 38 plans containing a
-`CONFLICTS_WITH` pair and verifies **17** of the full system's 24 -- and the seven it loses
-are all `CashOut` functions of the bank family RQ2's `vuln_first` arm loses, by the same
-mechanism: the overflow guard is applied, the storage cache is applied after it and
-rewrites the guard's own read to a value cached before the external call, and under
-reentrancy the guard checks a stale balance. Two experiments, one on the planner and one on
-composition order, fail the same repairs for the same reason. In the Evaluation 2 snapshot
-the arm lost twelve; five of those repairs no longer depend on the planner, as the wider
-rule set reaches them by other means. In October the arm changed nothing at all, because
-the cache rewrote only scalars declared `uint256 public` and so almost never applied.
+`CONFLICTS_WITH` pair and repairs **14** of the full system's 26 contracts. The twelve it
+loses are the `Collect`/`CashOut` bank family of RQ2, by the same mechanism: the overflow
+guard is applied, the storage cache is applied after it and rewrites the guard's own read
+to a value cached before the external call, and under reentrancy the guard checks a stale
+balance. Two experiments, one on the planner and one on composition order, fail the same
+twelve repairs for the same reason.
 
-**The precondition filter has become load-bearing.** `no_constraints` verifies **15** of
-the full system's 24, and every one of the nine it loses is lost to a lock-out. Without
-the `REQUIRES` filter, access control is proposed on the functions every depositor calls
--- `Put`, `Collect`, `donate`, `withdraw` -- and since the rule library learned to
-introduce an owner where a contract has none, it now applies there; the ordinary-user
-probe refuses the owner check, and the round that carried the real repair beside it is
-refused with it. In the Evaluation 2 snapshot this arm lost nothing, because an ownerless
-contract left the owner check unwritten. A filter that decided only how many rounds were
-burned now decides which repairs survive, and it does so precisely because the rules
-became more capable.
+**The precondition filter now costs work, not repairs.** `no_constraints` repairs the same
+26 contracts as the full system, at 156 attempted rounds against 70 and 71 lock-outs against
+0. Without the `REQUIRES` filter, access control is proposed on the functions every
+depositor calls, and the ordinary-user probe refuses it. At Evaluation 3 this arm lost nine
+repairs that way, because the real repair in the same round was refused with the owner
+check; a lock-out now follows up without the check (`docs/BUILD_ORDER.md` §14), so the repair
+survives and the filter's contribution is the rounds it saves.
 
 <!-- BEGIN GENERATED: rq4 -->
 Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**. Each arm disables one mechanism and nothing else.
 
 | arm | planned | attempts | verified | vs full | unsound | undecided | conflicts | disabled |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| `full` | 29 | 71 | 24 | -- | -- | -- | -- | (nothing) |
-| `no_code_rag` | 29 | 71 | 24 | ±0 | -- | -- | -- | code_rag |
-| `no_constraints` | 29 | 104 | 15 | -9 | -- | -- | -- | constraints |
-| `no_outer_loop` | 29 | 71 | 29 | n/c | 2 | 35 | -- | outer_loop |
-| `no_planner` | 29 | 70 | 17 | -7 | -- | -- | 38 | planner |
-| `no_safety_edges` | 29 | 71 | 24 | ±0 | -- | -- | -- | safety_edges |
-| `no_symbolic` | 29 | 71 | 24 | n/c | -- | -- | -- | symbolic |
+| `full` | 29 | 70 | 26 | -- | -- | -- | -- | (nothing) |
+| `no_code_rag` | 29 | 70 | 26 | ±0 | -- | -- | -- | code_rag |
+| `no_constraints` | 29 | 156 | 26 | ±0 | -- | -- | -- | constraints |
+| `no_outer_loop` | 29 | 70 | 29 | n/c | 1 | 37 | -- | outer_loop |
+| `no_planner` | 29 | 69 | 19 | -7 | -- | -- | 38 | planner |
+| `no_safety_edges` | 29 | 70 | 26 | ±0 | -- | -- | -- | safety_edges |
+| `no_symbolic` | 29 | 70 | 26 | n/c | -- | -- | -- | symbolic |
 
 `vs full` is the change in verified repairs against the complete system. `n/c` means **not comparable**: that arm checks less, so its `verified` column counts a weaker claim and the honest number is `unsound` instead -- patches it accepted that the full oracle **refutes**. `undecided` is held apart from that and never folded into it: those are patches the oracle could not judge, usually because no actor could exploit the original, and calling them refutations would let infrastructure failure inflate the finding.
 
 * `no_code_rag`: **cannot differ under this patcher.** `DeterministicPatcher` ignores the `references` argument entirely -- it is a rule library, not a reader -- so removing the code layer removes an input nothing consumed. This arm needs `--patcher llm` to measure anything.
-* `no_constraints`: **-9 verified** against the full system -- +33 attempted rounds; equivalence: honest caller locked out +57; equivalence: actor blind (undecided) -23; patcher no-op -18; equivalence: exploit not closed +17.
-* `no_outer_loop`: shipped **2 patches the oracle refutes**. Every one compiles, passes the author's tests and satisfies Slither. A further 35 it accepted are undecided rather than wrong.
+* `no_constraints`: same verified count, different work -- +86 attempted rounds; equivalence: honest caller locked out +71; equivalence: inconclusive +12; equivalence: actor blind (undecided) -10; equivalence: exploit not closed +3.
+* `no_outer_loop`: shipped **1 patches the oracle refutes**. Every one compiles, passes the author's tests and satisfies Slither. A further 37 it accepted are undecided rather than wrong.
   * **1 are vacuous repairs** -- behaviour-preserving, detector silent, adversary still winning. Only the existential half of CONDITIONAL equivalence refuses these, and no prior repair system asserts it.
-  * 1 changed observable behaviour on honest input, which the universal half catches.
+  * 0 changed observable behaviour on honest input, which the universal half catches.
 * `no_planner`: selected **38 antagonistic plans** -- pattern pairs the graph joins with CONFLICTS_WITH. RQ2 shows one such pair ships a broken contract that every detector calls repaired.
 * `no_planner`: **-7 verified** against the full system -- -1 attempted rounds; equivalence: exploit not closed +12.
-* `no_symbolic`: **cannot differ on this corpus.** The full system reached tier 3 on 0 accepted rounds, because `symbolic_eligible` admits only functions with no loop and no external call -- and the external call is the vulnerability for reentrancy and unchecked-call, which is most of this corpus. The arm is sound and the corpus cannot exercise it.
+* `no_symbolic`: **cannot differ on this class.** Tier 3 runs only on a STRICT round tier 2 has passed, and the full system's accepted rounds here are repairs, which are CONDITIONAL. It concluded on none of them, so removing it removes nothing. Its contribution is on the whole corpus, where gas rounds reach it.
 <!-- END GENERATED: rq4 -->
 
 ### The self-improvement arm, measured separately
@@ -584,8 +542,8 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 
 | arm | planned | attempts | verified | vs full | unsound | undecided | conflicts | blacklisted | on trial | disabled |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| `full` | 29 | 64 | 23 | -- | -- | -- | -- | 74 | 26 | (nothing) |
-| `no_feedback` | 29 | 71 | 24 | +1 | -- | -- | -- | -- | -- | feedback |
+| `full` | 29 | 63 | 25 | -- | -- | -- | -- | 74 | 26 | (nothing) |
+| `no_feedback` | 29 | 70 | 26 | +1 | -- | -- | -- | -- | -- | feedback |
 
 **What `full` excluded**, most often first:
 
@@ -616,8 +574,8 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 
 | arm | planned | attempts | verified | vs full | unsound | undecided | conflicts | blacklisted | on trial | disabled |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| `full` | 29 | 68 | 23 | -- | -- | -- | -- | 51 | 18 | (nothing) |
-| `no_feedback` | 29 | 71 | 24 | +1 | -- | -- | -- | -- | -- | feedback |
+| `full` | 29 | 67 | 25 | -- | -- | -- | -- | 51 | 18 | (nothing) |
+| `no_feedback` | 29 | 70 | 26 | +1 | -- | -- | -- | -- | -- | feedback |
 
 **What `full` excluded**, most often first:
 
@@ -669,9 +627,12 @@ The second is a statement about the *patcher*, not about the contracts, and it i
 ## RQ6 — what a repair costs
 
 <!-- BEGIN GENERATED: cost -->
+> **These arms were measured on different revisions** — `deterministic` at 3345240 (pipeline 0a9061b45a13544b), `llm` at 4972f7e (pipeline 8222b178dd691152).
+> **These arms were measured with different settings** — `timeout` deterministic=2700.0, llm=1800.0. Rows that put two arms side by side are comparisons, and a comparison needs the same code and the same settings on both sides; treat the cross-arm figures as provisional until every arm is re-run to match. This banner disappears on its own when they do.
+
 | arm | rounds (median) | s/contract median | mean | elapsed | s per repair | tokens | tokens per repair | USD | USD per repair |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| deterministic | 3 | 92 | 147 | 5.9 h | **254** | 0 | 0 | $0.0000 | **$0.0000** |
+| deterministic | 3 | 65 | 117 | 4.7 h | **178** | 0 | 0 | $0.0000 | **$0.0000** |
 | LLM | 3 | 127 | 233 | 9.2 h | **555** | 4,299,368 | 71,656 | $0.5927 | **$0.0099** |
 <!-- END GENERATED: cost -->
 
@@ -746,13 +707,13 @@ sample moves them is measured rather than assumed:
 <!-- BEGIN GENERATED: seeds -->
 | fuzz seed | verified | refuted: exploit left open | refuted: honest behaviour changed | undecided |
 |---|---:|---:|---:|---:|
-| `0x1` | 31 | 1 | 1 | 35 |
-| `0x2` | 31 | 1 | 1 | 35 |
-| `0x2a` | 31 | 1 | 1 | 35 |
-| `0x3` | 31 | 1 | 2 | 34 |
-| `0x4` | 31 | 1 | 1 | 35 |
+| `0x1` | 32 | 1 | 0 | 37 |
+| `0x2` | 32 | 1 | 0 | 37 |
+| `0x2a` | 32 | 1 | 0 | 37 |
+| `0x3` | 32 | 1 | 0 | 37 |
+| `0x4` | 32 | 1 | 0 | 37 |
 
-Across 5 seeds `verified` ranges **31–31** and refutations **2–3**.
+Across 5 seeds `verified` ranges **32–32** and refutations **1–1**.
 <!-- END GENERATED: seeds -->
 
 Claims worth making are the ones that survive that range.

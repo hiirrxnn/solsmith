@@ -269,11 +269,9 @@ taken has to be explicit.
 
 ## Status
 
-> **Figures below are the Evaluation 3 snapshot, and some are being re-measured.**
-> `docs/BUILD_ORDER.md` §14 audited the oracle and retires two claims in this section: most
-> of the rule library's "vacuous" refutations were harnesses that never ran, and tier 3 not
-> firing was a wiring defect, not `no_symbolic` being structural. Numbers here regenerate
-> from the campaign in progress; §14 has the validated ones until then.
+> **Rule-library figures below are final** (pipeline 0a9061b4). The LLM arm is still being
+> re-measured on that pipeline under its daily quota, so LLM figures and comparisons
+> between the arms are the Evaluation 3 snapshot.
 
 **Working end to end on real Solidity**, gated by ruff, mypy and the test suite
 (`bash scripts/check.sh`; `.github/workflows/ci.yml` runs the same three):
@@ -305,31 +303,29 @@ taken has to be explicit.
   every artefact; `solsmith doctor` says what a machine can and cannot run
 
 **RQ1, at corpus scale.** Over all 143 SmartBugs contracts the pipeline verifies
-**77 repairs with the exploit demonstrably closed**, every one at `T2_FUZZ`:
+**92 repairs with the exploit demonstrably closed**, every one at `T2_FUZZ`:
 
 <!-- BEGIN GENERATED: funnel -->
 ```
-discovered 143 -> parsed 140 -> compiled 139 -> planned 136 -> patched 90 -> verified 90
+discovered 143 -> parsed 140 -> compiled 139 -> planned 137 -> patched 103 -> verified 103
 ```
 
-Of the 90 verified, **77 are repairs** -- an exploit demonstrated on the original and closed by the patch -- and 13 verified on a gas optimisation alone.
-
-1 of the 3 contracts that compiled but never reached a plan were stopped by the 1800s per-contract wall-clock limit rather than by anything the pipeline decided.
+Of the 103 verified, **92 are repairs** -- an exploit demonstrated on the original and closed by the patch -- and 11 verified on a gas optimisation alone.
 <!-- END GENERATED: funnel -->
 
-83 exploits demonstrably closed, 115 findings resolved.
+94 exploits demonstrably closed, 128 findings resolved.
 
 <!-- BEGIN GENERATED: per_class -->
 | class | n | planned | repaired | rate | optimised only |
 |---|---:|---:|---:|---:|---:|
-| `unchecked_low_level_calls` | 52 | 50 | 36 | **69%** | 3 |
-| `reentrancy` | 31 | 29 | 24 | **77%** | 0 |
+| `unchecked_low_level_calls` | 52 | 51 | 42 | **81%** | 2 |
+| `reentrancy` | 31 | 29 | 26 | **84%** | 0 |
 | `access_control` | 18 | 17 | 11 | **61%** | 3 |
-| `arithmetic` | 15 | 15 | 6 | **40%** | 2 |
-| `bad_randomness` | 8 | 8 | 0 | 0% | 3 |
-| `denial_of_service` | 6 | 6 | 0 | 0% | 0 |
+| `arithmetic` | 15 | 15 | 9 | **60%** | 2 |
+| `bad_randomness` | 8 | 8 | 2 | **25%** | 2 |
+| `denial_of_service` | 6 | 6 | 1 | **17%** | 0 |
+| `other` | 3 | 3 | 1 | **33%** | 1 |
 | `front_running` | 4 | 4 | 0 | 0% | 1 |
-| `other` | 3 | 3 | 0 | 0% | 1 |
 | `short_addresses` | 1 | 1 | 0 | 0% | 0 |
 | `time_manipulation` | 5 | 3 | 0 | 0% | 0 |
 <!-- END GENERATED: per_class -->
@@ -347,12 +343,16 @@ state variables). Evaluation 3's rise to 77 is four contracts gained and none lo
 owner introduced where there was none (`simple_suicide`, `lotto`), access control proposed
 for a delegatecall to a caller-chosen address with an actor that sees the takeover
 (`proxy`), and a guard on `--` with an actor that sees an underflow by wrap
-(`arbitrary_location_write_simple`).
+(`arbitrary_location_write_simple`). The rise from 81 to 92 is the audit of the oracle and
+what it made possible (`docs/BUILD_ORDER.md` §14): an actor that can question a payment to
+someone other than itself, a contract-agnostic test for an overflow past a bound, which is
+how `BECToken.batchTransfer` is now shown and closed, and a pattern for uninitialised
+storage pointers.
 
 The single most useful diagnostic came from splitting one label in two. "Exploit not
 closed" conflated *the patch did not work* with *no actor could test it*, and counting the
 second as the first charges the patcher for the actor's blind spots. Separated, the
-corpus reads **133 undecided rounds against 74 refuted** -- the undecided bucket is the
+corpus reads **188 undecided rounds against 30 refuted** -- the undecided bucket is the
 largest by far, and it is where the remaining work is: rounds an actor could not drive to
 the bug, not repairs shown to be wrong.
 
@@ -392,29 +392,28 @@ success branch, a shape the deterministic CEI rule correctly refuses to touch.
 **RQ3, what a detector-based verifier would ship.** Equivalence is checked after the
 compile, the author's tests and the Slither delta, so a round rejected on equivalence
 grounds had already passed everything prior work checks. Counting those:
-**a detector-only verifier ships 314 patches from the rule library, 74 of them refutable,
+**a detector-only verifier ships 338 patches from the rule library, 30 of them refutable,
 and 395 from the model, 62 of them refutable.**
 
-The two fail differently, though less sharply than they did. The rule library's
-refutations are mostly *vacuous* — 50 of 74, a syntactically correct rewrite that does not
-close the hole. The model's split almost evenly between 30 vacuous repairs and patches
-*harming honest users* — 32 of its 62: 24 change what they see and 8 lock them out. A prior
-system could in principle catch the benign divergences with a differential suite over
-benign inputs; the lock-outs need the ordinary-user probe, and nothing short of running the
-attack catches the vacuous repairs.
+Of the rule library's 30, 22 lock an honest caller out, 5 change what honest users see and 3
+are vacuous. Earlier revisions of this file reported 50 of 74 as vacuous, and that was the
+oracle's defect: most of those rounds were harnesses that never ran (`docs/BUILD_ORDER.md`
+§14). The larger number is 188: rounds that pass every detector-level check, where no actor
+could show an exploit on the original. A detector-only verifier ships them as fixed, and
+this system records them undecided. Of the 338, it accepts 119, each demonstrated.
 
 **RQ4b, component ablations.** `scripts/run_ablation.py` runs the corpus once per arm,
-each disabling one mechanism and nothing else. Three rows carry it. Without the planner
-the reentrancy class loses **7 of its 24 repairs** -- the storage cache, applied on top of
-an overflow guard, rewrites the guard's read to a stale value -- and all seven are among
-the twelve that security-first composition loses in RQ2. Without the precondition filter
-it loses **9**, every one to a lock-out: an owner check introduced on a function honest
-callers need. Without the outer loop, a detector-only acceptance ships **38 patches the
-oracle refutes** on the unchecked-call class, each of which compiles, passes the author's
-tests and satisfies Slither. Two arms
-are structurally null — `no_code_rag` removes an input the rule library never reads,
-`no_symbolic` a proof tier that cannot fire on legacy code with external calls — which the
-table says rather than scoring them zero.
+each disabling one mechanism and nothing else. Without the planner the reentrancy class
+loses **12 of its 26 repairs**, and they are exactly the twelve functions security-first
+composition loses in RQ2: the storage cache, applied on top of an overflow guard, rewrites
+the guard's read to a stale value. Without the outer loop, a detector-only acceptance ships
+**17 patches the oracle refutes** on the unchecked-call class, each of which compiles, passes
+the author's tests and satisfies Slither, plus 75 it cannot judge. Without the precondition
+filter nothing is lost but work: 156 rounds against 70, and 71 lock-outs a lock-out
+follow-up recovers from. `no_code_rag` removes an input the rule library never reads, and
+`no_symbolic` is null on the reentrancy class because tier 3 runs only on STRICT rounds and
+that class's acceptances are repairs; on the whole corpus tier 3 settles 13 accepted rounds
+and refutes one the fuzzer passed.
 
 The metric that follows is **survival rate, not repair count**. A stronger model raises
 the denominator; only a more faithful one raises the ratio. See `docs/EXPERIMENTS.md`

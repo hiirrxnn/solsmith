@@ -165,7 +165,7 @@ def effort_over(res: dict, keep: set[str]) -> dict:
         "seconds": sum(r["seconds"] for r in rows),
         # `no_symbolic` can only differ from `full` where T3 concluded at all. Without
         # this column the arm is an empty row that reads as "tier 3 contributes
-        # nothing", when what it measured was a harness that gave tier 3 nothing to do.
+        # nothing", when what it measured is a class whose acceptances are all repairs.
         "t3": sum(t == "T3_SYMBOLIC" for r in rows for t in r["tiers"]),
     }
 
@@ -395,13 +395,10 @@ def report(results: dict[str, dict], patcher: str) -> str:
               f"This arm needs `--patcher llm` to measure anything.")
             continue
         if arm == "no_symbolic" and base_effort is not None and not base_effort["t3"]:
-            w(f"* `{arm}`: **cannot differ in this artefact.** The full system's tier 3 "
-              f"concluded on 0 accepted rounds, so removing it removes nothing. That was "
-              f"the harness, not the corpus: until `eval3-symbolic` the bytecode-deployed "
-              f"harness -- 142 of the 143 files -- rendered no symbolic twins, halmos "
-              f"found nothing to prove, and tier 3 was inconclusive on every round that "
-              f"reached it. `symbolic_eligible`, blamed for this before, admits 10 of the "
-              f"rule library's 12 accepted gas-only rounds.")
+            w(f"* `{arm}`: **cannot differ on this class.** Tier 3 runs only on a STRICT round "
+              f"tier 2 has passed, and the full system's accepted rounds here are repairs, "
+              f"which are CONDITIONAL. It concluded on none of them, so removing it removes "
+              f"nothing. Its contribution is on the whole corpus, where gas rounds reach it.")
             continue
         if base_effort is None or arm == "full" or ab.weakens_acceptance:
             # An acceptance-weakening arm's rejection profile shifts *because* those
