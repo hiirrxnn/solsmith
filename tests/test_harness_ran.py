@@ -400,6 +400,10 @@ def test_a_lockout_says_who_was_refused():
         "reason": "seed divergence: GetFreebie(): true != false", "locked_out": True})],
         mode=C, locked_out=True, benign_equivalent=False)
     assert why.endswith("served GetFreebie() and the patch refused it")
+    why = _refused([TierResult(Tier.T2_FUZZ, Outcome.VIOLATED, counterexample={
+        "test": "testDiffLockout_setMinter()", "reason": "repair locked an honest caller out",
+        "locked_out": True})], mode=C, locked_out=True, benign_equivalent=False)
+    assert why.endswith("served setMinter() and the patch refused it")
 
 
 def test_a_symbolic_refutation_says_fuzzing_missed_it_and_gives_the_input():

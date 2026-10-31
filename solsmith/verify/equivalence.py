@@ -196,11 +196,13 @@ class EquivalenceReport:
         bad = next((r for r in reversed(self.tiers) if r.outcome is Outcome.VIOLATED), None)
         ce = (bad.counterexample or {}) if bad else {}
         if self.locked_out:
-            what = str(ce.get("reason") or ce.get("test") or "")
-            seeded = re.match(r"seed divergence: (.+?): (?:true|false)", what)
-            call = seeded.group(1) if seeded else what.removeprefix("testDiffLockout_")
-            return ("an honest caller was locked out: the original served "
-                    f"{call or 'an ordinary call'} and the patch refused it")
+            seeded = re.match(r"seed divergence: (.+?): (?:true|false)",
+                              str(ce.get("reason") or ""))
+            probe = re.match(r"testDiffLockout_(\w+?)\(", str(ce.get("test") or ""))
+            call = (seeded.group(1) if seeded
+                    else f"{probe.group(1)}()" if probe else "an ordinary call")
+            return (f"an honest caller was locked out: the original served {call} and "
+                    "the patch refused it")
         if bad is not None and bad.tier is Tier.T3_SYMBOLIC:
             model = _readable_model(str(ce.get("halmos") or ""))
             return ("tier 3 proved the two differ, on an input fuzzing did not find"
@@ -213,7 +215,8 @@ class EquivalenceReport:
             if self.adversarial_blind:
                 return ("undecided: no actor could rob the original, so this says nothing "
                         "about the patch")
-            return "an actor robbed the original and then robbed the patch the same way"
+            return ("an actor robbed the original and robbed the patch too, by this "
+                    "route or another")
         return ""
 
 
