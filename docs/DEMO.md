@@ -124,7 +124,7 @@ fumbling a login live is the one avoidable stumble here. Then:
 MATCH p=(:Pattern)-[]->() RETURN p
 ```
 
-Eighteen patterns and 48 edges. Point at one edge in particular:
+Nineteen patterns and about fifty edges (it grows: `FAILED_IN` records what the runs refuted). Point at one edge in particular:
 
 > `vuln.cei_reorder` —CONFLICTS_WITH→ `gas.storage_to_memory_cache`
 
