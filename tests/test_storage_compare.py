@@ -74,7 +74,7 @@ def results(tmp_path_factory):
     helper = hg._STORAGE_HELPER.format(n_slots=4)
     (work / "test" / "Storage.t.sol").write_text(TEST.replace("__HELPER__", helper))
     p = subprocess.run(["forge", "test", "--match-contract", "StorageTest", "-vv"],
-                       cwd=work, capture_output=True, text=True, timeout=600)
+                       cwd=work, capture_output=True, text=True, timeout=600, check=False)
     return p.stdout + p.stderr
 
 

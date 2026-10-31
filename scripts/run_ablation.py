@@ -54,21 +54,13 @@ import argparse
 import json
 import sys
 import time
-from collections import Counter
 from concurrent.futures import as_completed
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from run_corpus import quota_exhausted, run_one, summarise
-
-from solsmith.eval.ablation import ABLATIONS
-from solsmith.eval.ablation import get as get_ablation
-from solsmith.eval.provenance import freeze_pipeline_digest, stamp
-from solsmith.workers import worker_pool
-
 # Rendering is not part of this script's digest; see ablation_report's docstring.
-from ablation_report import (  # noqa: E402,F401
+from ablation_report import (  # noqa: F401
     comparable,
     delta,
     effort_over,
@@ -77,6 +69,12 @@ from ablation_report import (  # noqa: E402,F401
     refutation_split,
     report,
 )
+from run_corpus import quota_exhausted, run_one, summarise
+
+from solsmith.eval.ablation import ABLATIONS
+from solsmith.eval.ablation import get as get_ablation
+from solsmith.eval.provenance import freeze_pipeline_digest, stamp
+from solsmith.workers import worker_pool
 
 DEFAULT_ARMS = ["full", "no_code_rag", "no_constraints", "no_safety_edges",
                 "no_planner", "no_outer_loop", "no_symbolic"]

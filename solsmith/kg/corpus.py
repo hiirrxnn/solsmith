@@ -289,9 +289,9 @@ def pragma_allows(constraint: str, version: tuple[int, int, int]) -> bool:
             if not m.group(2):
                 continue
             op = m.group(1) or "="
-            parts = [m.group(2), m.group(3), m.group(4)]
-            v = tuple(int(p) if p and p.isdigit() else 0 for p in parts)
-            out.append((op, v))
+            major, minor, patch = (int(p) if p and p.isdigit() else 0
+                                   for p in (m.group(2), m.group(3), m.group(4)))
+            out.append((op, (major, minor, patch)))
         return out
 
     def holds(op: str, bound: tuple[int, int, int]) -> bool:

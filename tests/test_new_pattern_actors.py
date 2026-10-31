@@ -155,7 +155,7 @@ def results(tmp_path_factory):
     (work / "test" / "Actor.sol").write_text(hg.join_actors([stale, blocking]))
     (work / "test" / "ActorTest.t.sol").write_text(TEST)
     p = subprocess.run(["forge", "test", "--match-contract", "ActorTest", "-vv"],
-                       cwd=work, capture_output=True, text=True, timeout=600)
+                       cwd=work, capture_output=True, text=True, timeout=600, check=False)
     return p.stdout + p.stderr
 
 

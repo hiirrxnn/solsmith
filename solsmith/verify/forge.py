@@ -302,11 +302,12 @@ class ForgeRunner:
         it is. The baseline does not, and behaves exactly as before: an original whose
         tests fail still stops the contract, with the same funnel stage.
         """
-        if contract and getattr(self, "contract_source", None):
+        source = getattr(self, "contract_source", None)
+        if contract and source:
             from . import harness_gen
 
             harness_gen.refresh_gas_probe(self.root, contract.split(":")[-1],
-                                          self.root / self.contract_source)
+                                          self.root / source)
         fb = self.test()
         if fb.compiled and not (stop_on_failure and fb.failures):
             fb.gas_per_function = self.snapshot()

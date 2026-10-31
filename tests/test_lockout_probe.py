@@ -18,6 +18,8 @@ import json
 import subprocess
 from types import SimpleNamespace
 
+import pytest
+
 from solsmith.verify import harness_gen as hg
 from solsmith.verify.equivalence import (
     EquivalenceMode,

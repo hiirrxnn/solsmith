@@ -786,8 +786,8 @@ def gas_block(arms: dict[str, dict | None]) -> str:
     -- and a single total would let one cancel the other into a number that describes
     neither.
     """
-    head = ["| arm | verified | runtime saved | median saving | runtime cost | median cost "
-            "| unchanged | exhausted |",
+    head = [("| arm | verified | runtime saved | median saving | runtime cost | median cost "
+             "| unchanged | exhausted |"),
             "|---|---:|---:|---:|---:|---:|---:|---:|"]
     rows = []
     for name, d in arms.items():
@@ -833,9 +833,9 @@ def rq2_corpus_block() -> str:
     arms = d["run"].get("arms") or ["joint", "gas_first", "vuln_first"]
     kinds = ["upheld", "vacuous", "benign divergence", "lock-out", "undecided",
              "does not compile"]
-    lines = [f"{sum(bool(r['opportunity']) for r in rows)} of {len(rows)} contracts have a "
-             f"function where the arms can differ "
-             f"({sum(len(r['opportunity']) for r in rows)} functions); the arms run there.",
+    lines = [(f"{sum(bool(r['opportunity']) for r in rows)} of {len(rows)} contracts have a "
+              f"function where the arms can differ "
+              f"({sum(len(r['opportunity']) for r in rows)} functions); the arms run there."),
              "",
              "| arm | contracts changed | functions judged | " + " | ".join(kinds)
              + " | contracts broken |",

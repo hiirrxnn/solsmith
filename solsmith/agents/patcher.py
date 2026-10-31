@@ -474,6 +474,12 @@ class _Body(NamedTuple):
                 + source[self.end:])
 
 
+def _leading(text: str, whitespace: str) -> str:
+    """The run of `whitespace` that opens `text`. A pattern that can match nothing."""
+    m = re.match(whitespace, text)
+    return m.group(0) if m else ""
+
+
 class DeterministicPatcher:
     """A rule-based stand-in for the LLM, used to exercise the loop without an API key.
 
@@ -904,12 +910,12 @@ class DeterministicPatcher:
         if guard in inner:
             return source
         # `\s*` matches the empty string, so this always matches; the guard is for mypy.
-        m = re.match(r"\n?(\s*)", inner.lstrip("\n"))
-        indent = (m.group(1) if m else "") or "        "
+        lead = re.match(r"\n?(\s*)", inner.lstrip("\n"))
+        indent = (lead.group(1) if lead else "") or "        "
         return body.splice(source, f"\n{indent}{guard}" + inner)
 
-    _UNITS = {"wei", "gwei", "szabo", "finney", "ether", "seconds", "minutes", "hours",
-              "days", "weeks", "years", "true", "false"}
+    _UNITS = frozenset({"wei", "gwei", "szabo", "finney", "ether", "seconds", "minutes",
+                        "hours", "days", "weeks", "years", "true", "false"})
     _STATE_DECL = re.compile(
         r"^(?P<indent>[ \t]*)(?P<type>uint\d*|int\d*|bool|address|bytes\d+)\s+"
         r"(?P<vis>(?:(?:public|internal|private)\s+)?)(?P<name>[A-Za-z_]\w*)\s*=\s*"
@@ -996,7 +1002,7 @@ class DeterministicPatcher:
             if guard in inner:
                 return source
             line = inner.rfind("\n", 0, m.start()) + 1
-            indent = re.match(r"[ \t]*", inner[line:]).group(0)
+            indent = _leading(inner[line:], r"[ \t]*")
             return body.splice(source, inner[:line] + f"{indent}{guard}\n" + inner[line:])
         return source
 
@@ -1080,7 +1086,7 @@ class DeterministicPatcher:
                          rf"(?:=(?!=)|[-+*/]=|\+\+|--)|\bdelete\s+{a}\b", loop):
                 continue
             line_start = inner.rfind("\n", 0, m.start()) + 1
-            indent = re.match(r"\s*", inner[line_start:]).group(0)
+            indent = _leading(inner[line_start:], r"\s*")
             header = inner[m.start():close + 1].replace(f"{arr}.length", local, 1)
             new_inner = (inner[:line_start] + f"{indent}uint256 {local} = {arr}.length;\n"
                          + inner[line_start:m.start()] + header + inner[close + 1:])

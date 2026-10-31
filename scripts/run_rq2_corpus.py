@@ -31,8 +31,8 @@ import sys
 import tempfile
 import time
 from collections import Counter, defaultdict
-from dataclasses import replace
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -69,6 +69,7 @@ def _apply_arm(arm: str, src: Path, contract: str, patcher, retrievers, planner)
     caused by tie-breaking, which would be credited to joint planning.
     """
     from run_baseline import _Plan
+
     from solsmith.kg.facts import extract_facts
     from solsmith.kg.schema import PatternFamily
 
@@ -80,7 +81,7 @@ def _apply_arm(arm: str, src: Path, contract: str, patcher, retrievers, planner)
     for fam in passes:
         try:
             facts_now = extract_facts(str(src), None).for_contract(contract)
-        except Exception as exc:                                  # noqa: BLE001
+        except Exception as exc:
             # Only reachable after a pass wrote something: the original was analysed
             # before any arm ran. Reported as the composite not compiling, with what
             # was applied -- it used to surface as an arm that changed nothing.
