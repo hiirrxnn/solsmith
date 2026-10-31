@@ -824,6 +824,12 @@ class DeterministicPatcher:
                              inner, re.MULTILINE):
             a, b = m.group(2), m.group(3)
             found.append((m.start(), m.group(1), f"require({a} == 0 || ({a} * {b}) / {a} == {b});"))
+        # Inside a check as well: `require(msg.value == numTokens * PRICE_PER_TOKEN)` wraps
+        # to 0 at 2^255 tokens, so they are free, and it is the check that is wrong.
+        for m in re.finditer(rf"^(\s*)require\s*\([^;\n]*?\b({ident})\s*\*(?!\*)\s*({ident})\s*\)\s*;",
+                             inner, re.MULTILINE):
+            a, b = m.group(2), m.group(3)
+            found.append((m.start(), m.group(1), f"require({a} == 0 || ({a} * {b}) / {a} == {b});"))
         # The first one not already guarded. Stopping at the first statement left the rest
         # of the function unchecked whenever it was: `insecure_transfer` checks its `-=`,
         # and the labelled `+=` on the next line was never reached.

@@ -874,3 +874,39 @@ contract Token {
     r = _overflow(tmp_path, mul, fixed, "run(uint256)")
     assert r.counterexample == {"adversarial_divergence": True, "adversarial_blind": False}
 
+
+def test_a_repair_that_stops_paying_has_closed_nothing(tmp_path):
+    """Only the owner can call it, so the ordinary-user probe is refused on both sides and
+    sees nothing. Nothing is reported, so nothing is hidden, and without asking whether the
+    patch still pays this read as the exploit closed."""
+    broken = STORED_PAYEE.replace("        require(msg.sender == beneficiary);\n",
+                                  "        require(msg.sender == beneficiary);\n"
+                                  "        require(released > 1000 ether);\n")
+    r = _adversarial(tmp_path, "Fund", STORED_PAYEE, broken)
+    assert r.counterexample == {"adversarial_divergence": False, "adversarial_blind": True}
+
+
+def test_returning_false_is_reporting_the_failure(tmp_path):
+    """`if (!ok) return false;` handled it. Read as hiding it, a correct contract was robbed."""
+    handled = STORED_PAYEE.replace("""    function release() external {""",
+                                   """    function release() external returns (bool) {""")
+    handled = handled.replace("""        ok;
+        released += 1 ether;
+""", """        if (!ok) return false;
+        released += 1 ether;
+        return true;
+""")
+    r = _adversarial(tmp_path, "Fund", handled, handled)
+    assert r.counterexample == {"adversarial_divergence": False, "adversarial_blind": True}
+
+
+def test_the_overflow_rule_guards_a_product_inside_a_check():
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    src = ("pragma solidity ^0.4.24;\ncontract C {\n    uint constant PRICE = 1 ether;\n"
+           "    function buy(uint n) public payable {\n"
+           "        require(msg.value == n * PRICE);\n    }\n}\n")
+    out = D._guard_overflow(src, "buy", "C")
+    assert "require(n == 0 || (n * PRICE) / n == PRICE);" in out
+    assert out.index("(n * PRICE) / n") < out.index("msg.value == n * PRICE")
+

@@ -492,7 +492,7 @@ def test_the_unchecked_call_oracle_requires_silent_failure():
     from solsmith.verify.harness_gen import select_attacker
 
     src = select_attacker([{"detector": "unchecked-lowlevel"}])
-    assert "reported && address(this).balance == before" in src
+    assert "_reported(ok, out) && address(this).balance == before" in src
 
 
 # ─────────────────────────────────────────── the finding shape at the boundary

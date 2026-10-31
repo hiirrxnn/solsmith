@@ -894,6 +894,12 @@ _ADV_TEST = """    /// The original must fall to the exploit; the patched must s
 
         bool exploitedPatched = _attempt(address(atkB{idx}), address(b));
         assertFalse(exploitedPatched, "patched contract remains exploitable");
+        // Only the actors that can say answer this; the rest revert or return nothing.
+        (bool asked, bytes memory pays) = address(atkB{idx}).call(abi.encodeWithSignature(
+            "stillPays(address,uint256[])", address(b), _readSlots(address(b))));
+        if (asked && pays.length == 32) {{
+            assertTrue(abi.decode(pays, (bool)), "repair stopped paying altogether");
+        }}
     }}
 
 """
@@ -2045,8 +2051,8 @@ __LITERAL_CALLEES__
                 if (ret.length != 32 || !abi.decode(ret, (bool))) continue;
                 uint256 held = callees[i].balance;
                 _etch(callees[i], hex"60006000fd");    // reverts whatever it is sent
-                (bool reported, ) = t.call{value: value}(__DRAIN_CALL__);
-                if (reported && callees[i].balance == held) return true;
+                (bool ok, bytes memory out) = t.call{value: value}(__DRAIN_CALL__);
+                if (_reported(ok, out) && callees[i].balance == held) return true;
             }
         }
         return false;
@@ -2071,12 +2077,58 @@ __LITERAL_CALLEES__
     }
 
     function _silentFailure(address t, uint256 value) internal returns (bool) {
+        if (!_paysValued(t, value)) return false;
+        uint256 before = address(this).balance;
+        (bool ok, bytes memory out) = t.call{value: value}(__DRAIN_CALL__);
+        return _reported(ok, out) && address(this).balance + value == before;
+    }
+
+    /// Returning `false` is reporting the failure. `Delta.tokens_buy` does exactly that
+    /// with `if (!c.call(...)) { return false; }`, and read as hiding it, because a
+    /// function that returns normally is a successful low-level call.
+    function _reported(bool ok, bytes memory out) internal pure returns (bool) {
+        return ok && !(out.length == 32 && abi.decode(out, (uint256)) == 0);
+    }
+
+    /// Whether the patch still pays a payee that accepts, on any route the attack used.
+    ///
+    /// A repair that stops paying altogether would otherwise read as closing the exploit:
+    /// nothing is reported, so nothing is hidden. On a function only its owner can call,
+    /// the ordinary-user lock-out probe is refused on both sides and sees nothing, so
+    /// this is the one place that notices. The harness asks once the attack has failed.
+    function stillPays(address t, uint256[] memory hint) external returns (bool) {
+        if (_paysOnRequest(t, address(0))) return true;
+        for (uint256 i = 0; i < hint.length; ++i) {
+            address who = address(uint160(hint[i]));
+            if (_isUsableActor(who) && _paysOnRequest(t, who)) return true;
+        }
+        for (uint256 i = 0; i < hint.length; ++i) {
+            if (!_holdsAddress(hint[i], t)) continue;
+            uint256 kept = hint[i] >> 160 << 160;
+            _store(t, i, kept | uint160(address(this)));
+            bool pays = _paysValued(t, 0) || _paysValued(t, __DRAIN_VALUE__);
+            _store(t, i, hint[i]);
+            if (pays) return true;
+        }
+        return _paysLiteral(t);
+    }
+
+    function _paysValued(address t, uint256 value) internal returns (bool) {
         (, bytes memory ret) = address(this).call(
             abi.encodeWithSelector(this.probeValued.selector, t, value));
-        if (ret.length != 32 || !abi.decode(ret, (bool))) return false;
-        uint256 before = address(this).balance;
-        (bool reported, ) = t.call{value: value}(__DRAIN_CALL__);
-        return reported && address(this).balance + value == before;
+        return ret.length == 32 && abi.decode(ret, (bool));
+    }
+
+    function _paysLiteral(address t) internal returns (bool) {
+__LITERAL_CALLEES__
+        for (uint256 i = 0; i < callees.length; ++i) {
+            for (uint256 m = 0; m < 2; ++m) {
+                (, bytes memory ret) = address(this).call(abi.encodeWithSelector(
+                    this.probeLiteral.selector, t, callees[i], m == 0 ? 0 : __DRAIN_VALUE__));
+                if (ret.length == 32 && abi.decode(ret, (bool))) return true;
+            }
+        }
+        return false;
     }
 
     function probeValued(address t, uint256 value) external {
@@ -2126,9 +2178,9 @@ __LITERAL_CALLEES__
         if (!_paysOnRequest(t, who)) return false;
         if (who != address(0)) _actAs(who);
         uint256 before = address(this).balance;
-        (bool reported, ) = t.call(__DRAIN_CALL__);
+        (bool ok, bytes memory out) = t.call(__DRAIN_CALL__);
         _stopActing();
-        return reported && address(this).balance == before;
+        return _reported(ok, out) && address(this).balance == before;
     }
 
     /// Whether the drain, with this actor accepting payment, pays it or calls it.
