@@ -159,6 +159,47 @@ def security_delta(before: list[dict], after: list[dict]) -> SlitherDelta:
     )
 
 
+# Slither is not a function of its input. On an unchanged `lucky_doubler`,
+# `controlled-array-length` reports one finding or two from run to run, through its taint
+# analysis and with the hash seed fixed; one file of the 139 it analyses here, six runs
+# each. The occurrence index in `_keyed` turns that second finding into an "introduced"
+# on one round and a "resolved" on the next, and the round's fate moved with it.
+SLITHER_SAMPLES = 4
+
+
+def stable_delta(before: list[list[dict]], after: list[list[dict]]) -> SlitherDelta:
+    """`security_delta` over several runs of each side, counting only what they agree on.
+
+    Introduced means every run of the patch has it and no run of the original did;
+    resolved, the other way about. A finding some runs report and others do not is
+    neither, whichever side it flickers on. One run a side is exactly `security_delta`.
+    """
+    b, a = [_keyed(s) for s in before], [_keyed(s) for s in after]
+    b_ever = {k: f for s in b for k, f in s.items()}
+    a_ever = {k: f for s in a for k, f in s.items()}
+    b_always = set.intersection(*(set(s) for s in b))
+    a_always = set.intersection(*(set(s) for s in a))
+    return SlitherDelta(
+        introduced=[a_ever[k] for k in a_always - b_ever.keys()],
+        resolved=[b_ever[k] for k in b_always - a_ever.keys()],
+        unchanged=[a_ever[k] for k in a_ever.keys() & b_ever.keys()],
+    )
+
+
+def sampled_delta(baseline: list[list[dict]], target: Path, solc: str | None,
+                  first: list[dict]) -> SlitherDelta:
+    """The delta against `target`, sampled further only if one run says something moved.
+
+    Most rounds change no finding, and those cost nothing extra. A round that appears to
+    is the one whose verdict or count depends on Slither agreeing with itself.
+    """
+    delta = stable_delta(baseline, [first])
+    if not (delta.introduced or delta.resolved):
+        return delta
+    more = [run_slither(target, solc) for _ in range(SLITHER_SAMPLES - 1)]
+    return stable_delta(baseline, [first, *more])
+
+
 def repair_confirmed(delta: SlitherDelta, targeted_detectors: list[str]) -> bool:
     """Every detector the round set out to fix must now be silent."""
     still_firing = {f.get("check") for f in delta.unchanged}

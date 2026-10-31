@@ -62,9 +62,15 @@ from .verify.equivalence import (
     EquivalenceVerifier,
     static_tier,
     symbolic_eligible,
+    undeployable,
 )
 from .verify.forge import ForgeRunner
-from .verify.slither_delta import SlitherUnavailable, run_slither, security_delta
+from .verify.slither_delta import (
+    SLITHER_SAMPLES,
+    SlitherUnavailable,
+    run_slither,
+    sampled_delta,
+)
 
 
 @dataclass
@@ -98,6 +104,9 @@ class RoundOutcome:
     # (see `patcher._splice_fragment`). Counted so a corpus arm reports how many rounds
     # the splice recovered instead of leaving it to be inferred.
     spliced: bool = False
+    # Why the oracle refused, in a sentence (`EquivalenceReport.explain`). `reason` stays
+    # the key the corpus report buckets on.
+    explanation: str = ""
     # Patterns the contextual blacklist removed before this round was planned.
     #
     # Recorded because the alternative is an ablation nobody can read. `no_feedback`
@@ -407,6 +416,8 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
         # do not depend on the answer. Running them here rather than after the baseline
         # measurement costs nothing -- the same call was made either way.
         baseline_findings = run_slither(src, solc)
+        baseline_samples = [baseline_findings, *(run_slither(src, solc)
+                                                 for _ in range(SLITHER_SAMPLES - 1))]
 
         analysis = None
         try:
@@ -584,11 +595,11 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                 # could not tell" as "slither found nothing" -- reports every baseline
                 # finding as resolved by this patch.
                 try:
-                    after_findings = run_slither(src, solc)
+                    delta_sec = sampled_delta(baseline_samples, src, solc,
+                                              run_slither(src, solc))
                 except SlitherUnavailable as exc:
                     outcome.reason = f"security analysis failed on the patch: {exc}"
                     raise _Reject from exc
-                delta_sec = security_delta(baseline_findings, after_findings)
                 t1 = static_tier(delta_sec)
                 if delta_sec.has_regression:
                     outcome.reason = f"introduced a finding: {delta_sec.summary()}"
@@ -614,6 +625,7 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                 # accepted more would show a bigger funnel and prove nothing.
                 if ab.outer_loop and not eq.verified:
                     outcome.reason = f"equivalence not established: {eq.summary()}"
+                    outcome.explanation = eq.explain()
                     raise _Reject
 
                 gas = measure_delta(latest, after)
@@ -700,6 +712,7 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
         report.final_source = src.read_text()
         try:
             final_findings = run_slither(src, solc)
+            final_delta = sampled_delta(baseline_samples, src, solc, final_findings)
         except SlitherUnavailable as exc:
             # Not determined, and said so. Carrying the baseline forward keeps
             # `improved_security` false, which is the conservative reading; claiming
@@ -709,8 +722,7 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
             report.notes.append(f"final security analysis failed: {exc}")
         else:
             report.findings_after = len(final_findings)
-            report.resolved = [f.get("check", "") for f in
-                               security_delta(baseline_findings, final_findings).resolved]
+            report.resolved = [f.get("check", "") for f in final_delta.resolved]
         report.deploy_after = latest.deploy_gas
         if keep_workdir:
             shutil.copytree(work, keep_workdir, dirs_exist_ok=True)
@@ -838,6 +850,7 @@ def _write_gas_probe(work: Path, contract: str, solc: str | None, analysis=None)
     if target is None:
         return
     eps = harness_gen.entrypoints(target)
+    eps += harness_gen.getter_entrypoints(target, eps)
     if not eps:
         return
     # The source decides the deployment strategy: a contract older than forge-std's
@@ -875,20 +888,29 @@ def _verify(verifier, work: Path, contract: str, plan, before: str, after: str,
         targeted = [f for f in findings
                     if any(facts.signature.split("(")[0] in str(e.get("name", ""))
                            for e in f.get("elements", []))]
-        harness = harness_gen.synthesise(
-            harness_dir, contract, plan.equivalence_mode, before, after, target, targeted,
-            drain_hint=drain_hint, pattern_ids=plan.pattern_ids)
-        return verifier.verify(
-            mode=plan.equivalence_mode,
-            harness_path=harness.relative_to(work),
-            policy=ComparisonPolicy.for_plan(plan.pattern_ids),
-            symbolic_eligible=symbolic and symbolic_eligible(facts),
-            static=static,
-            # The function the round changed, whose twin tier 3 must prove and whose
-            # success path it must reach. A contract-scope round has none.
-            target=(facts.signature.split(".")[-1].split("(")[0]
-                    if "(" in facts.signature else None),
-        )
+        # Halved on a harness that could not deploy: each chunk embeds both contracts'
+        # creation code and every actor's, so how many entrypoints fit depends on the
+        # contract (two of PandaCore's rounds did not at 16). A harness that deploys is
+        # rendered exactly once, at the default.
+        for chunk in (harness_gen.CHUNK_ENTRYPOINTS, harness_gen.CHUNK_ENTRYPOINTS // 2,
+                      harness_gen.CHUNK_ENTRYPOINTS // 4):
+            harness = harness_gen.synthesise(
+                harness_dir, contract, plan.equivalence_mode, before, after, target,
+                targeted, drain_hint=drain_hint, pattern_ids=plan.pattern_ids, chunk=chunk)
+            report = verifier.verify(
+                mode=plan.equivalence_mode,
+                harness_path=harness.relative_to(work),
+                policy=ComparisonPolicy.for_plan(plan.pattern_ids),
+                symbolic_eligible=symbolic and symbolic_eligible(facts),
+                static=static,
+                # The function the round changed, whose twin tier 3 must prove and whose
+                # success path it must reach. A contract-scope round has none.
+                target=(facts.signature.split(".")[-1].split("(")[0]
+                        if "(" in facts.signature else None),
+            )
+            if not undeployable(report):
+                break
+        return report
     finally:
         if not keep:
             shutil.rmtree(harness_dir, ignore_errors=True)

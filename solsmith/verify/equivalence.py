@@ -184,6 +184,36 @@ class EquivalenceReport:
                     break
         return " ".join(bits)
 
+    def explain(self) -> str:
+        """Why the oracle said no, in a sentence, with the input where that is known.
+
+        `summary` is a key the corpus report buckets on and reads like one. A refusal is
+        the moment the verifier earns its keep, and `benign_equiv=False` tells a reader
+        none of what they need: what differed, and on which input.
+        """
+        if self.verified:
+            return ""
+        bad = next((r for r in reversed(self.tiers) if r.outcome is Outcome.VIOLATED), None)
+        ce = (bad.counterexample or {}) if bad else {}
+        if self.locked_out:
+            what = ce.get("reason") or ce.get("test") or "an ordinary call"
+            return ("an honest caller was locked out: the original served this call and "
+                    f"the patch refused it ({_terse(str(what), 120)})")
+        if bad is not None and bad.tier is Tier.T3_SYMBOLIC:
+            model = ce.get("halmos")
+            return ("tier 3 proved the two differ, on an input fuzzing did not find"
+                    + (f": {_terse(str(model), 160)}" if model else ""))
+        if bad is not None and bad.tier is Tier.T2_FUZZ:
+            args = ((ce.get("counterexample") or {}).get("Single") or {}).get("args")
+            return (f"honest behaviour changed: {_terse(str(ce.get('reason')), 120)}"
+                    + (f", on input {_terse(str(args), 120)}" if args else ""))
+        if self.mode is EquivalenceMode.CONDITIONAL and self.benign_equivalent:
+            if self.adversarial_blind:
+                return ("undecided: no actor could rob the original, so this says nothing "
+                        "about the patch")
+            return "an actor robbed the original and then robbed the patch the same way"
+        return ""
+
 
 def static_tier(delta) -> TierResult:
     """Tier 1 as a recorded result rather than an unattributed rejection.
@@ -446,7 +476,7 @@ class EquivalenceVerifier:
         """
         import time
 
-        from .harness_gen import check_contract_name   # harness_gen imports this module
+        from .harness_gen import check_contract_name  # harness_gen imports this module
         t0 = time.time()
         try:
             proc = subprocess.run(
@@ -553,6 +583,12 @@ def halmos_results(out: str) -> list[SymbolicResult]:
         elif pending is not None and s:
             pending.append(s)
     return results
+
+
+def undeployable(report: EquivalenceReport) -> bool:
+    """Whether the harness was too large to deploy, so that nothing was tested."""
+    return any("harness did not run: constructor()" in r.detail and "OutOfGas" in r.detail
+               for r in report.tiers)
 
 
 def symbolic_scope(results: list[SymbolicResult],

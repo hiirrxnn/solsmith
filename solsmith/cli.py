@@ -402,6 +402,8 @@ def cmd_optimise(args) -> int:
               f"{DIM(r.mode)}{gas}{tier}{adv}")
         if not r.accepted:
             print(f"            {DIM(r.reason)}")
+            if r.explanation:
+                print(f"            {r.explanation}")
 
     print()
     print(f"  {BOLD(report.summary())}")
@@ -433,13 +435,13 @@ def cmd_optimise(args) -> int:
         print(f"  {DIM('and compile test/solsmith/*.t.sol to see the error.')}\n")
         return 2
 
-    if not report.changed:
+    if report.changed:
+        out = Path(args.out) if args.out else Path(args.target).with_suffix(".optimised.sol")
+        out.write_text(report.final_source)
+        print(f"\n  wrote {BOLD(str(out))}\n")
+    else:
         print(f"\n  {YELLOW('no verified improvement found; input left unchanged')}\n")
-        return 0
-
-    out = Path(args.out) if args.out else Path(args.target).with_suffix(".optimised.sol")
-    out.write_text(report.final_source)
-    print(f"\n  wrote {BOLD(str(out))}\n")
+    # Whatever happened: a run that refused everything is the one worth reading.
     if args.report:
         import json
         Path(args.report).write_text(json.dumps({

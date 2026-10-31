@@ -584,7 +584,7 @@ def test_the_reentrancy_oracle_requires_reentrancy_to_have_caused_the_profit():
     from solsmith.verify.harness_gen import REENTRANCY_ATTACKER
 
     assert "reentered && address(this).balance > before" in REENTRANCY_ATTACKER
-    assert "if (ok) reentered = true;" in REENTRANCY_ATTACKER
+    assert "if (ok && address(this).balance > held) reentered = true;" in REENTRANCY_ATTACKER
 
 
 # ─────────────────────── the benign domain of a guard-adding repair

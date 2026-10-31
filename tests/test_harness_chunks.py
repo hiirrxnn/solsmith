@@ -33,7 +33,7 @@ def _render(eps, mode):
 
 
 def _contracts(src: str) -> list[str]:
-    return re.findall(r"^contract (\w+) is Test", src, re.M)
+    return re.findall(r"^contract (\w+) is Test", src, re.MULTILINE)
 
 
 def test_a_harness_under_the_limit_is_rendered_as_before(monkeypatch):
@@ -98,8 +98,7 @@ def test_a_chunked_harness_compiles_and_every_test_runs(tmp_path, monkeypatch):
     from slither import Slither
 
     from solsmith.scaffold import make_project
-    from solsmith.verify.equivalence import (ComparisonPolicy, EquivalenceVerifier,
-                                             Outcome)
+    from solsmith.verify.equivalence import ComparisonPolicy, EquivalenceVerifier, Outcome
 
     seen: list[str] = []
     run = subprocess.run

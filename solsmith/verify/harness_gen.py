@@ -136,6 +136,26 @@ def entrypoints(contract) -> list[Entrypoint]:
     return out
 
 
+def getter_entrypoints(contract, taken: list[Entrypoint]) -> list[Entrypoint]:
+    """The compiler's getters for public value-typed state, for the gas probe alone.
+
+    Reading such a variable is what `immutable` and `constant` make cheaper, and it is a
+    call nothing else in the probe makes: `functions_entry_points` has no getters. So the
+    model's correct `address public immutable factory` on `Vault` measured zero on every
+    probe, was verified, and was then refused as "no gas improvement".
+    """
+    names = {e.name for e in taken}
+    out: list[Entrypoint] = []
+    for v in contract.state_variables:
+        if (v.visibility == "public" and v.name not in names
+                and is_fuzzable(abi_type(str(v.type)))
+                and not str(v.type).startswith(("mapping", "bytes", "string"))
+                and not str(v.type).endswith("]")):
+            names.add(v.name)
+            out.append(Entrypoint(name=v.name, sig=f"{v.name}()", is_view=True))
+    return out
+
+
 _CTOR_DEFAULTS = {
     "address": "address(this)", "bool": "true", "string": '"s"', "bytes": "hex\"\"",
 }
@@ -1112,7 +1132,8 @@ CHUNK_ENTRYPOINTS = 16
 
 
 def chunked(template: str, fields: dict, eps: list[Entrypoint],
-            mode: EquivalenceMode, policy: ComparisonPolicy) -> str:
+            mode: EquivalenceMode, policy: ComparisonPolicy,
+            limit: int = CHUNK_ENTRYPOINTS) -> str:
     """The differential contract, split by entrypoint when one would not deploy.
 
     Each chunk is the same contract -- `setUp`, seeds, actors, helpers -- carrying the
@@ -1123,9 +1144,9 @@ def chunked(template: str, fields: dict, eps: list[Entrypoint],
     Not raising the gas limit instead: the actors spend whatever a test is given --
     `SmartBillions`' used 96.9M of 100M -- so their verdicts would move with it.
     """
-    if len(eps) <= CHUNK_ENTRYPOINTS:
+    if len(eps) <= limit:
         return template.format(**fields)
-    n = -(-len(eps) // CHUNK_ENTRYPOINTS)
+    n = -(-len(eps) // limit)
     size = -(-len(eps) // n)
     out = []
     for i in range(n):
@@ -1341,8 +1362,8 @@ def _not_the_pair(e: Entrypoint) -> str:
 # each of the two calls -- re-dealt, so the patch's call does not see a balance the
 # original's call already spent.
 DIFF_VALUE_MAX_ETHER = 50
-_VALUE_SETUP = ("        sx_value = bound(sx_value, 0, {max} ether);\n"
-                "        vm.deal(BENIGN, 100 ether);\n").format(max=DIFF_VALUE_MAX_ETHER)
+_VALUE_SETUP = (f"        sx_value = bound(sx_value, 0, {DIFF_VALUE_MAX_ETHER} ether);\n"
+                "        vm.deal(BENIGN, 100 ether);\n")
 
 
 def _value_fuzzing(e: Entrypoint) -> dict:
@@ -1589,7 +1610,7 @@ def has_funding_path(eps: list[Entrypoint]) -> bool:
 
 
 def render_balance_seeds(contract, n_actors: int, eps: list[Entrypoint] | None = None,
-                        bytecode: bool = False, amount: str = "10 ether") -> str:
+                        bytecode: bool = False, amount: str = "1 ether") -> str:
     """Make each attacker an existing depositor, by writing the balance directly.
 
     Some contracts offer no way to acquire a balance at all. `Reentrancy_insecure` has
@@ -1601,6 +1622,10 @@ def render_balance_seeds(contract, n_actors: int, eps: list[Entrypoint] | None =
 
     `vm.store` writes the balance where a deposit would have. The mapping slot for a key
     is `keccak256(abi.encode(key, slot))`, which is Solidity's own layout rule.
+
+    Less than the contract holds, on purpose: credited its whole 10 ether, an actor's
+    first withdrawal emptied the contract, the nested one failed, and there was nobody
+    else's money for reentrancy to take.
     """
     # Only where the ABI offers no way to pay in.
     #
@@ -1685,7 +1710,8 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
              # from `pattern_ids` rather than required, so the harness and the verifier
              # cannot be handed different policies for the same plan -- they derive from
              # one source through one function.
-             policy: ComparisonPolicy | None = None) -> str:
+             policy: ComparisonPolicy | None = None,
+             chunk: int = CHUNK_ENTRYPOINTS) -> str:
     """Render a differential harness.
 
     `functions` accepts `Entrypoint`s or the legacy dict form
@@ -1718,7 +1744,8 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
         # Only STRICT carries symbolic twins. CONDITIONAL's obligation is existential
         # ("some adversarial input diverges"), and a symbolic engine proving a universal
         # says nothing about it.
-        return (chunked(_STRICT_TEMPLATE, {**common, "check_tests": ""}, eps, mode, policy)
+        return (chunked(_STRICT_TEMPLATE, {**common, "check_tests": ""}, eps, mode, policy,
+                        chunk)
                 + check_contract(_STRICT_TEMPLATE, _HEADER.format(**common), common,
                                  render_check_tests(eps, policy)))
 
@@ -1744,7 +1771,8 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
     return chunked(_CONDITIONAL_TEMPLATE,
                    {**common, "adv_tests": adv,
                     "actor_fields": render_actor_fields(len(actors)),
-                    "actor_init": render_actor_init(len(actors))}, eps, mode, policy)
+                    "actor_init": render_actor_init(len(actors))}, eps, mode, policy,
+                   chunk)
 
 
 # --------------------------------------------------------------------------------------
@@ -1806,9 +1834,12 @@ contract Attacker {
         reentered = false;
         uint256 before = address(this).balance;
 
+        // A refused deposit is not the end of the attempt. A contract with no payable
+        // way in has its actors credited instead (`render_balance_seeds`), and giving up
+        // here meant they never withdrew it: `EtherBank.addToBalance()` is not payable,
+        // so the textbook reentrancy was reported un-exploitable.
         (bool ok, ) = t.call{value: wager}(__FUND_CALL__);
         _tick();          // a time-locked deposit needs a second to pass before it opens
-        if (!ok) return false;
         (ok, ) = t.call(__DRAIN_CALL__);
         ok;
 
@@ -1819,10 +1850,14 @@ contract Attacker {
     receive() external payable {
         if (depth < 2) {
             depth++;
+            uint256 held = address(this).balance;
             (bool ok, ) = target.call(__DRAIN_CALL__);
-            // Only a re-entrant call that the target *honoured* counts. A revert here is
-            // the guard working.
-            if (ok) reentered = true;
+            // Only a re-entrant call that *paid* counts. A revert is the guard working,
+            // and so is a call that returns having paid nothing: `withdrawBalance` has
+            // no `require`, so after a correct reorder the nested call sends 0 and
+            // succeeds, and with the outer call's own legitimate payout that read as
+            // the patch remaining exploitable.
+            if (ok && address(this).balance > held) reentered = true;
         }
     }
 }
@@ -2820,7 +2855,8 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
                original_source: str, patched_source: str,
                slither_contract=None, findings: list[dict] | None = None,
                pragma: str = "^0.8.20", n_slots: int = 16,
-               drain_hint: str = "", pattern_ids: list[str] | None = None) -> Path:
+               drain_hint: str = "", pattern_ids: list[str] | None = None,
+               chunk: int = CHUNK_ENTRYPOINTS) -> Path:
     """Write both contract variants, the attacker, and the harness. Returns its path.
 
     Both variants keep the original contract name and are disambiguated by import alias,
@@ -2895,7 +2931,7 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
         ctor_encoded=ctor_encoded_args(slither_contract),
         ctor_value_opt=constructor_value_option(slither_contract),
         slither_contract=slither_contract,
-        fallback_target=drain_hint, pattern_ids=pattern_ids,
+        fallback_target=drain_hint, pattern_ids=pattern_ids, chunk=chunk,
     )
     if needs_bytecode_deployment(original_source):
         from ..kg.corpus import solc_for_pragma
@@ -2950,7 +2986,7 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
                 for g in group_adversarial_cases(
                     findings, drain_hint, pattern_ids).values()
                 for i, name in enumerate(names))
-            source = laid_out(chunked(template, body, eps, mode, policy))
+            source = laid_out(chunked(template, body, eps, mode, policy, chunk))
             return write_harness(
                 out_dir, f"SolSmith{contract}Diff", source, include_attacker=True,
                 attacker_source=join_actors([src for _, src in actors]))
@@ -2962,7 +2998,8 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
             template, _BYTECODE_HEADER.format(pragma=body["pragma"]), body,
             render_check_tests(eps, policy))
         return write_harness(out_dir, f"SolSmith{contract}Diff",
-                             laid_out(chunked(template, body, eps, mode, policy)) + twins)
+                             laid_out(chunked(template, body, eps, mode, policy, chunk))
+                             + twins)
 
     return write_harness(
         out_dir, f"SolSmith{contract}Diff", laid_out(source),

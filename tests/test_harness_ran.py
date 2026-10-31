@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+from pathlib import Path
 from types import SimpleNamespace
 
 from solsmith.verify.equivalence import EquivalenceMode, EquivalenceVerifier, Outcome
@@ -312,7 +313,175 @@ def test_an_attacker_is_never_a_differential_input(tmp_path):
 }
 """)
     out = sp.run(["forge", "test", "--match-test", "testProbe_", "--json"], cwd=root,
-                 capture_output=True, text=True)
+                 capture_output=True, text=True, check=False)
     results = {n: r for suite in json.loads(out.stdout).values()
                for n, r in suite["test_results"].items()}
     assert results["testProbe_attackerAsArgument()"]["status"] == "Success", results
+
+
+# ------------------------------------------------------------------ a credited depositor
+
+SHARED_BANK = """// SPDX-License-Identifier: UNLICENSED
+pragma solidity ^0.8.20;
+contract Bank {
+    mapping(address => uint256) public balances;
+    function withdraw() external {
+        uint256 amount = balances[msg.sender];
+        (bool ok, ) = msg.sender.call{value: amount}("");
+        require(ok);
+        balances[msg.sender] = 0;
+    }
+}
+"""
+
+
+def _bank_report(tmp_path, patched: str):
+    """The shape of `EtherBank`: no payable way in, no `require` on the amount."""
+    import shutil
+
+    import pytest
+
+    if shutil.which("forge") is None:
+        pytest.skip("forge not installed")
+    from slither import Slither
+
+    from solsmith.scaffold import make_project
+    from solsmith.verify import harness_gen as hg
+    from solsmith.verify.equivalence import ComparisonPolicy
+
+    root = make_project(tmp_path / "p", SHARED_BANK, "Bank.sol")
+    try:
+        bank = next(c for c in Slither(str(root / "src" / "Bank.sol")).contracts
+                    if c.name == "Bank")
+    except Exception as exc:                                     # noqa: BLE001
+        pytest.skip(f"slither could not compile the fixture: {exc}")
+    findings = [{"detector": "reentrancy-eth", "target": "Bank.withdraw()", "fn": "withdraw"}]
+    harness = hg.synthesise(root / "test" / "solsmith", "Bank", C, SHARED_BANK, patched,
+                            bank, findings, drain_hint="withdraw()",
+                            pattern_ids=["vuln.cei_reorder"])
+    return EquivalenceVerifier(root, fuzz_runs=32)._fuzz(
+        harness.relative_to(root), C, ComparisonPolicy())
+
+
+def test_a_credited_actor_robs_the_original_and_a_correct_reorder_stops_it(tmp_path):
+    """Refused deposit, then a real drain; and after the reorder the nested call pays 0
+    and returns ok, which must not read as the patch remaining exploitable."""
+    fixed = SHARED_BANK.replace("""        (bool ok, ) = msg.sender.call{value: amount}("");
+        require(ok);
+        balances[msg.sender] = 0;
+""", """        balances[msg.sender] = 0;
+        (bool ok, ) = msg.sender.call{value: amount}("");
+        require(ok);
+""")
+    r = _bank_report(tmp_path, fixed)
+    assert r.outcome is Outcome.HOLDS, r.detail
+    assert r.counterexample == {"adversarial_divergence": True, "adversarial_blind": False}
+
+
+def test_an_unpatched_bank_is_robbed_on_both_sides(tmp_path):
+    r = _bank_report(tmp_path, SHARED_BANK)
+    assert r.counterexample == {"adversarial_divergence": False, "adversarial_blind": False}
+
+
+# ------------------------------------------------------------------ a refusal, in words
+
+def _refused(tier_results, mode=S, **fields):
+    from solsmith.verify.equivalence import EquivalenceReport
+
+    rep = EquivalenceReport(mode=mode, **fields)
+    rep.tiers.extend(tier_results)
+    return rep.explain()
+
+
+def test_a_lockout_says_who_was_refused():
+    from solsmith.verify.equivalence import Tier, TierResult
+
+    why = _refused([TierResult(Tier.T2_FUZZ, Outcome.VIOLATED, counterexample={
+        "reason": "seed divergence: GetFreebie(): true != false", "locked_out": True})],
+        mode=C, locked_out=True, benign_equivalent=False)
+    assert "locked out" in why and "GetFreebie" in why
+
+
+def test_a_symbolic_refutation_says_fuzzing_missed_it_and_gives_the_input():
+    from solsmith.verify.equivalence import Tier, TierResult
+
+    why = _refused([TierResult(Tier.T3_SYMBOLIC, Outcome.VIOLATED,
+                               counterexample={"halmos": "p_x = 0x09"})],
+                   benign_equivalent=False)
+    assert "tier 3" in why and "0x09" in why
+
+
+def test_a_benign_divergence_gives_the_input():
+    from solsmith.verify.equivalence import Tier, TierResult
+
+    why = _refused([TierResult(Tier.T2_FUZZ, Outcome.VIOLATED, counterexample={
+        "reason": "returndata divergence", "counterexample": {"Single": {"args": "7, 0xAb"}}})],
+        benign_equivalent=False)
+    assert "returndata divergence" in why and "7, 0xAb" in why
+
+
+def test_undecided_is_not_worded_as_a_refutation():
+    from solsmith.verify.equivalence import Tier, TierResult
+
+    why = _refused([TierResult(Tier.T2_FUZZ, Outcome.HOLDS)], mode=C, benign_equivalent=True,
+                   adversarial_divergent=False, adversarial_blind=True)
+    assert why.startswith("undecided")
+
+
+def test_a_verified_round_has_nothing_to_explain():
+    from solsmith.verify.equivalence import Tier, TierResult
+
+    assert _refused([TierResult(Tier.T2_FUZZ, Outcome.HOLDS)], benign_equivalent=True) == ""
+
+
+# ------------------------------------------------------------------ public state in the probe
+
+def test_the_gas_probe_reads_public_value_state():
+    from types import SimpleNamespace as NS
+
+    from solsmith.verify import harness_gen as hg
+    from solsmith.verify.harness_gen import Entrypoint
+
+    var = lambda n, t, vis="public": NS(name=n, type=t, visibility=vis)
+    target = NS(state_variables=[
+        var("factory", "address"), var("total", "uint256"), var("hidden", "uint256", "private"),
+        var("balances", "mapping(address => uint256)"), var("list", "uint256[]"),
+        var("taken", "uint256"), var("label", "string")])
+    got = hg.getter_entrypoints(target, [Entrypoint(name="taken", sig="taken()")])
+    assert [e.sig for e in got] == ["factory()", "total()"]
+
+
+def test_an_immutable_getter_is_measured_as_cheaper(tmp_path):
+    """`address public factory` to `immutable` touches no function, so a probe over the
+    functions alone reads +0 and a correct rewrite is refused as no improvement."""
+    import shutil
+
+    import pytest
+
+    if shutil.which("forge") is None:
+        pytest.skip("forge not installed")
+    from slither import Slither
+
+    from solsmith.measure.gas import measure_delta
+    from solsmith.optimise import _write_gas_probe
+    from solsmith.scaffold import make_project
+    from solsmith.verify.forge import ForgeRunner
+
+    plain = ("// SPDX-License-Identifier: UNLICENSED\npragma solidity ^0.8.20;\n"
+             "contract F {\n    address public factory;\n"
+             "    constructor() { factory = msg.sender; }\n"
+             "    function ping() external pure returns (uint256) { return 1; }\n}\n")
+    root = make_project(tmp_path / "p", plain, "F.sol")
+    try:
+        target = next(c for c in Slither(str(root / "src" / "F.sol")).contracts
+                      if c.name == "F")
+    except Exception as exc:                                     # noqa: BLE001
+        pytest.skip(f"slither could not compile the fixture: {exc}")
+    _write_gas_probe(root, "F", None, SimpleNamespace(contracts=[target]))
+    forge = ForgeRunner(root, contract_source=Path("src") / "F.sol")
+    before = forge.measure("F")
+    (root / "src" / "F.sol").write_text(plain.replace("public factory", "public immutable factory"))
+    after = forge.measure("F")
+    gas = measure_delta(before, after)
+    assert gas.improved and gas.runtime_delta < -1000, gas.summary()
+
