@@ -811,6 +811,17 @@ class DeterministicPatcher:
             if not re.match(r"[\w(]", rest):
                 continue
             found.append((m.start(), m.group(1), f"require({a} + {rest} >= {a});"))
+        # And a product, which is the shape `BECToken.batchTransfer` has: `uint256 amount =
+        # uint256(cnt) * _value;`. Left alone, the rule added nothing that mattered and
+        # the oracle, rightly, found the exploit still open.
+        operand = rf"(?:\w+\(\s*{ident}\s*\)|{ident})"
+        for m in re.finditer(rf"^(\s*)({ident})\s*\*=\s*([^;]+);", inner, re.MULTILINE):
+            a, b = m.group(2), m.group(3).strip()
+            found.append((m.start(), m.group(1), f"require({a} == 0 || ({a} * {b}) / {a} == {b});"))
+        for m in re.finditer(rf"^(\s*)(?:\w+\s+)?{ident}\s*=\s*({operand})\s*\*(?!\*)\s*({operand})\s*;",
+                             inner, re.MULTILINE):
+            a, b = m.group(2), m.group(3)
+            found.append((m.start(), m.group(1), f"require({a} == 0 || ({a} * {b}) / {a} == {b});"))
         if not found:
             return source
         at, indent, guard = min(found)

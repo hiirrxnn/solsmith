@@ -638,3 +638,85 @@ def test_a_contract_that_never_pays_its_stored_party_shows_nothing(tmp_path):
     r = _adversarial(tmp_path, "Fund", idle, idle)
     assert r.counterexample == {"adversarial_divergence": False, "adversarial_blind": True}
 
+
+# ------------------------------------------------------------------ a bound that is not monotonic
+
+BATCH = """// SPDX-License-Identifier: UNLICENSED
+pragma solidity ^0.8.20;
+contract Token {
+    mapping(address => uint256) public balances;
+    function batch(address[] calldata to, uint256 value) external {
+        uint256 cnt = to.length;
+        uint256 amount;
+        unchecked { amount = cnt * value; }
+        require(cnt > 0 && value > 0 && balances[msg.sender] >= amount);
+        balances[msg.sender] -= amount;
+        for (uint256 i = 0; i < cnt; i++) balances[to[i]] += value;
+    }
+}
+"""
+
+
+def _overflow(tmp_path, src, patched, fn):
+    import shutil
+
+    import pytest
+
+    if shutil.which("forge") is None:
+        pytest.skip("forge not installed")
+    from slither import Slither
+
+    from solsmith.scaffold import make_project
+    from solsmith.verify import harness_gen as hg
+    from solsmith.verify.equivalence import ComparisonPolicy
+
+    root = make_project(tmp_path / "p", src, "Token.sol")
+    try:
+        target = next(c for c in Slither(str(root / "src" / "Token.sol")).contracts
+                      if c.name == "Token")
+    except Exception as exc:                                     # noqa: BLE001
+        pytest.skip(f"slither could not compile the fixture: {exc}")
+    harness = hg.synthesise(root / "test" / "solsmith", "Token", C, src, patched, target, [],
+                            drain_hint=fn, pattern_ids=["vuln.explicit_overflow_check"])
+    return EquivalenceVerifier(root, fuzz_runs=32)._fuzz(
+        harness.relative_to(root), C, ComparisonPolicy())
+
+
+def test_a_multiplication_that_wraps_past_its_check_is_shown_and_closed(tmp_path):
+    fixed = BATCH.replace("        unchecked { amount = cnt * value; }\n",
+                          "        amount = cnt * value;\n")
+    r = _overflow(tmp_path, BATCH, fixed, "batch(address[],uint256)")
+    assert r.counterexample == {"adversarial_divergence": True, "adversarial_blind": False}
+
+
+def test_the_same_wrap_robs_an_unpatched_contract_on_both_sides(tmp_path):
+    r = _overflow(tmp_path, BATCH, BATCH, "batch(address[],uint256)")
+    assert r.counterexample == {"adversarial_divergence": False, "adversarial_blind": False}
+
+
+def test_a_function_that_takes_any_amount_is_not_a_wrap(tmp_path):
+    """Served at both: a faucet, whatever else is wrong with it."""
+    faucet = """// SPDX-License-Identifier: UNLICENSED
+pragma solidity ^0.8.20;
+contract Token {
+    mapping(address => uint256) public balances;
+    function mint(uint256 v) external { balances[msg.sender] = v; }
+}
+"""
+    r = _overflow(tmp_path, faucet, faucet, "mint(uint256)")
+    assert r.counterexample == {"adversarial_divergence": False, "adversarial_blind": True}
+
+
+def test_the_overflow_rule_guards_a_product():
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    src = ("pragma solidity ^0.4.24;\ncontract C {{\n    uint256 public n;\n"
+           "    function f(uint256 cnt, uint256 v) public {{\n        {body}\n    }}\n}}\n")
+    decl = D._guard_overflow(src.format(body="uint256 amount = uint256(cnt) * v;"), "f", "C")
+    assert "require(uint256(cnt) == 0 || (uint256(cnt) * v) / uint256(cnt) == v);" in decl
+    assert decl.index("require(") < decl.index("uint256 amount")
+    compound = D._guard_overflow(src.format(body="n *= v;"), "f", "C")
+    assert "require(n == 0 || (n * v) / n == v);" in compound
+    power = src.format(body="n = cnt ** v;")
+    assert D._guard_overflow(power, "f", "C") == power
+
