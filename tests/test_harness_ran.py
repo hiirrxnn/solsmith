@@ -399,16 +399,18 @@ def test_a_lockout_says_who_was_refused():
     why = _refused([TierResult(Tier.T2_FUZZ, Outcome.VIOLATED, counterexample={
         "reason": "seed divergence: GetFreebie(): true != false", "locked_out": True})],
         mode=C, locked_out=True, benign_equivalent=False)
-    assert "locked out" in why and "GetFreebie" in why
+    assert why.endswith("served GetFreebie() and the patch refused it")
 
 
 def test_a_symbolic_refutation_says_fuzzing_missed_it_and_gives_the_input():
     from solsmith.verify.equivalence import Tier, TierResult
 
     why = _refused([TierResult(Tier.T3_SYMBOLIC, Outcome.VIOLATED,
-                               counterexample={"halmos": "p_x = 0x09"})],
+                               counterexample={"halmos": (
+                                   "p_sx_time_uint256_1b0cafc_00 = 0x70000000 "
+                                   "p_sx_value_uint256_574c689_00 = 0x0a")})],
                    benign_equivalent=False)
-    assert "tier 3" in why and "0x09" in why
+    assert "tier 3" in why and why.endswith("time=0x70000000, value=0x0a")
 
 
 def test_a_benign_divergence_gives_the_input():

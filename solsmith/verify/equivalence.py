@@ -196,13 +196,15 @@ class EquivalenceReport:
         bad = next((r for r in reversed(self.tiers) if r.outcome is Outcome.VIOLATED), None)
         ce = (bad.counterexample or {}) if bad else {}
         if self.locked_out:
-            what = ce.get("reason") or ce.get("test") or "an ordinary call"
-            return ("an honest caller was locked out: the original served this call and "
-                    f"the patch refused it ({_terse(str(what), 120)})")
+            what = str(ce.get("reason") or ce.get("test") or "")
+            seeded = re.match(r"seed divergence: (.+?): (?:true|false)", what)
+            call = seeded.group(1) if seeded else what.removeprefix("testDiffLockout_")
+            return ("an honest caller was locked out: the original served "
+                    f"{call or 'an ordinary call'} and the patch refused it")
         if bad is not None and bad.tier is Tier.T3_SYMBOLIC:
-            model = ce.get("halmos")
+            model = _readable_model(str(ce.get("halmos") or ""))
             return ("tier 3 proved the two differ, on an input fuzzing did not find"
-                    + (f": {_terse(str(model), 160)}" if model else ""))
+                    + (f": {model}" if model else ""))
         if bad is not None and bad.tier is Tier.T2_FUZZ:
             args = ((ce.get("counterexample") or {}).get("Single") or {}).get("args")
             return (f"honest behaviour changed: {_terse(str(ce.get('reason')), 120)}"
@@ -583,6 +585,12 @@ def halmos_results(out: str) -> list[SymbolicResult]:
         elif pending is not None and s:
             pending.append(s)
     return results
+
+
+def _readable_model(model: str) -> str:
+    """A halmos assignment with the symbol names cut to what the harness called them."""
+    pairs = re.findall(r"p_(?:sx_|p_)?(\w+?)_[a-z]+\d*_[0-9a-f]+_\d+ = (\S+)", model)
+    return ", ".join(f"{name}={value}" for name, value in pairs) or model[:160]
 
 
 def undeployable(report: EquivalenceReport) -> bool:
