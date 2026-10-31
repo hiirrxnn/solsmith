@@ -910,3 +910,13 @@ def test_the_overflow_rule_guards_a_product_inside_a_check():
     assert "require(n == 0 || (n * PRICE) / n == PRICE);" in out
     assert out.index("(n * PRICE) / n") < out.index("msg.value == n * PRICE")
 
+
+def test_the_overflow_rule_leaves_an_index_alone():
+    """`gaps[gaps.length - 1]` became `require(gaps[gaps.length >= 1]);`, which is not valid."""
+    from solsmith.agents.patcher import DeterministicPatcher as D
+
+    src = ("pragma solidity ^0.4.24;\ncontract C {\n    uint[] gaps;\n"
+           "    function f() public returns (uint id) {\n"
+           "        id = gaps[gaps.length-1];\n    }\n}\n")
+    assert D._guard_overflow(src, "f", "C") == src
+

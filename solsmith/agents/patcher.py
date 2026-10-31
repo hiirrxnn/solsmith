@@ -809,7 +809,9 @@ class DeterministicPatcher:
         for m in re.finditer(rf"^(\s*)(?:\w+\s+)?({ident})\s*=\s*({ident})\s*"
                              r"([-+])(?![-+])\s*([^;+-][^;]*);", inner, re.MULTILINE):
             a, op, rest = m.group(3), m.group(4), m.group(5).strip()
-            if not re.match(r"[\w(]", rest):
+            # `id = gaps[gaps.length - 1];` is a subtraction inside an index, and `ident`
+            # admits brackets, so it read as `gaps[gaps.length` minus `1]`.
+            if not re.match(r"[\w(]", rest) or a.count("[") != a.count("]"):
                 continue
             found.append((m.start(), m.group(1), f"require({a} + {rest} >= {a});" if op == "+"
                           else f"require({a} >= {rest});"))
