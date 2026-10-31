@@ -7,7 +7,7 @@ working, so the others still stand without it.
 | | question | where | mins |
 |---|---|---|---|
 | Act 0 | "you built a knowledge graph — show me" | terminal + Neo4j Browser | 3 |
-| Act 1 | "what does it do?" | browser: Vault on LLM, then two hacked contracts | 7 |
+| Act 1 | "what does it do?" | browser: Vault on LLM, then real hacked contracts | 7 |
 | Act 2 | "why should I believe the fix is real?" | talking | 5 |
 | Act 3 | "does it work at scale?" | terminal | 5 |
 
@@ -273,6 +273,22 @@ The storage cache on `play()` compiles, passes the tests, satisfies Slither and 
 `pot` is stale, the original pays the winner 9 wei, and the patch underflows and reverts.
 A tool that stops at its tests ships that patch. Ending on a run that accepted nothing is
 fine here; it is what the verifier is for.
+
+**If there is time, or if she knows the hack: load `BECToken`.** A minute or two, and the
+one case here with a name. In April 2018 this function was exploited for 10^58 tokens and
+exchanges halted trading. Point at `PausableToken.batchTransfer`, accepted with **exploit
+closed**:
+
+```solidity
+uint256 amount = uint256(cnt) * _value;     // two receivers and 2^255: amount is 0
+require(_value > 0 && balances[msg.sender] >= amount);
+```
+
+The actor found that with no knowledge of tokens: a correct bound is monotonic, so a call
+refused at 2^128 and served at 2^255 can only have wrapped. It sends both, and a function
+that simply takes any amount serves both and does not fire. The repair is a real one, a
+check on the product. Say the honest part too: the plan also put a reentrancy guard on a
+function that makes no external call, which is why the round costs ~22,000 gas.
 
 ## Act 2 — "Why should I believe the fix is real?"  (5 min)
 
