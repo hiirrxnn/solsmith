@@ -769,6 +769,12 @@ the command printed rather than against its exit code.
   which closes PandaCore's last two rounds. Tier 1 samples Slither (four runs of the
   baseline, four of a patch that appears to move a finding) and counts only what the
   runs agree on, because `controlled-array-length` flickers on `lucky_doubler`.
+- *A STRICT harness that could not compile.* Any contract with a balance mapping and no
+  payable function had its gas rounds credit `atkA0`, which only a CONDITIONAL harness
+  declares (`list_dos`).
+- *What a pasted contract gets.* `check_return_value` wrote `require(x.call(...))`, which
+  does not compile from 0.5, and did not match `call{value: x}` at all. The corpus is
+  nearly all 0.4, so neither showed until a contract was pasted into the panel.
 - *The gate.* `scripts/check.sh` had stopped passing: ruff 21 errors, mypy 5. It passes.
 - *The script itself.* Both of Act 1's refusals had gone: the model now writes correct
   patches for Vault and Staking, so the moment the demo turned on no longer happened. It
@@ -787,6 +793,6 @@ the command printed rather than against its exit code.
   than accepts, and "exploit not closed" is 3 rounds of the corpus.
 - `deploy=n/a` on a patch with an `immutable`: solc's estimate is infinite, so only the
   runtime saving is measured.
-- `list_dos` has one harness that does not compile, and `random_number_generator` one
-  round where no differential test ran. Both are inconclusive, not wrong.
+- `random_number_generator` stays inconclusive, correctly: its one function is `private`,
+  so no differential test can call it.
 - The LLM arm needs the same re-measurement, which needs quota.

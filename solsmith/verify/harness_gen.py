@@ -1735,10 +1735,12 @@ def generate(name: str, mode: EquivalenceMode, orig: str, patched: str,
                   storage_helper=(_RECEIVE_HELPER + _LOG_HELPER
                                   + _STORAGE_HELPER.format(n_slots=n_slots)))
 
-    common["seed_calls"] = (render_etch_calls(etch_source)
-                           + render_balance_seeds(slither_contract,
-                                                  len(actor_names or []), eps=eps)
-                           + render_seed_calls(eps))
+    # Only a CONDITIONAL harness has actors to credit. STRICT rendered the credits anyway,
+    # naming `atkA0` in a contract that declares no such thing: any contract with a
+    # balance mapping and no payable function failed to compile on its gas rounds.
+    credits = ("" if mode is EquivalenceMode.STRICT else
+               render_balance_seeds(slither_contract, len(actor_names or []), eps=eps))
+    common["seed_calls"] = render_etch_calls(etch_source) + credits + render_seed_calls(eps)
 
     if mode is EquivalenceMode.STRICT:
         # Only STRICT carries symbolic twins. CONDITIONAL's obligation is existential
@@ -2960,8 +2962,9 @@ def synthesise(out_dir: Path | str, contract: str, mode: EquivalenceMode,
             # Filled only in the check contract rendered below.
             check_tests="",
             seed_calls=(render_etch_calls(original_source)
-                        + render_balance_seeds(slither_contract, len(actors),
-                                               eps=eps, bytecode=True)
+                        + ("" if mode is EquivalenceMode.STRICT else
+                           render_balance_seeds(slither_contract, len(actors),
+                                                eps=eps, bytecode=True))
                         + render_seed_calls(eps)),
             deploy_helper=_DEPLOY_HELPER,
             storage_helper=(_RECEIVE_HELPER + _LOG_HELPER

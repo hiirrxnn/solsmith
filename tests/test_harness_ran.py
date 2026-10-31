@@ -523,3 +523,32 @@ def test_a_source_with_nothing_to_deploy_says_so(tmp_path):
     with pytest.raises(RuntimeError, match="nothing to optimise"):
         optimise(path, patcher_kind="deterministic")
 
+
+def test_a_strict_harness_credits_no_actor_it_does_not_have(tmp_path):
+    """A balance mapping and no payable function: `list_dos`'s gas rounds failed to compile
+    on `atkA0`, which only a CONDITIONAL harness declares."""
+    import shutil
+
+    import pytest
+
+    if shutil.which("forge") is None:
+        pytest.skip("forge not installed")
+    from slither import Slither
+
+    from solsmith.scaffold import make_project
+    from solsmith.verify import harness_gen as hg
+    from solsmith.verify.equivalence import ComparisonPolicy
+
+    root = make_project(tmp_path / "p", SHARED_BANK, "Bank.sol")
+    try:
+        bank = next(c for c in Slither(str(root / "src" / "Bank.sol")).contracts
+                    if c.name == "Bank")
+    except Exception as exc:                                     # noqa: BLE001
+        pytest.skip(f"slither could not compile the fixture: {exc}")
+    harness = hg.synthesise(root / "test" / "solsmith", "Bank", S, SHARED_BANK, SHARED_BANK,
+                            bank, [])
+    assert "atkA0" not in harness.read_text()
+    r = EquivalenceVerifier(root, fuzz_runs=32)._fuzz(
+        harness.relative_to(root), S, ComparisonPolicy())
+    assert r.outcome is Outcome.HOLDS, r.detail
+
