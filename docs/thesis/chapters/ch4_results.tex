@@ -1,0 +1,198 @@
+\noindent Every repair the system accepts has its exploit demonstrated against the original and blocked on the patch. This chapter reports the results against each research question, then the audit of the oracle that changed what several of them mean. Every figure below is generated from the committed result files by \texttt{scripts/thesis\_numbers.py}, so the chapter cannot drift from the measurements.
+
+\section{RQ1: Effectiveness}
+
+\noindent Over all 143 contracts the rule library verifies \rlVerified{} contracts, of which \textbf{\rlRepairs{} are repairs}: an exploit demonstrated against the original and blocked by the patch. The other \the\numexpr\rlVerified-\rlRepairs\relax{} verified on a gas optimisation alone and close nothing, so they are counted apart. Figure~\ref{fig:funnel} shows where contracts are lost and Table~\ref{tab:rq1} gives the result by class. Across \rlAccepted{} accepted rounds \rlExploits{} exploits are closed and \rlResolved{} static findings resolved.
+
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    xbar, width=0.8\textwidth, height=6.2cm,
+    xmin=0, xmax=165,
+    symbolic y coords={Verified,Patched,Planned,Compiled,Parsed,Discovered},
+    ytick=data, y dir=normal,
+    nodes near coords, nodes near coords align={horizontal},
+    xlabel={Contracts}, bar width=11pt,
+    xmajorgrids=true, grid style={dotted,gray},
+    enlarge y limits=0.12,
+]
+\addplot[fill=gray!45, draw=black] coordinates {\funnelCoords};
+\end{axis}
+\end{tikzpicture}
+\caption{RQ1: contracts at each stage, rule library, 143 SmartBugs contracts}
+\label{fig:funnel}
+\end{figure}
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|l|c|c|c|c|c|}
+\hline
+\textbf{Class} & \textbf{Contracts} & \textbf{Planned} & \textbf{Repaired} & \textbf{Share} & \textbf{Gas only} \\ \hline\hline
+\classRows
+\end{tabular}
+\caption{RQ1: repairs by vulnerability class, rule library}
+\label{tab:rq1}
+\end{table}
+
+\noindent The losses before planning are third-party limits: three contracts Slither cannot parse, one pinned to a compiler Foundry cannot drive, one that cannot be deployed at all, and one with no applicable pattern. The low rows of Table~\ref{tab:rq1} are of two kinds. Front running and the gas-limit half of denial of service need an attack across several transactions, which is not built, and are declared out of scope. Weak randomness needs entropy the attacker does not control, which no local rewrite provides.
+
+\section{RQ2: The Joint Formulation is Necessary}
+
+\noindent On a hand-checked contract with one conflicting pair, Table~\ref{tab:rq2} compares five ways of composing the rewrites. Every strategy satisfies the detector, and three ship a broken contract.
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Strategy} & \textbf{Author tests} & \textbf{Runtime gas} & \textbf{Slither findings} \\ \hline\hline
+Joint planning (SolSmith) & 7/7 pass & $-88$ & 1 $\rightarrow$ 0 \\ \hline
+Gas first, then security & 6/7, broken & $+0$ & 1 $\rightarrow$ 0 \\ \hline
+Security first, then gas & 6/7, broken & $+0$ & 1 $\rightarrow$ 0 \\ \hline
+Gas first, with a guard & 6/7, broken & $+0$ & 1 $\rightarrow$ 0 \\ \hline
+Security first, with a guard & 7/7 pass & $-88$ & 1 $\rightarrow$ 0 \\ \hline
+\end{tabular}
+\caption{RQ2: five ways of composing a conflicting gas and security rewrite}
+\label{tab:rq2}
+\end{table}
+
+\noindent At benchmark scale the arms run wherever a static check finds they can differ, and the oracle judges each changed function the same way for every arm (Table~\ref{tab:rq2corpus}). Applied security-first, twelve repairs are lost: the storage cache lands on top of the overflow guard and rewrites the guard's own read to a value cached before the external call, so under reentrancy the guard checks a stale balance. Those twelve are the \texttt{Collect} and \texttt{CashOut} functions of one family of bank contracts. The joint planner reaches the safe outcome without being told which order is safe, because it reads the \texttt{CONFLICTS\_WITH} edge and does not apply the cache where it conflicts. Its one cost is two functions it leaves alone that a sequential arm would have changed and upheld.
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|l|c|c|c|c|c|}
+\hline
+\textbf{Arm} & \textbf{Upheld} & \textbf{Vacuous} & \textbf{Benign div.} & \textbf{Lock-out} & \textbf{Undecided} \\ \hline\hline
+\rqTwoRows
+\end{tabular}
+\caption{RQ2 on the benchmark: changed functions as the oracle judged them, by arm}
+\label{tab:rq2corpus}
+\end{table}
+
+\section{RQ3: What a Detector-only Verifier would Ship}
+
+\noindent A round rejected on equivalence had already passed the compile, the author's tests and the Slither delta, so a detector-based verifier would have shipped it. Table~\ref{tab:rq3} counts these rounds.
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|L{2.6cm}|L{2.2cm}|L{1.8cm}|L{1.8cm}|L{1.8cm}|L{1.8cm}|L{1.8cm}|}
+\hline
+\textbf{Patcher} & \textbf{A detector-only verifier ships} & \textbf{Refuted} & \textbf{Vacuous} & \textbf{Changed honest behaviour} & \textbf{Locked honest users out} & \textbf{Undecided} \\ \hline\hline
+Rule library & \rlShipped & \rlRefuted{} (\rlRefutedShare) & \rlVacuous & \rlBenign & \rlLockout & \rlUndecided \\ \hline
+LLM & \llShipped & \llRefuted{} (\llRefutedShare) & \llVacuous & \llBenign & \llLockout & \llUndecided \\ \hline
+\end{tabular}
+\caption{RQ3: patches a detector-only verifier would ship, and what the oracle says of them}
+\label{tab:rq3}
+\end{table}
+
+\noindent The refuted column is the smaller part of the answer. Of the \rlShipped{} patches the rule library's rounds would ship, this system accepts \rlAccepted{}, each demonstrated. \rlUndecided{} more are rounds in which no attacker could show an exploit on the original: nothing is known about the repair, the system records them undecided, and a verifier that stops at the detector ships them as fixed. The existential obligation's main contribution is therefore less the \rlVacuous{} repairs it proves vacuous than the \rlUndecided{} it declines to call repairs.
+
+\section{RQ4a: The Patcher}
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|l|c|c|c|c|c|}
+\hline
+\textbf{Patcher} & \textbf{Attempted} & \textbf{No-ops} & \textbf{Rounds accepted} & \textbf{Survival} & \textbf{Repairs} \\ \hline\hline
+Rule library & \rlAttempts & \rlNoop & \rlAccepted & \rlSurvival & \rlRepairs \\ \hline
+LLM & \llAttempts & \llNoop & \llAccepted & \llSurvival & \llRepairs \\ \hline
+\end{tabular}
+\caption{RQ4a: rule library against the LLM patcher, 143 contracts}
+\label{tab:rq4a}
+\end{table}
+
+\noindent Counted by contracts repaired, \repairBoth{} are repaired by both patchers, \repairOnlyRules{} by the rule library alone and \repairOnlyModel{} by the model alone. Against the same model used without the system, on the 31 reentrancy contracts, a single raw prompt verifies \rawVerified{}, self-refinement \selfVerified{} and the full system \fullLlmVerified{}. Repeats of the LLM arm on that class repair \llmVarianceRange{} contracts, so differences of that size are not results. The rule library is a test double and explicitly not a contribution: it exists to separate what the pipeline achieves from what the model achieves.
+
+\section{RQ4b: Which Components are Load-bearing}
+
+\noindent Table~\ref{tab:rq4b} removes one component at a time on the reentrancy class with the rule library, which reproduces exactly.
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|L{5.2cm}|c|L{2.2cm}|c|c|}
+\hline
+\textbf{Component removed} & \textbf{Repairs} & \textbf{Against full} & \textbf{Attempts} & \textbf{Refuted, shipped} \\ \hline\hline
+\ablationRows
+\end{tabular}
+\caption{RQ4b: ablations, reentrancy class, rule library}
+\label{tab:rq4b}
+\end{table}
+
+\begin{itemize}
+    \item \textbf{The planner is load-bearing.} Without it the class repairs \plannerRepairs{} of \reentrancyRepairs{} contracts. The twelve it loses are the twelve functions security-first composition loses in RQ2, by the same mechanism. Two independent experiments fail the same repairs for the same reason.
+    \item \textbf{The behavioural oracle decides the result on the larger class.} On the 52 unchecked-call contracts, accepting on what prior work accepts on ships \uncheckedShippedRefuted{} patches the oracle refutes and \uncheckedShippedUndecided{} it cannot judge, against the full system's \uncheckedRepairs{} repairs.
+    \item \textbf{The precondition filter saves work, not repairs.} Without it the system attempts more than twice as many rounds and most of the extra rounds are lock-outs, but a lock-out now follows up without the owner check, so no repair is lost.
+    \item \textbf{Two arms cannot differ here}, and the table says so. Code retrieval is an input the rule library never reads. Tier 3 runs only on a strict round tier 2 has passed, and this class's acceptances are repairs.
+\end{itemize}
+
+\noindent \textbf{Feedback.} Contextual failure records cost at most a repair or two: \feedbackShape{} repairs keyed on the shape of a function and \feedbackRequires{} keyed on the requirement, against \feedbackNone{} with no feedback. The feedback mechanism is measured, not assumed to help.
+
+\section{RQ5: The Frontier}
+
+\noindent The planner's choice moves with $\alpha$ across the conflict edge itself: \texttt{Staking.claim()} keeps the reentrancy repair at every weighting up to $\alpha = 0.8$ and at $\alpha = 1.0$ drops it for the storage cache it conflicts with, and the correctness relation it owes changes from conditional to strict. One objective function chooses between them, which GasAgent, with no security term, and SCPatcher, with no gas term, cannot do. Measured end to end the benchmark contracts are flat across the eleven weightings, because the rule library applies no rewrite the weighting removes, so the frontier is a property of the plan, not yet of a measured saving.
+
+\section{RQ6: Cost}
+
+\noindent The rule library takes \rlSecondsPerRepair{} s per repair and no tokens, with a median of \rlMedianS{} s per contract. The LLM takes \llSecondsPerRepair{} s and \llTokensPerRepair{} tokens per repair, about \llUsdPerRepair{} at list price: cheap in money, and slow chiefly because of waiting on a rate-limited free tier.
+
+\section{Auditing the Oracle}
+\label{sec:audit}
+
+\noindent A verifier's verdicts are themselves claims. At the midterm a demo rehearsal found the oracle accepting a repair that locked every depositor out of \texttt{Vault.withdraw()}: the benign half allowed a repair to refuse more than the original, and a lock-out also stops the attacker. An ordinary-user probe closed that gap, formalised as Equation~\ref{eq:lockout}, where ${\downarrow}$ means the call succeeds and $\mathit{priv}(C, u)$ means the call had a privileged effect on the original.
+\begin{equation}
+\begin{split}
+\forall x \in \mathit{Benign}.\;& \big(C'(x){\downarrow} \Rightarrow C(x){\downarrow}\big) \wedge \big(C(x){\downarrow} \wedge C'(x){\downarrow} \Rightarrow C(x) \equiv C'(x)\big) \\
+\wedge\; \forall u \in \mathit{Ordinary}.\;& \big(C(u){\downarrow} \wedge \neg\mathit{priv}(C,u) \Rightarrow C'(u){\downarrow}\big)
+\end{split}
+\label{eq:lockout}
+\end{equation}
+
+\noindent That finding set the method for the last stage of the work: wire every tier into the corpus, then replay on Foundry every verdict that moves. It found that the headline of the third evaluation was wrong. The rule library's 52 rounds of ``exploit not closed'', reported as vacuous repairs, were what Table~\ref{tab:audit} shows.
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|L{9.6cm}|c|L{3.4cm}|}
+\hline
+\textbf{What the round really was} & \textbf{Rounds} & \textbf{Now} \\ \hline\hline
+A harness too large to deploy, so no test ran & 34 & Split, and tested \\ \hline
+An owner check on a honeypot's public giveaway & 10 & Refused as a lock-out \\ \hline
+A seeded workload that ran out of ether & 5 & Fixed \\ \hline
+An attacker out of gas, read as a failed repair & 1 & Undecided \\ \hline
+Genuinely vacuous (Parity \texttt{kill}, \texttt{U\_BANK.Collect}) & 2 & Refuted \\ \hline
+\end{tabular}
+\caption{What 52 rounds of ``exploit not closed'' were, replayed on Foundry}
+\label{tab:audit}
+\end{table}
+
+\noindent The defects behind that table were the same in kind as the midterm's. A harness that failed to deploy reported no test failures and so read as a pass. Tier 3 never ran on legacy code, because the bytecode-deployed template had no slot for the symbolic obligations; a function was not excluded for having an external call, as the project had believed, since the admission gate lets through most gas-only rounds. Differential tests compared payable functions at zero value only. A fuzzed address naming the patched contract or its attacker was a different input to each side. Each fix has a test that fails without it.
+
+\noindent \textbf{Reach.} With the oracle trustworthy, the largest bucket read differently. Compared against SmartBugs' own labels, most ``undecided'' rounds were a labelled vulnerable line reached by an attacker that could not pose the question there. These changes moved the rule library from 82 repairs to \rlRepairs{}, with none lost:
+\begin{itemize}
+    \item \textbf{A depositor that cannot deposit.} On a contract with no payable way in, the attacker is credited a balance, and it used to stop when its deposit was refused. \texttt{EtherBank}, the textbook reentrancy, could not be robbed until it carried on, held less than the contract, and counted a nested call only if the call paid.
+    \item \textbf{A payee that is not the attacker.} The unchecked-call attacker proved a silent failure by refusing a payment to itself, so it could not question a payment to a stored party. It now writes itself into each storage slot holding an address, and places a refusing stub at an address named in the source. The evidence is unchanged: the payment was attempted, success was reported, nothing was delivered.
+    \item \textbf{A bound that is not monotonic.} A correct check that refuses an amount of $2^{128}$ also refuses $2^{255}$, and a function that takes anything serves both, so a call refused at the first and served at the second can only have wrapped. The test needs no knowledge of the contract. It demonstrates \texttt{BECToken.batchTransfer}, the overflow exploited in April 2018: two receivers and $2^{255}$ make the amount zero, the balance check passes, and each receiver is credited an astronomic sum. The repair verifies.
+    \item \textbf{A pattern for uninitialised storage pointers.} A struct local with no location points at slot 0. On \texttt{name\_registrar} the caller's argument overwrites the very flag the function then checks. The attacker counts a low storage word only if it took the attacker's own value, since many functions write low slots legitimately.
+\end{itemize}
+
+\noindent The same discipline applied to this work: reading what the new attacker accepted found that a patch which made an owner-only function always revert read as closing the exploit, and that a function returning \texttt{false} on failure read as hiding it. The attacker now confirms the patch still pays a payee that accepts, and treats a returned \texttt{false} as a report.
+
+\section{Discussion: Limitations and Threats to Validity}
+
+\begin{itemize}
+    \item \textbf{Reach of the attackers.} \rlUndecided{} rule-library rounds end undecided, and that is the largest limit on the repair rate. An undecided round is never counted as fixed.
+    \item \textbf{One sample of the fuzzer.} Results use one fixed seed so they reproduce. Across \seedsCount{} seeds on the reentrancy class, verified rounds stay at \seedsVerified{}.
+    \item \textbf{LLM variability.} The provider varies even at temperature 0, and its model name is an alias that can change underneath a run, so LLM figures carry the shape of a difference and not its last digit.
+    \item \textbf{Legacy corpus.} 142 of the 143 contracts are solc 0.4.x, and the 5,000 Etherscan contracts behind the code layer are 0.4 or 0.5 wherever they state a version. The gas half has never been measured on current Solidity, and results may not transfer to it.
+    \item \textbf{Sampling, not proof, for repairs.} Tier 3 settles \rlTierThree{} of \rlAccepted{} accepted rounds, all gas rewrites. It runs on strict rounds only, so every repair claim rests on sampling and a demonstrated exploit, and only the gas half has proofs.
+    \item \textbf{A repair is judged against the whole contract.} The attacker probes every entrypoint, so while another bug is open a round reads as robbed, and two open bugs can hold back each other's repair. This refuses rather than accepts.
+    \item \textbf{The seeded workload assumes its calls are honest.} Seeding a function that is itself the exploit, such as a misnamed constructor, performs the exploit on both sides.
+    \item \textbf{A saving can be the exploit path closing.} A fuzzed input that took the exploit path and now reverts reads as cheaper when the ordinary-argument probe cannot see the refusal, as on \texttt{name\_registrar}.
+    \item \textbf{Ablations on one class and one patcher.} The component ablations run on the 31 reentrancy contracts with the rule library, which reproduces exactly but limits how far they generalise.
+\end{itemize}

@@ -1,0 +1,93 @@
+\noindent The method has three parts: a system that plans, writes and verifies each change; its implementation; and the protocol used to measure it.
+
+\section{System Design}
+
+\noindent Each contract passes through five stages, shown in Figure~\ref{fig:pipeline}. The knowledge graph feeds retrieval, planning and patching, and every verdict is written back to it.
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\textwidth]{figures/pipeline.pdf}
+\caption{The SolSmith pipeline: five stages around one knowledge graph, with every verdict written back}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Knowledge Graph}
+
+\noindent\textbf{Code layer.} The code layer is built by static analysis of real contracts. Slither~\cite{slither} parses each source file, and the extractor records every contract with its functions, state variables and modifiers, and for every function the state it reads and writes, the internal calls it makes and the modifiers that guard it. The result is 97,013 functions, 81,506 state variables, 21,562 contracts and 11,812 modifiers, joined by 428,904 edges (\texttt{DECLARES}, \texttt{OWNS}, \texttt{READS}, \texttt{WRITES}, \texttt{CALLS}, \texttt{GUARDED\_BY}, \texttt{INHERITS}). The contracts come from Etherscan (21,177), SmartBugs (225) and OpenZeppelin (160). Figure~\ref{fig:tokenbank} shows one of them as it is stored.
+
+\noindent\textbf{Pattern layer.} The pattern layer is written by hand: 19 rewrites (9 gas, 10 security), the 24 preconditions they require, and 9 security properties. Its edges say which rewrites conflict, which enable each other, which establish a property and which may violate one. Figure~\ref{fig:reasoning} shows the whole layer, drawn from the database. Two kinds of node are learned at run time: \texttt{Instance} evidence of measured gas from verified repairs, and \texttt{FAILED\_IN} edges recording where a rewrite failed.
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\textwidth]{figures/kg_reasoning_layer.png}
+\caption{The pattern layer as stored in Neo4j: the rewrites (centre, as at the midterm, when there were 16 of the present 19) with the preconditions they require (left) and the security properties they establish or may violate (right); double arrows are conflicts}
+\label{fig:reasoning}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/kg_tokenbank.png}
+\caption{One contract in the code layer: TokenBank from SmartBugs, with its functions, state variables, modifier and parent contracts, and the reads, writes, calls and guards between them}
+\label{fig:tokenbank}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\textwidth]{figures/neo4j_browser.png}
+\caption{The same database in Neo4j Browser: the 211,893-node code layer and the pattern layer, as at the midterm, with the pattern-layer query drawn}
+\label{fig:neo4j}
+\end{figure}
+
+\section{Retrieval}
+
+\noindent Retrieval runs four stages per function. S1 keeps rewrites whose preconditions all hold. S2 drops gas rewrites that may violate a security property the function currently has. S3 is a contextual blacklist: a circuit breaker on consecutive failures in the same context, with a periodic trial and a floor that never empties the candidate set. S4 ranks by measured evidence and severity, and attaches real exemplar functions from the code layer, re-ranked by how often their construction occurs (\texttt{SafeMath.mul} moves from distance 1.004 to 0.148 because the graph has seen it 890 times).
+
+\section{Planning}
+
+\noindent Planning selects the maximum-weight independent set of candidates over \texttt{CONFLICTS\_WITH} edges, weighting gas by $\alpha$ and security by $\beta$.
+
+\section{Patching}
+
+\noindent Patching uses either a deterministic rule library (rules for 11 of the 19 rewrites) or an LLM given the plan and the exemplars. Two baselines use the same model without the system: a single raw prompt, and self-refinement on its own critique.
+
+\section{Verification}
+
+\noindent Verification is tiered, and each tier says why it declined.
+\begin{itemize}
+    \item \textbf{T1, static delta.} A patch that adds a Slither finding is rejected. Slither is not deterministic on every input, so a round that appears to move a finding is sampled again, and a finding counts only if every run of the patch has it and no run of the original did.
+    \item \textbf{T2, differential fuzzing.} A Foundry harness is synthesised from the ABI, deploys the original and the patch side by side and fuzzes them with a fixed seed, sending value to payable functions and keeping address arguments off the contracts under test and their attackers. A harness too large to deploy is split by entrypoint. Benign tests check the equivalence relation, an ordinary-user probe checks that honest callers are still served, and attackers run against both contracts.
+    \item \textbf{T3, symbolic proof.} On a strict round tier 2 has passed, halmos~\cite{halmos} proves the rewrite equivalent over a symbolic caller, timestamp, block and value, with a witness that the function can succeed at all, so an unreachable function cannot pass vacuously. Tier 3 only refutes or strengthens. It does not run on repairs: a symbolic engine proving a universal says nothing about an existential obligation.
+\end{itemize}
+\noindent The verdict has three values: upheld, refuted, or undecided when no attacker could rob the original. An undecided round is recorded and never counted as a fix.
+
+\section{Attackers}
+
+\noindent Attackers are chosen by the repair being attempted, one per planned pattern, and the existential obligation is discharged if any of them demonstrates a divergence. There are nine classes: reentrancy, access control, unchecked call, weak randomness, timestamp, arithmetic, stale blockhash, blocking payee and storage alias. Entrypoints come from the ABI rather than from assumed names, and an attacker may act as any address the contract stores. Each counts an exploit by its own evidence, deliberately narrow: for instance, a reentrant call counts only if it paid, and a silent failure only if a payment was attempted, success was reported and nothing was delivered.
+
+\section{Implementation}
+
+\noindent The pipeline runs end to end from a raw contract to a verified patch: the command line, a web interface, and one command that regenerates every result. 910 automated tests, static checks and type checks gate it. Every result records the hash of the code that produced it, so a result whose pipeline has since changed is reported as stale and the results chapter refuses to print it as current.
+
+\section{Experimental Setup}
+
+\noindent All experiments run on the 143 contracts of SmartBugs curated with a fixed toolchain, a fixed fuzz seed and recorded provenance, so a rule-library result reproduces exactly. Table~\ref{tab:setup} lists the settings.
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|L{3.2cm}|L{11.6cm}|}
+\hline
+\textbf{Item} & \textbf{Setting} \\ \hline\hline
+Corpus & SmartBugs curated, 143 contracts: unchecked low-level calls 52, reentrancy 31, access control 18, arithmetic 15, bad randomness 8, denial of service 6, time manipulation 5, front running 4, other 3, short addresses 1. All but one are solc 0.4.x \\ \hline
+Code layer source & 21,562 contracts from Etherscan, SmartBugs and OpenZeppelin \\ \hline
+Patchers & Rule library; LLM \texttt{gemini-flash-lite-latest}, temperature 0, 8,192 max tokens, reasoning effort low, free tier (500 requests a day) \\ \hline
+Fuzzing & Foundry 1.7.1, 4,096 runs per test, seed 0x2a, single-threaded for determinism \\ \hline
+Other tools & Slither 0.11.6, halmos 0.3.3, solc-select 1.2.0, Neo4j 2026.07 \\ \hline
+Limits & 2,700 s per contract, 4 contracts in parallel \\ \hline
+Machine & Apple M1, 8 cores, 8 GB \\ \hline
+\end{tabular}
+\caption{Experimental setup}
+\label{tab:setup}
+\end{table}
+
+\noindent Each result file records the hash of the pipeline code that produced it, the hash of the driving script, the effective configuration and the tool versions. A result whose pipeline has since changed is reported as stale, and the results chapter refuses to print it as current. Single-threaded fuzzing was adopted after parallel fuzzing under a fixed seed produced different refutations between runs. The LLM arm is not reproducible to the patch: the provider's sampling varies at temperature 0, so its figures establish the shape of a difference, not its exact size.

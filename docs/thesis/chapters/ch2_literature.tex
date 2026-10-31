@@ -1,0 +1,48 @@
+\noindent Prior work detects vulnerabilities well, repairs them within narrow templates, optimises gas separately, and checks a change by re-running a detector or a test suite. None plans the two goals together, and none checks that a repair stops an actual attack.
+
+\section{Vulnerabilities and their Detection}
+
+\noindent The attack classes on Ethereum contracts are well catalogued: reentrancy, unchecked external calls, access control, arithmetic and weak randomness among them~\cite{atzei2017}. Symbolic execution (Oyente~\cite{oyente}) and static analysis (Slither~\cite{slither}) find these patterns automatically. SmartBugs~\cite{smartbugs} curated 143 contracts with labelled, historically exploited vulnerabilities and showed that analysis tools disagree widely and miss many bugs. This thesis uses Slither for fact extraction and SmartBugs as its evaluation corpus.
+
+\section{Automated Repair}
+
+\noindent The first repair tools searched or instantiated templates. SCRepair~\cite{screpair} searches for patches with a genetic algorithm, judging candidates with a vulnerability detector and the contract's test cases. sGuard~\cite{sguard} inserts runtime checks derived from symbolic analysis for the bug classes it covers. EVMPatch~\cite{evmpatch} rewrites deployed bytecode with patch templates. Each is precise within its templates but covers few bug classes, and none checks that the original contract was exploitable and the patch is not.
+
+\section{Gas Optimisation}
+
+\noindent Chen et al.~\cite{chen2017} identified gas-costly code patterns in deployed contracts and built a tool to detect them. GasAgent~\cite{gasagent} uses four cooperating LLM agents to find, apply and validate gas patterns, including newly discovered ones, and blacklists patterns that fail. It checks an optimisation by compilation, tests and gas measurement, and has no notion of security.
+
+\section{LLM-based Repair, Generation and Auditing}
+
+\noindent Retrieval-augmented generation~\cite{rag} grounds a model's output in retrieved examples. SCPatcher~\cite{scpatcher} applies it to contract repair: a knowledge graph built from about 5,000 verified contracts supplies similar code, and a second chain-of-thought stage handles complex bugs. It reports an 81.5\% repair rate, judged by static re-analysis, and names dynamic, test-based checking as future work. SolAgent~\cite{solagent} generates Solidity with two refinement loops, the compiler and tests inside and Slither outside. Heimdallr~\cite{heimdallr} audits large contracts by clustering functions along a dependency graph, and filters false positives with feasibility checks. Table~\ref{tab:prior} compares how each of these works checks a change.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|L{3.1cm}|L{2.6cm}|L{5.6cm}|L{2.6cm}|}
+\hline
+\textbf{Work} & \textbf{Goal} & \textbf{How a change is checked} & \textbf{Runs an attack against the patch} \\ \hline\hline
+SCRepair~\cite{screpair} & Repair & Detector and test cases & No \\ \hline
+sGuard~\cite{sguard} & Repair & Guards correct for the classes covered & No \\ \hline
+EVMPatch~\cite{evmpatch} & Repair & Templates on deployed bytecode & No \\ \hline
+GasAgent~\cite{gasagent} & Gas & Compilation, tests, gas measurement & No \\ \hline
+SCPatcher~\cite{scpatcher} & Repair & Static re-analysis & No \\ \hline
+SolAgent~\cite{solagent} & Generation & Compiler, tests, Slither & No \\ \hline
+Heimdallr~\cite{heimdallr} & Auditing & Feasibility filtering of findings & No \\ \hline
+\textbf{SolSmith} & Gas and repair together & Differential fuzzing, symbolic proof, attacker run & \textbf{Yes} \\ \hline
+\end{tabular}
+\caption{How prior work checks a change}
+\label{tab:prior}
+\end{table}
+
+\section{Research Gap}
+
+\begin{enumerate}
+    \item \textbf{No joint planning.} Gas and security are optimised by separate tools. None models that their rewrites conflict, so applying them in sequence can break a contract (RQ2).
+    \item \textbf{No existential check.} Repairs are judged by re-running a detector or a test suite. None asserts that an attack which works on the original fails on the patch, so a patch that silences the detector while leaving the hole open is accepted.
+    \item \textbf{No proof and no ``undecided''.} No LLM-based system proves equivalence symbolically, and none separates ``refuted'' from ``could not be decided'', so infrastructure failures are counted as verdicts.
+    \item \textbf{Context-free feedback.} GasAgent's blacklist removes a failing pattern everywhere, discarding the context in which it failed.
+    \item \textbf{Evaluation depends on the author's tests.} SolAgent cannot process a contract without a test suite, and SCPatcher's repair rate rests on static re-analysis.
+\end{enumerate}
+
+\noindent SolSmith addresses the first four directly, and avoids the fifth by synthesising its differential harness from the contract's ABI. The tools it builds on are Foundry~\cite{foundry} for compilation, gas measurement and fuzzing, and halmos~\cite{halmos} for symbolic execution.

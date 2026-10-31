@@ -1,0 +1,154 @@
+%% SolSmith thesis, in the ABV-IIITM MTP report template (pkmthesis).
+%% Numbers come from generated.tex: python scripts/thesis_numbers.py from the repo root.
+%% Compile with any LaTeX engine; tested with Tectonic (XeTeX):  tectonic -X compile main.tex
+\documentclass[12pt,phd,times]{pkmthesis}
+\usepackage{amsmath,amssymb,graphicx,setspace,url,float}
+\usepackage{iftex}
+\ifXeTeX
+  % XeTeX/Tectonic: Times-compatible fonts (pdfLaTeX gets Times from the class option).
+  \usepackage{mathptmx}
+  \usepackage{fontspec}
+  \setmainfont{texgyretermes}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+  \setsansfont{texgyreheros}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+  \setmonofont{texgyrecursor}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\fi
+\usepackage{pifont}
+\usepackage{lscape,multicol,multirow,longtable,array}
+\usepackage{cite, bm}
+\usepackage[english]{babel}
+\usepackage[small,bf]{caption}
+\usepackage{csquotes}
+\usepackage{threeparttable}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
+\setlength{\textfloatsep}{1cm}
+\normalem
+\setlength{\abovecaptionskip}{8pt}
+\setlength{\belowcaptionskip}{8pt}
+\usepackage{hyperref}
+\hypersetup{hidelinks, pdfborder={0 0 0}}
+\usepackage{extra_functions}
+\input{generated}
+\input{pagesetup_pkm_middleside.tex}       % Middle alignment
+\raggedbottom
+\setlength{\emergencystretch}{3em}
+\renewcommand{\bibname}{References}
+\addto\captionsenglish{\renewcommand{\bibname}{References}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\Cp}{C'}
+
+\begin{document}
+\setcounter{page}{1} \pagenumbering{roman}
+\doublespacing
+% Number the references in the order of the report's reference list.
+\nocite{atzei2017,oyente,slither,smartbugs,chen2017,screpair,sguard,evmpatch,rag,scpatcher,gasagent,solagent,heimdallr,foundry,halmos}
+
+\thispagestyle{empty}
+\pdfbookmark{Title}{Title}
+\include{FrontPages/title_page}
+\thispagestyle{empty}
+
+\clearpage
+\thispagestyle{empty}
+\pdfbookmark{Declaration}{Declaration}
+\include{FrontPages/Certificate}
+
+\thispagestyle{empty}
+\pdfbookmark{Acknowledgement}{Acknowledgement}
+\include{FrontPages/Acknowledgement}
+\thispagestyle{empty}
+\clearpage
+
+\thispagestyle{empty}
+\pdfbookmark{Abstract}{Abstract}
+\include{FrontPages/Abstract}
+\thispagestyle{empty}
+\clearpage
+
+\dominitoc
+\dominilof
+\dominilot
+\fancyhf{} \fancyhead[LE]{\bfseries\small{\leftmark}}
+\fancyhead[RO]{\bfseries\small{\rightmark}}
+\fancyfoot[CE,CO]{\bfseries\thepage}
+\renewcommand{\baselinestretch}{1}
+\pdfbookmark[0]{Index}{index}
+\pdfbookmark[1]{Contents}{toc}
+\fancyhead[LE]{\bfseries\small{Contents}}
+\fancyhead[RO]{\bfseries\small{Contents}}
+\tableofcontents
+\clearpage
+\pdfbookmark[1]{List of Figures}{lof}
+\addstarredchapter{List of Figures}
+\fancyhead[LE]{\bfseries\small{List of Figures}}
+\fancyhead[RO]{\bfseries\small{List of Figures}}
+\listoffigures
+\clearpage
+\pdfbookmark[1]{List of Tables}{lot}
+\addstarredchapter{List of Tables}
+\fancyhead[LE]{\bfseries\small{List of Tables}}
+\fancyhead[RO]{\bfseries\small{List of Tables}}
+\listoftables
+\clearpage
+\fancyhead[LE]{\bfseries\small{List of Acronyms}}
+\fancyhead[RO]{\bfseries\small{List of Acronyms}}
+\pdfbookmark[1]{List of Acronyms}{loa}
+\addstarredchapter{List of Acronyms}
+\include{FrontPages/Acronyms}
+\clearpage
+\fancyhead[LE]{\bfseries\small{List of Symbols}}
+\fancyhead[RO]{\bfseries\small{List of Symbols}}
+\pdfbookmark[1]{List of Symbols}{los}
+\addstarredchapter{List of Symbols}
+\include{FrontPages/Symbols}
+\clearpage
+\fancyhf{}
+\fancyhead[LE]{\bfseries\small{\leftmark}}
+\fancyhead[RO]{\bfseries\small{\rightmark}}
+\fancyfoot[CE,CO]{\bfseries\thepage}
+\setcounter{page}{1} \pagenumbering{arabic}
+\renewcommand{\labelenumi}{(\roman{enumi})}
+
+\chapter{Objectives and Motivation}\label{chap:intro}
+\vspace{-1cm}
+\noindent \rule{6.3in}{0.01in}
+\emph{This chapter explains why gas optimisation and security repair of smart contracts must be planned and verified together, states the problem formally, and sets out the objectives of the thesis and the research questions that measure them.}
+\input{chapters/ch1_objectives}
+
+\chapter{Literature Review and Research Gap}\label{chap:literature}
+\vspace{-1cm}
+\noindent \rule{6.3in}{0.01in}
+\emph{This chapter reviews work on vulnerability detection, automated repair, gas optimisation and LLM-based repair, generation and auditing, compares how each checks a change, and identifies the gaps this thesis addresses.}
+\input{chapters/ch2_literature}
+
+\chapter{Methodology}\label{chap:method}
+\vspace{-1cm}
+\noindent \rule{6.3in}{0.01in}
+\emph{This chapter describes the system that plans, writes and verifies each change, the knowledge graph it is built on, the state of its implementation, and the protocol used to measure it.}
+\input{chapters/ch3_methodology}
+
+\chapter{Results and Discussion}\label{chap:results}
+\vspace{-1cm}
+\noindent \rule{6.3in}{0.01in}
+\emph{This chapter reports the results against each research question, the audit of the oracle, and the threats to validity.}
+\input{chapters/ch4_results}
+
+\chapter{Conclusions and Future Scope}\label{chap:conclusions}
+\vspace{-1cm}
+\noindent \rule{6.3in}{0.01in}
+\emph{This chapter summarises what has been built and measured so far, and the plan for the remaining semester.}
+\input{chapters/ch5_conclusions}
+
+\clearpage
+\fancyhead[LE]{\bfseries\small{References}}
+\fancyhead[RO]{\bfseries\small{References}}
+\pdfbookmark[1]{References}{refs}
+\addstarredchapter{References}
+\baselineskip 14pt
+\small
+\bibliographystyle{unsrt}
+\bibliography{references}
+\clearpage
+
+\end{document}

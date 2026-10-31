@@ -1,0 +1,12 @@
+{\renewcommand{\baselinestretch}{1.5}
+\begin{center}
+	{\bf{Abstract}}
+\end{center}
+{\em{\noindent A deployed smart contract cannot be patched, and every instruction it executes is paid for in gas. Tools now exist that repair vulnerabilities and tools that reduce gas, but they work separately, and they judge a change by re-running a static detector or a test suite. This thesis presents SolSmith, a system that plans gas optimisations and security repairs jointly and accepts a change only if honest users cannot tell the difference and an attacker who could rob the original no longer can. That second, existential obligation has no analogue in prior repair systems.
+
+A two-layer knowledge graph in Neo4j holds 211,893 nodes of real code from 21,562 contracts and a hand-written layer of 19 rewrites with their preconditions, conflicts and effects on nine security properties. A planner selects a conflict-free set of rewrites weighted between gas and security, a rule library or a large language model writes the patch, and a tiered oracle verifies it by static analysis, differential fuzzing and symbolic proof, running a synthesised attacker against both contracts.
+
+On the 143 contracts of the SmartBugs curated benchmark the rule library repairs \rlRepairs{} contracts, each with its exploit demonstrated and then blocked, including the 2018 BEC overflow reproduced from source. A verifier that only re-runs the detector would ship \rlShipped{} of its patches: this system accepts \rlAccepted{}, refutes \rlRefuted{}, and records \rlUndecided{} as undecided because no attacker could show an exploit. Joint planning is shown necessary on twelve functions that sequential composition breaks. An audit of the oracle itself, which replayed every verdict that moved, found that most of a headline result had been harnesses that never ran, and the thesis reports what that changed.
+\\
+
+\textbf{Keywords:} Smart Contracts, Solidity, Gas Optimisation, Vulnerability Repair, Knowledge Graph, Large Language Models, Differential Testing, Symbolic Execution}}}

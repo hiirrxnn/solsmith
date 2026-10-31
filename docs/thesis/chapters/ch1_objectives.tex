@@ -1,0 +1,69 @@
+\section{Background}
+
+\noindent A deployed smart contract cannot be patched, and every instruction it runs is paid for in gas. Both properties make it worth fixing code before deployment. They also make a wrong fix expensive: an insecure contract loses funds, and a broken one loses users.
+
+Tools based on large language models (LLMs) now address each half separately. SCPatcher~\cite{scpatcher} retrieves similar code through a knowledge graph to repair vulnerabilities. GasAgent~\cite{gasagent} rewrites code to save gas and blacklists rewrites that fail. Two problems remain.
+
+\section{Motivation}
+
+\noindent\textbf{Gas and security rewrites interact.} Caching a storage variable in a local variable saves gas. Reordering state writes ahead of an external call (the checks-effects-interactions pattern) closes reentrancy. Applied together naively, the cached value goes stale. On a hand-checked contract, applying the two rewrites in either order breaks an author test, while planning them jointly keeps all 7 tests passing and still saves 88 gas.
+
+\noindent\textbf{A scanner cannot verify a repair.} On the same contract, all five fix strategies tried make Slither report 1 finding $\rightarrow$ 0, and three of the five ship a broken feature. A repair is only real if the contract still behaves for honest users and an attack that worked before now fails. Prior systems check neither the second condition nor, in general, the first.
+
+\noindent This thesis builds and measures a system that addresses both problems:
+\begin{itemize}
+    \item one planner for gas and security rewrites, which knows from the graph which pairs conflict and which rewrites endanger a security property;
+    \item a differential oracle with two obligations per patch type: strict equivalence for gas rewrites, conditional equivalence for security repairs;
+    \item an adversarial half that runs an attacker against both contracts, so a repair is accepted only when an exploit is demonstrated on the original and blocked on the patch;
+    \item an evaluation on 143 real vulnerable contracts with a rule library and an LLM as patchers, ablations of every component, and committed, reproducible artefacts.
+\end{itemize}
+
+\section{Problem Statement}
+
+\noindent Given a contract $C$, find a patched contract $C'$ that lowers gas and removes vulnerabilities, subject to a correctness relation that depends on what each rewrite is for. A gas rewrite must be invisible:
+\begin{equation}
+\forall x.\; C(x) \equiv C'(x)
+\label{eq:strict}
+\end{equation}
+A security repair must preserve honest behaviour and change attacked behaviour:
+\begin{equation}
+\forall x \in \mathit{Benign}.\; C(x) \equiv C'(x) \;\wedge\; \exists x \in \mathit{Adversarial}.\; C(x) \neq C'(x)
+\label{eq:conditional}
+\end{equation}
+The existential half of Equation~\ref{eq:conditional} is the new obligation: some attack that succeeds against the original must fail against the patch. The planner chooses the set of rewrites $P$ that maximises a weighted objective over gas and security gain, with no two rewrites in $P$ joined by a conflict edge in the knowledge graph. The weights $\alpha$ (gas) and $\beta = 1 - \alpha$ (security) are a user setting.
+
+\section{Objectives}
+
+\begin{enumerate}
+    \item Build a two-layer knowledge graph: real Solidity code, and gas and security rewrites with their preconditions, conflicts and effects on security properties.
+    \item Plan gas and security rewrites jointly, as one conflict-free optimisation weighted by $\alpha$ and $\beta$.
+    \item Generate patches with a rule library and with an LLM guided by exemplars from the graph.
+    \item Verify every patch differentially, including the existential obligation, by synthesising an attacker and running it against both contracts.
+    \item Evaluate on SmartBugs curated against six research questions, with reproducible, provenance-stamped results.
+\end{enumerate}
+
+\section{Research Questions}
+
+\noindent The objectives are measured against the research questions in Table~\ref{tab:rqs}.
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|l|L{12.6cm}|}
+\hline
+\textbf{RQ} & \textbf{Question} \\ \hline\hline
+RQ1 & Effectiveness: how many repairs verify on the SmartBugs corpus, and where are contracts lost? \\ \hline
+RQ2 & Is the joint formulation necessary, or does applying gas and security rewrites in sequence work as well? \\ \hline
+RQ3 & What would a verifier that re-runs a static detector have shipped, and how much of it is wrong? \\ \hline
+RQ4a & Does the LLM patcher earn its place, against a rule library and against the same model used without the system? \\ \hline
+RQ4b & Which components are load-bearing (constraints, planner, safety edges, code retrieval, outer loop, symbolic tier, feedback)? \\ \hline
+RQ5 & How does the chosen plan trade gas against security as $\alpha$ varies? \\ \hline
+RQ6 & What does a verified repair cost in time and tokens? \\ \hline
+\end{tabular}
+\caption{Research questions}
+\label{tab:rqs}
+\end{table}
+
+\section{Organisation of the Thesis}
+
+\noindent Chapter~\ref{chap:literature} reviews prior work and identifies the research gap. Chapter~\ref{chap:method} describes the system, its knowledge graph and the experimental setup. Chapter~\ref{chap:results} reports the results against each research question and the audit of the oracle. Chapter~\ref{chap:conclusions} concludes and states what was not built.

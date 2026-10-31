@@ -1,0 +1,44 @@
+\section{Conclusions}
+
+\noindent SolSmith treats gas optimisation and security repair as one problem. A knowledge graph of real code and of the rewrites that may be applied to it lets one planner choose gas and security changes together, without selecting a pair that conflicts, and a tiered oracle keeps a change only if honest users cannot tell the difference and an attacker who could rob the original no longer can.
+
+\noindent On the 143 contracts of SmartBugs curated the rule library repairs \rlRepairs{}, each with its exploit demonstrated and blocked. A verifier that stops at the detector would ship \rlShipped{} of the rule library's patches; this system accepts \rlAccepted{}, refutes \rlRefuted{}, and declines to call \rlUndecided{} repairs because no attacker could show an exploit at all. RQ2 shows sequential composition is order-dependent where joint planning is not, on twelve functions, and RQ4b's planner ablation independently loses the same twelve.
+
+\noindent The less expected conclusion is about the verifier. Twice, the most important finding came from checking the oracle rather than the patches: a repair that locked honest users out was accepted, and most of a headline number turned out to be harnesses that never ran. A verifier's silence is not a verdict. The defences that follow from that are the ones this work ended on: three-valued verdicts, a tier that says why it declined, a negative control for every fix, and replaying every verdict that moves.
+
+\section{Delivered Against the Objectives}
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|L{6.4cm}|L{8.2cm}|}
+\hline
+\textbf{Objective} & \textbf{Outcome} \\ \hline\hline
+Two-layer knowledge graph & 211,893 code nodes; 19 rewrites, 24 preconditions, 9 security properties \\ \hline
+Joint planning & Maximum-weight independent set over conflict edges, weighted by $\alpha$ and $\beta$ \\ \hline
+Patch generation & Rule library for 11 of the 19 rewrites; LLM guided by graph exemplars \\ \hline
+Differential verification with the existential obligation & Static delta, fuzzing, symbolic proof; nine attacker classes; ordinary-user probe \\ \hline
+Evaluation & Six research questions on 143 contracts, every result reproducible from one command and stamped with its provenance \\ \hline
+\end{tabular}
+\caption{Objectives and outcomes}
+\label{tab:outcomes}
+\end{table}
+
+\section{Not Built}
+
+\begin{itemize}
+    \item \textbf{Multi-transaction attacks.} Gas-limit denial of service and front running need an attack spanning several transactions. Out of scope, and declared so.
+    \item \textbf{A head-to-head with GasAgent.} Its 100-contract set is not available; an internal ablation that accepts on what prior work accepts on stands in, and measures this system's patches under a weaker oracle, not GasAgent's patches.
+    \item \textbf{A modern benchmark.} No 0.8 corpus was evaluated, so the gas results describe legacy contracts.
+    \item \textbf{Heimdallr's context batching.} A function dependency graph is built but nothing clusters it, and the pipeline does not use it.
+    \item \textbf{An open-weight model run.} RQ6 is measured on one hosted model.
+\end{itemize}
+
+\section{Future Scope}
+
+\begin{itemize}
+    \item A modern Solidity benchmark, where the compiler removes the arithmetic class and gas becomes the larger question.
+    \item Attacks across several transactions, which is the missing piece for two vulnerability classes.
+    \item Attribution of an exploit to the function being repaired, so that two open bugs in one contract no longer hold each other's repair back.
+    \item A stronger model on a paid key, which would also bring each LLM measurement from days to hours.
+\end{itemize}
