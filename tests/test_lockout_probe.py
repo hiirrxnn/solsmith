@@ -218,7 +218,7 @@ def test_the_llm_client_is_built_with_an_explicit_timeout(monkeypatch):
 
 # ------------------------------------------------------------------ baseline must build
 
-def test_a_baseline_that_does_not_compile_stops_the_contract(monkeypatch):
+def test_a_baseline_that_does_not_compile_stops_the_contract(monkeypatch, toolchain):
     """Found 2026-10-05: once `build` read compile errors from the JSON, a gas probe that
     does not compile no longer stopped the contract at the baseline. Every round's build
     then failed on *our* file, each was filed "patched contract does not compile", and
