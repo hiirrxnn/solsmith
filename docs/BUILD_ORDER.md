@@ -838,4 +838,8 @@ because a revert erases its memory of having refused.
   never been measured on current Solidity.
 - `random_number_generator` stays inconclusive, correctly: its one function is `private`,
   so no differential test can call it.
-- The LLM arm needs the same re-measurement, which needs quota.
+- ~~The LLM arm needs the same re-measurement, which needs quota.~~ Done in November on the
+  final pipeline: the model repairs 65 contracts against the rule library's 92 (64 by both, 28
+  by the rule library alone, 1 by the model alone), and RESULTS.md carries the comparison.
+  `rq4-feedback-llm/` alone stays on the Evaluation 3 pipeline, by choice: it is four passes of
+  the model, two to three quota days, and nothing in the thesis reads it.

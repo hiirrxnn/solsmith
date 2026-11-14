@@ -3,21 +3,21 @@
 
 31 contracts every arm finished.
 
-`refuted` is a patch the oracle disproved -- benign divergence or an exploit left open. `undecided` is a round that concluded nothing, which is infrastructure or actor blindness and must not be read as either.
+`refuted` is a patch the oracle disproved -- a benign divergence, an honest caller locked out, or an exploit left open. `undecided` is a round that concluded nothing, which is infrastructure or actor blindness and must not be read as either.
 
 | arm | planned | patched | verified | rounds | no-op | refuted | undecided |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `llm` | 29 | 25 | **25** | 114 | 24 | 2 | 38 |
-| `raw_llm` | 29 | 25 | **25** | 113 | 3 | 5 | 43 |
-| `self_refine` | 29 | 25 | **25** | 113 | 2 | 7 | 45 |
+| `llm` | 29 | 28 | **28** | 114 | 29 | 4 | 34 |
+| `raw_llm` | 29 | 27 | **27** | 113 | 2 | 11 | 48 |
+| `self_refine` | 29 | 27 | **27** | 114 | 2 | 17 | 48 |
 
 **What it cost.** Tokens are the whole spend of the arm, including `self_refine`'s critique and revision calls.
 
 | arm | prompt | completion | USD | tokens / verified | USD / verified |
 |---|---:|---:|---:|---:|---:|
-| `llm` | 314,230 | 117,481 | n/a | 17,268 | n/a |
-| `raw_llm` | 198,138 | 159,729 | n/a | 14,315 | n/a |
-| `self_refine` | 1,005,516 | 363,641 | n/a | 54,766 | n/a |
+| `llm` | 316,269 | 108,267 | n/a | 15,162 | n/a |
+| `raw_llm` | 198,133 | 161,566 | n/a | 13,322 | n/a |
+| `self_refine` | 909,169 | 300,711 | n/a | 44,810 | n/a |
 
-- `raw_llm` verifies **exactly as many** as the full system. Read the cost row before calling that a tie, and the rounds column before calling it a wash -- two arms can agree on outcomes and disagree entirely on what they spent reaching them.
-- `self_refine` verifies **exactly as many** as the full system. Read the cost row before calling that a tie, and the rounds column before calling it a wash -- two arms can agree on outcomes and disagree entirely on what they spent reaching them.
+- The full system verifies **1 more** than `raw_llm` on the same 31 contracts.
+- The full system verifies **1 more** than `self_refine` on the same 31 contracts.

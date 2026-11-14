@@ -316,9 +316,9 @@ The argument, in order:
 
 Then the number that makes the case:
 
-> Of 541 patches a real LLM produced, **24 changed observable behaviour for honest
-> users** and 8 more locked them out, while still silencing the scanner. A scanner-based
-> tool ships all thirty-two.
+> Of 634 patches a real LLM produced, **11 changed observable behaviour for honest
+> users** and 27 more locked them out, while still silencing the scanner. A scanner-based
+> tool ships all thirty-eight.
 
 ## Act 3 — "Does it work at scale?"  (5 min, terminal)
 
@@ -353,9 +353,9 @@ say:
   design.
 - The binding constraint is **getting the attacker to the bug**, not the patcher. When
   the actor cannot rob the original we record *undecided*, never *fixed*. Much of
-  October's work went into teaching it to get in, which took reentrancy from 19% to 77%
-  repaired and the actors' own reach to 72% across the five classes that measurement
-  covers — measured by comparing each contract against itself, where exactly one of two
+  the work since October went into teaching it to get in, which took reentrancy from 19% to
+  84% repaired and the actors' own reach to 76% of the contracts they decide across the five
+  classes that measurement covers — measured by comparing each contract against itself, where exactly one of two
   contradictory assertions must fail and which one is the measurement.
 - The LLM arm needs a paid key to iterate: the free tier's 500 requests a day cover about
   half of one corpus arm, so each LLM measurement takes two days.

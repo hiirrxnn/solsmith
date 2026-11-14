@@ -180,44 +180,42 @@ ran every contract with no quota failures, at temperature 0.
 <!-- BEGIN GENERATED: arms -->
 | arm | attempts | no-op | verified | survival | exploits closed |
 |---|---:|---:|---:|---:|---:|
-| deterministic | 354 | 389 | **119** | **33.6%** | 94 |
-| LLM | 541 | 154 | 117 | 21.6% | 60 |
+| deterministic | 354 | 389 | 119 | **33.6%** | 94 |
+| LLM | 634 | 154 | **131** | 20.7% | 66 |
 <!-- END GENERATED: arms -->
 
 <!-- BEGIN GENERATED: rejections -->
 | why a round was rejected | deterministic | LLM |
 |---|---:|---:|
 | no rule / no change | 389 | 154 |
-| undecided (actor could not exploit the original) | 188 | 208 |
-| refuted -- patch left the exploit open | 3 | 30 |
-| refuted -- behaviour changed on honest input | 5 | 24 |
-| refuted -- locked an honest caller out | 22 | 8 |
-| rejected -- the patched contract does not compile | 0 | 114 |
+| undecided (actor could not exploit the original) | 188 | 254 |
+| refuted -- patch left the exploit open | 3 | 6 |
+| refuted -- behaviour changed on honest input | 5 | 11 |
+| refuted -- locked an honest caller out | 22 | 27 |
+| rejected -- the patched contract does not compile | 0 | 143 |
 <!-- END GENERATED: rejections -->
 
 <!-- BEGIN GENERATED: overlap -->
-> **These arms were measured on different revisions** — `deterministic` at 3345240 (pipeline 0a9061b45a13544b), `llm` at 4972f7e (pipeline 8222b178dd691152).
-> **These arms were measured with different settings** — `timeout` deterministic=2700.0, llm=1800.0. Rows that put two arms side by side are comparisons, and a comparison needs the same code and the same settings on both sides; treat the cross-arm figures as provisional until every arm is re-run to match. This banner disappears on its own when they do.
-
-Verified sets: **80 in common**, 23 only the rule library, 6 only the model (`0x7541b76c`, `crypto_roulette`, `etherpot_lotto`, `lottery`, `odds_and_evens`, `spank_chain_payment`).
+Verified sets: **88 in common**, 15 only the rule library, 13 only the model (`0x7541b76c`, `FibonacciBalance`, `crypto_roulette`, `etherpot_lotto`, `insecure_transfer`, `list_dos`, `lottery`, `lucky_doubler`, `odds_and_evens`, `send_loop`, `short_address_example`, `spank_chain_payment`, `token`).
 <!-- END GENERATED: overlap -->
 
 **The model's breadth is real.** No-ops fall from 389 to 154: a rule library cannot
 anticipate the shapes real code takes, and its rules leave 389 of 743 rounds with nothing
 to apply. What that reach is worth, counted by repairs rather than by verified rounds, is
-one contract: 58 are repaired by both, 19 by the rule library alone, and only `0x7541b76c`
+one contract: 64 are repaired by both, 28 by the rule library alone, and only `0x7541b76c`
 (U_BANK) by the model alone -- a contract the deterministic CEI rule *declines*, because
 its state write sits inside the call's success branch. The model wrote a repair for a
-shape a line-moving rule correctly refuses to touch. The nine contracts the overlap above
-lists as the model's alone are that repair plus gas optimisations verified on their own.
+shape a line-moving rule correctly refuses to touch. The thirteen contracts the overlap
+above lists as the model's alone are that repair plus twelve gas optimisations verified on
+their own.
 
-**Its faithfulness, measured this way, now matches the rule library's.** 24 of 541
-attempts -- **4.4%** -- changed observable behaviour on honest input, against the rule
-library's 15 of 335, which is 4.5%; a further 8 locked an honest caller out, against 9.
-Those patches compile and they silence the detector. At Evaluation 2 the model's rate was
-twice the rule library's (33 of 506 against 8 of 255); the gap closed from the rule
-library's side, as its new rules were tried in places where they change what an honest
-caller sees, and refused.
+**Its faithfulness, measured this way, matches the rule library's.** 11 of 634
+attempts -- **1.7%** -- changed observable behaviour on honest input, against the
+rule library's 5 of 354, which is 1.4%; a further 27 locked an honest caller out, against
+22. Those patches compile and they silence the detector. At Evaluation 2 the model's rate
+was twice the rule library's (33 of 506 against 8 of 255) and at Evaluation 3 both read
+about 4.5%; both fell with the audit of the oracle (`docs/BUILD_ORDER.md` §14), whose
+fuzzer had been free to name the harness's own actors as honest callers.
 
 **This section's conclusion reversed on 2026-09-10, and the reason is not the model.**
 It previously read "the LLM earns its place, and narrowly", on a verified set that was a
@@ -228,13 +226,14 @@ function could not. Pointed at the contract that actually ships, the rule librar
 63 to the model's 42 at the time. The model's own absolute numbers stayed in a narrow band
 across the re-measurements of that month (39, 35, 45, 44, 42); almost all of the change in
 the comparison was the rule library gaining. Both have risen since -- 73 to 55 at
-Evaluation 2, 77 to 59 at Evaluation 3, counted by repairs -- and the gap between them has
-stayed near twenty.
+Evaluation 2, 77 to 59 at Evaluation 3 and 92 to 65 on the final pipeline, counted by
+repairs -- and the gap between them stayed near twenty until the audited oracle widened
+it to twenty-seven.
 <!-- prose-check: historical -->
 
-**Survival rate is the number to report: 31.6% against 21.6%.** More attempts is not more
-repairs; the model attempts 1.61x as often and repairs 23% *fewer*, 59 contracts against
-77. A stronger model
+**Survival rate is the number to report: 33.6% against 20.7%.** More attempts is not more
+repairs; the model attempts 1.79x as often and repairs 29% *fewer*, 65 contracts against
+92. A stronger model
 raises the denominator, and only a more faithful one raises the ratio. Report repair
 counts and this is invisible.
 
@@ -572,7 +571,7 @@ since, intersecting the two per contract rather than comparing counts:
 | **repaired while no actor can exploit them** | **0** |
 <!-- END GENERATED: actor_gap -->
 
-The blind rounds land overwhelmingly on contracts that verify anyway: 39 of the 40 had
+The blind rounds land overwhelmingly on contracts that verify anyway: 43 of the 44 had
 blind rounds on other functions, which cost nothing. The one that did not is `0x7541b76c`
 (U_BANK), and blindness is not what stopped it -- its one decided round was refuted, the
 patch leaving the exploit open, and it is the contract the model repairs and the rule

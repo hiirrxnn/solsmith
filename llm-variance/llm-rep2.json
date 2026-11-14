@@ -1,10 +1,10 @@
 {
   "run": {
     "script": "run_corpus.py",
-    "finished_utc": "2026-10-25T16:19:09+00:00",
-    "git_commit": "4972f7e",
-    "pipeline_digest": "8222b178dd691152",
-    "driver_digest": "745b040674f0175a",
+    "finished_utc": "2026-11-02T18:49:07+00:00",
+    "git_commit": "d1fb498",
+    "pipeline_digest": "0a9061b45a13544b",
+    "driver_digest": "8e69973612d1f37c",
     "config": {
       "llm": {
         "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
@@ -45,7 +45,7 @@
     "ablation": "full",
     "jobs": 4,
     "limit": 0,
-    "timeout": 1800.0,
+    "timeout": 2700.0,
     "in_progress": false
   },
   "summary": {
@@ -55,101 +55,49 @@
       "parsed": 29,
       "compiled": 29,
       "planned": 29,
-      "patched": 25,
-      "verified": 25
+      "patched": 28,
+      "verified": 28
     },
     "planned_share": 0.9354838709677419,
-    "verified_share": 0.8064516129032258,
-    "verified_of_planned": 0.8620689655172413,
-    "gas_win_share": 0.12903225806451613,
-    "security_win_share": 0.7741935483870968,
-    "joint_share": 0.12903225806451613,
-    "total_runtime_saved": -8250,
-    "exploits_closed": 24,
+    "verified_share": 0.9032258064516129,
+    "verified_of_planned": 0.9655172413793104,
+    "gas_win_share": 0.06451612903225806,
+    "security_win_share": 0.8387096774193549,
+    "joint_share": 0.06451612903225806,
+    "total_runtime_saved": -6129,
+    "exploits_closed": 26,
     "unsound_accepted": 0,
     "unchecked_accepted": 0,
     "conflicts_ignored": 0,
-    "spliced": 6,
+    "spliced": 8,
     "blacklisted": 0,
     "on_trial": 0,
     "on_trial_floor": 0,
     "blacklisted_patterns": {},
     "on_trial_patterns": {},
-    "findings_resolved": 34,
+    "findings_resolved": 29,
     "tiers": {
-      "T2_FUZZ": 30
+      "T2_FUZZ": 28,
+      "T3_SYMBOLIC": 2
     },
     "rejections": {
-      "patcher no-op": 22,
-      "equivalence: actor blind (undecided)": 36,
-      "compile": 20,
-      "equivalence: honest caller locked out": 2,
-      "equivalence: exploit not closed": 1,
-      "equivalence: benign divergence": 1,
-      "no gas win": 1,
-      "measurement failed": 1
+      "equivalence: actor blind (undecided)": 33,
+      "compile": 19,
+      "patcher no-op": 27,
+      "equivalence: honest caller locked out": 4,
+      "no gas win": 1
     },
     "errors": {
       "slither could not parse this contract (SlitherUnavailable)": 2
     },
-    "wall_clock_s": 2011.638551833108,
+    "wall_clock_s": 2045.4954225839756,
     "notes": [],
-    "prompt_tokens": 314433,
-    "completion_tokens": 132919,
+    "prompt_tokens": 316333,
+    "completion_tokens": 115969,
     "usd_cost": null,
     "aborted_quota": false
   },
   "rows": [
-    {
-      "path": "corpus/smartbugs/reentrancy/0x01f8c4e3fa3edeb29e514cba738d87ce8c091d3f.sol",
-      "label": "reentrancy",
-      "stage": "verified",
-      "error": "",
-      "contract": "PERSONAL_BANK",
-      "rounds": 5,
-      "accepted": 1,
-      "runtime_delta": 0,
-      "deploy_delta": 1800,
-      "findings_before": 23,
-      "findings_after": 22,
-      "resolved": [
-        "reentrancy-eth"
-      ],
-      "tiers": [
-        "T2_FUZZ"
-      ],
-      "accepted_patterns": [
-        "PERSONAL_BANK.Collect(uint256): vuln.cei_reorder, vuln.explicit_overflow_check"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "equivalence: actor blind (undecided)"
-      ],
-      "reject_details": [
-        "PERSONAL_BANK.SetMinSum(uint256): patcher returned the source unchanged",
-        "PERSONAL_BANK.SetLogFile(address): patcher returned the source unchanged",
-        "PERSONAL_BANK.Initialized(): patcher returned the source unchanged",
-        "PERSONAL_BANK.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
-      ],
-      "seconds": 45.15790049999487,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 7183,
-      "completion_tokens": 3310,
-      "usd_cost": 0.0015317249999999998,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
     {
       "path": "corpus/smartbugs/reentrancy/0x23a91059fdc9579a9fbd0edc5f2ea0bfdb70deb4.sol",
       "label": "reentrancy",
@@ -157,39 +105,37 @@
       "error": "",
       "contract": "PrivateBank",
       "rounds": 3,
-      "accepted": 2,
-      "runtime_delta": -2100,
-      "deploy_delta": -18606,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 1800,
       "findings_before": 18,
-      "findings_after": 15,
+      "findings_after": 17,
       "resolved": [
-        "reentrancy-eth",
-        "naming-convention",
-        "constable-states"
+        "reentrancy-eth"
       ],
       "tiers": [
-        "T2_FUZZ",
         "T2_FUZZ"
       ],
       "accepted_patterns": [
-        "PrivateBank.CashOut(uint256): vuln.cei_reorder, vuln.explicit_overflow_check",
-        "PrivateBank <contract scope>: gas.immutable_or_constant"
+        "PrivateBank.CashOut(uint256): vuln.cei_reorder, vuln.explicit_overflow_check"
       ],
       "exploits_closed": 1,
       "reject_reasons": [
-        "equivalence: actor blind (undecided)"
+        "equivalence: actor blind (undecided)",
+        "compile"
       ],
       "reject_details": [
-        "PrivateBank.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+        "PrivateBank.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "PrivateBank <contract scope>: patched contract does not compile: [\"src/PrivateBank.sol:15:26: ParserError: Expected ';' but got identifier\\n    Log public immutable TransferLog;\\n                         ^---------^\\n\"]"
       ],
-      "seconds": 46.97848620900186,
+      "seconds": 53.77410633399268,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 4266,
-      "completion_tokens": 1537,
-      "usd_cost": 0.0007810499999999999,
+      "prompt_tokens": 4342,
+      "completion_tokens": 1623,
+      "usd_cost": 0.00081255,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -232,14 +178,14 @@
         "PRIVATE_ETH_CELL.Initialized(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
         "PRIVATE_ETH_CELL.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
       ],
-      "seconds": 62.85988854104653,
+      "seconds": 68.71698304198799,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 6889,
-      "completion_tokens": 3194,
-      "usd_cost": 0.001474875,
+      "prompt_tokens": 6989,
+      "completion_tokens": 3016,
+      "usd_cost": 0.0014289749999999999,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -272,24 +218,24 @@
       "exploits_closed": 1,
       "reject_reasons": [
         "equivalence: actor blind (undecided)",
-        "compile",
+        "patcher no-op",
         "patcher no-op",
         "equivalence: actor blind (undecided)"
       ],
       "reject_details": [
         "ACCURAL_DEPOSIT.SetMinSum(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
-        "ACCURAL_DEPOSIT.SetLogFile(address): patched contract does not compile: ['src/ACCURAL_DEPOSIT.sol:92:9: DeclarationError: Undeclared identifier.\\n        LastNav.Val = _val;\\n        ^-----^\\n']",
+        "ACCURAL_DEPOSIT.SetLogFile(address): patcher returned the source unchanged",
         "ACCURAL_DEPOSIT.Initialized(): patcher returned the source unchanged",
         "ACCURAL_DEPOSIT.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
       ],
-      "seconds": 97.53632062498946,
+      "seconds": 97.14940895899781,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 7203,
-      "completion_tokens": 3297,
-      "usd_cost": 0.0015293249999999998,
+      "prompt_tokens": 7303,
+      "completion_tokens": 3291,
+      "usd_cost": 0.0015350250000000002,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -299,12 +245,12 @@
       "on_trial_patterns": {}
     },
     {
-      "path": "corpus/smartbugs/reentrancy/0x7541b76cb60f4c60af330c208b0623b7f54bf615.sol",
+      "path": "corpus/smartbugs/reentrancy/0x01f8c4e3fa3edeb29e514cba738d87ce8c091d3f.sol",
       "label": "reentrancy",
       "stage": "verified",
       "error": "",
-      "contract": "U_BANK",
-      "rounds": 3,
+      "contract": "PERSONAL_BANK",
+      "rounds": 5,
       "accepted": 1,
       "runtime_delta": 0,
       "deploy_delta": 1800,
@@ -317,25 +263,29 @@
         "T2_FUZZ"
       ],
       "accepted_patterns": [
-        "U_BANK.Collect(uint256): vuln.cei_reorder, vuln.explicit_overflow_check, vuln.replace_weak_randomness"
+        "PERSONAL_BANK.Collect(uint256): vuln.cei_reorder, vuln.explicit_overflow_check"
       ],
       "exploits_closed": 1,
       "reject_reasons": [
         "equivalence: honest caller locked out",
-        "compile"
+        "patcher no-op",
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)"
       ],
       "reject_details": [
-        "U_BANK.Put(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None locked_out=True",
-        "U_BANK <contract scope>: patched contract does not compile: [\"src/U_BANK.sol:53:19: ParserError: Expected ';' but got identifier\\n    Log immutable LogFile;\\n                  ^-----^\\n\"]"
+        "PERSONAL_BANK.SetMinSum(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None locked_out=True",
+        "PERSONAL_BANK.SetLogFile(address): patcher returned the source unchanged",
+        "PERSONAL_BANK.Initialized(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "PERSONAL_BANK.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
       ],
-      "seconds": 45.872279958974104,
+      "seconds": 97.71460750000551,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 4891,
-      "completion_tokens": 1765,
-      "usd_cost": 0.000896325,
+      "prompt_tokens": 7283,
+      "completion_tokens": 3308,
+      "usd_cost": 0.001538625,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -369,23 +319,173 @@
       "reject_reasons": [
         "patcher no-op",
         "patcher no-op",
-        "equivalence: actor blind (undecided)",
+        "patcher no-op",
         "equivalence: actor blind (undecided)"
       ],
       "reject_details": [
         "BANK_SAFE.SetMinSum(uint256): patcher returned the source unchanged",
         "BANK_SAFE.SetLogFile(address): patcher returned the source unchanged",
-        "BANK_SAFE.Initialized(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "BANK_SAFE.Initialized(): patcher returned the source unchanged",
         "BANK_SAFE.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
       ],
-      "seconds": 69.69344875001116,
+      "seconds": 60.19063433300471,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 6965,
-      "completion_tokens": 2979,
-      "usd_cost": 0.0014160749999999997,
+      "prompt_tokens": 7065,
+      "completion_tokens": 3054,
+      "usd_cost": 0.0014460749999999998,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x7541b76cb60f4c60af330c208b0623b7f54bf615.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "U_BANK",
+      "rounds": 3,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 1800,
+      "findings_before": 23,
+      "findings_after": 22,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "accepted_patterns": [
+        "U_BANK.Collect(uint256): vuln.cei_reorder, vuln.explicit_overflow_check, vuln.replace_weak_randomness"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)",
+        "compile"
+      ],
+      "reject_details": [
+        "U_BANK.Put(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "U_BANK <contract scope>: patched contract does not compile: ['src/U_BANK.sol:54:5: DeclarationError: Identifier not found or not unique.\\n ... Log ... \\n     ^-^\\n']"
+      ],
+      "seconds": 61.35781983300694,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 4964,
+      "completion_tokens": 2563,
+      "usd_cost": 0.0011412,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x627fa62ccbb1c1b04ffaecd72a53e37fc0e17839.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "TokenBank",
+      "rounds": 8,
+      "accepted": 1,
+      "runtime_delta": 13,
+      "deploy_delta": -5406,
+      "findings_before": 23,
+      "findings_after": 23,
+      "resolved": [],
+      "tiers": [
+        "T3_SYMBOLIC"
+      ],
+      "accepted_patterns": [
+        "Ownable.confirmOwner(): gas.storage_to_memory_cache"
+      ],
+      "exploits_closed": 0,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence: actor blind (undecided)",
+        "patcher no-op",
+        "equivalence: actor blind (undecided)",
+        "compile",
+        "patcher no-op",
+        "equivalence: actor blind (undecided)"
+      ],
+      "reject_details": [
+        "TokenBank.initTokenBank(): patcher returned the source unchanged",
+        "TokenBank.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "TokenBank.WitdrawTokenToHolder(address,address,uint256): patcher returned the source unchanged",
+        "TokenBank.WithdrawToHolder(address,uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "Token.WithdrawToken(address,uint256,address): patched contract does not compile: ['src/Ownable.sol:55:27: TypeError: Type bool is not implicitly convertible to expected type tuple(bool,bytes memory).\\n        (success, data) = token.call(bytes4(sha3(\"transfer(address,uint256)\")),to,amount);\\n                          ^-------------------------------------------------------------^\\n']",
+        "Ownable.changeOwner(address): patcher returned the source unchanged",
+        "Ownable.confirmOwner(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+      ],
+      "seconds": 104.09947375001502,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 11347,
+      "completion_tokens": 5069,
+      "usd_cost": 0.002371725,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0x7a8721a9d64c74da899424c1b52acbf58ddc9782.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "PrivateDeposit",
+      "rounds": 4,
+      "accepted": 2,
+      "runtime_delta": -4189,
+      "deploy_delta": null,
+      "findings_before": 19,
+      "findings_after": 16,
+      "resolved": [
+        "naming-convention",
+        "constable-states",
+        "reentrancy-eth"
+      ],
+      "tiers": [
+        "T2_FUZZ",
+        "T2_FUZZ"
+      ],
+      "accepted_patterns": [
+        "PrivateDeposit.CashOut(uint256): vuln.cei_reorder, vuln.explicit_overflow_check",
+        "PrivateDeposit <contract scope>: gas.immutable_or_constant"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "equivalence: actor blind (undecided)"
+      ],
+      "reject_details": [
+        "PrivateDeposit.setLog(address): patcher returned the source unchanged",
+        "PrivateDeposit.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+      ],
+      "seconds": 75.62963862498873,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 6155,
+      "completion_tokens": 2380,
+      "usd_cost": 0.001175625,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -417,21 +517,21 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [
-        "equivalence: actor blind (undecided)",
-        "compile"
+        "equivalence: honest caller locked out",
+        "no gas win"
       ],
       "reject_details": [
-        "W_WALLET.Put(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
-        "W_WALLET <contract scope>: patched contract does not compile: ['src/W_WALLET.sol:51:1104: ParserError: Function, variable, struct or modifier declaration expected.\\n ...  ... \\n     ^\\n']"
+        "W_WALLET.Put(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None locked_out=True",
+        "W_WALLET <contract scope>: no gas improvement: deploy=+0 runtime=+0 total=+0 affected=0/3 regressions=0"
       ],
-      "seconds": 48.04915874998551,
+      "seconds": 72.50531079198117,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 4875,
-      "completion_tokens": 2440,
-      "usd_cost": 0.001097625,
+      "prompt_tokens": 4935,
+      "completion_tokens": 1706,
+      "usd_cost": 0.000881925,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -468,16 +568,16 @@
       ],
       "reject_details": [
         "ETH_VAULT.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
-        "ETH_VAULT <contract scope>: patched contract does not compile: ['src/ETH_VAULT.sol:17:5: DeclarationError: Identifier already declared.\\n    Log TransferLog;\\n    ^-------------^\\nsrc/ETH_VAULT.sol:13:5: The previous declaration is here:\\n ... Log public constant TransferLog = Log(0) ... \\n     ^--------------------------------------^\\n\\n']"
+        "ETH_VAULT <contract scope>: patched contract does not compile: [\"src/ETH_VAULT.sol:13:26: ParserError: Expected ';' but got identifier\\n    Log public immutable TransferLog;\\n                         ^---------^\\n\"]"
       ],
-      "seconds": 44.99428774998523,
+      "seconds": 55.14966520899907,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 4340,
-      "completion_tokens": 1818,
-      "usd_cost": 0.0008709,
+      "prompt_tokens": 4400,
+      "completion_tokens": 1692,
+      "usd_cost": 0.0008375999999999999,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -487,47 +587,43 @@
       "on_trial_patterns": {}
     },
     {
-      "path": "corpus/smartbugs/reentrancy/0x7a8721a9d64c74da899424c1b52acbf58ddc9782.sol",
+      "path": "corpus/smartbugs/reentrancy/0x93c32845fae42c83a70e5f06214c8433665c2ab5.sol",
       "label": "reentrancy",
       "stage": "verified",
       "error": "",
-      "contract": "PrivateDeposit",
-      "rounds": 4,
-      "accepted": 2,
-      "runtime_delta": -2094,
-      "deploy_delta": null,
-      "findings_before": 19,
-      "findings_after": 16,
+      "contract": "X_WALLET",
+      "rounds": 3,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 1800,
+      "findings_before": 23,
+      "findings_after": 22,
       "resolved": [
-        "reentrancy-eth",
-        "constable-states",
-        "naming-convention"
+        "reentrancy-eth"
       ],
       "tiers": [
-        "T2_FUZZ",
         "T2_FUZZ"
       ],
       "accepted_patterns": [
-        "PrivateDeposit.CashOut(uint256): vuln.cei_reorder, vuln.explicit_overflow_check",
-        "PrivateDeposit <contract scope>: gas.immutable_or_constant"
+        "X_WALLET.Collect(uint256): vuln.cei_reorder, vuln.explicit_overflow_check, vuln.replace_weak_randomness"
       ],
       "exploits_closed": 1,
       "reject_reasons": [
-        "equivalence: actor blind (undecided)",
-        "equivalence: actor blind (undecided)"
+        "equivalence: honest caller locked out",
+        "compile"
       ],
       "reject_details": [
-        "PrivateDeposit.setLog(address): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
-        "PrivateDeposit.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+        "X_WALLET.Put(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None locked_out=True",
+        "X_WALLET <contract scope>: patched contract does not compile: [\"src/X_WALLET.sol:53:19: ParserError: Expected ';' but got identifier\\n    Log immutable LogFile;\\n                  ^-----^\\n\"]"
       ],
-      "seconds": 77.51576904096873,
+      "seconds": 58.57915945799323,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 6075,
-      "completion_tokens": 2363,
-      "usd_cost": 0.001164525,
+      "prompt_tokens": 4951,
+      "completion_tokens": 2530,
+      "usd_cost": 0.001130325,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -564,64 +660,16 @@
       ],
       "reject_details": [
         "ETH_FUND.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
-        "ETH_FUND <contract scope>: patched contract does not compile: ['src/ETH_FUND.sol:15:5: TypeError: Uninitialized \"constant\" variable.\\n    Log constant TransferLog;\\n    ^----------------------^\\n']"
+        "ETH_FUND <contract scope>: patched contract does not compile: ['src/ETH_FUND.sol:22:9: TypeError: Cannot assign to a constant variable.\\n        TransferLog = Log(_log);\\n        ^---------^\\n']"
       ],
-      "seconds": 45.55979333398864,
+      "seconds": 62.746226999996,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 4449,
-      "completion_tokens": 1756,
-      "usd_cost": 0.0008604749999999999,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/reentrancy/0x93c32845fae42c83a70e5f06214c8433665c2ab5.sol",
-      "label": "reentrancy",
-      "stage": "verified",
-      "error": "",
-      "contract": "X_WALLET",
-      "rounds": 3,
-      "accepted": 2,
-      "runtime_delta": -2100,
-      "deploy_delta": -17606,
-      "findings_before": 23,
-      "findings_after": 20,
-      "resolved": [
-        "constable-states",
-        "reentrancy-eth",
-        "naming-convention"
-      ],
-      "tiers": [
-        "T2_FUZZ",
-        "T2_FUZZ"
-      ],
-      "accepted_patterns": [
-        "X_WALLET.Collect(uint256): vuln.cei_reorder, vuln.explicit_overflow_check, vuln.replace_weak_randomness",
-        "X_WALLET <contract scope>: gas.immutable_or_constant"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "equivalence: honest caller locked out"
-      ],
-      "reject_details": [
-        "X_WALLET.Put(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None locked_out=True"
-      ],
-      "seconds": 56.62516791600501,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 4888,
-      "completion_tokens": 1802,
-      "usd_cost": 0.0009072,
+      "prompt_tokens": 4496,
+      "completion_tokens": 1921,
+      "usd_cost": 0.0009135,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -639,7 +687,7 @@
       "rounds": 5,
       "accepted": 1,
       "runtime_delta": 0,
-      "deploy_delta": 1000,
+      "deploy_delta": 1800,
       "findings_before": 29,
       "findings_after": 28,
       "resolved": [
@@ -655,23 +703,23 @@
       "reject_reasons": [
         "patcher no-op",
         "patcher no-op",
-        "patcher no-op",
+        "equivalence: actor blind (undecided)",
         "compile"
       ],
       "reject_details": [
         "PENNY_BY_PENNY.SetMinSum(uint256): patcher returned the source unchanged",
         "PENNY_BY_PENNY.SetLogFile(address): patcher returned the source unchanged",
-        "PENNY_BY_PENNY.Initialized(): patcher returned the source unchanged",
-        "PENNY_BY_PENNY.Put(uint256): patched contract does not compile: ['src/PENNY_BY_PENNY.sol:77:13: TypeError: Member \"AddMessage\" not found or not visible after argument-dependent lookup in type(contract LogFile)\\n            LogFile.AddMessage(msg.sender,_am,\"Collect\");\\n            ^----------------^\\n']"
+        "PENNY_BY_PENNY.Initialized(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "PENNY_BY_PENNY.Put(uint256): patched contract does not compile: ['src/PENNY_BY_PENNY.sol:68:17: TypeError: Member \"AddMessage\" not found or not visible after argument-dependent lookup in type(contract LogFile)\\n                LogFile.AddMessage(msg.sender,_am,\"Collect\");\\n                ^----------------^\\n']"
       ],
-      "seconds": 44.191801792010665,
+      "seconds": 68.82728549998137,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 7681,
-      "completion_tokens": 3399,
-      "usd_cost": 0.0015957749999999998,
+      "prompt_tokens": 7781,
+      "completion_tokens": 3372,
+      "usd_cost": 0.0015951749999999997,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -681,76 +729,17 @@
       "on_trial_patterns": {}
     },
     {
-      "path": "corpus/smartbugs/reentrancy/0x627fa62ccbb1c1b04ffaecd72a53e37fc0e17839.sol",
+      "path": "corpus/smartbugs/reentrancy/0xaae1f51cf3339f18b6d3f3bdc75a5facd744b0b8.sol",
       "label": "reentrancy",
       "stage": "verified",
       "error": "",
-      "contract": "TokenBank",
-      "rounds": 8,
-      "accepted": 2,
-      "runtime_delta": 13,
-      "deploy_delta": 34031,
-      "findings_before": 23,
-      "findings_after": 21,
-      "resolved": [
-        "unchecked-lowlevel",
-        "missing-zero-check",
-        "deprecated-standards",
-        "missing-zero-check"
-      ],
-      "tiers": [
-        "T2_FUZZ",
-        "T2_FUZZ"
-      ],
-      "accepted_patterns": [
-        "Token.WithdrawToken(address,uint256,address): vuln.nonreentrant_guard, vuln.explicit_overflow_check, vuln.check_return_value",
-        "Ownable.confirmOwner(): gas.storage_to_memory_cache"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "equivalence: exploit not closed",
-        "equivalence: actor blind (undecided)",
-        "equivalence: actor blind (undecided)",
-        "equivalence: actor blind (undecided)",
-        "equivalence: actor blind (undecided)",
-        "equivalence: actor blind (undecided)"
-      ],
-      "reject_details": [
-        "TokenBank.initTokenBank(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False",
-        "TokenBank.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
-        "TokenBank.WitdrawTokenToHolder(address,address,uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
-        "TokenBank.WithdrawToHolder(address,uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
-        "Ownable.changeOwner(address): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
-        "Ownable.confirmOwner(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
-      ],
-      "seconds": 185.15910175000317,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 11580,
-      "completion_tokens": 5327,
-      "usd_cost": 0.0024665999999999998,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/reentrancy/0xb5e1b1ee15c6fa0e48fce100125569d430f1bd12.sol",
-      "label": "reentrancy",
-      "stage": "verified",
-      "error": "",
-      "contract": "Private_Bank",
-      "rounds": 3,
+      "contract": "DEP_BANK",
+      "rounds": 5,
       "accepted": 1,
       "runtime_delta": 0,
-      "deploy_delta": 16218,
-      "findings_before": 19,
-      "findings_after": 18,
+      "deploy_delta": 1800,
+      "findings_before": 25,
+      "findings_after": 24,
       "resolved": [
         "reentrancy-eth"
       ],
@@ -758,25 +747,29 @@
         "T2_FUZZ"
       ],
       "accepted_patterns": [
-        "Private_Bank.CashOut(uint256): vuln.cei_reorder, vuln.explicit_overflow_check"
+        "DEP_BANK.Collect(uint256): vuln.cei_reorder, vuln.explicit_overflow_check"
       ],
       "exploits_closed": 1,
       "reject_reasons": [
-        "equivalence: actor blind (undecided)",
-        "compile"
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "equivalence: actor blind (undecided)"
       ],
       "reject_details": [
-        "Private_Bank.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
-        "Private_Bank <contract scope>: patched contract does not compile: ['src/Private_Bank.sol:19:9: TypeError: Cannot assign to a constant variable.\\n        TransferLog = Log(_log);\\n        ^---------^\\n']"
+        "DEP_BANK.SetMinSum(uint256): patcher returned the source unchanged",
+        "DEP_BANK.SetLogFile(address): patcher returned the source unchanged",
+        "DEP_BANK.Initialized(): patcher returned the source unchanged",
+        "DEP_BANK.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
       ],
-      "seconds": 49.0456038750126,
+      "seconds": 61.82707462500548,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 4332,
-      "completion_tokens": 1761,
-      "usd_cost": 0.0008531999999999999,
+      "prompt_tokens": 7070,
+      "completion_tokens": 3167,
+      "usd_cost": 0.0014803499999999999,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -808,21 +801,21 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [
-        "patcher no-op",
+        "equivalence: actor blind (undecided)",
         "compile"
       ],
       "reject_details": [
-        "PrivateBank.Deposit(): introduced a finding: introduced=2 (high/med=1), resolved=0, unchanged=18",
+        "PrivateBank.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
         "PrivateBank <contract scope>: patched contract does not compile: [\"src/PrivateBank.sol:15:26: ParserError: Expected ';' but got identifier\\n    Log public immutable TransferLog;\\n                         ^---------^\\n\"]"
       ],
-      "seconds": 45.25753929204075,
+      "seconds": 53.86611741600791,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 4282,
-      "completion_tokens": 1581,
-      "usd_cost": 0.00079545,
+      "prompt_tokens": 4355,
+      "completion_tokens": 1635,
+      "usd_cost": 0.000817125,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -832,17 +825,17 @@
       "on_trial_patterns": {}
     },
     {
-      "path": "corpus/smartbugs/reentrancy/0xaae1f51cf3339f18b6d3f3bdc75a5facd744b0b8.sol",
+      "path": "corpus/smartbugs/reentrancy/0xb5e1b1ee15c6fa0e48fce100125569d430f1bd12.sol",
       "label": "reentrancy",
       "stage": "verified",
       "error": "",
-      "contract": "DEP_BANK",
-      "rounds": 5,
+      "contract": "Private_Bank",
+      "rounds": 3,
       "accepted": 1,
       "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 25,
-      "findings_after": 24,
+      "deploy_delta": 1800,
+      "findings_before": 19,
+      "findings_after": 18,
       "resolved": [
         "reentrancy-eth"
       ],
@@ -850,29 +843,25 @@
         "T2_FUZZ"
       ],
       "accepted_patterns": [
-        "DEP_BANK.Collect(uint256): vuln.cei_reorder, vuln.explicit_overflow_check"
+        "Private_Bank.CashOut(uint256): vuln.cei_reorder, vuln.explicit_overflow_check"
       ],
       "exploits_closed": 1,
       "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op",
-        "patcher no-op",
-        "equivalence: actor blind (undecided)"
+        "equivalence: actor blind (undecided)",
+        "compile"
       ],
       "reject_details": [
-        "DEP_BANK.SetMinSum(uint256): introduced a finding: introduced=1 (high/med=1), resolved=0, unchanged=25",
-        "DEP_BANK.SetLogFile(address): patcher returned the source unchanged",
-        "DEP_BANK.Initialized(): patcher returned the source unchanged",
-        "DEP_BANK.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+        "Private_Bank.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "Private_Bank <contract scope>: patched contract does not compile: [\"src/Private_Bank.sol:15:26: ParserError: Expected ';' but got identifier\\n    Log public immutable TransferLog;\\n                         ^---------^\\n\"]"
       ],
-      "seconds": 64.95377716701478,
+      "seconds": 66.69290449999971,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 6970,
-      "completion_tokens": 3035,
-      "usd_cost": 0.00143325,
+      "prompt_tokens": 4389,
+      "completion_tokens": 1618,
+      "usd_cost": 0.000814575,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -911,14 +900,64 @@
         "ETH_VAULT.Deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
         "ETH_VAULT <contract scope>: patched contract does not compile: [\"src/ETH_VAULT.sol:15:26: ParserError: Expected ';' but got identifier\\n    Log public immutable TransferLog;\\n                         ^---------^\\n\"]"
       ],
-      "seconds": 49.38391308300197,
+      "seconds": 58.249905667005805,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 4347,
-      "completion_tokens": 1722,
-      "usd_cost": 0.000842625,
+      "prompt_tokens": 4394,
+      "completion_tokens": 1621,
+      "usd_cost": 0.0008158499999999999,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/0xbe4041d55db380c5ae9d4a9b9703f1ed4e7e3888.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "MONEY_BOX",
+      "rounds": 5,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 5406,
+      "findings_before": 29,
+      "findings_after": 28,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "accepted_patterns": [
+        "MONEY_BOX.Collect(uint256): vuln.cei_reorder, vuln.explicit_overflow_check, vuln.replace_weak_randomness"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "patcher no-op",
+        "patcher no-op",
+        "patcher no-op",
+        "equivalence: actor blind (undecided)"
+      ],
+      "reject_details": [
+        "MONEY_BOX.SetMinSum(uint256): patcher returned the source unchanged",
+        "MONEY_BOX.SetLogFile(address): patcher returned the source unchanged",
+        "MONEY_BOX.Initialized(): patcher returned the source unchanged",
+        "MONEY_BOX.Put(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+      ],
+      "seconds": 67.93060779201915,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 7751,
+      "completion_tokens": 3346,
+      "usd_cost": 0.001585125,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -936,7 +975,7 @@
       "rounds": 3,
       "accepted": 1,
       "runtime_delta": 0,
-      "deploy_delta": 1800,
+      "deploy_delta": 0,
       "findings_before": 22,
       "findings_after": 21,
       "resolved": [
@@ -955,58 +994,16 @@
       ],
       "reject_details": [
         "WALLET.Put(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
-        "WALLET <contract scope>: patched contract does not compile: [\"src/WALLET.sol:53:19: ParserError: Expected ';' but got identifier\\n    Log immutable LogFile;\\n                  ^-----^\\n\"]"
+        "WALLET <contract scope>: patched contract does not compile: [\"src/WALLET.sol:52:19: ParserError: Expected ';' but got identifier\\n    Log immutable LogFile;\\n                  ^-----^\\n\"]"
       ],
-      "seconds": 42.617766625015065,
+      "seconds": 60.191729874990415,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 4882,
-      "completion_tokens": 1720,
-      "usd_cost": 0.00088215,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/reentrancy/etherbank.sol",
-      "label": "reentrancy",
-      "stage": "planned",
-      "error": "",
-      "contract": "EtherBank",
-      "rounds": 3,
-      "accepted": 0,
-      "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 6,
-      "findings_after": 6,
-      "resolved": [],
-      "tiers": [],
-      "accepted_patterns": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "patcher no-op",
-        "equivalence: actor blind (undecided)",
-        "equivalence: benign divergence"
-      ],
-      "reject_details": [
-        "EtherBank.getBalance(address): patcher returned the source unchanged",
-        "EtherBank.addToBalance(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
-        "EtherBank.withdrawBalance(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None"
-      ],
-      "seconds": 43.56505245802691,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 3541,
-      "completion_tokens": 871,
-      "usd_cost": 0.000526875,
+      "prompt_tokens": 4939,
+      "completion_tokens": 1770,
+      "usd_cost": 0.000901425,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -1024,7 +1021,7 @@
       "rounds": 3,
       "accepted": 1,
       "runtime_delta": 0,
-      "deploy_delta": 1800,
+      "deploy_delta": 5406,
       "findings_before": 23,
       "findings_after": 22,
       "resolved": [
@@ -1038,21 +1035,21 @@
       ],
       "exploits_closed": 1,
       "reject_reasons": [
-        "equivalence: actor blind (undecided)",
-        "no gas win"
+        "equivalence: honest caller locked out",
+        "compile"
       ],
       "reject_details": [
-        "MY_BANK.Put(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
-        "MY_BANK <contract scope>: no gas improvement: deploy=+0 runtime=+0 total=+0 affected=0/2 regressions=0"
+        "MY_BANK.Put(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=False adversarial_divergent=None locked_out=True",
+        "MY_BANK <contract scope>: patched contract does not compile: [\"src/MY_BANK.sol:54:19: ParserError: Expected ';' but got identifier\\n    Log immutable LogFile;\\n                  ^-----^\\n\"]"
       ],
-      "seconds": 79.57572704099584,
+      "seconds": 63.20064808300231,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 4904,
-      "completion_tokens": 1876,
-      "usd_cost": 0.0009306,
+      "prompt_tokens": 4951,
+      "completion_tokens": 1790,
+      "usd_cost": 0.0009083250000000001,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -1062,35 +1059,43 @@
       "on_trial_patterns": {}
     },
     {
-      "path": "corpus/smartbugs/reentrancy/modifier_reentrancy.sol",
+      "path": "corpus/smartbugs/reentrancy/etherbank.sol",
       "label": "reentrancy",
-      "stage": "planned",
+      "stage": "verified",
       "error": "",
-      "contract": "ModifierEntrancy",
-      "rounds": 1,
-      "accepted": 0,
+      "contract": "EtherBank",
+      "rounds": 3,
+      "accepted": 1,
       "runtime_delta": 0,
       "deploy_delta": 0,
-      "findings_before": 5,
+      "findings_before": 6,
       "findings_after": 5,
-      "resolved": [],
-      "tiers": [],
-      "accepted_patterns": [],
-      "exploits_closed": 0,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "accepted_patterns": [
+        "EtherBank.withdrawBalance(): vuln.cei_reorder, vuln.explicit_overflow_check"
+      ],
+      "exploits_closed": 1,
       "reject_reasons": [
+        "patcher no-op",
         "equivalence: actor blind (undecided)"
       ],
       "reject_details": [
-        "ModifierEntrancy.airDrop(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+        "EtherBank.getBalance(address): patcher returned the source unchanged",
+        "EtherBank.addToBalance(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
       ],
-      "seconds": 26.220858291024342,
+      "seconds": 53.21870225001476,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 1417,
-      "completion_tokens": 472,
-      "usd_cost": 0.000247875,
+      "prompt_tokens": 3601,
+      "completion_tokens": 823,
+      "usd_cost": 0.0005169749999999999,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -1117,7 +1122,7 @@
       "exploits_closed": 0,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 3.5301233750069514,
+      "seconds": 3.68110175000038,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1151,7 +1156,7 @@
       "exploits_closed": 0,
       "reject_reasons": [],
       "reject_details": [],
-      "seconds": 3.4436040830332786,
+      "seconds": 3.638025457999902,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
@@ -1168,108 +1173,11 @@
       "on_trial_patterns": {}
     },
     {
-      "path": "corpus/smartbugs/reentrancy/0xbe4041d55db380c5ae9d4a9b9703f1ed4e7e3888.sol",
-      "label": "reentrancy",
-      "stage": "verified",
-      "error": "",
-      "contract": "MONEY_BOX",
-      "rounds": 5,
-      "accepted": 1,
-      "runtime_delta": 0,
-      "deploy_delta": 0,
-      "findings_before": 29,
-      "findings_after": 28,
-      "resolved": [
-        "reentrancy-eth"
-      ],
-      "tiers": [
-        "T2_FUZZ"
-      ],
-      "accepted_patterns": [
-        "MONEY_BOX.Collect(uint256): vuln.cei_reorder, vuln.explicit_overflow_check, vuln.replace_weak_randomness"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "patcher no-op",
-        "patcher no-op",
-        "equivalence: actor blind (undecided)",
-        "equivalence: actor blind (undecided)"
-      ],
-      "reject_details": [
-        "MONEY_BOX.SetMinSum(uint256): patcher returned the source unchanged",
-        "MONEY_BOX.SetLogFile(address): patcher returned the source unchanged",
-        "MONEY_BOX.Initialized(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
-        "MONEY_BOX.Put(uint256): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
-      ],
-      "seconds": 102.53564266697504,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 7651,
-      "completion_tokens": 3398,
-      "usd_cost": 0.001593225,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/reentrancy/etherstore.sol",
-      "label": "reentrancy",
-      "stage": "verified",
-      "error": "",
-      "contract": "EtherStore",
-      "rounds": 3,
-      "accepted": 2,
-      "runtime_delta": -2100,
-      "deploy_delta": -18006,
-      "findings_before": 7,
-      "findings_after": 5,
-      "resolved": [
-        "constable-states",
-        "reentrancy-eth"
-      ],
-      "tiers": [
-        "T2_FUZZ",
-        "T2_FUZZ"
-      ],
-      "accepted_patterns": [
-        "EtherStore.withdrawFunds(uint256): vuln.cei_reorder, vuln.explicit_overflow_check, vuln.replace_weak_randomness",
-        "EtherStore <contract scope>: gas.immutable_or_constant"
-      ],
-      "exploits_closed": 1,
-      "reject_reasons": [
-        "equivalence: actor blind (undecided)"
-      ],
-      "reject_details": [
-        "EtherStore.depositFunds(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
-      ],
-      "seconds": 62.23154554201756,
-      "ablation": "full",
-      "unsound": 0,
-      "unchecked": 0,
-      "notes": [],
-      "prompt_tokens": 3830,
-      "completion_tokens": 1025,
-      "usd_cost": 0.00059475,
-      "conflicts_ignored": 0,
-      "spliced": 0,
-      "blacklisted": 0,
-      "on_trial": 0,
-      "on_trial_floor": 0,
-      "blacklisted_patterns": {},
-      "on_trial_patterns": {}
-    },
-    {
-      "path": "corpus/smartbugs/reentrancy/reentrancy_insecure.sol",
+      "path": "corpus/smartbugs/reentrancy/modifier_reentrancy.sol",
       "label": "reentrancy",
       "stage": "planned",
       "error": "",
-      "contract": "Reentrancy_insecure",
+      "contract": "ModifierEntrancy",
       "rounds": 1,
       "accepted": 0,
       "runtime_delta": 0,
@@ -1284,16 +1192,16 @@
         "equivalence: actor blind (undecided)"
       ],
       "reject_details": [
-        "Reentrancy_insecure.withdrawBalance(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+        "ModifierEntrancy.airDrop(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
       ],
-      "seconds": 23.713872125023045,
+      "seconds": 30.02781212501577,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 1172,
-      "completion_tokens": 282,
-      "usd_cost": 0.0001725,
+      "prompt_tokens": 1437,
+      "completion_tokens": 473,
+      "usd_cost": 0.00024967500000000004,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -1303,37 +1211,37 @@
       "on_trial_patterns": {}
     },
     {
-      "path": "corpus/smartbugs/reentrancy/reentrancy_dao.sol",
+      "path": "corpus/smartbugs/reentrancy/reentrancy_insecure.sol",
       "label": "reentrancy",
-      "stage": "planned",
+      "stage": "verified",
       "error": "",
-      "contract": "ReentrancyDAO",
-      "rounds": 2,
-      "accepted": 0,
+      "contract": "Reentrancy_insecure",
+      "rounds": 1,
+      "accepted": 1,
       "runtime_delta": 0,
       "deploy_delta": 0,
-      "findings_before": 4,
+      "findings_before": 5,
       "findings_after": 4,
-      "resolved": [],
-      "tiers": [],
-      "accepted_patterns": [],
-      "exploits_closed": 0,
-      "reject_reasons": [
-        "compile",
-        "equivalence: actor blind (undecided)"
+      "resolved": [
+        "reentrancy-eth"
       ],
-      "reject_details": [
-        "ReentrancyDAO.withdrawAll(): patched contract does not compile: ['src/ReentrancyDAO.sol:15:23: ParserError: Expected primary expression.\\n        if (oCredit > 0px || oCredit > 0) {\\n                      ^\\n']",
-        "ReentrancyDAO.deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+      "tiers": [
+        "T2_FUZZ"
       ],
-      "seconds": 35.99260562501149,
+      "accepted_patterns": [
+        "Reentrancy_insecure.withdrawBalance(): vuln.cei_reorder, vuln.explicit_overflow_check"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [],
+      "reject_details": [],
+      "seconds": 33.25149879200035,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 2225,
-      "completion_tokens": 746,
-      "usd_cost": 0.00039067499999999994,
+      "prompt_tokens": 1192,
+      "completion_tokens": 270,
+      "usd_cost": 0.00017039999999999997,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -1372,14 +1280,105 @@
         "Reentrance.donate(address): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
         "Reentrance.balanceOf(address): patcher returned the source unchanged"
       ],
-      "seconds": 51.29977912502363,
+      "seconds": 58.387102332984796,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 3500,
-      "completion_tokens": 963,
-      "usd_cost": 0.0005514,
+      "prompt_tokens": 3560,
+      "completion_tokens": 981,
+      "usd_cost": 0.0005612999999999999,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/etherstore.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "EtherStore",
+      "rounds": 3,
+      "accepted": 2,
+      "runtime_delta": -2084,
+      "deploy_delta": -18006,
+      "findings_before": 7,
+      "findings_after": 5,
+      "resolved": [
+        "reentrancy-eth",
+        "constable-states"
+      ],
+      "tiers": [
+        "T2_FUZZ",
+        "T3_SYMBOLIC"
+      ],
+      "accepted_patterns": [
+        "EtherStore.withdrawFunds(uint256): vuln.cei_reorder, vuln.explicit_overflow_check, vuln.replace_weak_randomness",
+        "EtherStore <contract scope>: gas.immutable_or_constant"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)"
+      ],
+      "reject_details": [
+        "EtherStore.depositFunds(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+      ],
+      "seconds": 79.7215998749889,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 3903,
+      "completion_tokens": 1059,
+      "usd_cost": 0.0006104249999999999,
+      "conflicts_ignored": 0,
+      "spliced": 0,
+      "blacklisted": 0,
+      "on_trial": 0,
+      "on_trial_floor": 0,
+      "blacklisted_patterns": {},
+      "on_trial_patterns": {}
+    },
+    {
+      "path": "corpus/smartbugs/reentrancy/reentrancy_dao.sol",
+      "label": "reentrancy",
+      "stage": "verified",
+      "error": "",
+      "contract": "ReentrancyDAO",
+      "rounds": 2,
+      "accepted": 1,
+      "runtime_delta": 0,
+      "deploy_delta": 0,
+      "findings_before": 4,
+      "findings_after": 3,
+      "resolved": [
+        "reentrancy-eth"
+      ],
+      "tiers": [
+        "T2_FUZZ"
+      ],
+      "accepted_patterns": [
+        "ReentrancyDAO.withdrawAll(): vuln.cei_reorder, vuln.explicit_overflow_check"
+      ],
+      "exploits_closed": 1,
+      "reject_reasons": [
+        "equivalence: actor blind (undecided)"
+      ],
+      "reject_details": [
+        "ReentrancyDAO.deposit(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
+      ],
+      "seconds": 54.26504945801571,
+      "ablation": "full",
+      "unsound": 0,
+      "unchecked": 0,
+      "notes": [],
+      "prompt_tokens": 2265,
+      "completion_tokens": 614,
+      "usd_cost": 0.000354075,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -1418,14 +1417,14 @@
         "Reentrance.getBalance(address): patcher returned the source unchanged",
         "Reentrance.addToBalance(): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True"
       ],
-      "seconds": 45.10871308395872,
+      "seconds": 51.27118895799504,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 3108,
-      "completion_tokens": 958,
-      "usd_cost": 0.0005205,
+      "prompt_tokens": 3168,
+      "completion_tokens": 963,
+      "usd_cost": 0.0005265,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -1464,14 +1463,14 @@
         "SimpleDAO.donate(address): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
         "SimpleDAO.queryCredit(address): patcher returned the source unchanged"
       ],
-      "seconds": 43.720894832978956,
+      "seconds": 48.806011249980656,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 3635,
-      "completion_tokens": 772,
-      "usd_cost": 0.0005042250000000001,
+      "prompt_tokens": 3695,
+      "completion_tokens": 779,
+      "usd_cost": 0.000510825,
       "conflicts_ignored": 0,
       "spliced": 0,
       "blacklisted": 0,
@@ -1501,47 +1500,47 @@
       ],
       "exploits_closed": 0,
       "reject_reasons": [
-        "measurement failed",
-        "compile",
         "compile",
         "equivalence: actor blind (undecided)",
-        "equivalence: actor blind (undecided)",
-        "compile",
         "compile",
         "compile",
         "equivalence: actor blind (undecided)",
         "compile",
+        "compile",
+        "compile",
+        "equivalence: actor blind (undecided)",
+        "equivalence: actor blind (undecided)",
+        "patcher no-op",
         "patcher no-op",
         "compile",
-        "compile",
-        "compile"
+        "patcher no-op"
       ],
       "reject_details": [
-        "LedgerChannel.createChannel(bytes32,address,uint256,address,uint256[2]): measurement failed on the patch: forge inspect src/Token.sol:LedgerChannel failed: Error: Could not find artifact `LedgerChannel` in the compiled artifacts\n",
-        "LedgerChannel.LCOpenTimeout(bytes32): patched contract does not compile: [\"src/Token.sol:634:49: ParserError: Expected ',' but got end of source\\n         require(!virtualChannels[_vcID].isClose\\n                                                ^\\n\"]",
-        "LedgerChannel.joinChannel(bytes32,uint256[2]): patched contract does not compile: [\"src/Token.sol:720:61: ParserError: Expected ';' but got end of source\\n         virtualChannels[_vcID].erc20Balances[0] = updateBal\\n                                                            ^\\n\"]",
-        "LedgerChannel.deposit(bytes32,address,uint256,bool): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "LedgerChannel.createChannel(bytes32,address,uint256,address,uint256[2]): patched contract does not compile: ['src/Token.sol:723:50: ParserError: Expected primary expression.\\n         virtualChannels[_vcID].updateVCtimeout =\\n                                                 ^\\n']",
+        "LedgerChannel.LCOpenTimeout(bytes32): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
+        "LedgerChannel.joinChannel(bytes32,uint256[2]): patched contract does not compile: [\"src/Token.sol:575:19: ParserError: Expected ',' but got end of source\\n                 _\\n                  ^\\n\"]",
+        "LedgerChannel.deposit(bytes32,address,uint256,bool): patched contract does not compile: [\"src/Token.sol:720:80: ParserError: Expected ';' but got end of source\\n         virtualChannels[_vcID].updateVCtimeout = now + Channels[_lcID].confirm\\n                                                                               ^\\n\"]",
         "LedgerChannel.consensusCloseChannel(bytes32,uint256,uint256[4],string,string): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
-        "LedgerChannel.updateLCstate(bytes32,uint256[6],bytes32,string,string): patched contract does not compile: [\"src/Token.sol:720:80: ParserError: Expected ';' but got end of source\\n         virtualChannels[_vcID].updateVCtimeout = now + Channels[_lcID].confirm\\n                                                                               ^\\n\"]",
-        "LedgerChannel.initVCstate(bytes32,bytes32,bytes,address,address,uint256[2],uint256[4],string): patched contract does not compile: ['src/Token.sol:626:10: DeclarationError: Undeclared identifier.\\n         nonReentrant\\n         ^----------^\\n']",
-        "LedgerChannel.settleVC(bytes32,bytes32,uint256,address,address,uint256[4],string): patched contract does not compile: ['src/Token.sol:725:49: ParserError: Expected primary expression.\\n         virtualChannels[_vcID].ethBalances[1] =\\n                                                ^\\n']",
+        "LedgerChannel.updateLCstate(bytes32,uint256[6],bytes32,string,string): patched contract does not compile: [\"src/Token.sol:725:36: ParserError: Expected ';' but got end of source\\n         virtualChannels[_vcID].eth\\n                                   ^\\n\"]",
+        "LedgerChannel.initVCstate(bytes32,bytes32,bytes,address,address,uint256[2],uint256[4],string): patched contract does not compile: [\"src/Token.sol:725:46: ParserError: Expected ']' but got end of source\\n         virtualChannels[_vcID].ethBalances[1\\n                                             ^\\n\"]",
+        "LedgerChannel.settleVC(bytes32,bytes32,uint256,address,address,uint256[4],string): patched contract does not compile: [\"src/Token.sol:726:25: ParserError: Expected ';' but got end of source\\n         virtualChannels\\n                        ^\\n\"]",
         "LedgerChannel.closeVirtualChannel(bytes32,bytes32): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
-        "LedgerChannel.byzantineCloseChannel(bytes32): patched contract does not compile: [\"src/Token.sol:720:80: ParserError: Expected ';' but got end of source\\n         virtualChannels[_vcID].updateVCtimeout = now + Channels[_lcID].confirm\\n                                                                               ^\\n\"]",
+        "LedgerChannel.byzantineCloseChannel(bytes32): equivalence not established: mode=CONDITIONAL tier=T2_FUZZ benign_equiv=True adversarial_divergent=False adversarial_blind=True",
         "LedgerChannel._isContained(bytes32,bytes,bytes32): patcher returned the source unchanged",
-        "LedgerChannel.getChannel(bytes32): patched contract does not compile: [\"src/Token.sol:720:80: ParserError: Expected ';' but got end of source\\n         virtualChannels[_vcID].updateVCtimeout = now + Channels[_lcID].confirm\\n                                                                               ^\\n\"]",
+        "LedgerChannel.getChannel(bytes32): patcher returned the source unchanged",
         "LedgerChannel.getVirtualChannel(bytes32): patched contract does not compile: [\"src/Token.sol:720:80: ParserError: Expected ';' but got end of source\\n         virtualChannels[_vcID].updateVCtimeout = now + Channels[_lcID].confirm\\n                                                                               ^\\n\"]",
-        "LedgerChannel <contract scope>: patched contract does not compile: [\"src/Token.sol:720:80: ParserError: Expected ';' but got end of source\\n         virtualChannels[_vcID].updateVCtimeout = now + Channels[_lcID].confirm\\n                                                                               ^\\n\"]"
+        "LedgerChannel <contract scope>: patcher returned the source unchanged"
       ],
-      "seconds": 369.2481286249822,
+      "seconds": 260.82802204199834,
       "ablation": "full",
       "unsound": 0,
       "unchecked": 0,
       "notes": [],
-      "prompt_tokens": 173352,
-      "completion_tokens": 76750,
-      "usd_cost": 0.0360264,
+      "prompt_tokens": 173652,
+      "completion_tokens": 59535,
+      "usd_cost": 0.030884400000000003,
       "conflicts_ignored": 0,
-      "spliced": 6,
+      "spliced": 8,
       "blacklisted": 0,
       "on_trial": 0,
       "on_trial_floor": 0,

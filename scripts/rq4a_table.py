@@ -44,7 +44,11 @@ ARMS = ["llm", "raw_llm", "self_refine"]
 # `effort_over` returns a `reasons` Counter, not pre-split columns. Naming the buckets
 # here rather than reaching for `e.get("refuted", 0)` -- which would have rendered a
 # silent zero in every row, since no such key exists.
-REFUTED = ("equivalence: exploit not closed", "equivalence: benign divergence")
+# Every refutation `results_table.REFUTED` counts. The lock-out was missing: this tuple
+# predates the probe, so the column read 0, 2 and 5 where the arms had been refuted 4, 11
+# and 17 times, and RQ3 and RQ4a counted the same rounds two different ways.
+REFUTED = ("equivalence: exploit not closed", "equivalence: benign divergence",
+           "equivalence: honest caller locked out")
 UNDECIDED = ("equivalence: actor blind (undecided)", "equivalence: inconclusive")
 
 
@@ -101,8 +105,8 @@ def render(results: dict[str, dict]) -> str:
     funnels = {a: funnel_over(r, keep) for a, r in results.items()}
     effort = {a: effort_over(r, keep) for a, r in results.items()}
 
-    w("`refuted` is a patch the oracle disproved -- benign divergence or an exploit left "
-      "open. `undecided` is a round that concluded nothing, which is infrastructure or "
+    w("`refuted` is a patch the oracle disproved -- a benign divergence, an honest caller "
+      "locked out, or an exploit left open. `undecided` is a round that concluded nothing, which is infrastructure or "
       "actor blindness and must not be read as either.\n")
     w("| arm | planned | patched | verified | rounds | no-op | refuted | undecided |")
     w("|---|---:|---:|---:|---:|---:|---:|---:|")

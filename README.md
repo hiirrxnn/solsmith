@@ -78,7 +78,12 @@ scripts/       build_kg.py, run_pipeline.py, fetch_corpus.sh, eval_retrieval.py
                reproduce.py  every committed artefact from one command, scheduled
                              around the LLM quota
                check.sh      ruff, mypy and pytest -- the gates CI runs
+               thesis_numbers.py  every measured figure the thesis quotes, as LaTeX
+                                  macros read from the artefacts (--check)
+               thesis_figure.py   the thesis's two graph figures, drawn from Neo4j
 docs/          BUILD_ORDER.md, EXPERIMENTS.md, RESULTS.md (generated tables), DEMO.md
+  thesis/      the thesis (ABV-IIITM template): SolSmith-thesis.pdf, and its LaTeX
+               source -- `cd docs/thesis && tectonic -X compile main.tex`
 ```
 
 ## Quick start
@@ -269,10 +274,6 @@ taken has to be explicit.
 
 ## Status
 
-> **Rule-library figures below are final** (pipeline 0a9061b4). The LLM arm is still being
-> re-measured on that pipeline under its daily quota, so LLM figures and comparisons
-> between the arms are the Evaluation 3 snapshot.
-
 **Working end to end on real Solidity**, gated by ruff, mypy and the test suite
 (`bash scripts/check.sh`; `.github/workflows/ci.yml` runs the same three):
 
@@ -363,25 +364,26 @@ as undecided. A verifier that never refutes anything should have read as suspici
 rather than reassuring.
 
 **Rule library against the model, both arms over the same 143 contracts.** The
-rule-based patcher verifies 106 of 335 attempts (**32%**); the LLM verifies 117 of 541
-(**22%**). The model attempts 1.61x as often and repairs 23% fewer -- 59 contracts against
-77; most of its extra verified rounds are gas rewrites that survive on their own. It no
-longer loses on faithfulness: **24 of its 541 patches changed observable behaviour on
-honest input**, and a further 8 locked an honest caller out, while still silencing the
-detector — against the rule-based patcher's 15 and 9. A system that verifies with a static
-analyser ships all of them. Where the model loses now is earlier and later in the funnel:
-114 of its patches do not compile, against 5, and 208 of its rounds end undecided, against
-133.
+rule-based patcher verifies 119 of 354 attempts (**34%**); the LLM verifies 131 of 634
+(**21%**). The model attempts 1.79x as often and repairs 29% fewer -- 65 contracts against
+92; most of its extra verified rounds are gas rewrites that survive on their own. It does
+not lose on faithfulness: **11 of its 634 patches changed observable behaviour on
+honest input**, and a further 27 locked an honest caller out, while still silencing the
+detector — against the rule-based patcher's 5 and 22. A system that verifies with a static
+analyser ships all of them. Where the model loses is earlier and later in the funnel:
+143 of its patches do not compile, against none, and 254 of its rounds end undecided,
+against 188.
 
-*The arms match.* Both were re-measured on one pipeline revision for Evaluation 3, in
-October 2026 (8222b178) -- seeded, single-threaded fuzzing, an 1800s per-contract limit,
+*The arms match.* Both were measured on one pipeline revision, the final one (0a9061b4,
+November 2026) -- seeded, single-threaded fuzzing, a 2700s per-contract limit,
 `gemini-flash-lite-latest` at temperature 0 (an alias: the artefact records the name
 requested, not the model it resolved to) -- and each artefact records that configuration.
-No contract the rule library repaired at Evaluation 2 was lost.
+No contract the rule library repaired at Evaluation 3 was lost. The model, which does not
+reproduce run to run, gained thirteen repairs and lost seven.
 
 An earlier revision of this file said the model "earns its place, and narrowly", on a
 verified set that was then a strict superset of the rule library's. It is not one now:
-counted by repairs, 58 contracts are repaired by both, 19 by the rule library alone and
+counted by repairs, 64 contracts are repaired by both, 28 by the rule library alone and
 one by the model alone. The reversal is not the model getting worse — before
 `select_target`, the subject of a repair was whichever contract was declared first in the
 file, and a model that rewrites the whole file sometimes repaired the right one by
@@ -393,7 +395,7 @@ success branch, a shape the deterministic CEI rule correctly refuses to touch.
 compile, the author's tests and the Slither delta, so a round rejected on equivalence
 grounds had already passed everything prior work checks. Counting those:
 **a detector-only verifier ships 338 patches from the rule library, 30 of them refutable,
-and 395 from the model, 62 of them refutable.**
+and 431 from the model, 44 of them refutable.**
 
 Of the rule library's 30, 22 lock an honest caller out, 5 change what honest users see and 3
 are vacuous. Earlier revisions of this file reported 50 of 74 as vacuous, and that was the
