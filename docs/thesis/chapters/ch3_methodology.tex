@@ -20,7 +20,7 @@
 \begin{figure}[h!]
 \centering
 \includegraphics[width=\textwidth]{figures/kg_reasoning_layer.png}
-\caption{The pattern layer as stored in Neo4j: the rewrites (centre, as at the midterm, when there were 16 of the present 19) with the preconditions they require (left) and the security properties they establish or may violate (right); double arrows are conflicts}
+\caption{The pattern layer as stored in Neo4j: drawn from the live graph by \texttt{scripts/thesis\_figure.py}: the 19 rewrites (centre) with the preconditions they require (left) and the security properties they establish or may violate (right); double arrows are conflicts}
 \label{fig:reasoning}
 \end{figure}
 
@@ -66,7 +66,7 @@
 
 \section{Implementation}
 
-\noindent The pipeline runs end to end from a raw contract to a verified patch: the command line, a web interface, and one command that regenerates every result. 910 automated tests, static checks and type checks gate it. Every result records the hash of the code that produced it, so a result whose pipeline has since changed is reported as stale and the results chapter refuses to print it as current.
+\noindent The pipeline runs end to end from a raw contract to a verified patch: the command line, a web interface, and one command that regenerates every result. 922 automated tests, static checks and type checks gate it. Every result records the hash of the code that produced it, so a result whose pipeline has since changed is reported as stale and the results chapter refuses to print it as current.
 
 \section{Experimental Setup}
 

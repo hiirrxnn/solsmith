@@ -78,8 +78,9 @@ Security first, with a guard & 7/7 pass & $-88$ & 1 $\rightarrow$ 0 \\ \hline
 
 \begin{table}[h!]
 \centering
+\small
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{|L{2.6cm}|L{2.2cm}|L{1.8cm}|L{1.8cm}|L{1.8cm}|L{1.8cm}|L{1.8cm}|}
+\begin{tabular}{|L{2.1cm}|L{2.1cm}|L{1.6cm}|L{1.4cm}|L{1.9cm}|L{1.8cm}|L{1.7cm}|}
 \hline
 \textbf{Patcher} & \textbf{A detector-only verifier ships} & \textbf{Refuted} & \textbf{Vacuous} & \textbf{Changed honest behaviour} & \textbf{Locked honest users out} & \textbf{Undecided} \\ \hline\hline
 Rule library & \rlShipped & \rlRefuted{} (\rlRefutedShare) & \rlVacuous & \rlBenign & \rlLockout & \rlUndecided \\ \hline
@@ -106,7 +107,9 @@ LLM & \llAttempts & \llNoop & \llAccepted & \llSurvival & \llRepairs \\ \hline
 \label{tab:rq4a}
 \end{table}
 
-\noindent Counted by contracts repaired, \repairBoth{} are repaired by both patchers, \repairOnlyRules{} by the rule library alone and \repairOnlyModel{} by the model alone. Against the same model used without the system, on the 31 reentrancy contracts, a single raw prompt verifies \rawVerified{}, self-refinement \selfVerified{} and the full system \fullLlmVerified{}. Repeats of the LLM arm on that class repair \llmVarianceRange{} contracts, so differences of that size are not results. The rule library is a test double and explicitly not a contribution: it exists to separate what the pipeline achieves from what the model achieves.
+\noindent The model attempts more and lands less. It attempts \llAttempts{} rounds against the rule library's \rlAttempts{} and repairs \llRepairs{} contracts against \rlRepairs{}. \llCompile{} of its patches do not compile, against \rlCompile{} of the rule library's, and \llUndecided{} of its rounds end undecided. It has more accepted rounds than the rule library because \llTierThree{} of them are gas rewrites that the symbolic tier settled, against \rlTierThree{}, and a gas rewrite repairs nothing. On faithfulness the two are close in rate: \llBenign{} of the model's \llAttempts{} patches changed honest behaviour and \llLockout{} locked honest users out, against \rlBenign{} and \rlLockout{} of the rule library's \rlAttempts{}.
+
+\noindent Counted by contracts repaired, \repairBoth{} are repaired by both patchers, \repairOnlyRules{} by the rule library alone and \repairOnlyModel{} by the model alone. Against the same model used without the system, on the 31 reentrancy contracts, a single raw prompt verifies \rawVerified{}, self-refinement \selfVerified{} and the full system \fullLlmVerified{}. Repeats of the LLM arm on that class repair \llmVarianceRange{} contracts, so differences of that size are not results. What the system changes is how the model fails, not how often it repairs: on that class its rounds are refuted \fullLlmRefuted{} times, against \rawRefuted{} for the raw prompt and \selfRefuted{} for self-refinement, at \fullLlmTokensPerVerified{} tokens per verified contract against \rawTokensPerVerified{} and \selfTokensPerVerified{}. The knowledge graph's contribution on reentrancy is fewer wrong patches, not more right ones. The rule library is a test double and explicitly not a contribution: it exists to separate what the pipeline achieves from what the model achieves.
 
 \section{RQ4b: Which Components are Load-bearing}
 

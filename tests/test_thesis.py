@@ -17,7 +17,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 THESIS = ROOT / "docs" / "thesis"
 SOURCES = [*sorted((THESIS / "chapters").glob("*.tex")), THESIS / "FrontPages" / "Abstract.tex"]
-GENERATED = r"\\(?:rl|ll)[A-Z]\w*|\\(?:classRows|rqTwoRows|ablationRows|funnelCoords)"
+GENERATED = (r"\\(?:rl|ll|raw|self|fullLlm)[A-Z]\w*"
+             r"|\\(?:classRows|rqTwoRows|ablationRows|funnelCoords|repair[A-Z]\w*|llmVarianceRange)")
 
 
 def test_every_generated_macro_a_chapter_uses_is_defined():

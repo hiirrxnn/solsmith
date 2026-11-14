@@ -80,6 +80,7 @@ def arm(prefix: str, d: dict) -> list[str]:
         macro(f"{prefix}Lockout", bl["lock-out"]),
         macro(f"{prefix}Undecided", undecided),
         macro(f"{prefix}TierThree", sum(t == "T3_SYMBOLIC" for t in tiers)),
+        macro(f"{prefix}Compile", rt.compile_failures(d)),
         macro(f"{prefix}MedianS", f"{co['median_s']:.0f}"),
         macro(f"{prefix}MeanS", f"{co['mean_s']:.0f}"),
         macro(f"{prefix}SecondsPerRepair", n(round(co["s_per_repair"] or 0))),
@@ -155,6 +156,21 @@ def variance_range() -> str:
     return f"{min(got)}--{max(got)}" if got else "n/a"
 
 
+def rq4a_rows() -> list[str]:
+    """RQ4a's three arms, through `rq4a_table.py`'s own functions so the two cannot disagree."""
+    import rq4a_table as rq
+
+    results = rq.load(Path("rq4a"))
+    keep, _ = rq.comparable(results)
+    out = []
+    for arm, prefix in (("llm", "fullLlm"), ("raw_llm", "raw"), ("self_refine", "self")):
+        effort, funnel = rq.effort_over(results[arm], keep), rq.funnel_over(results[arm], keep)
+        prompt, completion, _ = rq.spend(results[arm], keep)
+        out += [macro(f"{prefix}Refuted", rq.bucket_sum(effort, rq.REFUTED)),
+                macro(f"{prefix}TokensPerVerified", n(round((prompt + completion) / funnel["verified"])))]
+    return out
+
+
 def render() -> str:
     arms = {k: rt.load(Path(v)) for k, v in rt.ARMS.items()}
     quota = rt.aborted(arms)
@@ -192,6 +208,7 @@ def render() -> str:
         macro("seedsCount", seeds_n),
         macro("llmVarianceRange", variance_range()),
     ]
+    lines += rq4a_rows()
     return "\n".join(lines) + "\n"
 
 
