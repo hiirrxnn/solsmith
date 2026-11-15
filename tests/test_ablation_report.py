@@ -192,7 +192,7 @@ def test_the_split_reaches_the_rendered_table():
         "no_outer_loop": _arm([_row("a", accepted=1, unsound=1),
                                _row("b", accepted=1, unsound=1)], "no_outer_loop"),
     }, "deterministic")
-    assert "1 are vacuous repairs" in text
+    assert "1 is a vacuous repair**" in text
     assert "1 changed observable behaviour on honest input" in text
 
 

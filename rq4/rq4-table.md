@@ -18,7 +18,7 @@ Corpus fixed, pattern library fixed, patcher = `deterministic`, **31 contracts**
 * `no_code_rag`: **cannot differ under this patcher.** `DeterministicPatcher` ignores the `references` argument entirely -- it is a rule library, not a reader -- so removing the code layer removes an input nothing consumed. This arm needs `--patcher llm` to measure anything.
 * `no_constraints`: same verified count, different work -- +86 attempted rounds; equivalence: honest caller locked out +71; equivalence: inconclusive +12; equivalence: actor blind (undecided) -10; equivalence: exploit not closed +3.
 * `no_outer_loop`: shipped **1 patches the oracle refutes**. Every one compiles, passes the author's tests and satisfies Slither. A further 37 it accepted are undecided rather than wrong.
-  * **1 are vacuous repairs** -- behaviour-preserving, detector silent, adversary still winning. Only the existential half of CONDITIONAL equivalence refuses these, and no prior repair system asserts it.
+  * **1 is a vacuous repair** -- behaviour-preserving, detector silent, adversary still winning. Only the existential half of CONDITIONAL equivalence refuses these, and no prior repair system asserts it.
   * 0 changed observable behaviour on honest input, which the universal half catches.
 * `no_planner`: selected **38 antagonistic plans** -- pattern pairs the graph joins with CONFLICTS_WITH. RQ2 shows one such pair ships a broken contract that every detector calls repaired.
 * `no_planner`: **-7 verified** against the full system -- -1 attempted rounds; equivalence: exploit not closed +12.

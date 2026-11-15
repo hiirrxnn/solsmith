@@ -367,7 +367,8 @@ def report(results: dict[str, dict], patcher: str) -> str:
                 if consistent and split:
                     vacuous = split.get("equivalence: exploit not closed", 0)
                     benign = split.get("equivalence: benign divergence", 0)
-                    w(f"  * **{vacuous} are vacuous repairs** -- behaviour-preserving, "
+                    noun = "is a vacuous repair" if vacuous == 1 else "are vacuous repairs"
+                    w(f"  * **{vacuous} {noun}** -- behaviour-preserving, "
                       f"detector silent, adversary still winning. Only the existential "
                       f"half of CONDITIONAL equivalence refuses these, and no prior "
                       f"repair system asserts it.")

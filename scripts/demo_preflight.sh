@@ -41,7 +41,14 @@ echo "── services ──"
 # a 585s one. The same database now runs natively, so what matters is that *a* graph is up
 # with its code layer, not how it is hosted.
 chk "graph up with code layer" "$PY -c \"from solsmith.kg.store import GraphStore; s=GraphStore(); n,_=s.counts(); assert sum(n.get(k,0) for k in ('Contract','Function','StateVar','Modifier'))>200000; s.close()\""
-chk "neo4j browser"           "curl -sf -o /dev/null http://localhost:7474"
+# The UI itself, not the server root. The root answers 200 with or without a Browser, so this
+# check passed every morning on a Neo4j that has none: the Homebrew 2026.07 build ships no
+# Browser and /browser/ answers 403. Act 0 step 3 is optional, so a missing UI warns.
+if curl -sf -o /dev/null http://localhost:7474/browser/; then
+  printf '  \033[32mPASS\033[0m  %s\n' "neo4j browser UI"; pass=$((pass+1))
+else
+  printf '  \033[33mWARN\033[0m  %s\n' "neo4j browser UI not served -- skip Act 0 step 3; graph_tour.py shows the same"; warn=$((warn+1))
+fi
 chk "demo server"             "curl -sf -o /dev/null http://127.0.0.1:8000/"
 # GET, not HEAD: FastAPI does not put custom headers on a HEAD response, so `curl -I`
 # reports this as missing when it is present. That false failure cost a real diagnosis.
