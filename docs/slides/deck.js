@@ -31,6 +31,8 @@ function artefact() {
   return JSON.parse(fs.readFileSync(f, "utf8")).summary;
 }
 
+// This is the number COLLECTED, so the slides say "none failing", not "all passing":
+// two tests skip on a machine with a real .env rather than overwrite it.
 function testCount() {
   const out = execFileSync(path.join(ROOT, ".venv/bin/python"),
                            ["-m", "pytest", "--collect-only", "-q"],
@@ -113,7 +115,7 @@ s.addText("Making sure a bug fix is really a fix.", { x:M, y:2.98, w:10.5, h:0.6
 s.addText("We repair smart contracts — then prove the repair worked by watching a real attacker fail.",
           { x:M, y:3.66, w:10.8, h:0.5, isTextBox:true, margin:0, fontFace:BODY, fontSize:15, color:MIST });
 
-const t1 = [[N_CONTRACTS,"real hacked contracts tested"],[N_REPAIRED,"repairs proven, not assumed"],[N_TESTS,"automated tests, all green"]];
+const t1 = [[N_CONTRACTS,"real hacked contracts tested"],[N_REPAIRED,"repairs proven, not assumed"],[N_TESTS,"automated tests, none failing"]];
 t1.forEach(([n,l],i) => {
   const x = M + i*(3.71+0.30);
   card(s, x, 4.62, 3.71, 1.16, INK2);
@@ -230,7 +232,7 @@ title(s, `Proven on ${N_CONTRACTS} real hacked contracts`, "FFFFFF");
 
 const nums = [[N_CONTRACTS,"real hacked contracts,\nnone of them chosen by us"],
               [N_REPAIRED,"repairs verified by watching\nthe attack succeed, then fail"],
-              [N_TESTS,"automated tests,\nall passing"]];
+              [N_TESTS,"automated tests,\nnone failing"]];
 nums.forEach(([n,l],i) => {
   const x = M + i*(3.71+0.30);
   card(s, x, 1.94, 3.71, 1.34, INK2);
