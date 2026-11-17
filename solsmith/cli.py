@@ -498,15 +498,36 @@ def cmd_serve(args) -> int:
 
 # ─────────────────────────────────────────────────────────────── entry
 
+def _sol_file(value: str) -> Path:
+    """An existing Solidity source file, refused here rather than forty frames down.
+
+    Every command that takes a target handed the path straight to Slither or to
+    `read_text`. `optimise nope.sol` ended in a traceback closing on `FileNotFoundError`,
+    a directory in `IsADirectoryError`, and a README in `SlitherError: ... is not the
+    expected format '.sol'` -- three ways of saying "that is not a contract", none of
+    them said. argparse turns the message below into its usage line and exit status 2.
+    """
+    path = Path(value)
+    if not path.exists():
+        raise argparse.ArgumentTypeError(f"no such file: {value}")
+    if path.is_dir():
+        raise argparse.ArgumentTypeError(
+            f"{value} is a directory; give one .sol file "
+            f"(a directory of them goes to `solsmith index --corpus`)")
+    if path.suffix != ".sol":
+        raise argparse.ArgumentTypeError(f"{value} is not a Solidity source file (.sol)")
+    return path
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="solsmith",
-        description="KG-guided joint gas optimization and security repair for Solidity",
+        description="KG-guided joint gas optimisation and security repair for Solidity",
     )
     sub = ap.add_subparsers(dest="command", required=True)
 
     a = sub.add_parser("analyse", help="extract facts, retrieve patterns, plan a patch set")
-    a.add_argument("target", type=Path)
+    a.add_argument("target", type=_sol_file)
     a.add_argument("--solc", default=None, help="pin the compiler version")
     a.add_argument("--fn", default=None, help="only functions whose key contains this")
     a.add_argument("--alpha", type=float, default=0.5, help="weight on gas saving")
@@ -522,7 +543,7 @@ def build_parser() -> argparse.ArgumentParser:
     a.set_defaults(func=cmd_analyse)
 
     f = sub.add_parser("frontier", help="sweep alpha and show how the chosen plan shifts")
-    f.add_argument("target", type=Path)
+    f.add_argument("target", type=_sol_file)
     f.add_argument("--fn", default=None)
     f.add_argument("--solc", default=None)
     f.add_argument("--steps", type=int, default=6)
@@ -552,7 +573,7 @@ def build_parser() -> argparse.ArgumentParser:
     i.set_defaults(func=cmd_index)
 
     r = sub.add_parser("retrieve", help="KG-RAG: retrieve repair exemplars for a function")
-    r.add_argument("target", type=Path)
+    r.add_argument("target", type=_sol_file)
     r.add_argument("--index", type=Path, default=KG_INDEX)
     r.add_argument("--fn", default=None, help="only functions whose signature contains this")
     r.add_argument("--solc", default=None)
@@ -565,7 +586,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.set_defaults(func=cmd_retrieve)
 
     o = sub.add_parser("optimise", help="end to end: KG-guided patch with verified output")
-    o.add_argument("target", type=Path, help="a single .sol file; no project needed")
+    o.add_argument("target", type=_sol_file, help="a single .sol file; no project needed")
     o.add_argument("-o", "--out", default=None, help="where to write the result")
     o.add_argument("--patcher", choices=["llm", "deterministic"], default="llm")
     o.add_argument("--alpha", type=float, default=0.5, help="weight on gas saving")

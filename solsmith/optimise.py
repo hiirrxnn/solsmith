@@ -359,7 +359,10 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
             on_event(payload)
     t0 = time.time()
     source_path = Path(source_path)
-    original = source_path.read_text()
+    # `utf-8-sig`, not the default. An editor on Windows saves a byte-order mark, solc
+    # reads it as the first token, and the run ended on "ParserError: Expected pragma"
+    # pointing at a line that visibly begins with `pragma`.
+    original = source_path.read_text(encoding="utf-8-sig")
     # Names the scaffolded file; the contract actually worked on is chosen below, once
     # Slither can see it. The two differ on 19 of the 143 SmartBugs files.
     file_stem = _contract_name(original, source_path.stem)
@@ -432,6 +435,14 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
                                             for c in analysis.contracts):
             raise RuntimeError("nothing to optimise: the source declares no contract "
                                "with code")
+        # Has code, cannot be deployed. Unsaid, it surfaced three stages later as "the
+        # generated gas probe failed to build: Cannot instantiate an abstract contract",
+        # which names our scaffolding rather than the reader's input.
+        if analysis is not None and any(c.name == contract and getattr(c, "is_abstract", False)
+                                        for c in analysis.contracts):
+            raise RuntimeError(f"nothing to optimise: {contract} is abstract, so it cannot "
+                               f"be deployed and nothing about it can be measured -- give "
+                               f"the concrete contract that inherits from it")
         report.contract = contract
         emit(stage="target", contract=contract, file=file_stem)
 

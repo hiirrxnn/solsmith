@@ -168,7 +168,8 @@ class LoopConfig:
     # "first_active" is the original key. "requires" keys on the pattern's own
     # requirement, and is kept as a measured alternative rather than the default because
     # it is provably one key per pattern -- a global blacklist -- and under the rule
-    # library it cost ten repairs where "first_active" cost six.
+    # library it cost ten repairs where "first_active" cost none. (This line said "six"
+    # until November: that was the unseeded pipeline, superseded on 2026-09-27 above.)
     failure_key: str = field(
         default_factory=lambda: _env("SOLSMITH_FAILURE_KEY", "first_active"))
     # Joint objective weights: alpha on gas saving, beta on security gain.
