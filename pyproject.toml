@@ -28,7 +28,11 @@ dependencies = [
 codebert = ["torch>=2.2", "transformers>=4.40"]
 # `solsmith serve` only; the CLI needs none of this.
 web = ["fastapi>=0.110", "uvicorn[standard]>=0.29", "pydantic>=2.7"]
-symbolic = ["halmos>=0.3"]
+# halmos 0.3 needs Python 3.11 and `requires-python` above promises 3.10. Unmarked, the
+# extra could not be installed on 3.10 at all: pip fails the whole install, not just this
+# line, which is what the first CI run on GitHub showed. On 3.10 it now installs nothing,
+# and tier 3 answers INCONCLUSIVE there, as it does wherever halmos is missing.
+symbolic = ["halmos>=0.3; python_version >= '3.11'"]
 # ruff is pinned exactly, not bounded below. Its *default rule set* changes between
 # releases -- 0.16 enables 788 rules across 38 families, 0.5 enabled four families -- so
 # `ruff>=0.5` meant "lint clean" had no fixed meaning: the same tree passed or failed
