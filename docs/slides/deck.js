@@ -40,9 +40,36 @@ function testCount() {
   return Number(m[1]);
 }
 
+// The headline figures, from the function the results chapter itself is checked
+// against (`results_table.headline_figures`), so the deck cannot disagree with it.
+//
+// `repaired` is contracts whose exploit was demonstrated and then closed. It is NOT
+// the funnel's `verified`, which also counts a contract with only a gas rewrite
+// accepted. The two coincided at 63 when this deck was first built, so it read the
+// funnel; they are 92 and 103 on the final pipeline, and a rebuild would have put
+// 103 under the words "repairs proven" without a single literal being wrong.
+function headline() {
+  const code = [
+    "import json, sys",
+    "from collections import Counter",
+    "sys.path.insert(0, 'scripts')",
+    "import results_table as rt",
+    "d = json.load(open('rq1-smartbugs-deterministic.json'))",
+    "l = json.load(open('rq1-smartbugs-llm.json'))",
+    "h = rt.headline_figures(d, l)",
+    "c = Counter(x for r in d['rows'] for x in r['reject_reasons'])",
+    "h['det_blind'] = c['equivalence: actor blind (undecided)']",
+    "print(json.dumps(h))",
+  ].join("\n");
+  const out = execFileSync(path.join(ROOT, ".venv/bin/python"), ["-c", code],
+                           { cwd: ROOT, encoding: "utf8" });
+  return JSON.parse(out.trim().split("\n").pop());
+}
+
 const SUMMARY = artefact();
+const H = headline();
 const N_CONTRACTS = String(SUMMARY.funnel.discovered);
-const N_VERIFIED = String(SUMMARY.funnel.verified);
+const N_REPAIRED = String(H.repaired);
 const N_TESTS = String(testCount());
 
 const PptxGenJS = require("pptxgenjs");
@@ -86,7 +113,7 @@ s.addText("Making sure a bug fix is really a fix.", { x:M, y:2.98, w:10.5, h:0.6
 s.addText("We repair smart contracts — then prove the repair worked by watching a real attacker fail.",
           { x:M, y:3.66, w:10.8, h:0.5, isTextBox:true, margin:0, fontFace:BODY, fontSize:15, color:MIST });
 
-const t1 = [[N_CONTRACTS,"real hacked contracts tested"],[N_VERIFIED,"repairs proven, not assumed"],[N_TESTS,"automated tests, all green"]];
+const t1 = [[N_CONTRACTS,"real hacked contracts tested"],[N_REPAIRED,"repairs proven, not assumed"],[N_TESTS,"automated tests, all green"]];
 t1.forEach(([n,l],i) => {
   const x = M + i*(3.71+0.30);
   card(s, x, 4.62, 3.71, 1.16, INK2);
@@ -95,7 +122,7 @@ t1.forEach(([n,l],i) => {
   s.addText(l, { x:x+0.34, y:5.30, w:3.1, h:0.34, isTextBox:true, margin:0,
                  fontFace:BODY, fontSize:12, color:MIST });
 });
-s.addText("M.Tech Thesis Review  ·  September 2026", { x:M, y:6.62, w:CW, h:0.32,
+s.addText("M.Tech Thesis Review  ·  November 2026", { x:M, y:6.62, w:CW, h:0.32,
           isTextBox:true, margin:0, fontFace:BODY, fontSize:12, color:FAINT });
 s.addNotes("Open here. Smart contracts hold real money. When one has a bug, money gets stolen, "
  + "so tools were built to repair them automatically. Nobody actually checks that those repairs "
@@ -202,7 +229,7 @@ kicker(s, "WHERE IT STANDS", REDLT);
 title(s, `Proven on ${N_CONTRACTS} real hacked contracts`, "FFFFFF");
 
 const nums = [[N_CONTRACTS,"real hacked contracts,\nnone of them chosen by us"],
-              [N_VERIFIED,"repairs verified by watching\nthe attack succeed, then fail"],
+              [N_REPAIRED,"repairs verified by watching\nthe attack succeed, then fail"],
               [N_TESTS,"automated tests,\nall passing"]];
 nums.forEach(([n,l],i) => {
   const x = M + i*(3.71+0.30);
@@ -215,17 +242,17 @@ nums.forEach(([n,l],i) => {
 
 s.addText([
  {text:"The headline result.  ", options:{bold:true, color:"FFFFFF"}},
- {text:"Switch our own check off and accept fixes the way every existing tool does, and the system ships ", options:{color:"BFC9DA"}},
- {text:"13 bad fixes", options:{bold:true, color:REDLT}},
- {text:". Ten of those look perfect to every tool in use today — and the attacker still empties the contract.", options:{color:"BFC9DA"}},
-], { x:M, y:3.60, w:CW, h:0.8, isTextBox:true, margin:0, fontFace:BODY, fontSize:16, lineSpacingMultiple:1.34 });
+ {text:"Judge fixes the way every existing tool does — the scanner goes quiet — and the system would ship ", options:{color:"BFC9DA"}},
+ {text:`${H.det_shipped} fixes`, options:{bold:true, color:REDLT}},
+ {text:`. Our check keeps ${H.det_verified_rounds}. It proves ${H.det_refuted} wrong — ${H.det_lockout} lock honest users out, ${H.det_benign} change what they see, ${H.det_vacuous} leave the attacker winning — and says “undecided” about another ${H.det_blind}, where no attack could be shown at all.`, options:{color:"BFC9DA"}},
+], { x:M, y:3.52, w:CW, h:1.05, isTextBox:true, margin:0, fontFace:BODY, fontSize:15.5, lineSpacingMultiple:1.3 });
 
 s.addText("WHAT IS STILL TO DO — AND WE SAY SO OPENLY", { x:M, y:4.74, w:CW, h:0.3,
           isTextBox:true, margin:0, fontFace:BODY, fontSize:11, bold:true, charSpacing:1.4, color:FAINT });
 const todo = [
- ["Reaching more bugs","Sometimes our attacker cannot break into the original at all. Then we record “undecided”, never “fixed”. Biggest remaining gap."],
- ["Learning from mistakes","The part meant to stop repeating failed strategies is switched off. It currently over-corrects."],
- ["Two bug types unwritten","No repair exists for them yet. Declared scope, not a hidden hole."],
+ ["Reaching more bugs","Sometimes our attacker cannot break into the original at all. Then we record “undecided”, never “fixed”. Still the biggest gap."],
+ ["Attacks that take several steps","Front-running and gas-limit attacks span several transactions, and our attacker makes one. Declared out of scope, not a hidden hole."],
+ ["The AI trails the rule book",`Hand-written rules repair ${H.repaired} contracts; the language model, ${H.llm_repaired}. The same check judges both, so the gap is the writer's.`],
 ];
 todo.forEach(([h,b],i) => {
   const x = M + i*(3.71+0.30);
@@ -237,6 +264,6 @@ todo.forEach(([h,b],i) => {
 });
 s.addNotes("Close on the honesty. The gaps are measured and written down rather than hidden — "
  + "that is the strongest position to be in at a review. Then offer the live demo: "
- + "localhost:8000, pick a contract, about ninety seconds.");
+ + "localhost:8000, pick a contract, about a minute.");
 
 pres.writeFile({ fileName: process.argv[2] }).then(f => console.log("wrote", f));

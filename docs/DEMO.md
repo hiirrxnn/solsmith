@@ -381,9 +381,9 @@ For the whole corpus, from `docs/RESULTS.md`:
 
 > A detector-only verifier would ship 338 of the rule library's patches. This system accepts
 > **119**, each with its exploit demonstrated and closed. 30 are refuted: 22 lock an honest
-> caller out, 5 change what honest users see, 3 leave the attacker winning. The other 188
+> caller out, 5 change what honest users see, 3 leave the attacker winning. Another 188
 > are rounds where no actor could show an exploit at all, so we say *undecided*, and a
-> detector-based tool says *fixed*.
+> detector-based tool says *fixed*. (One more round was inconclusive: 119 + 30 + 188 + 1.)
 
 That is the thesis in one number: 338 against 119. Everything except running the attack
 passes those 3 vacuous repairs and calls those 188 repairs.
