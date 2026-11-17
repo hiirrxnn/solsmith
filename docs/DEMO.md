@@ -213,6 +213,12 @@ proposes; graph frequency decides.
 Three runs: the system working, then the oracle refusing, twice. The refusals are on the
 rule library, on purpose: they need no key and come out the same every time.
 
+On the page itself: every round has its own card, so a function planned twice (the repair,
+then a gas rewrite) shows two cards with one verdict each. Hovering a pill (`CONDITIONAL`,
+`T3_SYMBOLIC`, *exploit closed*) gives its one-line definition, which saves defining them
+aloud. The clock at the top right counts while a run is in flight, and an LLM run adds its
+tokens and its cost to the Result card. Cmd+Enter in the editor runs it.
+
 ### The system working: Vault on LLM
 
 Set the patcher to **LLM**, load **Vault**, press **Optimise**. **About a minute** on a

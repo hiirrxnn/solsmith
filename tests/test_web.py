@@ -166,3 +166,84 @@ def test_the_demo_stays_off_the_graph_while_a_feedback_sweep_holds_it(monkeypatc
             lock.unlink(missing_ok=True)
         else:
             lock.write_text(had)
+
+
+# ------------------------------------------------------------------ the page itself
+#
+# The page is one static file with no build step and, until now, no test. Three defects
+# sat in it through every rehearsal, each of them a field or an event the server sends
+# correctly and the page mishandles -- the "declared but unwired" class, one layer up.
+
+PAGE = Path(__file__).resolve().parents[1] / "solsmith" / "web" / "static" / "index.html"
+
+
+@pytest.mark.parametrize("field, why", [
+    ("usd_cost", "an LLM run showed neither its tokens nor its cost"),
+    ("tokens", "an LLM run showed neither its tokens nor its cost"),
+    ("verification_broken", "a verifier that never ran read as 'no verified improvement found'"),
+    ("notes", "notes exist so failures are not absorbed silently; nobody could see them"),
+    ("changed", "the page decides between a diff and 'left untouched' on it"),
+])
+def test_the_page_reads_what_the_report_carries_for_it(field, why):
+    """`usd_cost` and `verification_broken` are properties, so `asdict` drops them and
+    `server.run` adds them to the report by hand -- for the page, which read neither."""
+    assert f"r.{field}" in PAGE.read_text(), why
+
+
+def test_the_server_still_sends_the_fields_the_page_reads():
+    """The other half of the test above: the names have to agree on both sides."""
+    src = (PAGE.parents[1] / "server.py").read_text()
+    for field in ("usd_cost", "verification_broken", "changed", "summary"):
+        assert f'"{field}"' in src, f"server.run no longer adds {field!r} to the report"
+
+
+def test_round_cards_are_keyed_on_the_round_not_the_function():
+    """A function is often planned twice: the repair, then a gas rewrite. Cards were
+    looked up by function name, so the second round's references and verdict were
+    appended to the first round's card -- EtherLotto showed tier 3's refutation of the
+    gas rewrite under the security repair, and an empty card for the round it belonged to."""
+    page = PAGE.read_text()
+    assert "getElementById(idFor(" not in page, "cards are looked up by function name again"
+    assert "openRound[d.function]" in page
+
+
+def test_a_compile_error_is_shown_the_way_solc_laid_it_out():
+    """The pipeline reports solc's messages as a Python list repr. Shown raw, the error a
+    visitor is most likely to meet was one line of escaped newlines. Runs the page's own
+    function under node, on the message the server really sends."""
+    import json
+    import re
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed; the page's script cannot be run here")
+    fn = re.search(r"^function prettyError\(msg\) \{.*?^\}", PAGE.read_text(),
+                   re.DOTALL | re.MULTILINE)
+    assert fn, "prettyError is gone from the page"
+    messages = {
+        "one": ("RuntimeError: input contract does not compile: "
+                + repr(["ParserError: Expected identifier but got ','\n --> src/A.sol:1:6:\n  |\n"])),
+        "two": ("RuntimeError: input contract does not compile: "
+                + repr(["ParserError: Expected type name\n --> src/A.sol:2:26:\n",
+                        "Warning: SPDX license identifier not provided\n"])),
+        "plain": "RuntimeError: nothing to optimise: the source declares no contract with code",
+        "refused": "409: an optimisation is already running",
+    }
+    script = (fn.group(0) + "\nconst m = " + json.dumps(messages) + ";\n"
+              "console.log(JSON.stringify(Object.fromEntries("
+              "Object.entries(m).map(([k, v]) => [k, prettyError(v)]))));")
+    out = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True,
+                                    check=True, timeout=30).stdout)
+    assert out["one"]["head"] == "input contract does not compile"
+    # solc's own lines, each on its own line, and the quoted comma intact: a naive split
+    # on `', '` cuts the message in half at "got ','".
+    assert out["one"]["body"].splitlines()[0] == "ParserError: Expected identifier but got ','"
+    assert " --> src/A.sol:1:6:" in out["one"]["body"].splitlines()
+    assert "\\n" not in out["one"]["body"]
+    assert [ln for ln in out["two"]["body"].splitlines() if ln.startswith(("ParserError", "Warning"))] \
+        == ["ParserError: Expected type name", "Warning: SPDX license identifier not provided"]
+    assert out["plain"] == {"head": "nothing to optimise: the source declares no contract with code",
+                            "body": ""}
+    assert out["refused"]["head"].startswith("409:")

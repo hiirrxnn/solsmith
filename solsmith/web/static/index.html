@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SolSmith</title>
+<link rel="icon" href="data:,">
 <style>
   :root{
     --bg:#0c0e12; --panel:#12151b; --panel2:#171b23; --line:#232936;
@@ -58,6 +59,9 @@
   .metric{background:var(--panel2);border:1px solid var(--line);border-radius:9px;
           padding:11px 13px}
   .metric .n{font:19px var(--mono);font-weight:600}
+  .metric .n.good{color:var(--good)}
+  .metric .n.cost{color:var(--warn)}
+  .pill[title]{cursor:help}
   .metric .l{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;
              color:var(--faint);margin-top:3px}
   pre.diff{margin:0;font:11.5px/1.65 var(--mono);background:var(--bg);
@@ -71,6 +75,12 @@
   .empty{color:var(--faint);text-align:center;padding:60px 20px;font-size:13px}
   .err{background:rgba(248,113,113,.09);border-color:rgba(248,113,113,.35);color:#fecaca}
   .reason{color:var(--dim);font-size:12.5px;margin-top:5px}
+  pre.errpre{margin:9px 0 0;font:11.5px/1.6 var(--mono);white-space:pre-wrap;
+             word-break:break-word;background:var(--bg);color:#fecaca;
+             border:1px solid rgba(248,113,113,.25);border-radius:8px;padding:10px}
+  .warn{background:rgba(251,191,36,.08);border-color:rgba(251,191,36,.35)}
+  .card.warn h3{color:var(--warn)}
+  .notes{margin:6px 0 0;padding-left:18px;color:var(--dim);font-size:12.5px}
   .why{color:var(--fg);font-size:13px;margin-top:6px;border-left:2px solid var(--bad);
        padding-left:9px}
   .spin{display:inline-block;width:11px;height:11px;border:2px solid var(--line);
@@ -78,14 +88,21 @@
         vertical-align:-1px}
   @keyframes sp{to{transform:rotate(360deg)}}
   code{font-family:var(--mono);font-size:12px}
+  /* A projector at 125% zoom, or a phone, is narrower than two panes can share. */
+  @media (max-width:820px){
+    main{grid-template-columns:1fr;height:auto}
+    .pane{overflow:visible}
+    .pane.left{border-right:0;border-bottom:1px solid var(--line)}
+    textarea{height:38vh}
+  }
 </style>
 </head>
 <body>
 <header>
   <h1>SolSmith</h1>
-  <span class="tag">KG-guided joint gas optimization &amp; security repair, differentially verified</span>
+  <span class="tag">KG-guided joint gas optimisation &amp; security repair, differentially verified</span>
   <span class="spacer"></span>
-  <span class="tag" id="engine"></span>
+  <span class="tag" id="elapsed"></span>
 </header>
 
 <main>
@@ -93,18 +110,18 @@
     <label for="src">Contract source</label>
     <textarea id="src" spellcheck="false" placeholder="Paste any Solidity contract. No project, no tests, any compiler version."></textarea>
     <div class="row">
-      <select id="example"><option value="">Load an example…</option></select>
-      <select id="patcher">
+      <select id="example" aria-label="Load an example contract"><option value="">Load an example…</option></select>
+      <select id="patcher" aria-label="Which patcher writes the fix">
         <option value="deterministic">Patcher: deterministic (no API key)</option>
         <option value="llm">Patcher: LLM</option>
       </select>
     </div>
     <div class="row">
       <span class="tag">&alpha; gas</span>
-      <input id="alpha" type="range" min="0" max="1" step="0.1" value="0.5">
+      <input id="alpha" type="range" min="0" max="1" step="0.1" value="0.5" aria-label="Weight on gas (alpha); the rest goes to security">
       <span id="alphav" class="tag"></span>
       <span class="spacer"></span>
-      <button class="primary" id="go">Optimise</button>
+      <button class="primary" id="go" title="Run (Cmd/Ctrl + Enter)">Optimise</button>
     </div>
   </section>
 
@@ -132,7 +149,7 @@ fetch('/api/examples').then(r => r.json()).then(d => {
     const o = el('option'); o.value = i; o.textContent = `${x.name} — ${x.path}`;
     $('#example').append(o);
   });
-});
+}).catch(() => { $('#example').options[0].textContent = 'Examples unavailable'; });
 $('#example').onchange = e => {
   if (e.target.value !== '') $('#src').value = EXAMPLES[e.target.value].source;
 };
@@ -140,8 +157,18 @@ $('#example').onchange = e => {
 const out = $('#out');
 let stages, rounds;
 
+// One card per ROUND, not per function. A function is often planned twice -- the
+// security repair, then a gas rewrite -- and the cards were keyed on the function name
+// alone. The second round's references and verdict were therefore appended to the first
+// round's card: it showed two verdicts, the second card showed none, and a tier-3
+// refutation of the gas rewrite read as a verdict on the security repair above it.
+let roundSeq = 0;
+const openRound = {};            // function -> the card of its round in flight
+
 function resetOut() {
   out.innerHTML = '';
+  roundSeq = 0;
+  for (const k of Object.keys(openRound)) delete openRound[k];
   const s = el('div', 'card');
   s.append(el('h3', null, 'Pipeline'));
   stages = el('div', 'stages');
@@ -152,16 +179,32 @@ function resetOut() {
 }
 
 function stage(html) { stages.append(el('div', 's', html)); }
-function pill(text, cls) { return `<span class="pill ${cls}">${esc(text)}</span>`; }
+// The oracle's vocabulary, explained where it appears. A reviewer watching the demo
+// meets CONDITIONAL and T3_SYMBOLIC before anyone has defined them.
+const PILL_HELP = {
+  'CONDITIONAL': 'Security repair. Honest callers must see no change at all; only the attack may behave differently.',
+  'STRICT': 'Gas rewrite. Behaviour must be identical for every caller and every input.',
+  'T1_STATIC': 'Decided by static analysis alone.',
+  'T2_FUZZ': 'Decided by differential fuzzing: the original and the patch run side by side on thousands of inputs.',
+  'T3_SYMBOLIC': 'Decided by symbolic execution: every input, not a sample of them.',
+  'accepted': 'Passed verification and was applied to the contract.',
+  'rejected': 'Not applied. The reason is given below.',
+  'exploit closed': 'An attacker succeeded against the original and failed against the patch.',
+};
+function pill(text, cls) {
+  const help = PILL_HELP[text];
+  return `<span class="pill ${cls}"${help ? ` title="${esc(help)}"` : ''}>${esc(text)}</span>`;
+}
 
 function renderRoundStart(d) {
   const box = el('div', 'fn');
-  box.id = idFor(d.function);
+  box.id = `${idFor(d.function)}-${++roundSeq}`;
+  openRound[d.function] = box;
   const modeCls = d.mode === 'CONDITIONAL' ? 'vul' : 'info';
   box.append(el('div', 'hd', `
      <span class="name">${esc(d.function)}</span>
      ${pill(d.mode, modeCls)}
-     <span class="pill info" id="${idFor(d.function)}-spin"><span class="spin"></span></span>`));
+     <span class="pill info spinpill"><span class="spin"></span></span>`));
   const bd = el('div', 'bd');
   bd.innerHTML = `<div class="kv"><span>plan <b>${d.patterns.map(esc).join(', ')}</b></span></div>`;
   const excl = Object.entries(d.excluded || {});
@@ -175,7 +218,7 @@ function renderRoundStart(d) {
 }
 
 function renderRefs(d) {
-  const box = document.getElementById(idFor(d.function));
+  const box = openRound[d.function];
   if (!box || !d.references.length) return;
   const wrap = el('div', 'bd');
   wrap.append(el('h3', null, 'Retrieved from the knowledge graph'));
@@ -189,9 +232,10 @@ function renderRefs(d) {
 }
 
 function renderRoundDone(d) {
-  const box = document.getElementById(idFor(d.function));
+  const box = openRound[d.function];
   if (!box) return;
-  const spin = document.getElementById(idFor(d.function) + '-spin');
+  delete openRound[d.function];
+  const spin = box.querySelector('.spinpill');
   if (spin) spin.remove();
   const hd = box.querySelector('.hd');
   hd.insertAdjacentHTML('beforeend',
@@ -218,13 +262,26 @@ function renderReport(r) {
   const accepted = r.rounds.filter(x => x.accepted).length;
   const deploy = (r.deploy_before != null && r.deploy_after != null)
     ? `${r.deploy_after - r.deploy_before > 0 ? '+' : ''}${r.deploy_after - r.deploy_before}` : 'n/a';
+  const tone = n => n < 0 ? 'good' : n > 0 ? 'cost' : '';
+  const deployDelta = (r.deploy_before != null && r.deploy_after != null)
+    ? r.deploy_after - r.deploy_before : 0;
+  const metrics =
   [[`${accepted}/${r.rounds.length}`, 'rounds accepted'],
-   [`${r.total_runtime_delta > 0 ? '+' : ''}${r.total_runtime_delta}`, 'runtime gas'],
-   [deploy, 'deploy gas'],
-   [`${r.findings_before} → ${r.findings_after}`, 'slither findings'],
-   [`${r.wall_clock_s.toFixed(1)}s`, 'wall clock']].forEach(([n, l]) => {
+   [`${r.total_runtime_delta > 0 ? '+' : ''}${r.total_runtime_delta}`, 'runtime gas', tone(r.total_runtime_delta)],
+   [deploy, 'deploy gas', tone(deployDelta)],
+   [`${r.findings_before} → ${r.findings_after}`, 'slither findings', tone(r.findings_after - r.findings_before)],
+   [`${r.wall_clock_s.toFixed(1)}s`, 'wall clock']];
+  // An LLM run has a price, and the server has always sent it; this page showed neither
+  // the tokens nor the cost. `usd_cost` is null for a model with no entry in the price
+  // table, and that has to read as unknown -- never as free.
+  if (r.tokens > 0) {
+    metrics.push([r.tokens.toLocaleString(), 'LLM tokens']);
+    metrics.push([r.usd_cost == null ? 'unknown'
+                  : r.usd_cost < 0.0001 ? '<$0.0001' : '$' + r.usd_cost.toFixed(4), 'LLM cost']);
+  }
+  metrics.forEach(([n, l, cls]) => {
     const c = el('div', 'metric');
-    c.append(el('div', 'n', esc(n)));
+    c.append(el('div', cls ? 'n ' + cls : 'n', esc(n)));
     c.append(el('div', 'l', esc(l)));
     grid.append(c);
   });
@@ -233,16 +290,51 @@ function renderReport(r) {
     m.insertAdjacentHTML('beforeend', '<div class="row">' +
       [...new Set(r.resolved)].map(x => pill('resolved ' + x, 'ok')).join(' ') + '</div>');
   }
+  if (r.model && r.tokens > 0)
+    m.insertAdjacentHTML('beforeend', `<div class="reason">model <code>${esc(r.model)}</code></div>`);
+  // Things that went wrong without failing the run: an analyser that could not answer,
+  // a measurement not taken. The report carries them so they are never silently absorbed
+  // into a number, which is only true if somebody can see them.
+  if (r.notes && r.notes.length) {
+    m.insertAdjacentHTML('beforeend', '<div class="reason">Notes from this run</div><ul class="notes">' +
+      [...new Set(r.notes)].map(n => `<li>${esc(n)}</li>`).join('') + '</ul>');
+  }
   out.append(m);
 
+  // "No verified improvement found" is a legitimate result, and a verifier that never
+  // ran reads exactly like it. The report says which one this is (`verification_broken`:
+  // rounds reached the verifier and none concluded anything); say so before the verdict.
+  if (r.verification_broken) {
+    const w = el('div', 'card warn');
+    w.append(el('h3', null, 'The verifier did not run'));
+    w.insertAdjacentHTML('beforeend',
+      '<div>Rounds reached the verifier and none of them reached a verdict, so this run ' +
+      'says nothing about your contract either way. That is a fault in the checking ' +
+      'harness, usually a generated test that would not compile, and not a finding.</div>');
+    out.append(w);
+  }
+
   const d = el('div', 'card');
-  d.append(el('h3', null, r.changed ? 'Verified diff' : 'No verified improvement found'));
+  d.append(el('h3', null, r.changed ? 'Verified diff'
+                        : r.verification_broken ? 'Nothing could be verified'
+                        : 'No verified improvement found'));
   if (r.changed) {
     d.append(diffView(r.original_source, r.final_source));
     const row = el('div', 'row');
     const b = el('button', null, 'Copy optimised contract');
-    b.onclick = () => { navigator.clipboard.writeText(r.final_source); b.textContent = 'Copied'; };
+    b.onclick = () => navigator.clipboard.writeText(r.final_source).then(
+      () => { b.textContent = 'Copied'; },
+      () => { b.textContent = 'Copy blocked by the browser — use Download'; });
     row.append(b);
+    const dl = el('button', null, 'Download .sol');
+    dl.onclick = () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([r.final_source], {type: 'text/plain'}));
+      a.download = `${(r.contract || 'Contract').replace(/[^A-Za-z0-9_]/g, '_')}.optimised.sol`;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    row.append(dl);
     d.append(row);
   } else {
     d.insertAdjacentHTML('beforeend',
@@ -287,7 +379,32 @@ function diffView(a, b) {
   return el('pre', 'diff', html.join(''));
 }
 
+// The pipeline reports a compile failure as Python's repr of solc's message list:
+//   RuntimeError: input contract does not compile: ['ParserError: ...\n --> src/A.sol:2:26:\n ...']
+// Shown raw, the error a visitor is most likely to meet was one long line of escaped
+// newlines. Split it into a sentence and solc's own layout, caret and all.
+function prettyError(msg) {
+  const s = String(msg).replace(/^[A-Za-z]*(Error|Exception): /, '');
+  const m = s.match(/^([\s\S]*?):\s*\[['"]([\s\S]*)['"]\]\s*$/);
+  if (!m) {
+    const k = s.indexOf('\n');
+    return k < 0 ? {head: s, body: ''} : {head: s.slice(0, k), body: s.slice(k + 1).trim()};
+  }
+  const body = m[2]
+    .split(/['"], ['"](?=[A-Z])/).join('\n')       // one list item per message
+    .replace(/\\n/g, '\n').replace(/\\(['"\\])/g, '$1')
+    // The scratch project is ours, not the visitor's; its path explains nothing.
+    .replace(/[^\s"']*\/solsmith-opt-[^\/\s"']+\/project/g, 'the scratch project')
+    .replace(/\n{3,}/g, '\n\n');
+  return {head: m[1], body: body.trim()};
+}
+
+// Set once a result or an error has been shown, so a stream that simply stops can be
+// told apart from one that finished.
+let settled = false;
+
 function handle(d) {
+  if (d.stage === 'report' || d.stage === 'error') settled = true;
   switch (d.stage) {
     case 'graph':
       // Which knowledge graph answered, if any. The panel below fills either way -- from
@@ -313,20 +430,38 @@ function handle(d) {
     case 'report': renderReport(d.report); break;
     case 'done': stage(`<b>done</b> — ${esc(d.summary)}`); break;
     case 'error': {
+      // Nothing more is coming. Stop every spinner, or a failed run looks like a slow one.
+      out.querySelectorAll('.spinpill, .spin').forEach(n => n.remove());
+      const p = prettyError(d.message);
       const e = el('div', 'card err');
       e.append(el('h3', null, 'Failed'));
-      e.append(el('div', 'reason', esc(d.message)));
+      e.append(el('div', null, esc(p.head)));
+      if (p.body) e.append(el('pre', 'errpre', esc(p.body)));
       out.append(e); break;
     }
   }
 }
 
-$('#go').onclick = async () => {
+async function runOptimise() {
+  if ($('#go').disabled) return;
   const source = $('#src').value.trim();
-  if (!source) return;
+  if (!source) {
+    // A button that does nothing reads as a broken page. Say what is missing.
+    out.innerHTML = '<div class="empty">Nothing to optimise yet. Paste a contract on the ' +
+                    'left, or pick one from <b>Load an example</b>.</div>';
+    $('#src').focus();
+    return;
+  }
   $('#go').disabled = true;
+  settled = false;
   resetOut();
   stage('<span class="spin"></span> starting');
+  // A run is half a minute to two minutes of silence between events. A clock is the
+  // difference between "working" and "is it stuck?".
+  const t0 = Date.now();
+  const tick = () => { $('#elapsed').textContent = `running ${Math.round((Date.now() - t0) / 1000)}s`; };
+  tick();
+  const clock = setInterval(tick, 1000);
   try {
     const res = await fetch('/api/optimise', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -359,10 +494,28 @@ $('#go').onclick = async () => {
         if (p.startsWith('data: ')) handle(JSON.parse(p.slice(6)));
       }
     }
+    // The stream closed. With no result and no error on it, the server went away
+    // mid-run, and the panel would otherwise sit on its spinners for ever.
+    if (!settled) handle({stage: 'error', message:
+      'the run ended without a result: the server stopped responding part-way through. ' +
+      'Check the terminal running `solsmith serve`, then try again.'});
+  } catch (exc) {
+    // fetch() rejects when nothing is listening, and reading the stream rejects when the
+    // connection drops. Unhandled, both left "starting" on screen with no explanation.
+    if (!settled) handle({stage: 'error', message:
+      `could not reach the SolSmith server (${exc && exc.message || exc}). ` +
+      'Is `solsmith serve` still running?'});
   } finally {
+    clearInterval(clock);
+    $('#elapsed').textContent = '';
     $('#go').disabled = false;
   }
-};
+}
+$('#go').onclick = runOptimise;
+// Cmd/Ctrl + Enter from the editor runs it, as every code box has taught people to expect.
+$('#src').addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); runOptimise(); }
+});
 </script>
 </body>
 </html>
