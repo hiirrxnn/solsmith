@@ -739,7 +739,9 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
             report.notes.append(f"final security analysis failed: {exc}")
         else:
             report.findings_after = len(final_findings)
-            report.resolved = [f.get("check", "") for f in final_delta.resolved]
+            # Sorted: the delta is computed over sets, so the order varied run to run and a
+            # before/after diff of two identical runs reported a change (2026-11-20).
+            report.resolved = sorted(f.get("check", "") for f in final_delta.resolved)
         report.deploy_after = latest.deploy_gas
         if keep_workdir:
             shutil.copytree(work, keep_workdir, dirs_exist_ok=True)
