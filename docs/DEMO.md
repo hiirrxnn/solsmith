@@ -25,7 +25,7 @@ pre-flight, so it is safe to run twice. Neo4j is **not** a login service: a rebo
 it and the server both, and one did, the night before the first demo, an hour after
 everything had passed. Then open <http://127.0.0.1:8000>.
 
-The pre-flight is seventeen checks — the graph and its code layer, whether a Neo4j Browser is served (on this machine it is not, and that is a warning, not a failure), the
+The pre-flight is seventeen checks — the graph and its code layer, whether a Neo4j Browser is served (if it is not, that is a warning, not a failure), the
 server, the front end being uncacheable, LLM quota (three probes, because the free tier's
 cap is enforced loosely), the backup dump, every Act 0 and Act 3 command, that the frontier
 still moves and both of Act 1's refusals still fire, and the machine's load. It prints the failing command's own output, so a red line tells you what
@@ -64,8 +64,9 @@ for the follow-up questions.
 > **Footnote — the graph.** It runs natively, and does **not** start with the machine:
 > `scripts/demo_up.sh` starts it, or by hand `/opt/homebrew/opt/neo4j/bin/neo4j start`
 > (~35s to accept connections), user `neo4j`, password from `.env`. The Homebrew build
-> (2026.07.1) ships **no Neo4j Browser**: <http://localhost:7474/browser/> answers 403, and
-> only the server root answers 200. It holds the full
+> (2026.07.1) answered 403 at <http://localhost:7474/browser/> on 2026-11-15, and served the
+> Browser again after a restart on 2026-11-20 -- same build, cause unknown, so the pre-flight
+> checks it every time. It holds the full
 > 211,893-node code layer.
 >
 > It used to live in Docker. Docker Desktop's VM burned roughly **three cores at idle** to
@@ -115,14 +116,13 @@ the query and the answer together:
 Prefer this to the browser when she is watching. It needs no password, cannot fail to
 connect mid-sentence, and shows the query rather than just the picture.
 
-**3. The graph itself, in Neo4j Browser** — optional, and **not available on this machine**:
-the native Neo4j ships without the Browser, so <http://localhost:7474/browser/> answers 403
-(found on the 2026-11-15 rehearsal; the pre-flight now warns about it). Step 2 shows the
-same layers with each query beside its answer. For a picture, open
-`docs/thesis/figures/kg_reasoning_layer.png`, which `scripts/thesis_figure.py` draws from
-the live graph. The queries below are for a Browser connected some other way to
-`neo4j://localhost:7687` (untested here); **log in before she arrives** (user `neo4j`,
-password from `.env`), since fumbling a login live is the one avoidable stumble. Then:
+**3. The graph itself, in Neo4j Browser** — optional, and **only if the pre-flight's
+`neo4j browser UI` check passed**. It answered 403 on the 2026-11-15 rehearsal and was served
+again after a Neo4j restart on 2026-11-20; if the pre-flight warns, skip this step. Step 2
+shows the same layers with each query beside its answer, and for a picture
+`docs/thesis/figures/kg_reasoning_layer.png` is drawn from the live graph. Otherwise open
+<http://localhost:7474/browser/> and **log in before she arrives** (user `neo4j`, password
+from `.env`), since fumbling a login live is the one avoidable stumble. Then:
 
 *The reasoning layer — paste this first:*
 
@@ -147,6 +147,20 @@ MATCH p=(:Pattern)-[:CONFLICTS_WITH|ENABLES|MAY_VIOLATE|SUBSUMES]->() RETURN p
 ```
 
 Twelve edges; the `cei_reorder` ↔ `storage_to_memory_cache` conflict is easy to find.
+
+*The two layers joined (added 2026-11-20 by `scripts/kg_extend.py`, after the thesis):*
+
+```cypher
+MATCH (p:Pattern {id: 'vuln.cei_reorder'})<-[:USED]-(v:Verdict)-[:ON]->(f:Function)
+OPTIONAL MATCH (f)-[:LACKS]->(sp:SecurityProperty)
+RETURN p, v, f, sp LIMIT 40
+```
+
+One repair pattern, the rounds in which the oracle accepted it, the real functions those
+rounds repaired, and the property each function lacked. Until this date the pattern layer
+and the 97,013 real functions had no edge between them; `scripts/kg_extend.py tour
+vuln.cei_reorder` prints the same story as text. Say it is post-thesis work if asked:
+no thesis number reads these edges.
 
 *The code layer — then this:*
 

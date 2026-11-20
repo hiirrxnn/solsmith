@@ -14,6 +14,11 @@ from solsmith.kg.store import GraphStore
 
 CODE = {"Contract", "Function", "StateVar", "Modifier"}
 CODE_RELS = {"DECLARES", "OWNS", "CALLS", "READS", "WRITES", "GUARDED_BY", "INHERITS"}
+# Written by scripts/kg_extend.py: the edges that join the two layers, and the oracle's
+# verdicts. Counted on their own line -- folded into "pattern layer" they would report
+# some 400,000 pattern-layer edges for a layer that has 111 of its own.
+BRIDGE = {"Verdict", "Provenance"}
+BRIDGE_RELS = {"SATISFIES", "LACKS", "APPLICABLE", "ON", "USED"}
 
 
 def main() -> int:
@@ -30,9 +35,17 @@ def main() -> int:
     print("─" * 62)
     n_code = show("code-layer nodes", {k: v for k, v in nodes.items() if k in CODE})
     e_code = show("code-layer edges", {k: v for k, v in rels.items() if k in CODE_RELS})
-    n_pat = show("pattern-layer nodes", {k: v for k, v in nodes.items() if k not in CODE})
-    e_pat = show("pattern-layer edges", {k: v for k, v in rels.items() if k not in CODE_RELS})
-    print(f"\n  {'TOTAL':<18} {n_code + n_pat:>9,} nodes   {e_code + e_pat:>9,} edges")
+    n_pat = show("pattern-layer nodes",
+                 {k: v for k, v in nodes.items() if k not in CODE | BRIDGE})
+    e_pat = show("pattern-layer edges",
+                 {k: v for k, v in rels.items() if k not in CODE_RELS | BRIDGE_RELS})
+    n_br = e_br = 0
+    if any(k in BRIDGE_RELS for k in rels):
+        n_br = show("verdict nodes (kg_extend)", {k: v for k, v in nodes.items() if k in BRIDGE})
+        e_br = show("edges joining the layers (kg_extend)",
+                    {k: v for k, v in rels.items() if k in BRIDGE_RELS})
+    print(f"\n  {'TOTAL':<18} {n_code + n_pat + n_br:>9,} nodes   "
+          f"{e_code + e_pat + e_br:>9,} edges")
 
     # A graph you never traverse is a table. Prove the edges are walkable: pick the
     # function with the most neighbours and print what `function_context` recovers.

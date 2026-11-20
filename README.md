@@ -1048,6 +1048,72 @@ equivalent and is not — over a mixed corpus it turns OpenZeppelin's `ERC721`,
 `governance` and `proxy` into "vulnerability classes", and the first run of this
 evaluation reported a precision figure computed over categories that meant nothing.
 
+
+### The two layers, joined  *(2026-11-20, after the thesis was tagged)*
+
+Until this date the graph was two graphs in one database. The code layer held 97,013
+real functions; the pattern layer held 19 patterns, the 24 preconditions that decide where
+each applies, and 9 security properties. **Not one edge connected them**, so the graph could
+not answer the question it exists for: where in real code does this pattern apply, and what
+happened when it was tried? Exemplars were chosen by text similarity alone.
+
+`scripts/kg_extend.py` joins them, using the pipeline's own fact extractor and precondition
+evaluators on every corpus file. It modifies no existing node or edge:
+
+```
+(:Function)-[:SATISFIES]->(:Precondition)     293,522   87,061 of 97,013 functions
+(:Function)-[:LACKS]->(:SecurityProperty)      14,160   a witness detector fired on it
+(:Function)-[:APPLICABLE]->(:Pattern)         205,472   every REQUIRES precondition holds
+(:Verdict)-[:ON]->(:Function | :Contract)         760   the campaign's oracle decisions
+(:Verdict)-[:USED]->(:Pattern)                    468   patterns an accepted round applied
+```
+
+The verdicts are the oracle's own output kept as knowledge: both arms' accepted, refuted
+(lock-out, benign divergence, vacuous), undecided and inconclusive rounds, which extract
+to exactly the thesis figures (119 / 22 / 5 / 3 / 188 / 1 for the rule library). The
+remaining 10,000 functions are bodiless or inherited copies the code layer skips by design.
+
+What the joined graph answers, in one command:
+
+```
+$ scripts/kg_extend.py tour vuln.cei_reorder
+  applies where   write_after_external_call
+  in real code    8,722 functions satisfy every precondition
+                  6,967 of them Slither flags as lacking reentrancy_safe or cei_compliant
+  the oracle      accepted it in 53 rounds  (rules T2_FUZZ 26, llm T2_FUZZ 27)
+      U_BANK.Collect(uint256)   seen 8x   [rules refuted; llm accepted]
+```
+
+**Checked against people, not just against Slither.** SmartBugs labels files by hand. Per
+file, `LACKS` agrees on every reentrancy file (29/29), unchecked call (50/50) and timestamp
+file (4/4), on 5/17 access-control and 4/8 randomness files, and on **none of 14 arithmetic
+files**: `overflow_checked`'s witness, `integer-overflow`, is not a Slither detector, so
+overflow can never be seen to fail statically. That is the gap the oracle's actors close,
+and the reason BECToken's overflow repair leaves Slither's count at 27 -> 27.
+
+**What it shows about the corpus.** `gas.unchecked_increment`, the signature 0.8 gas
+pattern, applies to **44** real functions; `explicit_overflow_check` to 85,339. 99.2% of
+the contracts are Solidity 0.4/0.5. The gas half has almost nothing modern to learn from.
+
+**It changes no measurement.** Every pipeline query names its labels and relationship
+types. Snapshots of `retrieve --neo4j`, `analyse --neo4j` and three `optimise --neo4j`
+runs taken before and after the load are byte-identical, except one report list whose
+order already varied run to run (`resolved`, built from a set). The pre-load graph is
+saved as `.neo4j/backup/neo4j-20261120-thesis.dump`, and `kg_extend.py remove` restores
+it exactly (checked: 211,999 nodes, 429,015 edges).
+
+```bash
+scripts/kg_extend.py bridge   # ~10 min, 2 workers; writes workdir/kg-v2/bridge.jsonl only
+scripts/kg_extend.py load     # ~15 s; idempotent
+scripts/kg_extend.py report
+scripts/kg_extend.py remove
+```
+
+One trap, kept here because it cost a full load: corpus ingest hands Slither a compiler
+*binary*, and fact extraction records the string it is given. Every function came back
+with a path for its version, and no compiler-range precondition held anywhere. The bridge
+records the version the binary names.
+
 ## Provenance
 
 Ideas taken deliberately, and cited in the code where used:
