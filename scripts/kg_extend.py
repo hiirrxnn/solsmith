@@ -501,7 +501,11 @@ def cmd_tour(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    global OUT, BRIDGE
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--work", type=Path, default=OUT,
+                    help="where the bridge file lives; one per graph (default workdir/kg-v2). "
+                         "The graph itself is chosen by NEO4J_URI, as everywhere else")
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("bridge", help="evaluate every corpus function; writes a file only")
     b.add_argument("--workers", type=int, default=max(1, min(2, (os.cpu_count() or 2) // 4)))
@@ -518,6 +522,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("remove", help="delete exactly what `load` wrote"
                    ).set_defaults(func=cmd_remove)
     args = ap.parse_args(argv)
+    OUT = args.work if args.work.is_absolute() else ROOT / args.work
+    BRIDGE = OUT / "bridge.jsonl"
     return args.func(args)
 
 

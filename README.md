@@ -1114,6 +1114,52 @@ One trap, kept here because it cost a full load: corpus ingest hands Slither a c
 with a path for its version, and no compiler-range precondition held anywhere. The bridge
 records the version the binary names.
 
+
+### Modern Solidity, in a second graph  *(2026-11-22)*
+
+The bridge above showed the corpus's real limit: 99.2% of its contracts are Solidity
+0.4/0.5. A second graph adds modern code beside the thesis graph, not inside it.
+`corpus.assign_trust` computes reuse frequency over the whole corpus, so adding files
+rewrites every existing function's GUF and trust tier: the cut points move from
+High >= 535 / Med >= 55 to 789 / 162, and with them what the demo retrieves.
+
+**Source.** One shard of DISL (ASSERT-KTH, MIT licence: 514,506 deduplicated mainnet
+Solidity files on Hugging Face). Of its 30,000 files, 4,322 are Solidity 0.8 and import
+nothing; 1,781 of those compile with the installed 0.8.36 (most of the rest pin an exact
+compiler that is not installed). `scripts/disl_extract.py` selects them verbatim.
+
+| | thesis graph | with modern code |
+|---|---:|---:|
+| Solidity 0.8 contracts | 161 | **7,128** |
+| Solidity 0.8 functions | 1,770 | **70,253** |
+| graph | 211,999 nodes / 429,015 edges | 323,972 / 695,733 |
+| `gas.unchecked_increment` applies to (0.8 code) | 44 | **1,807** |
+| `gas.bitmap_role_packing` (0.8 code) | 0 | 28,225 |
+| `vuln.cei_reorder` (0.8 code) | 21 | 9,047 |
+| top-3 exemplars for the five 0.8 fixtures that are 0.8 code | **1 of 65** | **31 of 60** |
+| clone retrieval R@1 / MRR (`eval_retrieval.py`, 500 queries) | 0.998 / 0.998 | 0.998 / 0.999 |
+| labelled P@3 (same vulnerability class) | 0.667 | 0.664 |
+
+`Vault.withdraw()` used to retrieve a Solidity 0.5 lock contract and now retrieves
+OpenZeppelin's `Address.sendValue`; `Roles.setMinter(address,bool)` retrieves a 0.8
+setter of the same shape. Retrieval over the legacy vulnerability classes is unchanged
+within noise, so the modern code is gained without diluting what was there.
+
+What it does not change: `gas.custom_errors` still applies nowhere, because it requires
+`no_offchain_revert_consumer`, a manifest flag only a person can assert. The second graph
+has no `Instance` or `FAILED_IN` evidence (those come from measured runs), and nothing in
+the thesis or the demo reads it. One caution before it ever backs a live demo: these are
+real mainnet contract names, and some would be awkward on a projector.
+
+```bash
+workdir/tools-venv/bin/python -I scripts/disl_extract.py <shard.parquet> workdir/kg-modern/corpus/disl
+scripts/kg_modern.py server start          # bolt 7688 / http 7475, localhost only, no auth
+scripts/kg_modern.py ingest && scripts/kg_modern.py index && scripts/kg_modern.py graph
+NEO4J_URI=bolt://localhost:7688 scripts/kg_extend.py --work workdir/kg-modern bridge   # then load
+scripts/kg_modern.py compare
+scripts/kg_modern.py server stop
+```
+
 ## Provenance
 
 Ideas taken deliberately, and cited in the code where used:
