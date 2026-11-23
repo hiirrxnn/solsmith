@@ -45,6 +45,7 @@ from .agents.patcher import (
 from .config import CONFIG
 from .eval.ablation import FULL, Ablation
 from .eval.ablation import get as get_ablation
+from .kg.corpus import clone_id
 from .kg.facts import extract_facts
 from .kg.patterns import load_patterns, load_preconditions
 from .kg.priors import PriorSet
@@ -379,6 +380,13 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
     if ab.code_rag and index_path and Path(index_path).exists():
         from .retrieval.rag import CodeIndex
         code_index = CodeIndex.load(index_path)
+        # Without the sidecar the pattern-aware stage has nothing to rank by and the
+        # order is the paper's -- correct, and invisible unless it is said.
+        if ab.exemplar_properties and code_index.lacks is None:
+            report.notes.append(
+                f"no exemplar properties beside the index at {index_path}: exemplars "
+                f"are ranked by similarity and trust alone (write them with "
+                f"`scripts/kg_extend.py sidecar`)")
     elif ab.code_rag and index_path:
         report.notes.append(f"no code index at {index_path}: code retrieval is off for "
                             f"this run (build one with `solsmith index`)")
@@ -549,16 +557,29 @@ def optimise(source_path: Path | str, patcher_kind: str = "llm",
             # ---- code-layer references: the RAG half ------------------------------
             references = []
             if code_index is not None:
-                fn_src = _function_source(before_source, key)
+                # Slither's span first: see `_declared_source` for what the regex slice
+                # got wrong. The slice stays as the fallback for a run where Slither
+                # could not load the file, and a miss of both is the whole file, as
+                # before -- which is also what a contract-scope round asks with.
+                fn_src = (_declared_source(analysis, key)
+                          or _function_source(before_source, key))
                 # `store` traverses the code layer for each kept reference, so the
                 # prompt carries the exemplar's guards and state declarations rather
                 # than a bare body.
-                references = code_index.search(fn_src or before_source, facts.signature,
-                                               store=store)
+                references = code_index.search(
+                    fn_src or before_source, facts.signature, store=store,
+                    # The function's own clone group: itself, when the file is in the
+                    # corpus (all 143 SmartBugs files are), and its renamed copies.
+                    exclude_clones=[clone_id(fn_src)] if fn_src else (),
+                    properties=(_wanted_properties(plan, facts)
+                                if ab.exemplar_properties else ()),
+                    calls_out=(facts.n_external_calls > 0
+                               if ab.exemplar_properties else None))
                 emit(stage="retrieved", function=key, references=[
                     {"contract": r.doc.contract, "signature": r.doc.signature,
                      "trust": r.trust, "guf": r.doc.guf, "label": r.doc.label,
-                     "file": r.doc.file, "source": r.doc.source[:1200]}
+                     "file": r.doc.file, "source": r.doc.source[:1200],
+                     "standing": r.standing}
                     for r in references])
 
             result = patcher.apply(plan, facts, before_source, contract,
@@ -874,11 +895,51 @@ def _record_success(store, ab, pattern_ids, retrieval) -> None:
 
 
 def _function_source(source: str, key: str) -> str | None:
-    """Best-effort slice of one function's text, for the RAG query."""
+    """Best-effort slice of one function's text, for the RAG query.
+
+    The fallback now, behind `_declared_source`: it needs the closing brace at exactly a
+    four-space indent and takes the first function of that name anywhere in the file.
+    """
     import re
     name = key.split(".")[-1].split("(")[0]
     m = re.search(rf"(function\s+{re.escape(name)}\s*\(.*?\n    \}})", source, re.DOTALL)
     return m.group(1) if m else None
+
+
+def _declared_source(analysis, key: str) -> str | None:
+    """The exact text of the function a round targets: Slither's span, as the index has it.
+
+    `key` is `<declaring contract>.<full name>` (`FactExtraction.for_contract`), so the
+    lookup is by the contract that declares the body -- inherited functions resolve, and
+    a name two contracts share cannot pick the wrong one. The text is the same
+    `source_mapping.content` the corpus ingest stores as `FunctionDoc.source`, so its
+    `clone_id` is the target's own clone group in the index.
+    """
+    if analysis is None or " " in key:            # "<C> <contract scope>" has no body
+        return None
+    contract, _, signature = key.partition(".")
+    for c in analysis.contracts:
+        if c.name != contract:
+            continue
+        for fn in c.functions_declared:
+            if fn.full_name == signature:
+                src = getattr(fn.source_mapping, "content", None)
+                if src:
+                    return src
+    return None
+
+
+def _wanted_properties(plan, facts: FunctionFacts) -> set[str]:
+    """What an exemplar for this round should hold: what the plan adds, what the target has.
+
+    Establishing a property is the point of a repair; keeping the others is the point of
+    every round, gas rewrites included -- a reentrant exemplar is a bad thing to show a
+    model rewriting a function that is not reentrant.
+    """
+    out = set(facts.holds_properties)
+    for sp in plan.patches:
+        out.update(sp.pattern.establishes)
+    return out
 
 
 def _write_gas_probe(work: Path, contract: str, solc: str | None, analysis=None) -> None:

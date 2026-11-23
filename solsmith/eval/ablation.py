@@ -11,10 +11,12 @@ is attributable to the switch that moved.
 
 ## Two kinds of arm, and why the distinction decides how to read the table
 
-Four arms weaken **what gets proposed** -- `no_code_rag`, `no_constraints`,
-`no_safety_edges`,
-`no_planner`. Acceptance is untouched, so a repair verified under one of these is
-verified in exactly the sense it is under `full`, and verified counts compare directly.
+Five arms weaken **what gets proposed** -- `no_code_rag`, `no_exemplar_properties`,
+`no_constraints`, `no_safety_edges`, `no_planner`. Acceptance is untouched, so a repair
+verified under one of these is verified in exactly the sense it is under `full`, and
+verified counts compare directly. The first two change only what the patch prompt shows,
+and the rule library reads no prompt, so on the deterministic patcher they are the full
+system by construction.
 
 Two arms weaken **what gets accepted** -- `no_outer_loop` and `no_symbolic`. Their
 verified counts are *not* comparable with `full`'s, because the word means something
@@ -78,6 +80,10 @@ class Ablation:
     name: str
     description: str
     code_rag: bool = True          # code-layer RAG exemplars in the patch prompt
+    # Exemplars ranked first by whether they hold what the round must establish or keep
+    # (pattern ESTABLISHES + the target's holds, against the bridge's LACKS), then by the
+    # paper's score. Off, the order is SCPatcher's alone -- what the thesis measured.
+    exemplar_properties: bool = True
     constraints: bool = True       # S1: REQUIRES preconditions must hold
     safety_edges: bool = True      # S2: MAY_VIOLATE exclusion
     planner: bool = True           # MWIS over CONFLICTS_WITH, + ENABLES synergy
@@ -96,8 +102,8 @@ class Ablation:
 
     @property
     def disabled(self) -> str:
-        off = [f for f in ("code_rag", "constraints", "safety_edges", "planner",
-                           "outer_loop", "symbolic", "feedback")
+        off = [f for f in ("code_rag", "exemplar_properties", "constraints",
+                           "safety_edges", "planner", "outer_loop", "symbolic", "feedback")
                if not getattr(self, f)]
         return ", ".join(off) or "(nothing)"
 
@@ -115,6 +121,12 @@ ABLATIONS: dict[str, Ablation] = {
         "no code-layer exemplars in the patch prompt -- isolates SCPatcher's k-NN half"
         " from the pattern layer, which every arm keeps",
         code_rag=False),
+    "no_exemplar_properties": Ablation(
+        "no_exemplar_properties",
+        "rank exemplars by similarity and trust alone, as SCPatcher does, ignoring what"
+        " the bridge layer says they lack -- isolates the pattern-aware stage. The rule"
+        " library reads no exemplars, so only an LLM arm can move",
+        exemplar_properties=False),
     "no_constraints": Ablation(
         "no_constraints",
         "propose every pattern in scope, unfiltered by REQUIRES -- the GasAgent-style"

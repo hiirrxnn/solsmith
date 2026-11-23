@@ -1160,6 +1160,73 @@ scripts/kg_modern.py compare
 scripts/kg_modern.py server stop
 ```
 
+### Exemplars that show the fix  *(branch `next`, 2026-11-23)*
+
+Nothing in the pipeline read the bridge layer. Its first reader is the patch prompt. SCPatcher
+ranks exemplars by similarity and reuse, and the nearest neighbours of a reentrant `withdraw`
+are other reentrant `withdraw`s, so the model was shown copies of the bug it was asked to
+remove. `scripts/eval_exemplars.py` measures this without the model: it replays the planning
+half of every first-pass SmartBugs round (685, of which 630 target a function) and scores the
+three exemplars each round gets.
+
+Two bugs came first, both in how the pipeline asked:
+
+* **The query was often not the function.** `_function_source` needs the closing brace at a
+  four-space indent. It returned exactly the target in 397 of 630 rounds; 130 sent the whole
+  file, 52 ran past the function, 34 were another function, 17 were cut short. The query is
+  now Slither's span by declaring contract, the same text the index stores.
+* **The target was its own exemplar.** All 143 SmartBugs files are in the index, and the
+  pipeline never excluded the query, so the function itself or a renamed copy took one of
+  the three slots in 460 of 630 rounds. `search` had an `exclude_ids` whose comment said
+  "never retrieve the query function as its own exemplar"; no pipeline caller passed it. The
+  query's clone group is now excluded, which works for a user's file too.
+
+Then the stage itself. Candidates are ranked first by whether they hold what the round
+wants (the pattern's `ESTABLISHES`, plus what the target already holds) against the bridge's
+`LACKS`; a function the bridge never analysed counts as unknown, not clean. Ties go to the
+candidate that calls out when the target does, because a function that calls nothing is
+reentrancy-safe without demonstrating anything. The paper's score decides the rest, and
+nothing is dropped.
+
+| SmartBugs rounds | thesis | query fixed | + properties | + call shape (`full`) |
+|---|---:|---:|---:|---:|
+| whole file sent as the query (of 630) | 130 | 0 | 0 | 0 |
+| target or a renamed copy among the exemplars | 460 | 0 | 0 | 0 |
+| exemplars lacking a property the round wants | 459 / 1,772 | 339 / 1,808 | 29 / 1,808 | 29 / 1,808 |
+| repair rounds shown a non-vacuous demonstration (of 184) | 104 | 129 | 146 | **162** |
+| repair rounds shown only exemplars that lack it | 61 | 34 | 5 | **5** |
+| reentrancy class: non-vacuous demonstration (of 48) | 7 | 12 | 21 | **32** |
+| reentrancy class: shown only reentrant code | 38 | 28 | 2 | **2** |
+| reentrancy repairs: calling exemplars that write nothing after the call | 20 / 135 | 32 / 128 | 36 / 57 | **78 / 109** |
+| exemplars carrying SmartBugs' `<yes> <report>` labels | 208 | 123 | 28 | 31 |
+| median distance from exemplar to the function | 0.726 | 0.731 | 0.768 | 0.774 |
+
+"Non-vacuous" means the exemplar holds every wanted property and calls out when the target
+does. The last reentrancy row is the independent check. It uses the ingest's own reading of
+each exemplar's control flow, which no ranking variant reads, and the share that orders its
+call safely rises from 15% to 72%. Ranking by properties alone *lowers* the count of
+CEI-shaped exemplars shown (23 rounds to 21) by promoting functions that call nothing, which
+is why the call shape is part of the stage. The cost is similarity: the median exemplar is
+6% farther from the function than with the query fix alone.
+
+What this does not show is what the model then does with the exemplars. Only an LLM arm
+measures that, and the rule library reads no exemplars, so `no_exemplar_properties` is the
+full system there by construction. A matched check on the reentrancy class costs about 250
+requests of the free tier's ~500 a day:
+`scripts/run_ablation.py --corpus corpus/smartbugs/reentrancy --patcher llm --arms full,no_exemplar_properties --timeout 900 --out-dir rq4-exemplars`.
+
+**A validity note on the thesis numbers.** Every SmartBugs file marks its vulnerable lines
+with `// <yes> <report> CLASS`, and nothing strips the marker. So every LLM-arm prompt carried
+the ground-truth label in the target source, and 208 thesis exemplars carried labels too.
+Only the LLM arm can be affected, and in its favour; it still repaired 65 to the rule
+library's 92.
+
+```bash
+scripts/kg_extend.py sidecar              # .kgindex/properties.jsonl from the bridge (1 s)
+scripts/eval_exemplars.py replay          # plans every SmartBugs round; Slither, no fuzzing (~2 min)
+scripts/eval_exemplars.py score           # four variants per round (~5 min)
+```
+
 ## Provenance
 
 Ideas taken deliberately, and cited in the code where used:

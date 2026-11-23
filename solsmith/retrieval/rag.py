@@ -19,13 +19,25 @@ Retrieval is *graph*-aware in the sense the paper intends: `guf` and `clone` are
 properties carried on the `Function` nodes, computed corpus-wide in `kg/corpus.py`, and
 the same nodes hang off `Contract` via `DECLARES`. The vector search is an index over
 graph nodes, not a separate document store.
+
+One stage is added to Algorithm 1, and only when the caller names properties: **what the
+exemplar demonstrates.** Nearest-by-text is the wrong criterion for a repair on its own,
+because the nearest neighbours of a reentrant `withdraw` are other reentrant `withdraw`s
+-- the corpus is full of copies of the bug -- so similarity alone hands the model three
+demonstrations of exactly what it is meant to remove. The pattern layer already says what
+a round must establish (`ESTABLISHES`), the target's facts say what it must keep, and the
+bridge layer says which corpus functions lack what (`LACKS`, from the same Slither
+witnesses that decide `holds_properties`). So candidates are ranked first by whether they
+hold every property the round wants -- known to, unknown, known not to -- and only then by
+the paper's trust-rescored distance. Nothing is dropped: if every candidate lacks the
+property the paper's ordering stands, which keeps its "never return empty" fallback.
 """
 from __future__ import annotations
 
 import json
 import math
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -37,6 +49,40 @@ from ..kg.embed import DIM, Encoder, HashingTfidfEncoder, get_encoder
 INITIAL_K = 50          # paper: Top-50 candidate sweep before reranking
 FINAL_K = 3             # paper sec 4.5: K=3 is the sensitivity-analysis optimum
 EPS = 1.0               # see module docstring
+
+# What each indexed function is known to lack, written beside the index by
+# `scripts/kg_extend.py sidecar` from the bridge's LACKS edges: one line per function the
+# bridge could analyse. A function with no line is *unknown*, never clean -- about one in
+# ten corpus functions sits in a file the bridge could not compile, and reading those as
+# "lacks nothing" would rank them above functions known to be safe.
+PROPERTIES_FILE = "properties.jsonl"
+
+# `Reference.standing`, and the primary sort key of the added stage.
+HOLDS, UNKNOWN, LACKS = 0, 1, 2
+
+
+def write_properties(index_dir: Path | str, lacks: Mapping[str, Iterable[str]]) -> Path:
+    """Write the sidecar `CodeIndex.load` reads. Atomic: a half-written file would load."""
+    path = Path(index_dir) / PROPERTIES_FILE
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("w") as fh:
+        for doc_id in sorted(lacks):
+            fh.write(json.dumps({"id": doc_id, "lacks": sorted(lacks[doc_id])}) + "\n")
+    tmp.replace(path)
+    return path
+
+
+def read_properties(index_dir: Path | str) -> dict[str, frozenset[str]] | None:
+    """The sidecar, or None when there is none -- which is not the same as empty."""
+    path = Path(index_dir) / PROPERTIES_FILE
+    if not path.exists():
+        return None
+    out: dict[str, frozenset[str]] = {}
+    for line in path.read_text().splitlines():
+        if line:
+            row = json.loads(line)
+            out[row["id"]] = frozenset(row["lacks"])
+    return out
 
 
 @dataclass
@@ -51,6 +97,11 @@ class Reference:
     # Graph neighbourhood, when a store was available to traverse for it: the state the
     # exemplar touches, the modifiers guarding it, the helpers it calls.
     context: dict = field(default_factory=dict)
+
+    # HOLDS / UNKNOWN / LACKS against the properties the caller asked for; None when it
+    # asked for none, or the index has no sidecar. Recorded, not rendered: the prompt is
+    # unchanged, so a measurement of this stage measures the choice of exemplar alone.
+    standing: int | None = None
 
     def to_prompt_block(self, index: int, max_chars: int = 1200) -> str:
         """Render in the shape of SCPatcher Figure 2's KG Semantic Reference.
@@ -81,6 +132,13 @@ class Reference:
         return block
 
 
+def _rank(known: frozenset[str] | None, wanted: Collection[str]) -> int:
+    """A function not in the sidecar is UNKNOWN: its file was never analysed."""
+    if known is None:
+        return UNKNOWN
+    return LACKS if known.intersection(wanted) else HOLDS
+
+
 def signature_compatible(query_types: Sequence[str], cand_types: Sequence[str]) -> bool:
     """Algorithm 1 stage 1: Sig_req subset-of candidate signature.
 
@@ -106,7 +164,8 @@ class CodeIndex:
 
     def __init__(self, docs: list[FunctionDoc], vectors: np.ndarray, encoder: Encoder,
                  guf_thresholds: tuple[int, int] | None = None,
-                 contracts: list[ContractDoc] | None = None):
+                 contracts: list[ContractDoc] | None = None,
+                 lacks: Mapping[str, frozenset[str]] | None = None):
         if len(docs) != len(vectors):
             raise ValueError(f"{len(docs)} docs vs {len(vectors)} vectors")
         self.docs = docs
@@ -118,6 +177,16 @@ class CodeIndex:
         # and `OWNS` edges are made of, and re-deriving that means re-running Slither
         # over the whole corpus -- hours, to reproduce something already computed.
         self.contracts = contracts or []
+        # The `PROPERTIES_FILE` sidecar. None = no sidecar, and then `search` ignores
+        # `properties` -- an index built before the bridge existed still retrieves
+        # exactly as the paper does.
+        self.lacks = dict(lacks) if lacks is not None else None
+
+    def standing(self, doc_id: str, wanted: Collection[str]) -> int | None:
+        """HOLDS, UNKNOWN or LACKS for one indexed function; None with no sidecar."""
+        if self.lacks is None:
+            return None
+        return _rank(self.lacks.get(doc_id), wanted)
 
     # ------------------------------------------------------------------ construction
     @staticmethod
@@ -159,6 +228,8 @@ class CodeIndex:
         idf = getattr(self.encoder, "_idf", None)
         if idf is not None:
             np.save(path / "idf.npy", idf)
+        if self.lacks is not None:
+            write_properties(path, self.lacks)
         (path / "meta.json").write_text(json.dumps(meta, indent=2))
         return path
 
@@ -181,16 +252,38 @@ class CodeIndex:
             enc._idf = np.load(idf_path)
         return cls(docs, vectors, enc,
                    tuple(meta["guf_thresholds"]),
-                   contracts=contracts)
+                   contracts=contracts,
+                   lacks=read_properties(path))
 
     # ------------------------------------------------------------------ retrieval
     def search(self, query_source: str, query_signature: str = "",
                initial_k: int = INITIAL_K, final_k: int = FINAL_K, eps: float = EPS,
-               exclude_ids: Sequence[str] = (), store=None) -> list[Reference]:
+               exclude_ids: Sequence[str] = (), store=None,
+               exclude_clones: Collection[str] = (),
+               properties: Collection[str] = (),
+               calls_out: bool | None = None) -> list[Reference]:
         """Full four-step pipeline. Returns at most `final_k` references.
 
         `store` is optional and only affects the *final* K: traversing the neighbourhood
         of fifty candidates to discard forty-seven of them would be wasted queries.
+
+        `exclude_clones` drops whole clone groups, which is how a caller that is not in
+        the corpus excludes *itself*: a user's file has no doc id here, but its function
+        has a clone id, and every member of that group is the same code with the names
+        changed -- nothing the model does not already have in front of it.
+
+        `properties` turns on the added stage (module docstring): candidates holding all
+        of them first, unknown second, lacking one last, the paper's score within each.
+        With no names, or no sidecar, the ordering is exactly the paper's.
+
+        `calls_out`, inside that stage only, says whether the target makes an external
+        call, and within each tier a candidate that matches comes first. Holding a
+        property can be vacuous -- a function that calls nothing is reentrancy-safe and
+        demonstrates nothing about ordering a call. Ranked by properties alone, 46 of the
+        48 SmartBugs reentrancy repairs were shown a "safe" exemplar and in 25 of those
+        every one of them called nothing. It is the pattern layer's own split:
+        `has_external_call` is the shape a guarded function keeps,
+        `write_after_external_call` the defect a reorder removes.
         """
         if not self.docs:
             return []
@@ -200,12 +293,15 @@ class CodeIndex:
         dists = np.linalg.norm(self.vectors - v_q, axis=1)
 
         excluded = set(exclude_ids)
+        excluded_clones = {c for c in exclude_clones if c}
         order = np.argsort(dists)
         initial: list[tuple[int, float]] = []
         for idx in order:
             doc = self.docs[idx]
             if doc.id in excluded:
                 continue          # never retrieve the query function as its own exemplar
+            if doc.clone and doc.clone in excluded_clones:
+                continue
             initial.append((int(idx), float(dists[idx])))
             if len(initial) >= initial_k:
                 break
@@ -225,7 +321,21 @@ class CodeIndex:
         # ---- Algorithm 1 stage 2: trust rescoring (Eq. 2) ------------------------
         scored = [(i, s_sem, s_sem / math.log(self.docs[i].guf + eps))
                   for i, s_sem in filtered]
-        scored.sort(key=lambda t: t[2])
+        wanted = frozenset(properties)
+        standing: dict[int, int] = {}
+        if wanted and self.lacks is not None:
+            # ---- added stage: what the exemplar demonstrates -------------------
+            lacks = self.lacks
+            standing = {i: _rank(lacks.get(self.docs[i].id), wanted)
+                        for i, _s, _f in scored}
+
+            def unlike(i: int) -> bool:
+                return calls_out is not None and \
+                    (self.docs[i].n_external_calls > 0) != calls_out
+
+            scored.sort(key=lambda t: (standing[t[0]], unlike(t[0]), t[2]))
+        else:
+            scored.sort(key=lambda t: t[2])
 
         # ---- Algorithm 1 stage 3: diversity-aware deduplication ------------------
         out: list[Reference] = []
@@ -236,7 +346,8 @@ class CodeIndex:
                 continue
             seen_clones.add(doc.clone)
             out.append(Reference(doc=doc, s_sem=s_sem, s_final=s_final,
-                                 trust=trust_label(doc.guf, self.guf_thresholds)))
+                                 trust=trust_label(doc.guf, self.guf_thresholds),
+                                 standing=standing.get(i)))
             if len(out) >= final_k:
                 break
 

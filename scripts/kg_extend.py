@@ -26,6 +26,7 @@ ones only count relationships by type), so none of this can change a measurement
 file under the pipeline digest is touched. `remove` deletes exactly what `load` wrote.
 
     python scripts/kg_extend.py bridge     # ~40 min; writes workdir/kg-v2/bridge.jsonl only
+    python scripts/kg_extend.py sidecar    # the LACKS layer beside .kgindex, for retrieval
     python scripts/kg_extend.py load       # writes the graph; idempotent
     python scripts/kg_extend.py report
     python scripts/kg_extend.py tour vuln.cei_reorder
@@ -223,6 +224,66 @@ def cmd_bridge(args) -> int:
                 rate = n / (time.time() - t0)
                 print(f"  {n}/{len(todo)}  {rate:.1f} files/s  "
                       f"eta {(len(todo) - n) / rate / 60:.0f} min", flush=True)
+    return 0
+
+
+# ------------------------------------------------------------------ index sidecar
+
+def sidecar_rows(bridge_rows, docs) -> dict[str, list[str]]:
+    """Indexed function id -> the properties it lacks, for every function the bridge saw.
+
+    Joined on (file, declaring contract, signature), which both sides key by: the index
+    walks `functions_declared`, the bridge `FactExtraction.facts`. A file the bridge could
+    not analyse contributes nothing, so its functions stay *unknown* to the retriever
+    rather than reading as clean.
+    """
+    lacks: dict[tuple[str, str, str], list[str]] = {}
+    for row in bridge_rows:
+        for fn in row.get("functions", []):
+            lacks[(row["file"], fn["contract"], fn["signature"])] = fn["lacks"]
+    out: dict[str, list[str]] = {}
+    for d in docs:
+        hit = lacks.get((d["file"], d["contract"], d["signature"]))
+        if hit is not None:
+            out[d["id"]] = hit
+    return out
+
+
+def cmd_sidecar(args) -> int:
+    """Write what each indexed function lacks beside the index, for exemplar ranking.
+
+    The retriever reads files, not the graph -- corpus arms run without Neo4j -- so the
+    LACKS layer reaches it as `<index>/properties.jsonl`. Adding a file the thesis
+    pipeline does not read changes nothing it measured: `CodeIndex.load` on `main`
+    ignores it, and no digest covers the index directory.
+    """
+    from solsmith.retrieval.rag import PROPERTIES_FILE, write_properties
+
+    index = args.index if args.index.is_absolute() else ROOT / args.index
+    if not BRIDGE.exists():
+        print(f"no bridge at {BRIDGE}: run `bridge` first", file=sys.stderr)
+        return 1
+    if not (index / "docs.jsonl").exists():
+        print(f"no index at {index}", file=sys.stderr)
+        return 1
+    bridge_rows = [json.loads(line) for line in BRIDGE.open() if line.strip()]
+    n_docs = 0
+
+    def docs():
+        nonlocal n_docs
+        with (index / "docs.jsonl").open() as fh:
+            for line in fh:
+                if line.strip():
+                    n_docs += 1
+                    d = json.loads(line)
+                    yield {k: d[k] for k in ("id", "file", "contract", "signature")}
+
+    rows = sidecar_rows(bridge_rows, docs())
+    write_properties(index, rows)
+    flagged = sum(1 for v in rows.values() if v)
+    print(f"{len(rows):,} of {n_docs:,} indexed functions known "
+          f"({n_docs - len(rows):,} unknown: their file was not analysed); "
+          f"{flagged:,} lack at least one property -> {index / PROPERTIES_FILE}")
     return 0
 
 
@@ -512,6 +573,10 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--limit", type=int, default=0)
     b.add_argument("--restart", action="store_true", help="discard a partial run")
     b.set_defaults(func=cmd_bridge)
+    sc = sub.add_parser("sidecar", help="write what each indexed function lacks beside "
+                        "the code index, for pattern-aware exemplar ranking")
+    sc.add_argument("--index", type=Path, default=Path(".kgindex"))
+    sc.set_defaults(func=cmd_sidecar)
     sub.add_parser("load", help="write the bridge and the verdicts into Neo4j"
                    ).set_defaults(func=cmd_load)
     sub.add_parser("report", help="what the new layers say").set_defaults(func=cmd_report)

@@ -395,6 +395,12 @@ def report(results: dict[str, dict], patcher: str) -> str:
               f"reader -- so removing the code layer removes an input nothing consumed. "
               f"This arm needs `--patcher llm` to measure anything.")
             continue
+        if arm == "no_exemplar_properties" and patcher == "deterministic":
+            w(f"* `{arm}`: **cannot differ under this patcher.** It changes which "
+              f"exemplars reach the prompt, and `DeterministicPatcher` reads neither. "
+              f"This arm needs `--patcher llm` to measure anything; what it changes in "
+              f"the prompt is measured without one by `scripts/eval_exemplars.py`.")
+            continue
         if arm == "no_symbolic" and base_effort is not None and not base_effort["t3"]:
             w(f"* `{arm}`: **cannot differ on this class.** Tier 3 runs only on a STRICT round "
               f"tier 2 has passed, and the full system's accepted rounds here are repairs, "

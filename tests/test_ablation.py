@@ -71,6 +71,7 @@ def test_every_arm_disables_exactly_one_mechanism():
 # misleading rename or quietly accept an arm wired to the wrong flag.
 ARM_SWITCH = {
     "no_code_rag": "code_rag",
+    "no_exemplar_properties": "exemplar_properties",
     "no_constraints": "constraints",
     "no_safety_edges": "safety_edges",
     "no_planner": "planner",
