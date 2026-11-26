@@ -111,9 +111,12 @@
     <textarea id="src" spellcheck="false" placeholder="Paste any Solidity contract. No project, no tests, any compiler version."></textarea>
     <div class="row">
       <select id="example" aria-label="Load an example contract"><option value="">Load an example…</option></select>
+      <!-- Opens on the LLM. It used to open on deterministic, so any run nobody remembered
+           to switch never called the model. Without a key the run fails at once and says
+           to set one; the rule library is the second option. -->
       <select id="patcher" aria-label="Which patcher writes the fix">
+        <option value="llm" selected>Patcher: LLM</option>
         <option value="deterministic">Patcher: deterministic (no API key)</option>
-        <option value="llm">Patcher: LLM</option>
       </select>
     </div>
     <div class="row">

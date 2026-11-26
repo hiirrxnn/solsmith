@@ -32,8 +32,9 @@ still moves and both of Act 1's refusals still fire, and the machine's load. It 
 to do rather than only that something is wrong. On its own: `bash scripts/demo_preflight.sh`.
 
 **The demo runs on the real graph and the real model.** The panel's first line names the
-graph it connected to, and the patcher dropdown has to be switched to **LLM** — it defaults
-to `deterministic (no API key)`. Both degrade rather than fail: with Neo4j down, Act 1
+graph it connected to, and the patcher dropdown opens on **LLM** (since 2026-11-26; it used
+to open on `deterministic (no API key)`, so a run nobody switched never called the model).
+Both degrade rather than fail: with Neo4j down, Act 1
 retrieves from the on-disk index `.kgindex/` and says so in that first line; with the key
 dead, the deterministic patcher needs nothing (see *If something breaks*).
 
