@@ -17,3 +17,7 @@ bench/*/.gas-snapshot
 results.json
 bench/*/test/solsmith/
 *.optimised.sol
+
+# Per-provider settings files (.env.mistral, ...) hold API keys too
+.env.*
+!.env.example
