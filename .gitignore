@@ -21,3 +21,30 @@ bench/*/test/solsmith/
 # Per-provider settings files (.env.mistral, ...) hold API keys too
 .env.*
 !.env.example
+
+# Model checkpoints and weights
+*.ckpt
+*.pt
+*.pth
+*.safetensors
+*.onnx
+*.gguf
+*.h5
+checkpoints/
+# Datasets and run logs
+datasets/
+data/raw/
+*.log
+# Dependencies
+node_modules/
+venv/
+# Keys and credentials
+*.pem
+*.key
+*.p12
+*.keystore
+credentials*.json
+service-account*.json
+.netrc
+id_rsa*
+id_ed25519*
